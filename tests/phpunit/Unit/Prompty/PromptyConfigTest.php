@@ -389,6 +389,9 @@ final class PromptyConfigTest extends PromptyTestCase {
     yield 'tab-only falsy value' => [['falsy' => ["\t"]], 'Blank value declared for "falsy". Every value must hold a non-space character.'];
     yield 'negative scroll' => [['scroll' => -1], 'Scroll size -1 for "scroll" is not valid. Use 0 to show every option, or the number of options to show at once.'];
     yield 'negative width' => [['width' => -1], 'Width -1 for "width" is not valid. Use 0 to detect the terminal width, or the number of columns to wrap to.'];
+    yield 'unknown interactive string' => [['interactive' => 'yes'], 'Interactive "yes" for "interactive" is not valid. Use TRUE to read input, FALSE to answer without reading it, or "auto" to read input only when STDIN is a terminal.'];
+    yield 'empty interactive string' => [['interactive' => ''], 'Interactive "" for "interactive" is not valid.'];
+    yield 'interactive string in another case' => [['interactive' => 'AUTO'], 'Interactive "AUTO" for "interactive" is not valid.'];
   }
 
   /**
@@ -430,6 +433,8 @@ final class PromptyConfigTest extends PromptyTestCase {
     yield 'rejected scroll after valid arguments' => [['labels' => ['yes' => 'Aye'], 'env_prefix' => 'KITCHEN_', 'scroll' => -3], ['labels', 'env_prefix', 'scroll']];
 
     yield 'rejected width after valid arguments' => [['labels' => ['yes' => 'Aye'], 'scroll' => 4, 'width' => -2], ['labels', 'scroll', 'width']];
+
+    yield 'rejected interactive beside valid arguments' => [['labels' => ['yes' => 'Aye'], 'interactive' => 'always', 'scroll' => 4], ['labels', 'interactive', 'scroll']];
   }
 
   public function testVersionReturnsDevelopment(): void {

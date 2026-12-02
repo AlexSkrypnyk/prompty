@@ -63,7 +63,7 @@ namespace AlexSkrypnyk\Prompty;
  *   truthy: list<string>|null,
  *   falsy: list<string>|null,
  *   output: mixed,
- *   interactive: bool|null,
+ *   interactive: bool|string|null,
  *   scroll: int|null,
  *   placeholder_fallback: bool|null,
  *   width: int|null,
@@ -674,9 +674,10 @@ class Prompty {
    *   Where rendered output is written: a writable stream resource, or a
    *   callable that receives each chunk as a string. NULL keeps the current
    *   target, which is echo until set.
-   * @param bool|null $interactive
+   * @param bool|string|null $interactive
    *   Read input (TRUE), or answer every widget without reading it (FALSE).
-   *   NULL keeps the current setting, which is TRUE until set.
+   *   'auto' reads input only when STDIN is a terminal, decided when this is
+   *   called. NULL keeps the current setting, which is TRUE until set.
    * @param int|null $scroll
    *   Options a select or multiselect draws at once. 0 draws every option.
    * @param bool|null $placeholder_fallback
@@ -696,8 +697,9 @@ class Prompty {
    *
    * @throws \InvalidArgumentException
    *   When a map holds an unknown key, a list is empty or holds a blank value,
-   *   $output is not a writable stream or a callable, $scroll or $width is
-   *   negative, or $back_key is not a Ctrl key free for stepping back.
+   *   $output is not a writable stream or a callable, $interactive is a
+   *   string other than 'auto', $scroll or $width is negative, or $back_key
+   *   is not a Ctrl key free for stepping back.
    */
   public static function configure(
     ?array $symbols_unicode = NULL,
@@ -711,7 +713,7 @@ class Prompty {
     ?array $truthy = NULL,
     ?array $falsy = NULL,
     mixed $output = NULL,
-    ?bool $interactive = NULL,
+    bool|string|null $interactive = NULL,
     ?int $scroll = NULL,
     ?bool $placeholder_fallback = NULL,
     ?int $width = NULL,
@@ -755,6 +757,10 @@ class Prompty {
     }
 
     $output_target = $output !== NULL ? $p->resolveOutputTarget($output) : NULL;
+
+    if (is_string($interactive) && $interactive !== 'auto') {
+      throw new \InvalidArgumentException(sprintf('Interactive "%s" for "interactive" is not valid. Use TRUE to read input, FALSE to answer without reading it, or "auto" to read input only when STDIN is a terminal.', $interactive));
+    }
 
     if ($scroll !== NULL) {
       $p->assertScroll($scroll, 'scroll');
@@ -814,7 +820,7 @@ class Prompty {
     }
 
     if ($interactive !== NULL) {
-      $p->cfgIsInteractive = $interactive;
+      $p->cfgIsInteractive = is_string($interactive) ? $p->isInputTerminal() : $interactive;
     }
 
     if ($scroll !== NULL) {
@@ -3615,6 +3621,16 @@ class Prompty {
     }
 
     return $ctx['previous'];
+  }
+
+  /**
+   * Checks whether widgets read their keystrokes from a terminal.
+   *
+   * @return bool
+   *   TRUE when an input stream is injected or STDIN is a terminal.
+   */
+  protected function isInputTerminal(): bool {
+    return $this->input !== NULL || stream_isatty(STDIN);
   }
 
   /**
@@ -7325,8 +7341,9 @@ class PromptyFlow {
    * @param mixed $output
    *   Where rendered output is written: a writable stream resource, or a
    *   callable that receives each chunk as a string.
-   * @param bool|null $interactive
+   * @param bool|string|null $interactive
    *   Read input (TRUE), or answer every step without reading it (FALSE).
+   *   'auto' reads input only when STDIN is a terminal.
    * @param int|null $scroll
    *   Options a select or multiselect draws at once. 0 draws every option.
    * @param bool|null $placeholder_fallback
@@ -7367,7 +7384,7 @@ class PromptyFlow {
     ?array $truthy = NULL,
     ?array $falsy = NULL,
     mixed $output = NULL,
-    ?bool $interactive = NULL,
+    bool|string|null $interactive = NULL,
     ?int $scroll = NULL,
     ?bool $placeholder_fallback = NULL,
     ?int $width = NULL,

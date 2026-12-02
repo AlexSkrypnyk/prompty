@@ -1078,7 +1078,7 @@ The chain has a method for each widget: `->text()`, `->select()`, `->multiselect
 
 `run()` returns the answers keyed by step, or `null` when the user cancels any step. A No on a `->confirm()` step with `cancel_on_no: TRUE` cancels the flow too.
 
-An input stream with nothing left to read counts as a cancellation. A flow run from a pipe, from `/dev/null` or in CI without a terminal returns `null` at the first prompt it can't read. To answer every step from its default instead, use [non-interactive mode](#non-interactive-mode).
+An input stream with nothing left to read counts as a cancellation. A flow run from a pipe, from `/dev/null` or in CI without a terminal returns `null` at the first prompt it can't read. To answer every step from its default instead, use [non-interactive mode](#non-interactive-mode). `interactive: 'auto'` does that only when STDIN is a pipe, a file or `/dev/null`.
 
 `run()` takes the flow's options as named arguments. `intro`, `outro`, `cancelled` and `failed` each take a string or a callable. A callable receives the answers collected so far and returns the message to draw:
 
@@ -1541,6 +1541,16 @@ $results = Prompty::flow()
   ->run(interactive: FALSE);
 ```
 
+To prompt in a terminal and take the defaults everywhere else, pass `interactive: 'auto'`. Prompty reads input when STDIN is a terminal. When STDIN is a pipe, a file or `/dev/null`, every widget answers without reading it. Prompty checks STDIN only, so a script run with `> order.log` still prompts:
+
+```php
+$results = Prompty::flow()
+  // ...
+  ->run(interactive: 'auto');
+```
+
+`configure()` takes `'auto'` too. It checks STDIN when you call it and stores the result, so `Prompty::config()['interactive']` returns `true` or `false`.
+
 Each widget takes the first answer it finds, in this order:
 
 1. The `discovered:` argument
@@ -1785,7 +1795,7 @@ The following table lists every option and its default:
 | `labels`          | `array<string, string>` | UI labels. The keys follow this table.                                        |
 | `truthy`          | `list<string>`          | Values a confirm reads as yes. Default `1`, `true`, `yes`.                    |
 | `falsy`           | `list<string>`          | Values a confirm reads as no. Default `0`, `false`, `no`.                     |
-| `interactive`     | `bool`                  | If false, every widget answers without reading input. Default `true`.         |
+| `interactive`     | `bool\|string`          | If false, every widget answers without reading input. If `'auto'`, widgets read input only when STDIN is a terminal. Default `true`. |
 | `scroll`          | `int`                   | Options select, multiselect and suggest show at once. Default `0` shows all.   |
 | `placeholder_fallback` | `bool`             | If false, text and suggest answer an empty submit with `''`. Default `true`.  |
 | `width`           | `int`                   | Columns that lines wrap to. Default `0` detects the terminal width.            |
