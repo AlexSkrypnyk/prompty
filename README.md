@@ -1557,7 +1557,7 @@ The following table lists the answer each widget gives when its `default` is lef
 | `suggest`     | The [`placeholder`](#text), or `''` without one |
 | `confirm`     | Yes, `true`                                  |
 
-A blank discovered value takes the `default`, then the `placeholder`. With [`placeholder_fallback: FALSE`](#text), `text` and `suggest` answer `''` when no `default` is set.
+For `text` and `suggest`, a blank discovered value takes the `default`, then the `placeholder`. With [`placeholder_fallback: FALSE`](#text), both answer `''` when no `default` is set.
 
 The checks in [Discovered and default values must be valid answers](#discovered-and-default-values-must-be-valid-answers) still run, so an invalid `default` throws an `InvalidArgumentException`.
 
