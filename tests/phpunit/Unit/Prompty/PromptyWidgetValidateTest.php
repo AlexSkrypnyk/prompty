@@ -611,14 +611,14 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
     $drawn = static fn(string $label, string $value): string => self::failedOutput($label, $value, self::MESSAGE);
 
     yield 'text default' => [self::textWidget('pear'), NULL, $message('Default', 'pear', 'Dish name'), $drawn('Dish name', 'pear')];
-    yield 'text empty default ignores the placeholder' => [self::textWidget(), NULL, $message('Default', '', 'Dish name'), $drawn('Dish name', '')];
+    yield 'text empty default takes the placeholder' => [self::textWidget(), NULL, $message('Default', 'pear tart', 'Dish name'), $drawn('Dish name', 'pear tart')];
     yield 'text discovered' => [self::textWidget('pear'), 'onion', $message('Discovered', 'onion', 'Dish name'), $drawn('Dish name', 'onion')];
     yield 'select first option' => [self::selectWidget(), NULL, $message('Default', 'starter', 'Course'), $drawn('Course', 'Starter')];
     yield 'select discovered' => [self::selectWidget(), 'main', $message('Discovered', 'main', 'Course'), $drawn('Course', 'Main')];
     yield 'multiselect empty default' => [self::multiselectWidget(), NULL, $message('Default', '', 'Extras'), $drawn('Extras', 'None')];
     yield 'multiselect discovered' => [self::multiselectWidget(), 'herbs', $message('Discovered', 'herbs', 'Extras'), $drawn('Extras', 'Herbs')];
     yield 'suggest default' => [self::suggestWidget(default: 'Pear Tart'), NULL, $message('Default', 'Pear Tart', 'Dish'), $drawn('Dish', 'Pear Tart')];
-    yield 'suggest empty default ignores the placeholder' => [self::suggestWidget(), NULL, $message('Default', '', 'Dish'), $drawn('Dish', '')];
+    yield 'suggest empty default takes the placeholder' => [self::suggestWidget(), NULL, $message('Default', 'pear tart', 'Dish'), $drawn('Dish', 'pear tart')];
     yield 'suggest discovered' => [self::suggestWidget(default: 'Pear Tart'), 'Onion Soup', $message('Discovered', 'Onion Soup', 'Dish'), $drawn('Dish', 'Onion Soup')];
     yield 'confirm default' => [self::confirmWidget(FALSE), NULL, $message('Default', 'false', 'Send order?'), $drawn('Send order?', 'No')];
     yield 'confirm discovered' => [self::confirmWidget(FALSE), 'yes', $message('Discovered', 'true', 'Send order?'), $drawn('Send order?', 'Yes')];

@@ -48,6 +48,30 @@ final class PromptyPlaceholderFallbackTest extends PromptyTestCase {
     yield 'suggest blank discovered takes the default' => [$suggest('Lentil Stew', ' '), '', FALSE, 'Lentil Stew'];
   }
 
+  #[DataProvider('dataProviderNonInteractiveAnswer')]
+  public function testNonInteractiveAnswer(\Closure $widget, bool $use_fallback, string $expected): void {
+    $r = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), 'onion soup' . self::KEY_ENTER, ['placeholder_fallback' => $use_fallback, 'interactive' => FALSE]);
+
+    $this->assertSame($expected, $r['result']);
+    $this->assertStringContainsString('|  ' . $expected, $r['output']);
+  }
+
+  public static function dataProviderNonInteractiveAnswer(): \Iterator {
+    $text = static fn(string $default = '', mixed $discovered = NULL): \Closure => static fn(array $ctx): mixed => Prompty::text('Dish name', default: $default, placeholder: 'pear tart', discovered: $discovered, ctx: $ctx);
+    $suggest = static fn(string $default = '', mixed $discovered = NULL): \Closure => static fn(array $ctx): mixed => Prompty::suggest('Dish', options: self::DISHES, default: $default, placeholder: 'pear tart', discovered: $discovered, ctx: $ctx);
+
+    yield 'text takes the placeholder' => [$text(), TRUE, 'pear tart'];
+    yield 'text stays empty' => [$text(), FALSE, ''];
+    yield 'text takes the default over the placeholder' => [$text('plum compote'), TRUE, 'plum compote'];
+    yield 'text blank discovered takes the placeholder' => [$text('', ' '), TRUE, 'pear tart'];
+    yield 'text blank discovered stays empty' => [$text('', ' '), FALSE, ''];
+    yield 'suggest takes the placeholder' => [$suggest(), TRUE, 'pear tart'];
+    yield 'suggest stays empty' => [$suggest(), FALSE, ''];
+    yield 'suggest takes the default over the placeholder' => [$suggest('Lentil Stew'), TRUE, 'Lentil Stew'];
+    yield 'suggest blank discovered takes the placeholder' => [$suggest('', ''), TRUE, 'pear tart'];
+    yield 'suggest blank discovered stays empty' => [$suggest('', ''), FALSE, ''];
+  }
+
   #[DataProvider('dataProviderPlaceholderIsDrawn')]
   public function testPlaceholderIsDrawn(\Closure $widget): void {
     $r = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), self::KEY_ENTER, ['placeholder_fallback' => FALSE]);

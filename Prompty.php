@@ -937,8 +937,8 @@ class Prompty {
    *   also the answer when nothing is typed.
    * @param string $placeholder
    *   Placeholder text shown when the input is empty. It is the answer when
-   *   the input is submitted empty, unless the placeholder fallback is
-   *   configured off. A non-interactive widget never answers with it.
+   *   the input is submitted empty or no input is read, unless the
+   *   placeholder fallback is configured off.
    * @param string $description
    *   Optional description rendered below the label.
    * @param string $help
@@ -1670,8 +1670,8 @@ class Prompty {
    *   also the answer when nothing is typed.
    * @param string $placeholder
    *   Placeholder text shown when the input is empty. It is the answer when
-   *   the input is submitted empty, unless the placeholder fallback is
-   *   configured off. A non-interactive widget never answers with it.
+   *   the input is submitted empty or no input is read, unless the
+   *   placeholder fallback is configured off.
    * @param string $description
    *   Optional description rendered below the label.
    * @param int|null $scroll
@@ -3033,17 +3033,14 @@ class Prompty {
   /**
    * Returns the answer a text or suggest gives when nothing was entered.
    *
-   * A widget that reads no input never shows its placeholder, so the
-   * placeholder answers only when input is read and the fallback is on.
-   *
    * @param string $placeholder
    *   The widget's placeholder.
    *
    * @return string
-   *   $placeholder, or '' when it does not answer.
+   *   $placeholder, or '' when the placeholder fallback is off.
    */
   protected function placeholderAnswer(string $placeholder): string {
-    return $this->cfgIsInteractive && $this->cfgUsePlaceholderFallback ? $placeholder : '';
+    return $this->cfgUsePlaceholderFallback ? $placeholder : '';
   }
 
   /**
