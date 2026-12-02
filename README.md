@@ -214,7 +214,7 @@ Prompty::text('Dish name', placeholder: 'pear tart', discovered: '');
 Prompty::text('Dish name', placeholder: 'pear tart', discovered: '  ');
 ```
 
-In a flow with a `dish` step, an empty `PROMPTY_DISH=` takes the fallback without prompting. An unset `PROMPTY_DISH` opens the prompt, where submitting without typing gives the same fallback.
+In a flow with a `dish` step, an empty `PROMPTY_DISH=` takes the fallback without prompting. An unset `PROMPTY_DISH` opens the prompt, where submitting without typing gives the same fallback. In [non-interactive mode](#non-interactive-mode), an unset `PROMPTY_DISH` gives the fallback too.
 
 A placeholder such as `e.g. pear tart` is an example, so it makes a poor answer. To keep it out of the results, pass `placeholder_fallback: FALSE` to [`Prompty::configure()`](#configuration). To set it for 1 flow, pass it to the flow's `run()`. An empty submit then returns `''`, and so does a blank discovered value when no `default` is set:
 
@@ -1519,7 +1519,7 @@ Every widget takes a `default` that sets its starting state:
 | `suggest`     | `string`                   | Pre-fills the editable input buffer.       |
 | `confirm`     | `bool`                     | Starts on Yes (`true`) or No (`false`).    |
 
-A `discovered:` value or a `PROMPTY_*` variable wins over `default` and skips the prompt. The exception is a blank value for `text` or `suggest`, which takes the default. In [non-interactive mode](#non-interactive-mode), `default` is the answer when neither is set.
+A `discovered:` value or a `PROMPTY_*` variable wins over `default` and skips the prompt. The exception is a blank value for `text` or `suggest`, which takes the default. In [non-interactive mode](#non-interactive-mode), `default` is the answer when neither is set, and an empty `text` or `suggest` default gives the `placeholder`.
 
 For `select` and `multiselect`, every key in `default` must be a key of `options`. See [Discovered and default values must be valid answers](#discovered-and-default-values-must-be-valid-answers).
 
@@ -1549,15 +1549,15 @@ Each widget takes the first answer it finds, in this order:
 
 The following table lists the answer each widget gives when its `default` is left empty:
 
-| Widget        | Answer                   |
-|---------------|--------------------------|
-| `text`        | An empty string, `''`    |
-| `select`      | The first option         |
-| `multiselect` | An empty selection, `[]` |
-| `suggest`     | An empty string, `''`    |
-| `confirm`     | Yes, `true`              |
+| Widget        | Answer                                       |
+|---------------|----------------------------------------------|
+| `text`        | The [`placeholder`](#text), or `''` without one |
+| `select`      | The first option                             |
+| `multiselect` | An empty selection, `[]`                     |
+| `suggest`     | The [`placeholder`](#text), or `''` without one |
+| `confirm`     | Yes, `true`                                  |
 
-A placeholder is an example of what to type, so `text` and `suggest` never answer with it in this mode. A blank discovered value takes the `default`, or `''` when no default is set.
+A blank discovered value takes the `default`, then the `placeholder`. With [`placeholder_fallback: FALSE`](#text), `text` and `suggest` answer `''` when no `default` is set.
 
 The checks in [Discovered and default values must be valid answers](#discovered-and-default-values-must-be-valid-answers) still run, so an invalid `default` throws an `InvalidArgumentException`.
 
@@ -1787,7 +1787,7 @@ The following table lists every option and its default:
 | `falsy`           | `list<string>`          | Values a confirm reads as no. Default `0`, `false`, `no`.                     |
 | `interactive`     | `bool`                  | If false, every widget answers without reading input. Default `true`.         |
 | `scroll`          | `int`                   | Options select, multiselect and suggest show at once. Default `0` shows all.   |
-| `placeholder_fallback` | `bool`             | If false, text and suggest answer an empty submit with `''`. Default `true`.  |
+| `placeholder_fallback` | `bool`             | If false, text and suggest answer `''` when nothing is entered. Default `true`. |
 | `width`           | `int`                   | Columns that lines wrap to. Default `0` detects the terminal width.            |
 | `legend`          | `bool`                  | If true, each widget draws the keys it accepts. Default `false`.              |
 | `back_key`        | `string`                | Key that steps back in a flow, `ctrl-a` to `ctrl-z`. Default `ctrl-u`; `''` turns it off. |
