@@ -98,7 +98,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
 
     yield 'label' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->text('table', static fn(array $r): string => 'Table for ' . $dish($r)), 'one' . self::KEY_ENTER, 'table', 'one', ['Table for tart']];
     yield 'default' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->text('note', 'Note', default: static fn(array $r): string => $dish($r) . ', warm'), self::KEY_ENTER, 'note', 'tart, warm', []];
-    yield 'placeholder' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->text('note', 'Note', placeholder: static fn(array $r): string => 'e.g. ' . $dish($r)), self::KEY_ENTER, 'note', 'e.g. tart', []];
+    yield 'placeholder' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->text('note', 'Note', placeholder: static fn(array $r): string => 'e.g. ' . $dish($r)), self::KEY_ENTER, 'note', '', ['e.g. tart']];
     yield 'description' => [
       static fn(PromptyFlow $flow): PromptyFlow => $flow->confirm('warm', 'Warm?', description: static fn(array $r): string => 'Applies to ' . $dish($r)),
       self::KEY_ENTER,
@@ -344,7 +344,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     $flow = Prompty::flow()->text('dish', 'Dish', default: 'tart');
 
     $first = $this->promptyRun(static fn(): ?array => $flow->run(), self::KEY_ENTER);
-    $second = $this->promptyRun(static fn(): ?array => $flow->run(), 'lets' . self::KEY_ENTER);
+    $second = $this->promptyRun(static fn(): ?array => $flow->run(), self::KEY_END . 'lets' . self::KEY_ENTER);
 
     $this->assertSame(['dish' => 'tart'], $first['result']);
     $this->assertSame(['dish' => 'tartlets'], $second['result']);

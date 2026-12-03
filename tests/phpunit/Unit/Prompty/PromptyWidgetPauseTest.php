@@ -172,7 +172,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
   public function testPauseInFlow(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::flow()
       ->pause('welcome', 'Press any key to start the order...')
-      ->text('dish', 'Dish name', placeholder: 'pear tart')
+      ->text('dish', 'Dish name', default: 'pear tart')
       ->pause('ready', 'Press Enter to send the order', enter_only: TRUE, erase: TRUE)
       ->run(intro: 'Compose an order'), 'x' . self::KEY_ENTER . 'y' . self::KEY_ENTER);
 

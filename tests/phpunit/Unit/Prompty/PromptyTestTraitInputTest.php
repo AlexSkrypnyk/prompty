@@ -43,8 +43,8 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
     $non_interactive = static function (): void {
       Prompty::configure(interactive: FALSE);
     };
-    $no_fallback = static function (): void {
-      Prompty::configure(placeholder_fallback: FALSE);
+    $truthy = static function (): void {
+      Prompty::configure(truthy: ['oui']);
     };
     $scroll = static function (): void {
       Prompty::configure(scroll: 2);
@@ -55,7 +55,7 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
 
     yield 'output callable' => [$output];
     yield 'non-interactive' => [$non_interactive];
-    yield 'placeholder fallback off' => [$no_fallback];
+    yield 'truthy values' => [$truthy];
     yield 'scroll' => [$scroll];
     yield 'display' => [$display];
   }
@@ -85,15 +85,15 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
   }
 
   public function testConfiguredSettingAppliesToWidget(): void {
-    Prompty::configure(unicode: FALSE, placeholder_fallback: FALSE);
+    Prompty::configure(unicode: FALSE, truthy: ['oui']);
     $this->promptyInput(self::KEY_ENTER);
 
-    $dish = NULL;
-    $this->captureOutput(function () use (&$dish): void {
-      $dish = Prompty::text('Dish name', placeholder: 'pear tart');
+    $send = NULL;
+    $this->captureOutput(function () use (&$send): void {
+      $send = Prompty::confirm('Send order?', discovered: 'oui');
     });
 
-    $this->assertSame('', $dish);
+    $this->assertTrue($send);
   }
 
   public function testNonInteractiveInstanceReadsNoKeystrokes(): void {
@@ -149,10 +149,10 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
     $this->assertFalse(Prompty::config()['unicode']);
     $this->assertSame(80, Prompty::config()['width']);
 
-    Prompty::configure(placeholder_fallback: FALSE);
+    Prompty::configure(truthy: ['oui']);
 
     $this->assertSame($instance, $this->getStaticProperty('instance'));
-    $this->assertFalse(Prompty::config()['placeholder_fallback']);
+    $this->assertSame(['oui'], Prompty::config()['truthy']);
     $this->assertIsResource($this->getProperty($instance, 'input'));
   }
 
@@ -195,18 +195,21 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
   }
 
   public function testRunStillBuildsFreshInstance(): void {
-    Prompty::configure(placeholder_fallback: FALSE);
+    Prompty::configure(width: 40);
     $this->promptyInput(self::KEY_ENTER);
     $configured = $this->getStaticProperty('instance');
 
     $running = NULL;
-    $r = $this->promptyRun(function () use (&$running): mixed {
+    $width = NULL;
+    $r = $this->promptyRun(function () use (&$running, &$width): mixed {
       $running = $this->getStaticProperty('instance');
+      $width = Prompty::config()['width'];
 
-      return Prompty::text('Dish name', placeholder: 'pear tart', ctx: $this->defaultCtx());
+      return Prompty::text('Dish name', default: 'pear tart', ctx: $this->defaultCtx());
     }, self::KEY_ENTER);
 
     $this->assertSame('pear tart', $r['result']);
+    $this->assertSame(80, $width);
     $this->assertInstanceOf(Prompty::class, $running);
     $this->assertNotSame($configured, $running);
   }

@@ -64,7 +64,6 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
 
   public static function dataProviderNonEmptyAnswerPasses(): \Iterator {
     yield 'text' => [static fn(array $ctx): mixed => Prompty::text('Guest name', required: TRUE, ctx: $ctx), 'Jane Doe' . self::KEY_ENTER, 'Jane Doe'];
-    yield 'text, placeholder answer' => [static fn(array $ctx): mixed => Prompty::text('Guest name', placeholder: 'Jane Doe', required: TRUE, ctx: $ctx), self::KEY_ENTER, 'Jane Doe'];
     yield 'text, default answer' => [static fn(array $ctx): mixed => Prompty::text('Guest name', default: 'Jane Doe', required: TRUE, ctx: $ctx), self::KEY_ENTER, 'Jane Doe'];
     yield 'select' => [static fn(array $ctx): mixed => Prompty::select('Course', options: self::COURSES, required: TRUE, ctx: $ctx), self::KEY_ENTER, 'starter'];
     yield 'multiselect' => [static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: ['olives'], required: TRUE, ctx: $ctx), self::KEY_ENTER, ['olives']];
@@ -168,7 +167,7 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
       self::failedOutput('Guest name', '', 'Required.'),
     ];
     yield 'text, non-interactive default' => [
-      static fn(array $ctx): mixed => Prompty::text('Guest name', required: self::MESSAGE, ctx: $ctx),
+      static fn(array $ctx): mixed => Prompty::text('Guest name', placeholder: 'Jane Doe', required: self::MESSAGE, ctx: $ctx),
       'Default value "" for "Guest name" is not valid. ' . self::MESSAGE,
       self::failedOutput('Guest name', '', self::MESSAGE),
       FALSE,
@@ -200,7 +199,7 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
       self::failedOutput('Dish', '', 'Required.'),
     ];
     yield 'suggest, non-interactive default' => [
-      static fn(array $ctx): mixed => Prompty::suggest('Dish', options: self::DISHES, required: 'Pick a dish.', ctx: $ctx),
+      static fn(array $ctx): mixed => Prompty::suggest('Dish', options: self::DISHES, placeholder: 'Pear Tart', required: 'Pick a dish.', ctx: $ctx),
       'Default value "" for "Dish" is not valid. Pick a dish.',
       self::failedOutput('Dish', '', 'Pick a dish.'),
       FALSE,
@@ -222,12 +221,10 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
   public static function dataProviderResolvedNonEmptyAnswerPasses(): \Iterator {
     yield 'text, discovered' => [static fn(array $ctx): mixed => Prompty::text('Guest name', discovered: 'Jane Doe', required: TRUE, ctx: $ctx), 'Jane Doe'];
     yield 'text, non-interactive default' => [static fn(array $ctx): mixed => Prompty::text('Guest name', default: 'Jane Doe', required: TRUE, ctx: $ctx), 'Jane Doe', FALSE];
-    yield 'text, non-interactive placeholder' => [static fn(array $ctx): mixed => Prompty::text('Guest name', placeholder: 'Jane Doe', required: TRUE, ctx: $ctx), 'Jane Doe', FALSE];
     yield 'select, non-interactive' => [static fn(array $ctx): mixed => Prompty::select('Course', options: self::COURSES, required: TRUE, ctx: $ctx), 'starter', FALSE];
     yield 'multiselect, discovered' => [static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, discovered: 'bread,herbs', required: TRUE, ctx: $ctx), ['bread', 'herbs']];
     yield 'suggest, discovered' => [static fn(array $ctx): mixed => Prompty::suggest('Dish', options: self::DISHES, discovered: 'Walnut Loaf', required: TRUE, ctx: $ctx), 'Walnut Loaf'];
     yield 'suggest, non-interactive default' => [static fn(array $ctx): mixed => Prompty::suggest('Dish', options: self::DISHES, default: 'Pear Tart', required: TRUE, ctx: $ctx), 'Pear Tart', FALSE];
-    yield 'suggest, non-interactive placeholder' => [static fn(array $ctx): mixed => Prompty::suggest('Dish', options: self::DISHES, placeholder: 'Pear Tart', required: TRUE, ctx: $ctx), 'Pear Tart', FALSE];
     yield 'confirm, non-interactive' => [static fn(array $ctx): mixed => Prompty::confirm('Send order?', default: FALSE, required: TRUE, ctx: $ctx), FALSE, FALSE];
   }
 

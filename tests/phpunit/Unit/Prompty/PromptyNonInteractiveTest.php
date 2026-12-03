@@ -67,10 +67,10 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
   public static function dataProviderWidgetAnswersWithDefault(): \Iterator {
     yield 'text default' => [fn(): mixed => Prompty::text('Dish name', default: 'pear tart', placeholder: 'onion soup'), 'pear tart', 'pear tart'];
     yield 'text default is not trimmed' => [fn(): mixed => Prompty::text('Dish name', default: ' pear tart '), ' pear tart ', ' pear tart '];
-    yield 'text empty default takes the placeholder' => [fn(): mixed => Prompty::text('Dish name', placeholder: 'pear tart'), 'pear tart', 'pear tart'];
+    yield 'text empty default ignores the placeholder' => [fn(): mixed => Prompty::text('Dish name', placeholder: 'pear tart'), '', ''];
     yield 'text default is made printable' => [fn(): mixed => Prompty::text('Dish name', default: "pear\ttart"), 'pear tart', 'pear tart'];
     yield 'suggest default' => [fn(): mixed => Prompty::suggest('Dish name', options: self::DISHES, default: 'pear tart', placeholder: 'onion soup'), 'pear tart', 'pear tart'];
-    yield 'suggest empty default takes the placeholder' => [fn(): mixed => Prompty::suggest('Dish name', options: self::DISHES, placeholder: 'pear tart'), 'pear tart', 'pear tart'];
+    yield 'suggest empty default ignores the placeholder' => [fn(): mixed => Prompty::suggest('Dish name', options: self::DISHES, placeholder: 'pear tart'), '', ''];
     yield 'select default' => [fn(): mixed => Prompty::select('Course', options: self::COURSES, default: 'dessert'), 'dessert', 'Dessert'];
     yield 'select empty default takes the first option' => [fn(): mixed => Prompty::select('Course', options: self::COURSES), 'starter', 'Starter'];
     yield 'select numeric keys are returned as strings' => [fn(): mixed => Prompty::select('Table', options: ['4' => 'Table 4', '7' => 'Table 7']), '4', 'Table 4'];
@@ -92,10 +92,9 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
   public static function dataProviderDiscoveredWinsOverDefault(): \Iterator {
     yield 'text' => [fn(): mixed => Prompty::text('Dish name', default: 'pear tart', discovered: 'onion soup'), 'onion soup'];
     yield 'text blank discovered takes the default' => [fn(): mixed => Prompty::text('Dish name', default: 'pear tart', placeholder: 'onion soup', discovered: '  '), 'pear tart'];
-    yield 'text blank discovered takes the placeholder' => [fn(): mixed => Prompty::text('Dish name', placeholder: 'onion soup', discovered: ''), 'onion soup'];
+    yield 'text blank discovered ignores the placeholder' => [fn(): mixed => Prompty::text('Dish name', placeholder: 'onion soup', discovered: ''), ''];
     yield 'suggest' => [fn(): mixed => Prompty::suggest('Dish name', options: self::DISHES, default: 'pear tart', discovered: 'plum compote'), 'plum compote'];
     yield 'suggest blank discovered takes the default' => [fn(): mixed => Prompty::suggest('Dish name', options: self::DISHES, default: 'pear tart', placeholder: 'onion soup', discovered: '  '), 'pear tart'];
-    yield 'suggest blank discovered takes the placeholder' => [fn(): mixed => Prompty::suggest('Dish name', options: self::DISHES, placeholder: 'onion soup', discovered: '  '), 'onion soup'];
     yield 'select' => [fn(): mixed => Prompty::select('Course', options: self::COURSES, default: 'main', discovered: 'dessert'), 'dessert'];
     yield 'multiselect' => [fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: ['bread'], discovered: 'olives,herbs'), ['olives', 'herbs']];
     yield 'multiselect blank discovered selects nothing' => [fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: ['bread'], discovered: ''), []];
@@ -146,27 +145,10 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
       ->confirm('send', 'Send order?')
       ->run(intro: 'Compose an order', outro: 'Order sent!', cancelled: 'Order cancelled.'));
 
-    $this->assertSame(['dish' => 'pear tart', 'course' => 'main', 'extras' => ['bread'], 'send' => TRUE], $r['result']);
+    $this->assertSame(['dish' => '', 'course' => 'main', 'extras' => ['bread'], 'send' => TRUE], $r['result']);
     $this->assertStringContainsString('Compose an order', $r['output']);
     $this->assertStringContainsString('Order sent!', $r['output']);
     $this->assertStringNotContainsString('Order cancelled.', $r['output']);
-  }
-
-  public function testFlowClosurePlaceholderAnswers(): void {
-    $seen = [];
-    $validate = static function (string $answer) use (&$seen): ?string {
-      $seen[] = $answer;
-
-      return $answer === '' ? 'Name the ticket.' : NULL;
-    };
-
-    $r = $this->runNonInteractive(fn(): mixed => Prompty::flow()
-      ->text('dish', 'Dish name', placeholder: 'Pear Tart')
-      ->text('ticket', 'Ticket name', placeholder: fn(array $answers): string => strtolower(str_replace(' ', '_', (string) $answers['dish'])), validate: $validate)
-      ->run());
-
-    $this->assertSame(['dish' => 'Pear Tart', 'ticket' => 'pear_tart'], $r['result']);
-    $this->assertSame(['pear_tart'], $seen);
   }
 
   public function testFlowEnvironmentWinsOverDefault(): void {

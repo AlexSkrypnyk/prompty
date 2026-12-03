@@ -290,7 +290,6 @@ trait PromptyTestTrait {
       'colors' => 'cfgColors',
       'spacing' => 'cfgSpacing',
       'scroll' => 'cfgScroll',
-      'placeholder_fallback' => 'cfgUsePlaceholderFallback',
       'width' => 'cfgWidth',
       'legend' => 'cfgShowLegend',
     ];

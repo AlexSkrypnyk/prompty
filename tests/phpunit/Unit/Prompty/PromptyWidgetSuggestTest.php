@@ -113,7 +113,7 @@ final class PromptyWidgetSuggestTest extends PromptyTestCase {
   public static function dataProviderAnswer(): \Iterator {
     yield 'typed text outside the options' => ['quince jam', [], 'quince jam'];
     yield 'typed text matching an option is taken as typed' => ['onion soup', [], 'onion soup'];
-    yield 'empty input takes the placeholder' => ['', ['placeholder' => 'Pear Tart'], 'Pear Tart'];
+    yield 'placeholder is not an answer' => ['', ['placeholder' => 'Pear Tart'], ''];
     yield 'default seeds the buffer' => ['', ['default' => 'Lentil Stew', 'placeholder' => 'Pear Tart'], 'Lentil Stew'];
     yield 'default is editable' => [self::KEY_BACKSPACE . 'x', ['default' => 'stew'], 'stex'];
     yield 'down takes the first match' => ['so' . self::KEY_DOWN, [], 'Onion Soup'];
@@ -272,7 +272,7 @@ final class PromptyWidgetSuggestTest extends PromptyTestCase {
     yield 'outside the options' => ['quince jam', NULL, [], 'quince jam'];
     yield 'trimmed' => ['  Onion Soup  ', NULL, [], 'Onion Soup'];
     yield 'empty takes the default' => ['', NULL, ['default' => 'Lentil Stew', 'placeholder' => 'Pear Tart'], 'Lentil Stew'];
-    yield 'blank takes the placeholder' => ['  ', NULL, ['placeholder' => 'Pear Tart'], 'Pear Tart'];
+    yield 'blank without a default is empty' => ['  ', NULL, ['placeholder' => 'Pear Tart'], ''];
     yield 'environment value' => [NULL, 'walnut loaf', [], 'walnut loaf'];
     yield 'argument wins over the environment' => ['Onion Soup', 'walnut loaf', [], 'Onion Soup'];
     yield 'made printable' => ["Onion\tSoup", NULL, [], 'Onion Soup'];
@@ -323,7 +323,7 @@ final class PromptyWidgetSuggestTest extends PromptyTestCase {
     ];
     yield 'step with a condition and children' => [
       static fn(PromptyFlow $flow): PromptyFlow => $flow
-        ->suggest('dish', 'Dish', options: self::DISHES, placeholder: 'Pear Tart')
+        ->suggest('dish', 'Dish', options: self::DISHES, default: 'Pear Tart')
           ->when(fn(): bool => TRUE)
           ->children()
             ->confirm('send', 'Send order?')

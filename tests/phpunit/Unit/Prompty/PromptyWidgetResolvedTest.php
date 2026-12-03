@@ -561,12 +561,12 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   public static function dataProviderTextBlankTakesFallback(): \Iterator {
-    yield 'placeholder only' => ['', '', 'pear tart', 'pear tart'];
+    yield 'placeholder is not an answer' => ['', '', 'pear tart', ''];
     yield 'default only' => ['', 'plum compote', '', 'plum compote'];
     yield 'default wins over placeholder' => ['', 'plum compote', 'pear tart', 'plum compote'];
     yield 'neither stays empty' => ['', '', '', ''];
-    yield 'whitespace only' => ['   ', '', 'pear tart', 'pear tart'];
-    yield 'tab and newline only' => ["\t\n", '', 'pear tart', 'pear tart'];
+    yield 'whitespace only' => ['   ', 'pear tart', '', 'pear tart'];
+    yield 'tab and newline only' => ["\t\n", 'pear tart', '', 'pear tart'];
     yield 'blank takes default over placeholder' => [' ', 'plum compote', 'pear tart', 'plum compote'];
     yield 'blank with nothing to fall back to' => ['  ', '', '', ''];
   }
@@ -593,8 +593,8 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     $this->assertStringNotContainsString('  onion soup  ', $r['output']);
   }
 
-  public function testTextEmptyDiscoveredRendersFallback(): void {
-    $r = $this->runTextWidget('', '', 'pear tart');
+  public function testTextEmptyDiscoveredRendersTheDefault(): void {
+    $r = $this->runTextWidget('', 'pear tart', 'e.g. onion soup');
 
     $this->assertStringContainsString('pear tart', $r['output']);
   }
@@ -619,8 +619,8 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     yield 'neither' => ['', ''];
   }
 
-  public function testTextEmptyEnvValueTakesFallback(): void {
-    $r = $this->runTextWidget(NULL, '', 'pear tart', '');
+  public function testTextEmptyEnvValueTakesTheDefault(): void {
+    $r = $this->runTextWidget(NULL, 'pear tart', 'e.g. onion soup', '');
 
     $this->assertSame('pear tart', $r['result']);
   }
@@ -700,7 +700,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     $result = NULL;
     $this->captureOutput(function () use (&$result): void {
       $result = Prompty::flow()
-        ->text('dish', 'Dish name', placeholder: 'pear tart')
+        ->text('dish', 'Dish name', default: 'pear tart')
         ->multiselect('extras', 'Extras', options: self::EXTRAS_PAIR)
         ->run(unicode: FALSE);
     });

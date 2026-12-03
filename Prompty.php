@@ -38,7 +38,6 @@ namespace AlexSkrypnyk\Prompty;
  *   output: resource|\Closure|null,
  *   interactive: bool,
  *   scroll: int,
- *   placeholder_fallback: bool,
  *   width: int,
  *   legend: bool,
  *   back_key: string,
@@ -65,7 +64,6 @@ namespace AlexSkrypnyk\Prompty;
  *   output: mixed,
  *   interactive: bool|string|null,
  *   scroll: int|null,
- *   placeholder_fallback: bool|null,
  *   width: int|null,
  *   legend: bool|null,
  *   back_key: string|null,
@@ -466,11 +464,6 @@ class Prompty {
   protected int $cfgScroll = 0;
 
   /**
-   * Whether an empty text or suggest answer takes the placeholder.
-   */
-  protected bool $cfgUsePlaceholderFallback = TRUE;
-
-  /**
    * Terminal columns that rendered lines wrap to (0 = detect).
    */
   protected int $cfgWidth = 0;
@@ -608,7 +601,6 @@ class Prompty {
       'output' => $this->cfgOutput,
       'interactive' => $this->cfgIsInteractive,
       'scroll' => $this->cfgScroll,
-      'placeholder_fallback' => $this->cfgUsePlaceholderFallback,
       'width' => $this->cfgWidth,
       'legend' => $this->cfgShowLegend,
       'back_key' => $this->cfgBackKey,
@@ -635,7 +627,6 @@ class Prompty {
     $this->cfgOutput = $snapshot['output'];
     $this->cfgIsInteractive = $snapshot['interactive'];
     $this->cfgScroll = $snapshot['scroll'];
-    $this->cfgUsePlaceholderFallback = $snapshot['placeholder_fallback'];
     $this->cfgWidth = $snapshot['width'];
     $this->cfgShowLegend = $snapshot['legend'];
     $this->cfgBackKey = $snapshot['back_key'];
@@ -680,9 +671,6 @@ class Prompty {
    *   called. NULL keeps the current setting, which is TRUE until set.
    * @param int|null $scroll
    *   Options a select or multiselect draws at once. 0 draws every option.
-   * @param bool|null $placeholder_fallback
-   *   Answer an empty text or suggest with its placeholder (TRUE), or with ''
-   *   (FALSE). NULL keeps the current setting, which is TRUE until set.
    * @param int|null $width
    *   Terminal columns that rendered lines wrap to. 0 detects the width from
    *   the terminal, falling back to 80.
@@ -715,7 +703,6 @@ class Prompty {
     mixed $output = NULL,
     bool|string|null $interactive = NULL,
     ?int $scroll = NULL,
-    ?bool $placeholder_fallback = NULL,
     ?int $width = NULL,
     ?bool $legend = NULL,
     ?string $back_key = NULL,
@@ -827,10 +814,6 @@ class Prompty {
       $p->cfgScroll = $scroll;
     }
 
-    if ($placeholder_fallback !== NULL) {
-      $p->cfgUsePlaceholderFallback = $placeholder_fallback;
-    }
-
     if ($width !== NULL) {
       $p->cfgWidth = $width;
     }
@@ -870,7 +853,6 @@ class Prompty {
       'output' => $p->cfgOutput,
       'interactive' => $p->cfgIsInteractive,
       'scroll' => $p->cfgScroll,
-      'placeholder_fallback' => $p->cfgUsePlaceholderFallback,
       'width' => $p->cfgWidth,
       'legend' => $p->cfgShowLegend,
       'back_key' => $p->cfgBackKey,
@@ -933,19 +915,18 @@ class Prompty {
    * @param string $label
    *   The widget label shown to the user.
    * @param string $default
-   *   Pre-filled, editable initial value seeded into the input buffer. It is
-   *   also the answer when nothing is typed.
+   *   Pre-filled value seeded into the input buffer. The first printable key
+   *   replaces it, and any other key leaves it in the buffer to edit. It is
+   *   the answer when it is submitted unedited or no input is read.
    * @param string $placeholder
-   *   Placeholder text shown when the input is empty. It is the answer when
-   *   the input is submitted empty or no input is read, unless the
-   *   placeholder fallback is configured off.
+   *   Placeholder text shown when the input is empty. It is never the answer.
    * @param string $description
    *   Optional description rendered below the label.
    * @param string $help
    *   Optional help rendered below the input while the widget is active.
    * @param mixed $discovered
    *   Pre-filled value that bypasses interactive input. It is trimmed, and an
-   *   empty result resolves as an empty answer: $default, or $placeholder.
+   *   empty result resolves to $default.
    * @param callable|null $transform
    *   Optional transform. Receives the answer string and returns the string
    *   the widget answers with.
@@ -992,6 +973,7 @@ class Prompty {
     $results = $ctx['results'] ?? [];
     $plain_label = $label;
 
+    $declared_default = $p->printable($default);
     /** @var string $default */
     $default = $p->previousAnswer($ctx, $default, is_string(...));
     $default = $p->printable($default);
@@ -1008,10 +990,8 @@ class Prompty {
       /** @var int|float|string|bool|null $resolved */
       $resolved_display = trim($p->printable((string) $resolved));
 
-      // An empty answer resolves as it does interactively: the seeded default,
-      // or the placeholder fallback when nothing was seeded.
       if ($resolved_display === '') {
-        $resolved_display = $default !== '' ? $default : $p->placeholderAnswer($placeholder);
+        $resolved_display = $default;
       }
 
       // Transform and validate before raw mode is entered, so a rejected value
@@ -1037,8 +1017,8 @@ class Prompty {
       return $resolved_display;
     }
 
-    $render_active = function (string $before, string $after, ?string $error) use ($p, $label, $default, $placeholder, $description, $help, $depth, $open): array {
-      $display = $p->renderInput($before, $after, $default, $placeholder);
+    $render_active = function (string $before, string $after, bool $is_default_untouched, ?string $error) use ($p, $label, $placeholder, $description, $help, $depth, $open): array {
+      $display = $p->renderInput($before, $after, $is_default_untouched, $placeholder);
 
       if ($depth === 0) {
         $lines = $p->renderLabel($label, 'active', 'cyan');
@@ -1067,8 +1047,10 @@ class Prompty {
 
     $before = $default;
     $after = '';
+    // An answer replayed by stepping back is edited, not replaced.
+    $is_default_untouched = $default !== '' && $default === $declared_default;
     $error = NULL;
-    $line_count = $p->printLines($render_active($before, $after, $error));
+    $line_count = $p->printLines($render_active($before, $after, $is_default_untouched, $error));
 
     while (TRUE) {
       $key = $p->readKey();
@@ -1091,8 +1073,7 @@ class Prompty {
 
       if ($key === 'enter') {
         $value = $p->printable($before . $after);
-        $display = $value !== '' ? $value : $p->placeholderAnswer($placeholder);
-        $display = $p->printable($p->transformString($plain_label, $transform, $display));
+        $display = $p->printable($p->transformString($plain_label, $transform, $value));
         $error = $p->validateAnswer($plain_label, $required, $validate, $display, $results);
 
         if ($error === NULL) {
@@ -1109,19 +1090,23 @@ class Prompty {
           return $display;
         }
 
-        $line_count = $p->redraw($line_count, $render_active($before, $after, $error));
+        $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $error));
 
         continue;
       }
 
       $previous = $before . $after;
-      [$before, $after] = $p->editInput($key, $before, $after);
+      [$before, $after] = $p->editInput($key, $before, $after, $is_default_untouched);
+
+      if ($p->isEditKey($key)) {
+        $is_default_untouched = FALSE;
+      }
 
       if ($before . $after !== $previous) {
         $error = NULL;
       }
 
-      $line_count = $p->redraw($line_count, $render_active($before, $after, $error));
+      $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $error));
     }
   }
 
@@ -1666,12 +1651,11 @@ class Prompty {
    *   value is drawn as given: a value that is not an array suggests nothing,
    *   and entries that are not scalar are skipped. A list must not be empty.
    * @param string $default
-   *   Pre-filled, editable initial value seeded into the input buffer. It is
-   *   also the answer when nothing is typed.
+   *   Pre-filled value seeded into the input buffer. The first printable key
+   *   replaces it, and any other key leaves it in the buffer to edit. It is
+   *   the answer when it is submitted unedited or no input is read.
    * @param string $placeholder
-   *   Placeholder text shown when the input is empty. It is the answer when
-   *   the input is submitted empty or no input is read, unless the
-   *   placeholder fallback is configured off.
+   *   Placeholder text shown when the input is empty. It is never the answer.
    * @param string $description
    *   Optional description rendered below the label.
    * @param int|null $scroll
@@ -1681,8 +1665,8 @@ class Prompty {
    *   Optional help rendered below the suggestions while the widget is active.
    * @param mixed $discovered
    *   Pre-filled value that bypasses interactive input. It is trimmed, and an
-   *   empty result resolves as an empty answer: $default, or $placeholder. It
-   *   need not be one of the suggestions.
+   *   empty result resolves to $default. It need not be one of the
+   *   suggestions.
    * @param callable|null $transform
    *   Optional transform. Receives the answer string and returns the string
    *   the widget answers with.
@@ -1741,6 +1725,7 @@ class Prompty {
 
     $p->assertScroll($scroll ?? $p->cfgScroll, $label);
 
+    $declared_default = $p->printable($default);
     /** @var string $default */
     $default = $p->previousAnswer($ctx, $default, is_string(...));
     $default = $p->printable($default);
@@ -1757,10 +1742,8 @@ class Prompty {
       /** @var int|float|string|bool|null $resolved */
       $resolved_display = trim($p->printable((string) $resolved));
 
-      // An empty answer resolves as it does interactively: the seeded default,
-      // or the placeholder fallback when nothing was seeded.
       if ($resolved_display === '') {
-        $resolved_display = $default !== '' ? $default : $p->placeholderAnswer($placeholder);
+        $resolved_display = $default;
       }
 
       $resolved_display = $p->printable($p->transformString($plain_label, $transform, $resolved_display));
@@ -1784,8 +1767,8 @@ class Prompty {
       return $resolved_display;
     }
 
-    $render_active = function (string $before, string $after, array $matches, ?int $focused, int $first, int $visible, ?string $error) use ($p, $label, $default, $placeholder, $description, $help, $depth, $open): array {
-      $display = $p->renderInput($before, $after, $default, $placeholder);
+    $render_active = function (string $before, string $after, bool $is_default_untouched, array $matches, ?int $focused, int $first, int $visible, ?string $error) use ($p, $label, $placeholder, $description, $help, $depth, $open): array {
+      $display = $p->renderInput($before, $after, $is_default_untouched, $placeholder);
       $body_prefix = $depth > 0 ? $p->bodyPrefix($depth, $open) : '';
       $rows = [];
 
@@ -1822,12 +1805,14 @@ class Prompty {
 
     $before = $default;
     $after = '';
+    // An answer replayed by stepping back is edited, not replaced.
+    $is_default_untouched = $default !== '' && $default === $declared_default;
     $matches = $p->suggestMatches($options, $before);
     $visible = $p->visibleOptions($label, $scroll, count($matches));
     $focused = NULL;
     $first = 0;
     $error = NULL;
-    $line_count = $p->printLines($render_active($before, $after, $matches, $focused, $first, $visible, $error));
+    $line_count = $p->printLines($render_active($before, $after, $is_default_untouched, $matches, $focused, $first, $visible, $error));
 
     while (TRUE) {
       $key = $p->readKey();
@@ -1850,7 +1835,7 @@ class Prompty {
 
       if ($key === 'enter') {
         $value = $p->printable($before . $after);
-        $display = $focused !== NULL ? $matches[$focused] : ($value !== '' ? $value : $p->placeholderAnswer($placeholder));
+        $display = $focused !== NULL ? $matches[$focused] : $value;
         $display = $p->printable($p->transformString($plain_label, $transform, $display));
         $error = $p->validateAnswer($plain_label, $required, $validate, $display, $results);
 
@@ -1868,7 +1853,7 @@ class Prompty {
           return $display;
         }
 
-        $line_count = $p->redraw($line_count, $render_active($before, $after, $matches, $focused, $first, $visible, $error));
+        $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $matches, $focused, $first, $visible, $error));
 
         continue;
       }
@@ -1885,7 +1870,11 @@ class Prompty {
         $focused = $focused === NULL ? count($matches) - 1 : ($focused > 0 ? $focused - 1 : NULL);
       }
       else {
-        [$before, $after] = $p->editInput($key, $before, $after);
+        [$before, $after] = $p->editInput($key, $before, $after, $is_default_untouched);
+      }
+
+      if ($p->isEditKey($key)) {
+        $is_default_untouched = FALSE;
       }
 
       $value = $before . $after;
@@ -1904,7 +1893,7 @@ class Prompty {
         $error = NULL;
       }
 
-      $line_count = $p->redraw($line_count, $render_active($before, $after, $matches, $focused, $first, $visible, $error));
+      $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $matches, $focused, $first, $visible, $error));
     }
   }
 
@@ -3031,19 +3020,6 @@ class Prompty {
   }
 
   /**
-   * Returns the answer a text or suggest gives when nothing was entered.
-   *
-   * @param string $placeholder
-   *   The widget's placeholder.
-   *
-   * @return string
-   *   $placeholder, or '' when the placeholder fallback is off.
-   */
-  protected function placeholderAnswer(string $placeholder): string {
-    return $this->cfgUsePlaceholderFallback ? $placeholder : '';
-  }
-
-  /**
    * Applies a widget's transform to a string answer.
    *
    * @param string $label
@@ -3459,6 +3435,20 @@ class Prompty {
   }
 
   /**
+   * Checks whether a key types into an input buffer or moves its cursor.
+   *
+   * @param string $key
+   *   A key name returned by readKey().
+   *
+   * @return bool
+   *   TRUE for a printable character, the space and the keys editInput()
+   *   moves or deletes with.
+   */
+  protected function isEditKey(string $key): bool {
+    return in_array($key, ['space', 'left', 'right', 'home', 'end', 'backspace', 'delete'], TRUE) || (strlen($key) === 1 && ord($key) >= 32);
+  }
+
+  /**
    * Applies a key to an input buffer split at the cursor.
    *
    * Moving and deleting step over 1 character, as firstCluster() and
@@ -3470,12 +3460,28 @@ class Prompty {
    *   The buffer before the cursor.
    * @param string $after
    *   The buffer from the cursor on.
+   * @param bool $is_replacing
+   *   TRUE to replace the whole buffer with a typed character instead of
+   *   inserting it at the cursor.
    *
    * @return array{string, string}
    *   The buffer before and from the cursor once the key is applied. A key
    *   that does not edit leaves both unchanged.
    */
-  protected function editInput(string $key, string $before, string $after): array {
+  protected function editInput(string $key, string $before, string $after, bool $is_replacing = FALSE): array {
+    $typed = match (TRUE) {
+      $key === 'space' => ' ',
+      // Reject control bytes (ord < 32); accept printable ASCII and bytes
+      // 0x80-0xFF, so UTF-8 characters delivered 1 byte per readKey() call
+      // accumulate in the buffer.
+      strlen($key) === 1 && ord($key) >= 32 => $key,
+      default => NULL,
+    };
+
+    if ($typed !== NULL) {
+      return $is_replacing ? [$typed, ''] : [$before . $typed, $after];
+    }
+
     $last = $this->lastCluster($before);
     $next = $this->firstCluster($after);
 
@@ -3486,11 +3492,6 @@ class Prompty {
       $key === 'end' => [$before . $after, ''],
       $key === 'backspace' => [substr($before, 0, strlen($before) - strlen($last)), $after],
       $key === 'delete' => [$before, substr($after, strlen($next))],
-      $key === 'space' => [$before . ' ', $after],
-      // Reject control bytes (ord < 32); accept printable ASCII and bytes
-      // 0x80-0xFF, so UTF-8 characters delivered 1 byte per readKey() call
-      // accumulate in the buffer.
-      strlen($key) === 1 && ord($key) >= 32 => [$before . $key, $after],
       default => [$before, $after],
     };
   }
@@ -5296,7 +5297,7 @@ class Prompty {
   /**
    * Renders the input of a text or suggest widget with its cursor.
    *
-   * A buffer equal to $default draws in 'input_default', any other buffer in
+   * An untouched default draws in 'input_default', any other buffer in
    * 'white', and an empty buffer shows $placeholder. The cursor is a block
    * after the buffer, or the character under it drawn in 'input_cursor'. That
    * style draws nothing with ANSI off, so the block goes before the character.
@@ -5305,22 +5306,23 @@ class Prompty {
    *   The buffer before the cursor.
    * @param string $after
    *   The buffer from the cursor on.
-   * @param string $default
-   *   The value the buffer was seeded with.
+   * @param bool $is_default_untouched
+   *   TRUE while the buffer holds the seeded default and no key has edited
+   *   it or moved its cursor.
    * @param string $placeholder
    *   Text shown while the buffer is empty.
    *
    * @return string
    *   The styled input, without a gutter.
    */
-  protected function renderInput(string $before, string $after, string $default, string $placeholder): string {
+  protected function renderInput(string $before, string $after, bool $is_default_untouched, string $placeholder): string {
     $block = $this->color('█', 'cyan');
 
     if ($before === '' && $after === '') {
       return $this->color($placeholder, 'gray') . $block;
     }
 
-    $style = $before . $after === $default ? 'input_default' : 'white';
+    $style = $is_default_untouched ? 'input_default' : 'white';
 
     // The buffer holds bytes as typed, and a paste can put a control
     // character among them.
@@ -5919,7 +5921,6 @@ class Prompty {
       'output' => $output,
       'interactive' => $interactive,
       'scroll' => $scroll,
-      'placeholder_fallback' => $placeholder_fallback,
       'width' => $width,
       'legend' => $legend,
       'back_key' => $back_key,
@@ -5945,12 +5946,11 @@ class Prompty {
       || $output !== NULL
       || $interactive !== NULL
       || $scroll !== NULL
-      || $placeholder_fallback !== NULL
       || $width !== NULL
       || $legend !== NULL
       || $back_key !== NULL) {
       $snapshot = $p->snapshotConfig();
-      static::configure($symbols_unicode, $symbols_ascii, $colors, $spacing, $labels, $unicode, $ansi, $env_prefix, $truthy, $falsy, $output, $interactive, $scroll, $placeholder_fallback, $width, $legend, $back_key);
+      static::configure($symbols_unicode, $symbols_ascii, $colors, $spacing, $labels, $unicode, $ansi, $env_prefix, $truthy, $falsy, $output, $interactive, $scroll, $width, $legend, $back_key);
     }
 
     $p->results = [];
@@ -6765,9 +6765,9 @@ class PromptyFlow {
    * @param string|\Closure $label
    *   The widget label.
    * @param string|\Closure $default
-   *   Pre-filled, editable initial value.
+   *   Pre-filled value that the first printable key replaces.
    * @param string|\Closure $placeholder
-   *   Placeholder text shown while the input is empty.
+   *   Placeholder text shown while the input is empty. It is never the answer.
    * @param string|\Closure $description
    *   Optional description rendered below the label.
    * @param string|\Closure $help
@@ -6955,9 +6955,9 @@ class PromptyFlow {
    *   The suggestions, or a closure that receives the typed text and returns
    *   them. This closure does not receive the answers.
    * @param string|\Closure $default
-   *   Pre-filled, editable initial value.
+   *   Pre-filled value that the first printable key replaces.
    * @param string|\Closure $placeholder
-   *   Placeholder text shown while the input is empty.
+   *   Placeholder text shown while the input is empty. It is never the answer.
    * @param string|\Closure $description
    *   Optional description rendered below the label.
    * @param int|\Closure|null $scroll
@@ -7343,9 +7343,6 @@ class PromptyFlow {
    *   'auto' reads input only when STDIN is a terminal.
    * @param int|null $scroll
    *   Options a select or multiselect draws at once. 0 draws every option.
-   * @param bool|null $placeholder_fallback
-   *   Answer an empty text or suggest with its placeholder (TRUE), or with ''
-   *   (FALSE).
    * @param int|null $width
    *   Terminal columns that rendered lines wrap to. 0 detects the width.
    * @param bool|null $legend
@@ -7383,7 +7380,6 @@ class PromptyFlow {
     mixed $output = NULL,
     bool|string|null $interactive = NULL,
     ?int $scroll = NULL,
-    ?bool $placeholder_fallback = NULL,
     ?int $width = NULL,
     ?bool $legend = NULL,
     ?string $back_key = NULL,
@@ -7411,7 +7407,6 @@ class PromptyFlow {
       'output' => $output,
       'interactive' => $interactive,
       'scroll' => $scroll,
-      'placeholder_fallback' => $placeholder_fallback,
       'width' => $width,
       'legend' => $legend,
       'back_key' => $back_key,
