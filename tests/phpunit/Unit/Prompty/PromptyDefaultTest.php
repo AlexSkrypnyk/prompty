@@ -10,8 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests the default as each widget's pre-filled value and the placeholder as a
- * hint only.
+ * Tests the default as the pre-filled value and the placeholder as a hint.
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]

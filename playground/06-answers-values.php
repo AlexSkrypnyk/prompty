@@ -8,9 +8,9 @@
  * starts. A discovered value is an answer the script already has, so the
  * widget records it instead of asking.
  *
- * An empty or whitespace answer falls back to the default, then the
- * placeholder unless placeholder_fallback is off. Each source is held to the
- * widget's options: a default or a discovered key outside them is rejected.
+ * An empty or whitespace answer falls back to the default. A placeholder is
+ * a hint and never an answer. Each source is held to the widget's options:
+ * a default or a discovered key outside them is rejected.
  *
  * The discovered sections take their answers from a flag or a variable, and
  * either can be empty when the command that produced it returned nothing:
@@ -124,30 +124,24 @@ catch (\InvalidArgumentException $exception) {
 echo "\n--- Text: answered by a command-line flag ---\n";
 $flag = is_string($opts['dish'] ?? NULL) ? $opts['dish'] : NULL;
 echo '  Source: ' . ($flag === NULL ? 'no --dish flag, so the widget asks' : '--dish=' . var_export($flag, TRUE)) . "\n";
-show_text(Prompty::text('Dish name', placeholder: 'pear tart', discovered: $flag));
+show_text(Prompty::text('Dish name', default: 'pear tart', discovered: $flag));
 
-echo "\n--- Text: an empty answer takes the placeholder ---\n";
-show_text(Prompty::text('Dish name', placeholder: 'pear tart', discovered: ''));
+echo "\n--- Text: an empty answer takes the default ---\n";
+show_text(Prompty::text('Dish name', default: 'pear tart', discovered: ''));
 
 echo "\n--- Text: whitespace is an empty answer too ---\n";
-show_text(Prompty::text('Dish name', placeholder: 'pear tart', discovered: '   '));
+show_text(Prompty::text('Dish name', default: 'pear tart', discovered: '   '));
 
-echo "\n--- Text: an empty answer prefers a seeded default ---\n";
-show_text(Prompty::text('Dish name', default: 'plum compote', placeholder: 'pear tart', discovered: ''));
-
-echo "\n--- Text: a placeholder that is only an example stays out of the answer ---\n";
-$results = Prompty::flow()
-  ->text('dish', 'Dish name', placeholder: 'e.g. pear tart', discovered: '')
-  ->run(placeholder_fallback: FALSE);
-show_text(is_array($results) && is_string($results['dish'] ?? NULL) ? $results['dish'] : NULL);
+echo "\n--- Text: a placeholder stays out of the answer ---\n";
+show_text(Prompty::text('Dish name', placeholder: 'e.g. pear tart', discovered: ''));
 
 echo "\n--- Text: an answer is trimmed ---\n";
-show_text(Prompty::text('Dish name', placeholder: 'pear tart', discovered: '  onion soup  '));
+show_text(Prompty::text('Dish name', default: 'pear tart', discovered: '  onion soup  '));
 
 echo "\n--- Text: an empty environment variable is an empty answer ---\n";
 $env = getenv('PROMPTY_DISH');
 echo '  Source: ' . ($env === FALSE ? 'PROMPTY_DISH unset, so the widget asks' : 'PROMPTY_DISH=' . var_export($env, TRUE)) . "\n";
 $results = Prompty::flow()
-  ->text('dish', 'Dish name', placeholder: 'pear tart')
+  ->text('dish', 'Dish name', default: 'pear tart')
   ->run();
 show_text(is_array($results) && is_string($results['dish'] ?? NULL) ? $results['dish'] : NULL);

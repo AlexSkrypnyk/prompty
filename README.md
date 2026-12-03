@@ -183,9 +183,9 @@ $dish = Prompty::text('Dish name',
 );
 ```
 
-`default` pre-fills the input with text the user can edit. Prompty draws it dim while the input still matches it. `placeholder` is the gray text shown while the input is empty.
+`default` pre-fills the input, and `placeholder` is the gray hint shown while the input is empty. The placeholder is never an answer.
 
-The user edits a pre-filled value in place with these keys:
+Prompty draws an untouched default dim. <kbd>Enter</kbd> accepts it, and the first printable character replaces it. To edit the default instead, move the cursor or delete a character first:
 
 | Key                              | Effect                                  |
 |----------------------------------|-----------------------------------------|
@@ -193,7 +193,7 @@ The user edits a pre-filled value in place with these keys:
 | <kbd>Home</kbd> / <kbd>End</kbd> | Moves the cursor to the start or end.   |
 | <kbd>Backspace</kbd>             | Deletes the character before the cursor. |
 | <kbd>Delete</kbd>                | Deletes the character under the cursor. |
-| Any printable character          | Inserts it at the cursor.               |
+| Any printable character          | Replaces an untouched default, or inserts it at the cursor. |
 
 To draw the default dim and italic, override the `input_default` color:
 
@@ -201,31 +201,22 @@ To draw the default dim and italic, override the `input_default` color:
 Prompty::configure(colors: ['input_default' => "\e[2;3m"]);
 ```
 
-Submitting an empty input returns the `placeholder` string itself, so a placeholder also works as a fallback answer. With a `default` set, submitting without typing returns the default. To let an empty answer stay empty, leave both unset.
+Submitting an empty input returns `''`. To make `text` or `suggest` re-prompt on an empty answer, pass [`required`](#required-answers).
 
-A [discovered](#environment-variable-discovery) value follows the same rule. Prompty trims it, and an empty result takes the `default`, or the `placeholder` when no default is set:
+Prompty trims a [discovered](#environment-variable-discovery) value, and an empty result takes the `default`:
 
 ```php
 // All 3 answer 'pear tart'.
 // Submitted without typing:
-Prompty::text('Dish name', placeholder: 'pear tart');
+Prompty::text('Dish name', default: 'pear tart');
 // Discovered as empty or blank:
-Prompty::text('Dish name', placeholder: 'pear tart', discovered: '');
-Prompty::text('Dish name', placeholder: 'pear tart', discovered: '  ');
+Prompty::text('Dish name', default: 'pear tart', discovered: '');
+Prompty::text('Dish name', default: 'pear tart', discovered: '  ');
 ```
 
-In a flow with a `dish` step, an empty `PROMPTY_DISH=` takes the fallback without prompting. An unset `PROMPTY_DISH` opens the prompt, where submitting without typing gives the same fallback. In [non-interactive mode](#non-interactive-mode), an unset `PROMPTY_DISH` gives the fallback too.
+In a flow with a `dish` step, an empty `PROMPTY_DISH=` takes the default without prompting. An unset `PROMPTY_DISH` opens the prompt, where submitting without typing gives the same default.
 
-A placeholder such as `e.g. pear tart` is an example, so it makes a poor answer. To keep it out of the results, pass `placeholder_fallback: FALSE` to [`Prompty::configure()`](#configuration). To set it for 1 flow, pass it to the flow's `run()`. An empty submit then returns `''`, and so does a blank discovered value when no `default` is set:
-
-```php
-Prompty::configure(placeholder_fallback: FALSE);
-
-// Returns '' when the user clears the input and presses Enter.
-Prompty::text('Dish name', default: 'pear tart', placeholder: 'e.g. pear tart');
-```
-
-The option covers `text` and `suggest`, and both still draw the placeholder while the input is empty. To make `text` or `suggest` re-prompt on an empty answer, pass [`required`](#required-answers).
+[Stepping back](#step-back-to-an-earlier-step) refills the input with the earlier answer. That answer is yours, so typing edits it instead of replacing it.
 
 </details>
 
@@ -1519,7 +1510,7 @@ Every widget takes a `default` that sets its starting state:
 | `suggest`     | `string`                   | Pre-fills the editable input buffer.       |
 | `confirm`     | `bool`                     | Starts on Yes (`true`) or No (`false`).    |
 
-A `discovered:` value or a `PROMPTY_*` variable wins over `default` and skips the prompt. The exception is a blank value for `text` or `suggest`, which takes the default. In [non-interactive mode](#non-interactive-mode), `default` is the answer when neither is set, and an empty `text` or `suggest` default gives the `placeholder`.
+A `discovered:` value or a `PROMPTY_*` variable wins over `default` and skips the prompt. The exception is a blank value for `text` or `suggest`, which takes the default. In [non-interactive mode](#non-interactive-mode), `default` is the answer when neither is set.
 
 For `select` and `multiselect`, every key in `default` must be a key of `options`. See [Discovered and default values must be valid answers](#discovered-and-default-values-must-be-valid-answers).
 
@@ -1559,15 +1550,15 @@ Each widget takes the first answer it finds, in this order:
 
 The following table lists the answer each widget gives when its `default` is left empty:
 
-| Widget        | Answer                                       |
-|---------------|----------------------------------------------|
-| `text`        | The [`placeholder`](#text), or `''` without one |
-| `select`      | The first option                             |
-| `multiselect` | An empty selection, `[]`                     |
-| `suggest`     | The [`placeholder`](#text), or `''` without one |
-| `confirm`     | Yes, `true`                                  |
+| Widget        | Answer                   |
+|---------------|--------------------------|
+| `text`        | An empty string, `''`    |
+| `select`      | The first option         |
+| `multiselect` | An empty selection, `[]` |
+| `suggest`     | An empty string, `''`    |
+| `confirm`     | Yes, `true`              |
 
-For `text` and `suggest`, a blank discovered value takes the `default`, then the `placeholder`. With [`placeholder_fallback: FALSE`](#text), both answer `''` when no `default` is set.
+Each answer matches what <kbd>Enter</kbd> accepts in a terminal before any other key, so a flow answers the same in both modes. For `text` and `suggest`, a blank discovered value takes the `default`.
 
 The checks in [Discovered and default values must be valid answers](#discovered-and-default-values-must-be-valid-answers) still run, so an invalid `default` throws an `InvalidArgumentException`.
 
@@ -1592,7 +1583,7 @@ Any other value throws an `InvalidArgumentException` that names the widget, the 
 Discovered value "pudding" for "Course" is not a valid option. Available options: starter, main, dessert.
 ```
 
-The check covers both the `discovered:` argument and the `PROMPTY_*` variable, with or without a terminal. `text` accepts any value, and an empty one falls back to the [default or placeholder](#text).
+The check covers both the `discovered:` argument and the `PROMPTY_*` variable, with or without a terminal. `text` accepts any value, and an empty one falls back to the [default](#text).
 
 `select` and `multiselect` check `default` against `options` too, and the message names the parameter:
 
@@ -1611,8 +1602,8 @@ A blank value is empty or holds only whitespace. An exported variable that was n
 
 | Widget        | A blank value resolves to                                       |
 |---------------|-----------------------------------------------------------------|
-| `text`        | The `default`, or the [`placeholder`](#text) when no default was seeded |
-| `suggest`     | The `default`, or the [`placeholder`](#text) when no default was seeded |
+| `text`        | The [`default`](#text), or `''` without one                     |
+| `suggest`     | The [`default`](#text), or `''` without one                     |
 | `multiselect` | An empty selection, `[]`                                        |
 | `select`      | Rejected - one choice has no answer that means "nothing chosen" |
 | `confirm`     | Rejected - yes and no are the only answers                      |
@@ -1675,7 +1666,7 @@ $guest = Prompty::text('Guest name',
 $extras = Prompty::multiselect('Extras', options: $extras, required: TRUE);
 ```
 
-An empty answer is a blank string, including one of only spaces, or a `multiselect` with nothing selected. A `text` or `suggest` answer that takes its `default` or `placeholder` isn't empty. `select` and `confirm` always have an answer, so `required` rejects only a `select` whose `transform` returns `''`.
+An empty answer is a blank string, including one of only spaces, or a `multiselect` with nothing selected. A `text` or `suggest` answer that takes its `default` isn't empty. `select` and `confirm` always have an answer, so `required` rejects only a `select` whose `transform` returns `''`.
 
 The check runs after `transform` and before `validate`, so `validate` receives only answers that aren't empty. `required` also checks `discovered:` values, `PROMPTY_*` variables and the `default` in non-interactive mode. It throws for an empty one, as `validate` does for a rejected one:
 
@@ -1704,7 +1695,7 @@ The answer has the type the widget returns:
 
 | Widget        | `validate` receives                                                     |
 |---------------|-------------------------------------------------------------------------|
-| `text`        | The string, including a `default` or `placeholder` taken on empty input |
+| `text`        | The string, including a `default` accepted with <kbd>Enter</kbd>       |
 | `select`      | The option key                                                          |
 | `multiselect` | The list of option keys                                                 |
 | `suggest`     | The focused suggestion, or the string as for `text`                     |
@@ -1797,7 +1788,6 @@ The following table lists every option and its default:
 | `falsy`           | `list<string>`          | Values a confirm reads as no. Default `0`, `false`, `no`.                     |
 | `interactive`     | `bool\|string`          | If false, every widget answers without reading input. If `'auto'`, widgets read input only when STDIN is a terminal. Default `true`. |
 | `scroll`          | `int`                   | Options select, multiselect and suggest show at once. Default `0` shows all.   |
-| `placeholder_fallback` | `bool`             | If false, text and suggest answer `''` when nothing is entered. Default `true`. |
 | `width`           | `int`                   | Columns that lines wrap to. Default `0` detects the terminal width.            |
 | `legend`          | `bool`                  | If true, each widget draws the keys it accepts. Default `false`.              |
 | `back_key`        | `string`                | Key that steps back in a flow, `ctrl-a` to `ctrl-z`. Default `ctrl-u`; `''` turns it off. |

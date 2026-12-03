@@ -52,7 +52,7 @@ final class StarterScriptTest extends FunctionalTestCase {
       ['walnut loaf', 'Dessert', 'None', 'Yes'],
     ];
 
-    yield 'empty dish uses placeholder' => [
+    yield 'empty dish shows the placeholder' => [
       [self::KEYS['ENTER'], self::KEYS['ENTER'], self::KEYS['ENTER'], self::KEYS['ENTER']],
       ['pear tart', 'Starter'],
     ];
