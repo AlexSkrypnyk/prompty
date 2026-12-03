@@ -119,6 +119,7 @@ jobs:
         with:
           name: release
           path: .release
+          include-hidden-files: true
           if-no-files-found: error
 
   publish:
