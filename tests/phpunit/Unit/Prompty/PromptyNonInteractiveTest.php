@@ -180,7 +180,7 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderFlowArgument')]
-  public function testFlowArgument(bool $is_global_interactive, ?bool $is_flow_interactive, string $keystrokes, ?array $expected, bool $is_global_interactive_after): void {
+  public function testFlowArgument(bool $is_global_interactive, bool|string|null $is_flow_interactive, string $keystrokes, ?array $expected, bool $is_global_interactive_after): void {
     $stream = $this->installKeystrokes($keystrokes, FALSE);
     Prompty::configure(interactive: $is_global_interactive);
 
@@ -199,6 +199,34 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
     yield 'flow switches input back on' => [FALSE, TRUE, "\x1b[B\n", ['course' => 'main'], FALSE];
     yield 'flow keeps the global setting' => [FALSE, NULL, "\x1b[B\n", ['course' => 'starter'], FALSE];
     yield 'interactive flow cancels at the end of input' => [TRUE, NULL, '', NULL, TRUE];
+    yield 'flow auto reads the injected keystrokes' => [FALSE, 'auto', "\x1b[B\n", ['course' => 'main'], FALSE];
+  }
+
+  public function testConfigureAutoReadsInjectedKeystrokes(): void {
+    $stream = $this->installKeystrokes("\x1b[B\n", FALSE);
+    Prompty::configure(interactive: FALSE);
+    Prompty::configure(interactive: 'auto');
+
+    $result = NULL;
+    $this->captureOutput(function () use (&$result): void {
+      $result = Prompty::select('Course', options: self::COURSES);
+    });
+
+    $this->assertTrue(Prompty::config()['interactive']);
+    $this->assertSame('main', $result);
+    fclose($stream);
+  }
+
+  public function testFlowRejectsUnknownInteractive(): void {
+    $stream = $this->installKeystrokes("\x1b[B\n", FALSE);
+    Prompty::configure(interactive: FALSE);
+
+    $output = $this->captureOutputThrows(\InvalidArgumentException::class, 'Interactive "always" for "interactive" is not valid. Use TRUE to read input, FALSE to answer without reading it, or "auto" to read input only when STDIN is a terminal.', fn(): mixed => Prompty::flow()->select('course', 'Course', options: self::COURSES)->run(interactive: 'always'));
+
+    $this->assertSame('', $output);
+    $this->assertFalse(Prompty::config()['interactive']);
+    $this->assertSame(0, ftell($stream));
+    fclose($stream);
   }
 
   public function testStandaloneWidgetsBetweenFlowsFollowTheGlobalSetting(): void {
