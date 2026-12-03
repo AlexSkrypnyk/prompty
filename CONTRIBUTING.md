@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping with Prompty. This guide covers local setup, the checks and tests every change passes, the playground demos and the release process. To report a bug or send a change, see [Submit a change](#submit-a-change).
+Thanks for helping with Prompty. This guide covers local setup, the checks and tests every change passes and the playground demos. [`RELEASING.md`](RELEASING.md) covers releases. To report a bug or send a change, see [Submit a change](#submit-a-change).
 
 ## Requirements
 
@@ -28,7 +28,7 @@ The project's commands run through Composer:
 | `composer lint-fix`         | Rector, then PHPCBF. Fixes what can be fixed.          |
 | `composer test`             | PHPUnit without coverage.                              |
 | `composer test-coverage`    | PHPUnit with coverage, written to `.logs/`.            |
-| `composer reset`            | Removes `vendor/`, `vendor-bin/` and `composer.lock`.  |
+| `composer reset`            | Removes `vendor/` and `composer.lock`.                 |
 
 `composer reset` only deletes files. Run `composer install` after it to restore a working tree.
 
@@ -209,46 +209,11 @@ To submit a change, open a pull request against `main`. A pull request merges af
 - `composer test` passes, and coverage stays at or above the threshold in [Code quality](#code-quality).
 - New behavior and every bug fix come with a test.
 
-The `main` ruleset requires every **PHP** test job in [`test-php.yml`](.github/workflows/test-php.yml), plus the **Lint, ubuntu-latest** and **Check embed release, ubuntu-latest** checks. It also requires the **Audit** and **Security** checks from [`audit.yml`](.github/workflows/audit.yml), which run OpenSSF Scorecard, CodeQL on the workflows and Semgrep on the PHP code. A new high or critical alert from CodeQL or Semgrep blocks the merge.
+The `main` ruleset requires every **PHP** test job in [`test-php.yml`](.github/workflows/test-php.yml), plus the **Lint, ubuntu-latest** and **Check embed release, ubuntu-latest** checks. It also requires the **Audit** and **Security** checks from [`audit.yml`](.github/workflows/audit.yml). **Security** runs CodeQL on the workflows and Semgrep on the PHP code, and a new high or critical alert from either blocks the merge. **Audit** runs OpenSSF Scorecard on pushes to `main` and every week, and skips pull requests.
 
 ## Releases
 
-Release Drafter keeps 1 draft release and adds every pull request merged into `main` to its notes. A release goes out when a maintainer pushes its version tag, such as `1.2.3`. Only maintainers can create tags.
-
-Release only by pushing the tag. Never click **Publish release** on the draft: releases are immutable, so a release published before the workflow runs can never get its assets.
-
-To publish a release:
-
-1. Open the draft release on GitHub and edit its notes, if they need it. The draft's version is Release Drafter's guess, and the tag you push replaces it.
-2. On an up-to-date `main` with no uncommitted changes, tag the last commit:
-
-       git tag 1.2.3
-
-3. Push the tag:
-
-       git push origin 1.2.3
-
-4. Approve the run of [`release.yml`](.github/workflows/release.yml) from the **Actions** tab.
-
-The job runs in the `release` environment, which holds the `GPG_PRIVATE_KEY` secret. The environment has a required reviewer, so the job can't read the key until you approve the run. The workflow then does the following:
-
-1. Checks that the tag is a version and points to a commit on `main`.
-2. Substitutes the tag name for the `__PROMPTY_VERSION__` token in `Prompty.php`, so `Prompty::version()` reports the release instead of `development`.
-3. Runs `starter.php` once as a smoke test.
-4. Builds `Prompty.min.php` and `Prompty.compact.php` with `embed.php --stdout`, and `Prompty.min.payload` and `Prompty.compact.payload` with `embed.php --payload`.
-5. Generates `SHA256SUMS` over every PHP file and payload, and signs it with the maintainer's GPG key.
-6. Creates a build attestation for every PHP file and payload, and for `SHA256SUMS`.
-7. Renames Release Drafter's draft to the tag's version, or creates a draft with generated notes when none exists. A prerelease tag, such as `1.2.3-rc.1`, always gets its own draft.
-8. Uploads the PHP files, the payloads, `SHA256SUMS`, `SHA256SUMS.asc` and the `Prompty.intoto.jsonl` attestation bundle to the draft.
-9. Downloads the assets again and verifies the signature, the checksums and the attestations.
-10. Runs [`.util/check-embed-release.php`](.util/check-embed-release.php) on the downloaded assets. It embeds the downloaded `Prompty.php` into a copy of `starter.php` with the downloaded `embed.php`, in both modes. It then confirms that `embed.php --check` passes the embed and fails a copy with 1 changed byte.
-11. Fixes the version in the notes' compare link and publishes the release. A release becomes the latest GitHub release only when no published release has a higher version.
-
-Release runs queue behind each other, so tags pushed together release 1 at a time. When you push 3 or more tags together, GitHub cancels every waiting run except the newest, so re-run each canceled release from the **Actions** tab.
-
-The `Check embed release, ubuntu-latest` job in [`test-php.yml`](.github/workflows/test-php.yml) builds the same payloads and an unsigned `SHA256SUMS` on every pull request, and runs the same script against them.
-
-[`draft-release-notes.yml`](.github/workflows/draft-release-notes.yml) drafts the release notes, using the categories in [`.github/release-drafter.yml`](.github/release-drafter.yml).
+Maintainers release a version by pushing its tag. Follow [`RELEASING.md`](RELEASING.md) for the setup, the steps and what the release workflow checks.
 
 ## Updating from the template
 

@@ -18,11 +18,17 @@ jobs:
   audit:
     name: Audit
     runs-on: ubuntu-latest
+    # Most Scorecard checks rate repository settings and history, which a pull
+    # request does not change.
+    if: ${{ github.event_name != 'pull_request' }}
 
     permissions:
       actions: read
+      checks: read # Read check runs for the SAST check on private repositories.
       contents: read
       id-token: write # Sign the results published to the Scorecard API.
+      issues: read # Read issues for the checks on private repositories.
+      pull-requests: read # Read pull requests for the checks on private repositories.
       security-events: write # Upload the results to code scanning.
 
     steps:
@@ -38,8 +44,8 @@ jobs:
           results_format: sarif
           # The archive omits 'export-ignore' paths such as '.github'.
           file_mode: git
-          # The Scorecard API accepts results from the default branch only.
-          publish_results: ${{ github.event_name != 'pull_request' }}
+          # Publishing records the repository in a public transparency log.
+          publish_results: ${{ github.event.repository.private != true }}
 
       - name: Upload the audit results to code scanning
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
@@ -62,18 +68,18 @@ jobs:
         with:
           persist-credentials: false
 
-      # CodeQL has no PHP extractor, so it scans the workflows only.
       - name: Initialize CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: actions
           build-mode: none
 
-      - name: Scan workflows for vulnerabilities with CodeQL
+      - name: Scan code for vulnerabilities with CodeQL
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
 
+      # CodeQL has no PHP analyzer.
       - name: Scan PHP code for vulnerabilities with Semgrep
-        run: docker run --rm -v "${GITHUB_WORKSPACE}:/src" -w /src semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062 semgrep scan --config p/php --metrics=off --sarif --output semgrep.sarif
+        run: docker run --rm -v "${GITHUB_WORKSPACE}:/src" --workdir /src semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062 semgrep scan --config p/php --metrics=off --sarif --output semgrep.sarif
 
       - name: Upload the Semgrep results to code scanning
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

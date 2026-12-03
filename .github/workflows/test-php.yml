@@ -40,7 +40,7 @@ jobs:
           php-version: '8.4'
 
       - name: Install dependencies
-        run: composer install --audit
+        run: composer install --no-scripts --audit
 
       - name: Validate composer.json
         run: |
@@ -122,9 +122,9 @@ jobs:
           PLATFORM_FLAG: ${{ (matrix.php-versions == '8.5' || matrix.php-versions == '8.6') && '--ignore-platform-req=php+' || '' }}
         run: |
           if [[ "${DEPS}" == "lowest" ]]; then
-            composer update --prefer-lowest --prefer-stable ${PLATFORM_FLAG:+"${PLATFORM_FLAG}"}
+            composer update --no-scripts --prefer-lowest --prefer-stable ${PLATFORM_FLAG:+"${PLATFORM_FLAG}"}
           else
-            composer install --audit ${PLATFORM_FLAG:+"${PLATFORM_FLAG}"}
+            composer install --no-scripts --audit ${PLATFORM_FLAG:+"${PLATFORM_FLAG}"}
           fi
 
       - name: Validate composer.json
@@ -170,7 +170,10 @@ jobs:
         if: matrix.php-versions == '8.4' && matrix.deps == 'normal' && github.event_name == 'pull_request'
         uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3
         with:
+          header: coverage-php
           message: |
+            **PHP code coverage**
+
             ```
             ${{ env.COVERAGE_CONTENT }}
             ```
@@ -233,7 +236,7 @@ jobs:
         shell: bash
         env:
           PLATFORM_FLAG: ${{ (matrix.php-versions == '8.5' || matrix.php-versions == '8.6') && '--ignore-platform-req=php+' || '' }}
-        run: composer install --audit ${PLATFORM_FLAG:+"${PLATFORM_FLAG}"}
+        run: composer install --no-scripts --audit ${PLATFORM_FLAG:+"${PLATFORM_FLAG}"}
 
       - name: Run tests
         run: composer test
