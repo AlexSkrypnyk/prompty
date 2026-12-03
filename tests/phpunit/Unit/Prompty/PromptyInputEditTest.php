@@ -39,6 +39,21 @@ final class PromptyInputEditTest extends PromptyTestCase {
     yield 'control byte is still rejected' => ["\x1c", ['pe', 'ar']];
   }
 
+  #[DataProvider('dataProviderTypedCharacter')]
+  public function testTypedCharacter(string $key, ?string $expected): void {
+    $p = $this->createInstance();
+
+    $this->assertSame($expected, $this->callProtected($p, 'typedCharacter', $key));
+  }
+
+  public static function dataProviderTypedCharacter(): \Iterator {
+    yield 'character' => ['x', 'x'];
+    yield 'utf8 byte' => ["\xC4", "\xC4"];
+    yield 'space' => ['space', ' '];
+    yield 'control byte' => ["\x1c", NULL];
+    yield 'named key' => ['left', NULL];
+  }
+
   #[DataProvider('dataProviderIsEditKey')]
   public function testIsEditKey(string $key, bool $expected): void {
     $p = $this->createInstance();

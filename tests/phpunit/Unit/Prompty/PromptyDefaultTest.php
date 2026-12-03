@@ -117,6 +117,12 @@ final class PromptyDefaultTest extends PromptyTestCase {
     $this->assertSame('Plum', $r['result']);
   }
 
+  public function testSuggestTypingTheDefaultClearsTheFocus(): void {
+    $r = $this->promptyRun(fn(): mixed => Prompty::suggest('Dish', options: self::DISHES, default: 'p', ctx: $this->defaultCtx()), self::KEY_DOWN . 'p' . self::KEY_ENTER);
+
+    $this->assertSame('p', $r['result']);
+  }
+
   #[DataProvider('dataProviderSteppingBackEditsTheEarlierAnswer')]
   public function testSteppingBackEditsTheEarlierAnswer(string $keystrokes, string $expected): void {
     $result = NULL;

@@ -1877,7 +1877,9 @@ class Prompty {
 
       $value = $before . $after;
 
-      if ($value !== $typed) {
+      // A typed character can replace a default with the same text, so it
+      // counts as a change even when $value is unchanged.
+      if ($value !== $typed || $p->typedCharacter($key) !== NULL) {
         $matches = $p->suggestMatches($options, $value);
         $visible = $p->visibleOptions($label, $scroll, count($matches));
         $focused = NULL;
@@ -3443,7 +3445,32 @@ class Prompty {
    *   moves or deletes with.
    */
   protected function isEditKey(string $key): bool {
-    return in_array($key, ['space', 'left', 'right', 'home', 'end', 'backspace', 'delete'], TRUE) || (strlen($key) === 1 && ord($key) >= 32);
+    if ($this->typedCharacter($key) !== NULL) {
+      return TRUE;
+    }
+
+    return in_array($key, ['left', 'right', 'home', 'end', 'backspace', 'delete'], TRUE);
+  }
+
+  /**
+   * Returns the character a key types into an input buffer.
+   *
+   * @param string $key
+   *   A key name returned by readKey().
+   *
+   * @return string|null
+   *   ' ' for the space, the byte itself for a printable byte, or NULL for a
+   *   key that types nothing.
+   */
+  protected function typedCharacter(string $key): ?string {
+    return match (TRUE) {
+      $key === 'space' => ' ',
+      // Reject control bytes (ord < 32); accept printable ASCII and bytes
+      // 0x80-0xFF, so UTF-8 characters delivered 1 byte per readKey() call
+      // accumulate in the buffer.
+      strlen($key) === 1 && ord($key) >= 32 => $key,
+      default => NULL,
+    };
   }
 
   /**
@@ -3467,14 +3494,7 @@ class Prompty {
    *   that does not edit leaves both unchanged.
    */
   protected function editInput(string $key, string $before, string $after, bool $is_replacing = FALSE): array {
-    $typed = match (TRUE) {
-      $key === 'space' => ' ',
-      // Reject control bytes (ord < 32); accept printable ASCII and bytes
-      // 0x80-0xFF, so UTF-8 characters delivered 1 byte per readKey() call
-      // accumulate in the buffer.
-      strlen($key) === 1 && ord($key) >= 32 => $key,
-      default => NULL,
-    };
+    $typed = $this->typedCharacter($key);
 
     if ($typed !== NULL) {
       return $is_replacing ? [$typed, ''] : [$before . $typed, $after];
