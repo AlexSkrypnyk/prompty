@@ -59,7 +59,7 @@ gh attestation verify Prompty.php --repo AlexSkrypnyk/prompty --signer-workflow 
 
 The command checks the attestation through GitHub's attestation API. Releases after `1.3.0` also attach `Prompty.intoto.jsonl`, the attestation bundle for those files. To check against that file instead, add `--bundle Prompty.intoto.jsonl` to the command.
 
-Before it publishes the release, the release workflow uploads the assets to a draft release and verifies every attestation. It also embeds the uploaded `Prompty.php` with the uploaded `embed.php` in both modes and runs `embed.php --check` against the uploaded `SHA256SUMS`.
+The release workflow verifies every attestation twice: in the job that builds the assets, and again on the copies it uploads to the draft release. The build job has no write access and no access to the signing key. Before it publishes the release, the workflow also embeds the uploaded `Prompty.php` with the uploaded `embed.php` in both modes. It then runs `embed.php --check` against the uploaded `SHA256SUMS`. [`RELEASING.md`](RELEASING.md) lists every step.
 
 To check a script that already embeds Prompty, see [Verify an embedded script](README.md#verify-an-embedded-script).
 

@@ -114,7 +114,7 @@ composer lint          # PHPCS + PHPStan + Rector dry-run + embed check
 composer lint-fix      # Rector + PHPCBF
 composer test          # PHPUnit (no coverage)
 composer test-coverage # PHPUnit with coverage
-composer reset         # rm vendor/, vendor-bin/, composer.lock
+composer reset         # rm vendor/, composer.lock
 ```
 
 ## Code Quality
@@ -138,6 +138,13 @@ composer reset         # rm vendor/, vendor-bin/, composer.lock
 - Unit tests in `tests/phpunit/Unit/Prompty/`
 - Functional tests in `tests/phpunit/Functional/` - these run `embed.php`, `starter.php` and the scripts in `tests/phpunit/Fixtures/` in real subprocesses, the fixtures in a pseudo-terminal
 - Autoload: classmap (no PSR-4)
+
+## Releasing
+
+`RELEASING.md` describes how to release: the pushed tag that starts a release,
+the assets `release.yml` publishes and the environment and secrets it needs.
+When asked to release a version, follow it. Update it in the same change as
+any release workflow.
 
 ## Updating from the template
 
