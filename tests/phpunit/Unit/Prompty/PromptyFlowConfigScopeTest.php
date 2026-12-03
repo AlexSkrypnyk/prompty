@@ -130,13 +130,6 @@ final class PromptyFlowConfigScopeTest extends PromptyTestCase {
       'scroll',
     ];
 
-    yield 'placeholder fallback' => [
-      static function () use ($steps): void {
-        $steps()->run(placeholder_fallback: FALSE);
-      },
-      'placeholder_fallback',
-    ];
-
     yield 'width' => [
       static function () use ($steps): void {
         $steps()->run(width: 40);

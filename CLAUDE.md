@@ -43,6 +43,11 @@ builder), `PromptyTestTrait.php` (test helper).
   `validate` draws `renderFailed()` in `assertResolvedValid()`, then throws.
   That exception and a task's rethrown one go through `throwDrawn()`, which
   records them in the `drawnFailures` WeakMap that `isDrawn()` reads.
+- **Defaults** - a widget's `default` is what it shows pre-filled, what
+  <kbd>Enter</kbd> accepts and its non-interactive answer. In `text` and
+  `suggest`, the first printable key replaces an untouched default
+  (`isEditKey()`, `editInput()`); an answer replayed by stepping back is
+  edited, not replaced. `placeholder` is a hint and never an answer.
 - **Step providers** - `PromptyFlow::add()` takes a `PromptyStepInterface`;
   its `widget()` and `arguments()` are asked when the step is reached.
 - **Sections** - `walkFlow()` draws a section only when a step in its group

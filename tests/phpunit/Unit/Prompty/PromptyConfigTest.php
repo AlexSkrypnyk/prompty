@@ -160,10 +160,6 @@ final class PromptyConfigTest extends PromptyTestCase {
 
     yield 'scroll 0' => [['scroll' => 0], 'cfgScroll', 0];
 
-    yield 'placeholder_fallback false' => [['placeholder_fallback' => FALSE], 'cfgUsePlaceholderFallback', FALSE];
-
-    yield 'placeholder_fallback true' => [['placeholder_fallback' => TRUE], 'cfgUsePlaceholderFallback', TRUE];
-
     yield 'width' => [['width' => 120], 'cfgWidth', 120];
 
     yield 'width 0' => [['width' => 0], 'cfgWidth', 0];
@@ -262,14 +258,6 @@ final class PromptyConfigTest extends PromptyTestCase {
     $this->createAndSetInstance(['interactive' => FALSE]);
 
     $this->assertFalse(Prompty::config()['interactive']);
-  }
-
-  public function testPlaceholderFallbackInConfig(): void {
-    $this->createAndSetInstance();
-    $this->assertTrue(Prompty::config()['placeholder_fallback']);
-
-    $this->createAndSetInstance(['placeholder_fallback' => FALSE]);
-    $this->assertFalse(Prompty::config()['placeholder_fallback']);
   }
 
   public function testLegendInConfig(): void {

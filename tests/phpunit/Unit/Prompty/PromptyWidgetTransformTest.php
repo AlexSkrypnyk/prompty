@@ -62,8 +62,8 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
       'kitchen.example',
     ];
 
-    yield 'text placeholder transformed' => [
-      fn(mixed $discovered): mixed => Prompty::text('Order', placeholder: 'pear tart', discovered: $discovered, transform: strtoupper(...), ctx: self::context()),
+    yield 'text default transformed' => [
+      fn(mixed $discovered): mixed => Prompty::text('Order', default: 'pear tart', discovered: $discovered, transform: strtoupper(...), ctx: self::context()),
       self::KEY_ENTER,
       '',
       'PEAR TART',
@@ -126,8 +126,8 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
       'pear tart',
     ];
 
-    yield 'suggest placeholder transformed' => [
-      fn(mixed $discovered): mixed => Prompty::suggest('Order', options: self::DISHES, placeholder: 'pear tart', discovered: $discovered, transform: strtoupper(...), ctx: self::context()),
+    yield 'suggest default transformed' => [
+      fn(mixed $discovered): mixed => Prompty::suggest('Order', options: self::DISHES, default: 'pear tart', discovered: $discovered, transform: strtoupper(...), ctx: self::context()),
       self::KEY_ENTER,
       '',
       'PEAR TART',

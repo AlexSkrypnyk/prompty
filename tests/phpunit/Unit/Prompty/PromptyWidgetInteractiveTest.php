@@ -83,7 +83,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
     yield 'mixed' => ['my-app-v2', 'my-app-v2'];
     yield 'with spaces' => ['my app', 'my app'];
     yield 'space between words' => ['a b', 'a b'];
-    yield 'empty submit returns placeholder' => ['', 'my-app'];
+    yield 'empty submit is empty' => ['', ''];
     yield 'unknown keys ignored' => ['a' . self::KEY_TAB . self::KEY_UP . 'b', 'ab'];
   }
 
@@ -99,7 +99,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
     yield 'delete and retype' => ['helo' . self::KEY_BACKSPACE . 'lo', 'hello'];
     yield 'multiple deletes' => ['abcdef' . self::KEY_BACKSPACE . self::KEY_BACKSPACE . self::KEY_BACKSPACE, 'abc'];
     yield 'backspace on empty' => [self::KEY_BACKSPACE . self::KEY_BACKSPACE . 'ok', 'ok'];
-    yield 'delete all returns placeholder' => ['hi' . self::KEY_BACKSPACE . self::KEY_BACKSPACE, 'my-app'];
+    yield 'delete all is empty' => ['hi' . self::KEY_BACKSPACE . self::KEY_BACKSPACE, ''];
     yield 'delete two-byte char' => ["pi\u{0105}" . self::KEY_BACKSPACE, 'pi'];
     yield 'delete four-byte char' => ["pear\u{1F350}" . self::KEY_BACKSPACE, 'pear'];
     yield 'delete byte of text that is not utf8' => ["ab\xFF" . self::KEY_BACKSPACE, 'ab'];
@@ -460,13 +460,18 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   public static function dataProviderDefault(): \Iterator {
     yield 'text pre-fills value' => [static fn(self $test): array => $test->runTextWidget(self::KEY_ENTER, default: 'seed-name'), 'seed-name', []];
     yield 'text editable' => [static fn(self $test): array => $test->runTextWidget(self::KEY_BACKSPACE . 'x' . self::KEY_ENTER, default: 'abc'), 'abx', []];
-    yield 'text cleared falls back to placeholder' => [
+    yield 'text cleared is empty' => [
       static fn(self $test): array => $test->runTextWidget(self::KEY_BACKSPACE . self::KEY_BACKSPACE . self::KEY_ENTER, default: 'ab'),
-      'my-app',
+      '',
       [],
     ];
     yield 'text shown in active state' => [
       static fn(self $test): array => $test->runTextWidget('x' . self::KEY_ENTER, default: 'preset'),
+      'x',
+      ['preset'],
+    ];
+    yield 'text appended to after end' => [
+      static fn(self $test): array => $test->runTextWidget(self::KEY_END . 'x' . self::KEY_ENTER, default: 'preset'),
       'presetx',
       ['preset'],
     ];

@@ -23,6 +23,61 @@ final class PromptyInputEditTest extends PromptyTestCase {
     $this->assertSame($expected, $this->callProtected($p, 'editInput', $key, $before, $after));
   }
 
+  #[DataProvider('dataProviderEditInputReplacing')]
+  public function testEditInputReplacing(string $key, array $expected): void {
+    $p = $this->createInstance();
+
+    $this->assertSame($expected, $this->callProtected($p, 'editInput', $key, 'pe', 'ar', TRUE));
+  }
+
+  public static function dataProviderEditInputReplacing(): \Iterator {
+    yield 'character replaces the buffer' => ['x', ['x', '']];
+    yield 'space replaces the buffer' => ['space', [' ', '']];
+    yield 'utf8 byte replaces the buffer' => ["\xC4", ["\xC4", '']];
+    yield 'left still moves' => ['left', ['p', 'ear']];
+    yield 'backspace still deletes' => ['backspace', ['p', 'ar']];
+    yield 'control byte is still rejected' => ["\x1c", ['pe', 'ar']];
+  }
+
+  #[DataProvider('dataProviderTypedCharacter')]
+  public function testTypedCharacter(string $key, ?string $expected): void {
+    $p = $this->createInstance();
+
+    $this->assertSame($expected, $this->callProtected($p, 'typedCharacter', $key));
+  }
+
+  public static function dataProviderTypedCharacter(): \Iterator {
+    yield 'character' => ['x', 'x'];
+    yield 'utf8 byte' => ["\xC4", "\xC4"];
+    yield 'space' => ['space', ' '];
+    yield 'control byte' => ["\x1c", NULL];
+    yield 'named key' => ['left', NULL];
+  }
+
+  #[DataProvider('dataProviderIsEditKey')]
+  public function testIsEditKey(string $key, bool $expected): void {
+    $p = $this->createInstance();
+
+    $this->assertSame($expected, $this->callProtected($p, 'isEditKey', $key));
+  }
+
+  public static function dataProviderIsEditKey(): \Iterator {
+    yield 'character' => ['x', TRUE];
+    yield 'utf8 byte' => ["\xC4", TRUE];
+    yield 'space' => ['space', TRUE];
+    yield 'left' => ['left', TRUE];
+    yield 'right' => ['right', TRUE];
+    yield 'home' => ['home', TRUE];
+    yield 'end' => ['end', TRUE];
+    yield 'backspace' => ['backspace', TRUE];
+    yield 'delete' => ['delete', TRUE];
+    yield 'up' => ['up', FALSE];
+    yield 'down' => ['down', FALSE];
+    yield 'tab' => ['tab', FALSE];
+    yield 'control byte' => ["\x1c", FALSE];
+    yield 'unknown sequence' => ['unknown', FALSE];
+  }
+
   public static function dataProviderEditInput(): \Iterator {
     yield 'left moves 1 character back' => ['left', 'abc', '', ['ab', 'c']];
     yield 'left at the start does nothing' => ['left', '', 'abc', ['', 'abc']];
@@ -49,24 +104,24 @@ final class PromptyInputEditTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderRenderInput')]
-  public function testRenderInput(bool $is_ansi, string $before, string $after, string $default, string $placeholder, string $expected): void {
+  public function testRenderInput(bool $is_ansi, string $before, string $after, bool $is_default_untouched, string $placeholder, string $expected): void {
     $p = $this->createInstance(['ansi' => $is_ansi]);
 
-    $this->assertSame($expected, $this->callProtected($p, 'renderInput', $before, $after, $default, $placeholder));
+    $this->assertSame($expected, $this->callProtected($p, 'renderInput', $before, $after, $is_default_untouched, $placeholder));
   }
 
   public static function dataProviderRenderInput(): \Iterator {
     $block = "\033[36m█\033[0m";
-    yield 'empty shows the placeholder' => [TRUE, '', '', 'tart', 'e.g. tart', "\033[90me.g. tart\033[0m" . $block];
-    yield 'default is dim' => [TRUE, 'tart', '', 'tart', '', "\033[2mtart\033[0m" . $block];
-    yield 'edited value is white' => [TRUE, 'tarts', '', 'tart', '', "\033[37mtarts\033[0m" . $block];
-    yield 'cursor inside the default' => [TRUE, 'ta', 'rt', 'tart', '', "\033[2mta\033[0m\033[36;7mr\033[0m\033[2mt\033[0m"];
-    yield 'cursor on a wide character' => [TRUE, 'a', "\u{1F350}b", '', '', "\033[37ma\033[0m\033[36;7m\u{1F350}\033[0m\033[37mb\033[0m"];
-    yield 'cursor at the start' => [TRUE, '', 'ab', '', '', "\033[37m\033[0m\033[36;7ma\033[0m\033[37mb\033[0m"];
-    yield 'control characters are removed' => [TRUE, "a\u{0085}", "\u{0085}b", '', '', "\033[37ma\033[0m\033[36;7mb\033[0m\033[37m\033[0m"];
-    yield 'no ansi draws the block at the end' => [FALSE, 'tart', '', 'tart', '', 'tart█'];
-    yield 'no ansi draws the block before the character' => [FALSE, 'ta', 'rt', 'tart', '', 'ta█rt'];
-    yield 'no ansi empty shows the placeholder' => [FALSE, '', '', '', 'tart', 'tart█'];
+    yield 'empty shows the placeholder' => [TRUE, '', '', FALSE, 'e.g. tart', "\033[90me.g. tart\033[0m" . $block];
+    yield 'untouched default is dim' => [TRUE, 'tart', '', TRUE, '', "\033[2mtart\033[0m" . $block];
+    yield 'touched default is white' => [TRUE, 'tart', '', FALSE, '', "\033[37mtart\033[0m" . $block];
+    yield 'cursor inside the default' => [TRUE, 'ta', 'rt', TRUE, '', "\033[2mta\033[0m\033[36;7mr\033[0m\033[2mt\033[0m"];
+    yield 'cursor on a wide character' => [TRUE, 'a', "\u{1F350}b", FALSE, '', "\033[37ma\033[0m\033[36;7m\u{1F350}\033[0m\033[37mb\033[0m"];
+    yield 'cursor at the start' => [TRUE, '', 'ab', FALSE, '', "\033[37m\033[0m\033[36;7ma\033[0m\033[37mb\033[0m"];
+    yield 'control characters are removed' => [TRUE, "a\u{0085}", "\u{0085}b", FALSE, '', "\033[37ma\033[0m\033[36;7mb\033[0m\033[37m\033[0m"];
+    yield 'no ansi draws the block at the end' => [FALSE, 'tart', '', TRUE, '', 'tart█'];
+    yield 'no ansi draws the block before the character' => [FALSE, 'ta', 'rt', TRUE, '', 'ta█rt'];
+    yield 'no ansi empty shows the placeholder' => [FALSE, '', '', FALSE, 'tart', 'tart█'];
   }
 
   public function testRenderInputDrawsTheBlockWhenTheCursorStyleIsEmpty(): void {

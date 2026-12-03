@@ -136,12 +136,12 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
       ['pear', 'pear tart'],
       "+  Dish name\n|  pear tart\n",
     ];
-    yield 'text placeholder taken on an empty submit' => [
+    yield 'text placeholder is not an answer' => [
       self::textWidget(),
-      'pear tart',
+      '',
       self::KEY_ENTER . 'onion soup' . self::KEY_ENTER,
       'onion soup',
-      ['pear tart', 'onion soup'],
+      ['', 'onion soup'],
       "+  Dish name\n|  onion soup\n",
     ];
     yield 'text default' => [
@@ -184,12 +184,12 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
       ['Pear Tart', 'Apple Crumble'],
       "+  Dish\n|  Apple Crumble\n",
     ];
-    yield 'suggest placeholder taken on an empty submit' => [
+    yield 'suggest placeholder is not an answer' => [
       self::suggestWidget(),
-      'pear tart',
+      '',
       self::KEY_ENTER . 'onion soup' . self::KEY_ENTER,
       'onion soup',
-      ['pear tart', 'onion soup'],
+      ['', 'onion soup'],
       "+  Dish\n|  onion soup\n",
     ];
     yield 'suggest default' => [
@@ -535,7 +535,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
     yield 'text argument' => [self::textWidget(), 'pear', NULL, $message('pear', 'Dish name'), $drawn('Dish name', 'pear')];
     yield 'text env value' => [self::textWidget(), NULL, 'pear', $message('pear', 'Dish name'), $drawn('Dish name', 'pear')];
     yield 'text trimmed' => [self::textWidget(), '  pear  ', NULL, $message('pear', 'Dish name'), $drawn('Dish name', 'pear')];
-    yield 'text blank takes the placeholder' => [self::textWidget(), '', NULL, $message('pear tart', 'Dish name'), $drawn('Dish name', 'pear tart')];
+    yield 'text blank without a default is empty' => [self::textWidget(), '', NULL, $message('', 'Dish name'), $drawn('Dish name', '')];
     yield 'text blank takes the default' => [self::textWidget('onion soup'), ' ', NULL, $message('onion soup', 'Dish name'), $drawn('Dish name', 'onion soup')];
     yield 'select argument' => [self::selectWidget(), 'main', NULL, $message('main', 'Course'), $drawn('Course', 'Main')];
     yield 'select env value' => [self::selectWidget(), NULL, ' main ', $message('main', 'Course'), $drawn('Course', 'Main')];
@@ -545,7 +545,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
     yield 'suggest argument' => [self::suggestWidget(), 'Pear Tart', NULL, $message('Pear Tart', 'Dish'), $drawn('Dish', 'Pear Tart')];
     yield 'suggest argument not among the suggestions' => [self::suggestWidget(), 'lentil stew', NULL, $message('lentil stew', 'Dish'), $drawn('Dish', 'lentil stew')];
     yield 'suggest env value' => [self::suggestWidget(), NULL, ' Onion Soup ', $message('Onion Soup', 'Dish'), $drawn('Dish', 'Onion Soup')];
-    yield 'suggest blank takes the placeholder' => [self::suggestWidget(), '', NULL, $message('pear tart', 'Dish'), $drawn('Dish', 'pear tart')];
+    yield 'suggest blank without a default is empty' => [self::suggestWidget(), '', NULL, $message('', 'Dish'), $drawn('Dish', '')];
     yield 'suggest blank takes the default' => [self::suggestWidget(default: 'Apple Crumble'), ' ', NULL, $message('Apple Crumble', 'Dish'), $drawn('Dish', 'Apple Crumble')];
     yield 'confirm truthy' => [self::confirmWidget(), 'yes', NULL, $message('true', 'Send order?'), $drawn('Send order?', 'Yes')];
     yield 'confirm falsy env value' => [self::confirmWidget(), NULL, '0', $message('false', 'Send order?'), $drawn('Send order?', 'No')];

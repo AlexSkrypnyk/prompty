@@ -64,7 +64,6 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
 
   public static function dataProviderNonEmptyAnswerPasses(): \Iterator {
     yield 'text' => [static fn(array $ctx): mixed => Prompty::text('Guest name', required: TRUE, ctx: $ctx), 'Jane Doe' . self::KEY_ENTER, 'Jane Doe'];
-    yield 'text, placeholder answer' => [static fn(array $ctx): mixed => Prompty::text('Guest name', placeholder: 'Jane Doe', required: TRUE, ctx: $ctx), self::KEY_ENTER, 'Jane Doe'];
     yield 'text, default answer' => [static fn(array $ctx): mixed => Prompty::text('Guest name', default: 'Jane Doe', required: TRUE, ctx: $ctx), self::KEY_ENTER, 'Jane Doe'];
     yield 'select' => [static fn(array $ctx): mixed => Prompty::select('Course', options: self::COURSES, required: TRUE, ctx: $ctx), self::KEY_ENTER, 'starter'];
     yield 'multiselect' => [static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: ['olives'], required: TRUE, ctx: $ctx), self::KEY_ENTER, ['olives']];
