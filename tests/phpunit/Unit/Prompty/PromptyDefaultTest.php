@@ -117,6 +117,24 @@ final class PromptyDefaultTest extends PromptyTestCase {
     $this->assertSame('Plum', $r['result']);
   }
 
+  #[DataProvider('dataProviderSteppingBackEditsTheEarlierAnswer')]
+  public function testSteppingBackEditsTheEarlierAnswer(string $keystrokes, string $expected): void {
+    $result = NULL;
+    $this->promptyRunScript(function () use (&$result): void {
+      $result = Prompty::flow()
+        ->text('dish', 'Dish name', default: 'pear tart')
+        ->text('note', 'Kitchen note')
+        ->run();
+    }, $keystrokes . self::KEY_CTRL_U . 's' . self::KEY_ENTER . 'no nuts' . self::KEY_ENTER);
+
+    $this->assertSame(['dish' => $expected, 'note' => 'no nuts'], $result);
+  }
+
+  public static function dataProviderSteppingBackEditsTheEarlierAnswer(): \Iterator {
+    yield 'accepted default' => [self::KEY_ENTER, 'pear tarts'];
+    yield 'typed answer' => ['plum' . self::KEY_ENTER, 'plums'];
+  }
+
   #[DataProvider('dataProviderFlowClosureDefault')]
   public function testFlowClosureDefault(bool $is_interactive, string $keystrokes, array $expected): void {
     $result = NULL;

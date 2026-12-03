@@ -973,7 +973,6 @@ class Prompty {
     $results = $ctx['results'] ?? [];
     $plain_label = $label;
 
-    $declared_default = $p->printable($default);
     /** @var string $default */
     $default = $p->previousAnswer($ctx, $default, is_string(...));
     $default = $p->printable($default);
@@ -1048,7 +1047,7 @@ class Prompty {
     $before = $default;
     $after = '';
     // An answer replayed by stepping back is edited, not replaced.
-    $is_default_untouched = $default !== '' && $default === $declared_default;
+    $is_default_untouched = $default !== '' && !is_string($ctx['previous'] ?? NULL);
     $error = NULL;
     $line_count = $p->printLines($render_active($before, $after, $is_default_untouched, $error));
 
@@ -1725,7 +1724,6 @@ class Prompty {
 
     $p->assertScroll($scroll ?? $p->cfgScroll, $label);
 
-    $declared_default = $p->printable($default);
     /** @var string $default */
     $default = $p->previousAnswer($ctx, $default, is_string(...));
     $default = $p->printable($default);
@@ -1806,7 +1804,7 @@ class Prompty {
     $before = $default;
     $after = '';
     // An answer replayed by stepping back is edited, not replaced.
-    $is_default_untouched = $default !== '' && $default === $declared_default;
+    $is_default_untouched = $default !== '' && !is_string($ctx['previous'] ?? NULL);
     $matches = $p->suggestMatches($options, $before);
     $visible = $p->visibleOptions($label, $scroll, count($matches));
     $focused = NULL;
