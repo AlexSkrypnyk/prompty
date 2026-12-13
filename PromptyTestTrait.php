@@ -70,7 +70,7 @@ trait PromptyTestTrait {
   public const KEY_DELETE = "\x1b[3~";
 
   /**
-   * The keystroke stream promptyInput() opened, closed by promptyTearDown().
+   * The keystroke stream of the singleton, closed by promptyTearDown().
    *
    * @var resource|null
    */
@@ -147,7 +147,8 @@ trait PromptyTestTrait {
    * @param callable $callback
    *   Typically: function () { require 'my-script.php'; }.
    * @param string $keystrokes
-   *   Raw keystroke bytes to feed.
+   *   Raw keystroke bytes to feed. Bytes the script leaves unread are dropped,
+   *   so a widget called after the script cancels.
    *
    * @return array{output: string}
    *   Terminal output, normalized by promptyNormalizeOutput().
@@ -176,8 +177,12 @@ trait PromptyTestTrait {
     finally {
       $raw_output = ob_get_clean();
 
+      // The singleton outlives the call, so its stream stays open until
+      // promptyTearDown(). A widget called later reads 'eof' and cancels.
       if ($stream !== NULL) {
-        fclose($stream);
+        fseek($stream, 0, SEEK_END);
+        $this->promptyCloseInput();
+        $this->promptyInputStream = $stream;
       }
     }
 
@@ -220,7 +225,7 @@ trait PromptyTestTrait {
   }
 
   /**
-   * Close the keystroke stream promptyInput() opened, if it is still open.
+   * Close the keystroke stream of the singleton, if it is still open.
    */
   protected function promptyCloseInput(): void {
     if (is_resource($this->promptyInputStream)) {
