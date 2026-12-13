@@ -2728,7 +2728,7 @@ class Prompty {
     if (!array_key_exists($key, $options)) {
       $available = $options === [] ? 'none' : implode(', ', $this->optionKeys($options));
 
-      throw new \InvalidArgumentException(sprintf('%s value "%s" for "%s" is not a valid option. Available options: %s.', $parameter, $key, $label, $available));
+      throw new \InvalidArgumentException($this->printable(sprintf('%s value "%s" for "%s" is not a valid option. Available options: %s.', $parameter, $key, $label, $available)));
     }
 
     return $key;
@@ -3016,7 +3016,7 @@ class Prompty {
 
     $accepted = implode(', ', array_merge($truthy, $falsy));
 
-    throw new \InvalidArgumentException(sprintf('Discovered value "%s" for "%s" is not a valid answer. Accepted values: %s.', $display, $label, $accepted));
+    throw new \InvalidArgumentException($this->printable(sprintf('Discovered value "%s" for "%s" is not a valid answer. Accepted values: %s.', $display, $label, $accepted)));
   }
 
   /**
@@ -3273,7 +3273,7 @@ class Prompty {
     $lines = $render_failed($error);
     $this->printLines($lines);
 
-    $this->throwDrawn(new \InvalidArgumentException(sprintf('%s value "%s" for "%s" is not valid. %s', $parameter, $display, $label, $error)));
+    $this->throwDrawn(new \InvalidArgumentException($this->printable(sprintf('%s value "%s" for "%s" is not valid. %s', $parameter, $display, $label, $error))));
   }
 
   /**
@@ -3971,7 +3971,13 @@ class Prompty {
     $stream = $this->streams[$index];
 
     $lines = explode("\n", $stream['partial'] . $chunk);
-    $this->streams[$index]['partial'] = array_pop($lines);
+    $partial = array_pop($lines);
+
+    // lastFrame() keeps only the text after the last "\r", so a progress meter
+    // that redraws 1 line keeps the partial line short. A trailing "\r" stays,
+    // since the "\n" of a "\r\n" can arrive in the next write.
+    $cut = strrpos(rtrim($partial, "\r"), "\r");
+    $this->streams[$index]['partial'] = $cut === FALSE ? $partial : substr($partial, $cut + 1);
 
     try {
       foreach ($lines as $line) {
@@ -4396,10 +4402,31 @@ class Prompty {
     $text = preg_replace('/[\t\n\x0b\x0c\r]+/', ' ', $text) ?? $text;
     $text = preg_replace('/[\x00-\x1f\x7f]/', '', $text) ?? $text;
 
-    // Match the remaining C1 controls by character, since their second UTF-8
-    // byte also occurs inside characters such as 'ą'. Text that is not valid
-    // UTF-8 fails the /u match and keeps the result of the passes above.
-    return preg_replace('/\p{Cc}/u', '', $text) ?? $text;
+    // C1 controls are 0xC2 followed by 0x80-0x9F. 0xC2 is never a
+    // continuation byte, so the pair is matched by byte and text that is not
+    // valid UTF-8 is filtered too.
+    if (preg_match('/\xC2[\x80-\x9F]/', $text) !== 1) {
+      return $text;
+    }
+
+    // A removal can join 2 bytes into a new pair, so each byte is checked
+    // against the last byte kept rather than rescanning the text.
+    $kept = $text;
+    $length = 0;
+
+    for ($i = 0, $count = strlen($text); $i < $count; $i++) {
+      $byte = ord($text[$i]);
+
+      if ($length > 0 && $byte >= 0x80 && $byte <= 0x9F && $kept[$length - 1] === "\xC2") {
+        $length--;
+
+        continue;
+      }
+
+      $kept[$length++] = $text[$i];
+    }
+
+    return substr($kept, 0, $length);
   }
 
   /**

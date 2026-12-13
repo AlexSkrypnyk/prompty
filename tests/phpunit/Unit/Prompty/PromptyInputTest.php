@@ -55,6 +55,12 @@ final class PromptyInputTest extends PromptyTestCase {
     yield 'multibyte character holding a c1 byte' => ["pi\u{0105}tek", "pi\u{0105}tek"];
     yield 'multibyte character holding a csi byte' => ["\u{069B}tart", "\u{069B}tart"];
     yield 'text that is not valid utf8' => ["pear\xC3\x28tart\x07", "pear\xC3\x28tart"];
+    yield 'c1 sequences in text that is not valid utf8' => ["x\xFF\u{009B}2J\u{009D}0;tart\u{009C}", "x\xFF2J0;tart"];
+    yield 'c1 pair formed by a removed c1 pair' => ["pear\xC2\u{009B}\x9Btart", 'peartart'];
+    yield 'c1 pair formed by a removed control byte' => ["pear\xC2\x07\x9Btart", 'peartart'];
+    yield 'deeply nested c1 pairs' => [str_repeat("\xC2", 64000) . str_repeat("\x9B", 64000) . 'tart', 'tart'];
+    yield 'c1 pair after a kept 0xC2 character' => ["\u{00A9}\u{009B}tart", "\u{00A9}tart"];
+    yield 'invalid byte before a multibyte character' => ["\xFFpi\u{0105}tek", "\xFFpi\u{0105}tek"];
     yield 'nothing to strip' => ['', ''];
   }
 

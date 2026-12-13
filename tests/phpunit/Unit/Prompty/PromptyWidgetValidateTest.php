@@ -350,6 +350,12 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
     $this->assertSame(0, ftell($stream));
   }
 
+  public function testStandaloneDiscoveredRejectedMessageIsPrintable(): void {
+    $this->installKeystrokes(self::KEY_ENTER, FALSE);
+
+    $this->captureOutputThrows(\InvalidArgumentException::class, 'Discovered value "pe]0;titlear" for "Dish name" is not valid. Too salty.', fn(): mixed => Prompty::text('Dish name', discovered: "pe\033]0;title\x07ar\u{009B}", validate: fn(): string => "Too\tsalty."), TRUE);
+  }
+
   public function testStandaloneValidatorReceivesNoResults(): void {
     $r = $this->runValidated(self::textWidget(), fn(): ?string => NULL, 'pear' . self::KEY_ENTER);
 
