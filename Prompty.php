@@ -2728,7 +2728,7 @@ class Prompty {
     if (!array_key_exists($key, $options)) {
       $available = $options === [] ? 'none' : implode(', ', $this->optionKeys($options));
 
-      throw new \InvalidArgumentException(sprintf('%s value "%s" for "%s" is not a valid option. Available options: %s.', $parameter, $key, $label, $available));
+      throw new \InvalidArgumentException($this->printable(sprintf('%s value "%s" for "%s" is not a valid option. Available options: %s.', $parameter, $key, $label, $available)));
     }
 
     return $key;
@@ -3016,7 +3016,7 @@ class Prompty {
 
     $accepted = implode(', ', array_merge($truthy, $falsy));
 
-    throw new \InvalidArgumentException(sprintf('Discovered value "%s" for "%s" is not a valid answer. Accepted values: %s.', $display, $label, $accepted));
+    throw new \InvalidArgumentException($this->printable(sprintf('Discovered value "%s" for "%s" is not a valid answer. Accepted values: %s.', $display, $label, $accepted)));
   }
 
   /**
@@ -3273,7 +3273,7 @@ class Prompty {
     $lines = $render_failed($error);
     $this->printLines($lines);
 
-    $this->throwDrawn(new \InvalidArgumentException(sprintf('%s value "%s" for "%s" is not valid. %s', $parameter, $display, $label, $error)));
+    $this->throwDrawn(new \InvalidArgumentException($this->printable(sprintf('%s value "%s" for "%s" is not valid. %s', $parameter, $display, $label, $error))));
   }
 
   /**
