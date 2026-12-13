@@ -33,8 +33,9 @@ define('EMBED_SOURCE', __DIR__ . '/Prompty.php');
 define('EMBED_MARKER_START', '@embed-start');
 define('EMBED_MARKER_END', '@embed-end');
 
-// Group 1 is the rest of the start marker line, group 2 the embedded code.
-define('EMBED_REGION_PATTERN', '/^[ \t]*\/\/\s*' . preg_quote(EMBED_MARKER_START, '/') . '\b([^\n]*)\n(.*?)^[ \t]*\/\/\s*' . preg_quote(EMBED_MARKER_END, '/') . '\b[^\n]*/ms');
+// Group 1 is the rest of the start marker line, group 2 the embedded code and
+// group 3 the rest of the end marker line. A marker sits on 1 line.
+define('EMBED_REGION_PATTERN', '/^[ \t]*\/\/[ \t]*' . preg_quote(EMBED_MARKER_START, '/') . '\b([^\n]*)\n(.*?)^[ \t]*\/\/[ \t]*' . preg_quote(EMBED_MARKER_END, '/') . '\b([^\n]*)/ms');
 
 define('EMBED_MODES', ['min', 'compact']);
 
@@ -956,14 +957,15 @@ function embed_source_identity(array $tokens): array {
  * @param string $content
  *   The script content.
  *
- * @return list<array{attributes: string, region: string}>
- *   For each region, the text after the start marker on its line, and the
- *   bytes between the start marker line and the end marker line.
+ * @return list<array{attributes: string, region: string, end: string}>
+ *   For each region, the text after the start marker on its line, the bytes
+ *   between the start marker line and the end marker line, and the text after
+ *   the end marker on its line.
  */
 function embed_region_find(string $content): array {
   preg_match_all(EMBED_REGION_PATTERN, $content, $matches, PREG_SET_ORDER);
 
-  return array_map(fn(array $match): array => ['attributes' => $match[1], 'region' => $match[2]], $matches);
+  return array_map(fn(array $match): array => ['attributes' => $match[1], 'region' => $match[2], 'end' => $match[3]], $matches);
 }
 
 /**
@@ -993,7 +995,7 @@ function embed_marker_parse(string $attributes): array {
  * Markers record a hash from 1.1.0 on; an earlier embed is recognised by the
  * class it declares.
  *
- * @param array{attributes: string, region: string} $region
+ * @param array{attributes: string, region: string, end: string} $region
  *   A region as returned by embed_region_find().
  *
  * @return bool
@@ -1100,6 +1102,16 @@ function embed_check(string $script_path, ?string $sums_path): int {
 
       return 1;
     }
+  }
+
+  // Only the region is hashed, and a closing tag or a lone carriage return
+  // ends a line comment, so other text on a marker line can run as code.
+  $expected = substr(embed_marker_build(array_replace($formats, array_intersect_key($attributes, $formats))), strlen('// ' . EMBED_MARKER_START));
+
+  if ($regions[0]['attributes'] !== $expected || $regions[0]['end'] !== '') {
+    fwrite(STDERR, sprintf('Error: A marker line holds text that embed.php does not write. Re-embed the script.%s', PHP_EOL));
+
+    return 1;
   }
 
   $has_failed = FALSE;

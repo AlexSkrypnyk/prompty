@@ -264,6 +264,12 @@ final class EmbedIntegrityTest extends EmbedTestCase {
       'second region' => $script_content . "// @embed-start\n// @embed-end\n",
       'crlf line endings' => str_replace("\n", "\r\n", $script_content),
       'indented markers' => (string) preg_replace('/^(\/\/ @embed-(start|end))/m', '  $1', $script_content),
+      'code after start marker' => (string) preg_replace('/^(\/\/ @embed-start.*)$/m', '$1 ?><?php echo "Burnt";', $script_content),
+      'code after end marker' => str_replace('// @embed-end', '// @embed-end ?><?php echo "Burnt";', $script_content),
+      'carriage return in start marker' => (string) preg_replace('/^(\/\/ @embed-start.*)$/m', "\$1\recho 'Burnt';", $script_content),
+      'extra marker attribute' => (string) preg_replace('/^(\/\/ @embed-start.*)$/m', '$1 oven=hot', $script_content),
+      'reordered marker attributes' => (string) preg_replace('/ (version=\S+) (mode=\S+) /', ' $2 $1 ', $script_content),
+      'marker split across lines' => str_replace('// @embed-start', "//\n@embed-start", $script_content),
       default => $script_content,
     };
 
@@ -339,6 +345,18 @@ final class EmbedIntegrityTest extends EmbedTestCase {
     yield 'crlf line endings' => ['crlf line endings', TRUE, 0, $all_ok];
 
     yield 'indented markers' => ['indented markers', TRUE, 0, $all_ok];
+
+    yield 'code after start marker' => ['code after start marker', TRUE, 1, ['A marker line holds text that embed.php does not write.']];
+
+    yield 'code after end marker' => ['code after end marker', TRUE, 1, ['A marker line holds text that embed.php does not write.']];
+
+    yield 'carriage return in start marker' => ['carriage return in start marker', TRUE, 1, ['A marker line holds text that embed.php does not write.']];
+
+    yield 'extra marker attribute' => ['extra marker attribute', TRUE, 1, ['A marker line holds text that embed.php does not write.']];
+
+    yield 'reordered marker attributes' => ['reordered marker attributes', TRUE, 1, ['A marker line holds text that embed.php does not write.']];
+
+    yield 'marker split across lines' => ['marker split across lines', TRUE, 1, ['Found 0 embed regions']];
 
     yield 'sums without payload' => ['sums without payload', TRUE, 1, ['FAIL  SHA256SUMS does not list Prompty.min.payload.']];
 
