@@ -168,6 +168,7 @@ trait PromptyTestTrait {
     }
 
     $this->promptySetStatic('instance', $instance);
+    $previous = $this->promptyInputStream;
 
     ob_start();
 
@@ -177,12 +178,22 @@ trait PromptyTestTrait {
     finally {
       $raw_output = ob_get_clean();
 
-      // The singleton outlives the call, so its stream stays open until
-      // promptyTearDown(). A widget called later reads 'eof' and cancels.
+      // The singleton outlives the call, so the stream it reads stays open
+      // until promptyTearDown(). A widget called later reads 'eof' and
+      // cancels. A promptyInput() call inside the callback has already
+      // closed the earlier stream and replaced this one.
       if ($stream !== NULL) {
-        fseek($stream, 0, SEEK_END);
-        $this->promptyCloseInput();
-        $this->promptyInputStream = $stream;
+        if ($this->promptyInputStream === $previous) {
+          $this->promptyCloseInput();
+          $this->promptyInputStream = $stream;
+        }
+        else {
+          fclose($stream);
+        }
+
+        if (is_resource($this->promptyInputStream)) {
+          fseek($this->promptyInputStream, 0, SEEK_END);
+        }
       }
     }
 

@@ -865,6 +865,8 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     yield 'styled gutter wider than the row' => ["\033[2m|  |  |  |  |  |  |  \033[0m", "\033[2mOven\033[0m", 12, FALSE];
     yield 'unicode ellipsis' => [str_repeat('|', 30), 'Oven', 20, TRUE];
     yield 'unicode ellipsis on a 1 column row' => [str_repeat('|', 30), 'Oven', 1, TRUE];
+    yield 'wide gutter on a 1 column row' => ['界界', 'Oven', 1, TRUE];
+    yield 'wide content wider than the room beside the ellipsis' => ['', '界界界', 2, TRUE];
   }
 
   /**

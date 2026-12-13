@@ -4873,7 +4873,8 @@ class Prompty {
    * @return string
    *   The row, no wider than the terminal. A gutter that leaves no room for
    *   the content is cut with it. A terminal narrower than the ellipsis
-   *   gets the cut row alone.
+   *   gets the cut row alone. A cut row that still overflows, such as 1 wide
+   *   character on a 1 column terminal, is dropped.
    */
   protected function fitRow(string $gutter, string $content): string {
     $columns = $this->columns();
@@ -4887,13 +4888,20 @@ class Prompty {
     $room = $columns - $this->displayWidth($ellipsis);
 
     if ($room < 1) {
-      return $this->wrapWithin('', $gutter . $content, '', $columns, $columns)[0];
+      $row = $this->wrapWithin('', $gutter . $content, '', $columns, $columns)[0];
+
+      return $this->displayWidth($row) <= $columns ? $row : '';
     }
 
     // The content is wrapped again, narrower by the ellipsis, so the cut row
     // and the ellipsis fit together.
     $first = $room - $this->displayWidth($gutter);
     $row = $first > 0 ? $this->wrapWithin($gutter, $content, $gutter, $first, $first)[0] : $this->wrapWithin('', $gutter . $content, '', $room, $room)[0];
+
+    // A character wider than the room is placed whole by the wrap.
+    if ($this->displayWidth($row) > $room) {
+      $row = '';
+    }
 
     return $row . $ellipsis;
   }
