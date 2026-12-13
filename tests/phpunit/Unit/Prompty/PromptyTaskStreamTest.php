@@ -842,7 +842,29 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     yield 'fits' => ['|    ', 'Oven at 180', 20, '|    Oven at 180'];
     yield 'cut at a word' => ['|    ', 'Oven at 180 with the fan on', 20, '|    Oven at 180...'];
     yield 'cut inside a long word' => ['|    ', str_repeat('a', 30), 20, '|    ' . str_repeat('a', 12) . '...'];
-    yield 'gutter wider than the row' => [str_repeat('|', 25), 'Oven', 20, str_repeat('|', 25) . 'Oven'];
+    yield 'gutter wider than the row' => [str_repeat('|', 25), 'Oven', 20, str_repeat('|', 17) . '...'];
+    yield 'gutter as wide as the row' => [str_repeat('|', 20), 'Oven', 20, str_repeat('|', 17) . '...'];
+    yield 'gutter leaving no room beside the ellipsis' => [str_repeat('|', 17), 'Oven', 20, str_repeat('|', 17) . '...'];
+    yield 'gutter leaving 1 column beside the ellipsis' => [str_repeat('|', 16), 'Oven at', 20, str_repeat('|', 16) . 'O...'];
+    yield 'gutter with spaces wider than the row' => ['|  |  |  |  |  |  |  ', 'Oven', 12, '|  |  |...'];
+    yield 'row too narrow for the ellipsis' => ['|    ', 'Oven', 2, '|'];
+  }
+
+  #[DataProvider('dataProviderFitRowFitsTheTerminal')]
+  public function testFitRowFitsTheTerminal(string $gutter, string $content, int $width, bool $unicode): void {
+    $p = $this->createInstance(['width' => $width, 'unicode' => $unicode]);
+
+    $row = $this->callProtected($p, 'fitRow', $gutter, $content);
+    $this->assertIsString($row);
+
+    $this->assertLessThanOrEqual($width, $this->callProtected($p, 'displayWidth', $row));
+  }
+
+  public static function dataProviderFitRowFitsTheTerminal(): \Iterator {
+    yield 'styled content' => ['|    ', "\033[2mOven at 180 with the fan on\033[0m", 20, FALSE];
+    yield 'styled gutter wider than the row' => ["\033[2m|  |  |  |  |  |  |  \033[0m", "\033[2mOven\033[0m", 12, FALSE];
+    yield 'unicode ellipsis' => [str_repeat('|', 30), 'Oven', 20, TRUE];
+    yield 'unicode ellipsis on a 1 column row' => [str_repeat('|', 30), 'Oven', 1, TRUE];
   }
 
   /**

@@ -145,8 +145,31 @@ final class PromptyTextHelpersTest extends PromptyTestCase {
     yield 'colon sub-parameters' => ["\033[38:5:22mPear tart\033[0m", 'Pear tart'];
     yield 'cursor sequences' => ["\033[2A\033[2KPear tart", 'Pear tart'];
     yield 'private sequences' => ["\033[?25lPear tart\033[?25h", 'Pear tart'];
+    yield 'other private markers' => ["\033[>cPear\033[<0;3;4M tart", 'Pear tart'];
+    yield 'intermediate bytes' => ["\033[2 qPear tart\033[ q", 'Pear tart'];
+    yield 'final bytes outside letters' => ["\033[3~Pear\033[2@ tart", 'Pear tart'];
+    yield 'osc ended by a bell' => ["\033]0;Kitchen\007Pear tart", 'Pear tart'];
+    yield 'osc ended by a string terminator' => ["\033]0;Kitchen\033\\Pear tart", 'Pear tart'];
+    yield 'osc cut short' => ["Pear tart\033]0;Kitchen", 'Pear tart'];
+    yield 'device control string' => ["\033Pq#0\033\\Pear tart", 'Pear tart'];
     yield 'several lines' => ["\033[1mPear\033[0m\n\033[1mtart\033[0m", "Pear\ntart"];
     yield 'empty text' => ['', ''];
+  }
+
+  #[DataProvider('dataProviderStyledKeepsOnlySgrSequences')]
+  public function testStyledKeepsOnlySgrSequences(string $text, string $expected): void {
+    $p = $this->createInstance();
+
+    $this->assertSame($expected, $this->callProtected($p, 'styled', $text, 'gray'));
+  }
+
+  public static function dataProviderStyledKeepsOnlySgrSequences(): \Iterator {
+    yield 'colon sub-parameters kept' => ["Pear \033[38:5:22mtart", "\033[90mPear \033[38:5:22mtart" . self::RESET];
+    yield 'cursor sequence removed' => ["Pear \033[2Ktart", "\033[90mPear tart" . self::RESET];
+    yield 'private marker sequence removed' => ["Pear \033[>4;2mtart", "\033[90mPear tart" . self::RESET];
+    yield 'intermediate byte sequence removed' => ["Pear \033[2 qtart", "\033[90mPear tart" . self::RESET];
+    yield 'osc removed' => ["Pear \033]0;Kitchen\007tart", "\033[90mPear tart" . self::RESET];
+    yield 'osc cut short by a kept sequence' => ["Pear \033]0;Kitchen\033[1mtart", "\033[90mPear \033[1mtart" . self::RESET];
   }
 
   public function testStripRemovesStyle(): void {
@@ -166,6 +189,7 @@ final class PromptyTextHelpersTest extends PromptyTestCase {
     yield 'plain text' => ['Pear tart', 9];
     yield 'empty text' => ['', 0];
     yield 'styled text' => ["\033[1;32mPear tart\033[0m", 9];
+    yield 'text after an osc' => ["\033]0;Kitchen\007Pear tart", 9];
     yield 'accented letters' => ['Crème brûlée', 12];
     yield 'combining mark' => ["Cre\u{0300}me", 5];
     yield 'wide characters' => ['梨のタルト', 10];

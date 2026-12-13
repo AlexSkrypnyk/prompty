@@ -72,9 +72,10 @@ namespace AlexSkrypnyk\Prompty;
 class Prompty {
 
   /**
-   * Microseconds to wait for each further byte of an escape sequence.
+   * Microseconds to wait for each further byte of a key.
    *
-   * A terminal writes all bytes of a key's sequence at once. The wait covers a
+   * A key is an escape sequence or a multibyte character, and a terminal
+   * writes all bytes of a key's sequence at once. The wait covers a
    * sequence split in transit, such as over SSH, and is the delay before a
    * lone Escape press registers.
    */
@@ -136,6 +137,15 @@ class Prompty {
     . '\x{F900}-\x{FAFF}\x{FE0F}\x{FE10}-\x{FE19}\x{FE30}-\x{FE6F}\x{FF00}-\x{FF60}\x{FFE0}-\x{FFE6}\x{1F004}\x{1F0CF}\x{1F18E}\x{1F191}-\x{1F19A}'
     . '\x{1F1E6}-\x{1F1FF}\x{1F200}-\x{1F251}\x{1F300}-\x{1F64F}\x{1F680}-\x{1F6FF}\x{1F7E0}-\x{1F7EB}\x{1F90C}-\x{1F9FF}\x{1FA70}-\x{1FAFF}'
     . '\x{20000}-\x{3FFFD}]/u';
+
+  /**
+   * Escape sequences a terminal acts on rather than draws.
+   *
+   * Matches an ECMA-48 CSI sequence, and a control string (OSC, DCS, SOS, PM
+   * or APC) up to BEL or ST. A control string with no terminator ends at the
+   * next ESC or at the end of the text.
+   */
+  protected const ESCAPE_PATTERN = '/\033(?:\[[0-?]*[ -\/]*[@-~]|[\]PX^_][^\007\033]*(?:\007|\033\\\\)?)/';
 
   /**
    * The release version, or the placeholder token in an unreleased copy.
@@ -459,7 +469,9 @@ class Prompty {
   protected bool $cfgIsInteractive = TRUE;
 
   /**
-   * Options a select or multiselect draws at once (0 = all).
+   * Options or suggestions a widget draws at once (0 = all).
+   *
+   * Applies to select, multiselect and suggest.
    */
   protected int $cfgScroll = 0;
 
@@ -670,7 +682,8 @@ class Prompty {
    *   'auto' reads input only when STDIN is a terminal, decided when this is
    *   called. NULL keeps the current setting, which is TRUE until set.
    * @param int|null $scroll
-   *   Options a select or multiselect draws at once. 0 draws every option.
+   *   Options a select or multiselect, or suggestions a suggest, draws at
+   *   once. 0 draws every one.
    * @param int|null $width
    *   Terminal columns that rendered lines wrap to. 0 detects the width from
    *   the terminal, falling back to 80.
@@ -686,8 +699,9 @@ class Prompty {
    * @throws \InvalidArgumentException
    *   When a map holds an unknown key, a list is empty or holds a blank value,
    *   $output is not a writable stream or a callable, $interactive is a
-   *   string other than 'auto', $scroll or $width is negative, or $back_key
-   *   is not a Ctrl key free for stepping back.
+   *   string other than 'auto', $scroll or $width is negative, $back_key
+   *   is not a Ctrl key free for stepping back, or the 'step_total' label is
+   *   a format sprintf() cannot fill with the step number and the total.
    */
   public static function configure(
     ?array $symbols_unicode = NULL,
@@ -1362,8 +1376,9 @@ class Prompty {
    * @param array<int|string, string> $options
    *   Map of option key to display label. Must not be empty.
    * @param list<int|string> $default
-   *   Option keys to pre-check when the widget is rendered interactively. Every
-   *   entry must be a key of $options; an empty list pre-checks nothing.
+   *   Option keys pre-checked when the widget is rendered interactively, and
+   *   the answer when it is not. Every entry must be a key of $options; an
+   *   empty list pre-checks nothing.
    * @param string $description
    *   Optional description rendered below the label.
    * @param array<int|string, string> $hints
@@ -3368,7 +3383,9 @@ class Prompty {
   }
 
   /**
-   * Reads the next byte of an escape sequence if it arrives in time.
+   * Reads the next byte of a key if it arrives in time.
+   *
+   * A key is an escape sequence or a multibyte character.
    *
    * @param resource $stream
    *   The input stream.
@@ -3396,7 +3413,8 @@ class Prompty {
    * Reads the remaining bytes of a UTF-8 character whose first byte is a key.
    *
    * A key is read 1 byte at a time by readKey(), so a multibyte character left
-   * unread would reach the next widget as stray bytes.
+   * unread would reach the next widget as stray bytes. A byte that cannot
+   * lead a UTF-8 character is read alone.
    *
    * @param string $key
    *   A key returned by readKey().
@@ -3408,15 +3426,18 @@ class Prompty {
 
     $byte = ord($key);
     $rest = match (TRUE) {
-      $byte >= 0xF8 => 0,
-      $byte >= 0xF0 => 3,
-      $byte >= 0xE0 => 2,
-      $byte >= 0xC0 => 1,
+      $byte >= 0xC2 && $byte <= 0xDF => 1,
+      $byte >= 0xE0 && $byte <= 0xEF => 2,
+      $byte >= 0xF0 && $byte <= 0xF4 => 3,
       default => 0,
     };
 
-    if ($rest > 0) {
-      fread($this->input ?? STDIN, $rest);
+    $stream = $this->input ?? STDIN;
+
+    // A Latin-1 terminal sends an accented letter as 1 byte that reads as a
+    // lead byte, so a missing byte ends the read instead of blocking.
+    while ($rest > 0 && $this->readSequenceByte($stream) !== '') {
+      $rest--;
     }
   }
 
@@ -3718,7 +3739,8 @@ class Prompty {
    *
    * @return bool
    *   TRUE when the widget is interactive, ANSI is on and the output target is
-   *   a terminal. A callable target is never a terminal.
+   *   a terminal. A set $isTerminal decides the last condition; otherwise a
+   *   callable target is never a terminal.
    */
   protected function isLive(): bool {
     if (!$this->cfgIsInteractive || !$this->cfgUseAnsi) {
@@ -4396,7 +4418,7 @@ class Prompty {
    *   Text safe to compose into a rendered line.
    */
   protected function printable(string $text): string {
-    $text = preg_replace('/\033\[\??[0-9;]*[A-Za-z]/', '', $text) ?? $text;
+    $text = preg_replace(static::ESCAPE_PATTERN, '', $text) ?? $text;
     $text = preg_replace('/[\t\n\x0b\x0c\r]+/', ' ', $text) ?? $text;
     $text = preg_replace('/[\x00-\x1f\x7f]/', '', $text) ?? $text;
 
@@ -4428,7 +4450,7 @@ class Prompty {
   }
 
   /**
-   * Removes CSI escape sequences, such as colors and cursor moves.
+   * Removes escape sequences, such as colors, cursor moves and window titles.
    *
    * @param string $text
    *   Text that may hold escape sequences.
@@ -4437,7 +4459,7 @@ class Prompty {
    *   The text without its escape sequences.
    */
   protected function stripAnsi(string $text): string {
-    return preg_replace('/\033\[\??[0-9;:]*[A-Za-z]/', '', $text) ?? $text;
+    return preg_replace(static::ESCAPE_PATTERN, '', $text) ?? $text;
   }
 
   /**
@@ -4849,23 +4871,29 @@ class Prompty {
    *   The text to fit, with any color sequences.
    *
    * @return string
-   *   The row, no wider than the terminal.
+   *   The row, no wider than the terminal. A gutter that leaves no room for
+   *   the content is cut with it. A terminal narrower than the ellipsis
+   *   gets the cut row alone.
    */
   protected function fitRow(string $gutter, string $content): string {
+    $columns = $this->columns();
     $rows = $this->wrap($gutter, $content, $gutter);
 
-    if (count($rows) === 1) {
+    if (count($rows) === 1 && $this->displayWidth($rows[0]) <= $columns) {
       return $rows[0];
     }
 
     $ellipsis = $this->color($this->cfgSymbols['ellipsis'], 'dim');
-    $width = $this->cfgWidth;
+    $room = $columns - $this->displayWidth($ellipsis);
+
+    if ($room < 1) {
+      return $this->wrapWithin('', $gutter . $content, '', $columns, $columns)[0];
+    }
 
     // The content is wrapped again, narrower by the ellipsis, so the cut row
     // and the ellipsis fit together.
-    $this->cfgWidth = max(1, $this->columns() - $this->displayWidth($ellipsis));
-    $row = $this->wrap($gutter, $content, $gutter)[0];
-    $this->cfgWidth = $width;
+    $first = $room - $this->displayWidth($gutter);
+    $row = $first > 0 ? $this->wrapWithin($gutter, $content, $gutter, $first, $first)[0] : $this->wrapWithin('', $gutter . $content, '', $room, $room)[0];
 
     return $row . $ellipsis;
   }
@@ -7148,7 +7176,7 @@ class PromptyFlow {
   }
 
   /**
-   * Adds a step that runs an action under a spinner.
+   * Adds a step that runs an action under a spinner, or with its output drawn.
    *
    * The flow stores TRUE when the action succeeded and FALSE when it failed.
    *
@@ -7385,7 +7413,8 @@ class PromptyFlow {
    *   Read input (TRUE), or answer every step without reading it (FALSE).
    *   'auto' reads input only when STDIN is a terminal.
    * @param int|null $scroll
-   *   Options a select or multiselect draws at once. 0 draws every option.
+   *   Options a select or multiselect, or suggestions a suggest, draws at
+   *   once. 0 draws every one.
    * @param int|null $width
    *   Terminal columns that rendered lines wrap to. 0 detects the width.
    * @param bool|null $legend
@@ -7398,6 +7427,11 @@ class PromptyFlow {
    *   The answers keyed by step key, with NULL for a skipped step, or NULL
    *   when the flow is cancelled.
    *
+   * @throws \InvalidArgumentException
+   *   When $numbering is a string other than 'total', a configuration option
+   *   is one configure() rejects, the environment variable a step is looked
+   *   up as cannot be exported, or a note has a string type that is not a
+   *   note type.
    * @throws \LogicException
    *   When a scope opened with children() is still open.
    * @throws \UnexpectedValueException
