@@ -159,7 +159,7 @@ To ship a single file instead, [embed](#embedding) the minified class in your sc
 
 Prompty has 5 widgets that ask a question, and `pause`, which waits for a key. Each question widget returns the answer, or `null` when the user presses <kbd>Escape</kbd> or <kbd>Ctrl+C</kbd>. Expand a widget's **Details** for its usage and examples.
 
-Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Prompty removes escape sequences that start with `\e[` and drops every other control character, so a value can't break the tree or control the terminal. `text` and `suggest` return the same printable text they drew. A [description](#descriptions-hints-and-help) also keeps its text styling.
+Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Prompty removes escape sequences such as colors, cursor moves and window titles, and drops every other control character, so a value can't break the tree or control the terminal. `text` and `suggest` return the same printable text they drew. A [description](#descriptions-hints-and-help) also keeps its text styling.
 
 <p align="center">
   <img src=".util/assets/widgets.svg" width="100%" alt="Text, select, multiselect and confirm widgets in sequence">
@@ -591,7 +591,7 @@ Prompty::text('Dish name',
 );
 ```
 
-A description draws dim and italic. It keeps the SGR sequences it carries, so bold, italic, underline and colors written as `\e[...m` still show. Prompty removes every other `\e[` sequence and drops the remaining control characters. After a sequence that switches an attribute off, such as `\e[0m` or `\e[22m`, the text returns to dim italic. Each line ends with a full reset, so styling stops at the end of its line:
+A description draws dim and italic. It keeps the SGR sequences it carries, so bold, italic, underline and colors written as `\e[...m` still show. Prompty removes every other escape sequence, such as cursor moves and window titles, and drops the remaining control characters. After a sequence that switches an attribute off, such as `\e[0m` or `\e[22m`, the text returns to dim italic. Each line ends with a full reset, so styling stops at the end of its line:
 
 ```php
 Prompty::select('Course',
@@ -831,7 +831,7 @@ Prompty::output($lines);
 The class has 4 helpers:
 
 - `Prompty::style($text, ...$styles)` wraps each line of `$text` in the named styles and ends it with a reset, so the next line starts unstyled. Inside a line, a nested `style()` call ends its own style and the outer style continues. With ANSI off, it returns `$text` unchanged.
-- `Prompty::strip($text)` removes ANSI escape sequences.
+- `Prompty::strip($text)` removes escape sequences, such as colors, cursor moves and window titles.
 - `Prompty::width($text)` returns the columns the widest line of `$text` takes. Escape sequences count as 0, and wide characters such as emoji count as 2.
 - `Prompty::terminalWidth()` returns the width Prompty wraps its lines to, as described in [Long lines](#long-lines).
 
@@ -1284,7 +1284,7 @@ $results = Prompty::flow()
   ->run();
 ```
 
-The flow calls `key()` when you add the step, and the other 3 methods when it reaches the step. A `->when()` after `->add()` replaces the provider's `condition()`. A `widget()` outside the 5 names, or `arguments()` holding a `ctx` key, throws an `UnexpectedValueException` when the flow reaches the step.
+The flow calls `key()` when you add the step, and the other 3 methods when it reaches the step. A `->when()` after `->add()` replaces the provider's `condition()`. A `widget()` outside the 5 names, or `arguments()` holding a `ctx` key or no string `label`, throws an `UnexpectedValueException` when the flow reaches the step.
 
 </details>
 
@@ -1790,7 +1790,7 @@ The following table lists every option:
 | `scroll`          | `int`                   | Options select, multiselect and suggest show at once. Default `0` shows all.   |
 | `width`           | `int`                   | Columns that lines wrap to. Default `0` detects the terminal width.            |
 | `legend`          | `bool`                  | If true, each widget draws the keys it accepts. Default `false`.              |
-| `back_key`        | `string`                | Key that steps back in a flow, `ctrl-a` to `ctrl-z`. Default `ctrl-u`; `''` turns it off. |
+| `back_key`        | `string`                | Key that steps back in a flow, `ctrl-a` to `ctrl-z` except `ctrl-c`, `ctrl-h`, `ctrl-i`, `ctrl-j` and `ctrl-m`. Default `ctrl-u`; `''` turns it off. |
 | `symbols_unicode` | `array<string, string>` | Unicode symbol overrides.                                                     |
 | `symbols_ascii`   | `array<string, string>` | ASCII symbol overrides.                                                       |
 | `colors`          | `array<string, string>` | ANSI color escape overrides.                                                  |
@@ -2185,6 +2185,8 @@ php embed.php --stdout Prompty.min.php
 ```
 
 With `--stdout` or `--payload`, `embed.php` takes an output file path in place of a target script. The release workflow uses `--stdout` to build `Prompty.min.php` and `Prompty.compact.php`, and `--payload` to build the 2 `.payload` assets.
+
+Pass at most 1 of `--stdout`, `--payload` and `--check`. `--sums` works only with `--check`, and `--no-payload-file` only when embedding into a script. `embed.php` exits with an error when the options break 1 of these rules, or when it can't write an output file.
 
 </details>
 
