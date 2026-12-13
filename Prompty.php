@@ -3971,7 +3971,13 @@ class Prompty {
     $stream = $this->streams[$index];
 
     $lines = explode("\n", $stream['partial'] . $chunk);
-    $this->streams[$index]['partial'] = array_pop($lines);
+    $partial = array_pop($lines);
+
+    // lastFrame() keeps only the text after the last "\r", so a progress meter
+    // that redraws 1 line keeps the partial line short. A trailing "\r" stays,
+    // since the "\n" of a "\r\n" can arrive in the next write.
+    $cut = strrpos(rtrim($partial, "\r"), "\r");
+    $this->streams[$index]['partial'] = $cut === FALSE ? $partial : substr($partial, $cut + 1);
 
     try {
       foreach ($lines as $line) {

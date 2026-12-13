@@ -73,6 +73,21 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
       "o  Baking the tart\n|    Rising 100%\n|\n|  + Tart baked\n|\n",
     ];
 
+    yield 'carriage returns across writes keep the last frame' => [
+      function (): bool {
+        echo "Rising 20%\r";
+        echo "Rising 70%\r";
+        echo 'Rising 100%';
+        echo "\r";
+        echo "\n";
+        echo "Tray 1 in\r";
+        echo "\n";
+
+        return TRUE;
+      },
+      "o  Baking the tart\n|    Rising 100%\n|    Tray 1 in\n|\n|  + Tart baked\n|\n",
+    ];
+
     yield 'CRLF line endings' => [
       function (): bool {
         echo "Tray 1 in\r\nTray 2 in\r\n";
@@ -789,6 +804,30 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
 
     $this->assertSame([], $this->getProperty($p, 'streams'));
     $this->assertNull($this->getProperty($p, 'streamDrawing'));
+  }
+
+  #[DataProvider('dataProviderFeedStreamPartial')]
+  public function testFeedStreamPartial(array $chunks, string $expected): void {
+    $p = $this->createAndSetInstance();
+    $this->setProperty($p, 'streams', [['lines' => [], 'partial' => '', 'is_live' => FALSE, 'draw' => static function (): void {}, 'output' => NULL]]);
+
+    foreach ($chunks as $chunk) {
+      $this->callProtected($p, 'feedStream', 0, $chunk);
+    }
+
+    /** @var array<int, array{partial: string}> $streams */
+    $streams = $this->getProperty($p, 'streams');
+    $this->assertSame($expected, $streams[0]['partial']);
+  }
+
+  public static function dataProviderFeedStreamPartial(): \Iterator {
+    yield 'no carriage return' => [['Rising', ' 20%'], 'Rising 20%'];
+    yield 'frames in 1 write' => [["Rising 20%\rRising 70%\rRising"], 'Rising'];
+    yield 'frames across writes' => [["Rising 20%\r", "Rising 70%\r", 'Rising 100%'], 'Rising 100%'];
+    yield 'trailing carriage return is kept' => [["Rising 20%\rRising 70%\r"], "Rising 70%\r"];
+    yield 'trailing carriage returns are kept' => [["Rising 20%\r\r"], "Rising 20%\r\r"];
+    yield 'meter of many frames' => [array_fill(0, 500, "Rising 20%\r"), "Rising 20%\r"];
+    yield 'text after the last newline' => [["Oven at 180°C\nRising 20%\rRising"], 'Rising'];
   }
 
   #[DataProvider('dataProviderFitRow')]
