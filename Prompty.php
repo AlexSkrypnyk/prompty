@@ -4404,14 +4404,29 @@ class Prompty {
 
     // C1 controls are 0xC2 followed by 0x80-0x9F. 0xC2 is never a
     // continuation byte, so the pair is matched by byte and text that is not
-    // valid UTF-8 is filtered too. A removal can join 2 bytes into a new
-    // pair, so the pass repeats until nothing is removed.
-    do {
-      $previous = $text;
-      $text = preg_replace('/\xC2[\x80-\x9F]/', '', $text) ?? $text;
-    } while ($text !== $previous);
+    // valid UTF-8 is filtered too.
+    if (preg_match('/\xC2[\x80-\x9F]/', $text) !== 1) {
+      return $text;
+    }
 
-    return $text;
+    // A removal can join 2 bytes into a new pair, so each byte is checked
+    // against the last byte kept rather than rescanning the text.
+    $kept = $text;
+    $length = 0;
+
+    for ($i = 0, $count = strlen($text); $i < $count; $i++) {
+      $byte = ord($text[$i]);
+
+      if ($length > 0 && $byte >= 0x80 && $byte <= 0x9F && $kept[$length - 1] === "\xC2") {
+        $length--;
+
+        continue;
+      }
+
+      $kept[$length++] = $text[$i];
+    }
+
+    return substr($kept, 0, $length);
   }
 
   /**
