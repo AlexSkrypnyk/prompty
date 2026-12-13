@@ -444,7 +444,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
   }
 
   /**
-   * The default ASCII symbol set.
+   * A subset of the default ASCII symbols.
    *
    * @return array<string, string>
    *   Symbol name to symbol.
@@ -454,7 +454,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
   }
 
   /**
-   * The default labels.
+   * A subset of the default labels.
    *
    * @return array<string, string>
    *   Label name to text.

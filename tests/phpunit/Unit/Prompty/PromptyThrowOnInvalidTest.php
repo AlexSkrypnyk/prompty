@@ -196,7 +196,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
       $this->fail('A rejected answer did not throw.');
     }
     catch (PromptyValidationException) {
-      // The state after the throw is what is under test.
+      // The assertions below check the state after the throw.
     }
 
     $this->assertSame($level, ob_get_level());

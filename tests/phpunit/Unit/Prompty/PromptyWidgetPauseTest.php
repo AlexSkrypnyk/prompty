@@ -223,7 +223,59 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
     yield '2-byte lead' => ["\xC3", 1];
     yield '3-byte lead' => ["\xE2", 2];
     yield '4-byte lead' => ["\xF0", 3];
+    yield 'highest 4-byte lead' => ["\xF4", 3];
+    yield 'overlong 2-byte lead' => ["\xC0", 0];
+    yield 'highest overlong 2-byte lead' => ["\xC1", 0];
+    yield 'lead beyond the unicode range' => ["\xF5", 0];
+    yield 'highest lead beyond the unicode range' => ["\xF7", 0];
     yield 'invalid lead' => ["\xF8", 0];
+    yield 'highest byte' => ["\xFF", 0];
+  }
+
+  /**
+   * Read the rest of a character from a live stream.
+   *
+   * @param string $key
+   *   The first byte of the character, already read.
+   * @param string $sent
+   *   The bytes the stream holds after the first.
+   * @param string $expected
+   *   The bytes left unread.
+   */
+  #[DataProvider('dataProviderReadCharacterRestFromLiveStream')]
+  public function testReadCharacterRestFromLiveStream(string $key, string $sent, string $expected): void {
+    // Windows has no Unix domain sockets, and PHP pairs loopback sockets there.
+    $sockets = stream_socket_pair(PHP_OS_FAMILY === 'Windows' ? STREAM_PF_INET : STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+    $this->assertIsArray($sockets);
+    [$input, $sender] = $sockets;
+    // A read that waits for a byte the test never sends gives up after this,
+    // so a regression fails the test instead of holding the suite.
+    stream_set_timeout($input, 5);
+
+    $p = $this->createInstance();
+    $this->setProperty($p, 'input', $input);
+
+    if ($sent !== '') {
+      fwrite($sender, $sent);
+    }
+
+    $started = microtime(TRUE);
+    $this->callProtected($p, 'readCharacterRest', $key);
+
+    $this->assertLessThan(1, microtime(TRUE) - $started, 'readCharacterRest() waited for bytes that had not been sent.');
+
+    fwrite($sender, '.');
+    stream_set_blocking($input, FALSE);
+    $this->assertSame($expected . '.', (string) stream_get_contents($input));
+
+    fclose($input);
+    fclose($sender);
+  }
+
+  public static function dataProviderReadCharacterRestFromLiveStream(): \Iterator {
+    yield '2-byte character' => ["\xC4", "\x85x", 'x'];
+    yield '3-byte character' => ["\xE2", "\x82\xACx", 'x'];
+    yield 'latin-1 letter alone' => ["\xE9", '', ''];
   }
 
 }

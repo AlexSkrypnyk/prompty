@@ -1558,8 +1558,6 @@ if ($source === FALSE) {
 $tokens = token_get_all($source);
 $identity = embed_source_identity($tokens);
 
-// Find the class header docblock: the T_DOC_COMMENT immediately before the
-// T_CLASS token.
 $class_header_index = NULL;
 $token_count = count($tokens);
 
@@ -1739,7 +1737,10 @@ if ($to_stdout) {
 
   $standalone .= $payload;
 
-  file_put_contents($stdout_path, $standalone);
+  if (file_put_contents($stdout_path, $standalone) === FALSE) {
+    fwrite(STDERR, sprintf('Error: Could not write %s%s', $stdout_path, PHP_EOL));
+    exit(1);
+  }
 
   $lint_output = [];
   $lint_exit = 0;
@@ -1860,7 +1861,10 @@ if (count($written_regions) !== 1 || $written_regions[0]['region'] !== $payload)
   exit(1);
 }
 
-file_put_contents($target_path, $result);
+if (file_put_contents($target_path, $result) === FALSE) {
+  fwrite(STDERR, sprintf('Error: Could not write the target script %s%s', $target_path, PHP_EOL));
+  exit(1);
+}
 
 $lint_output = [];
 $lint_exit = 0;
@@ -1919,7 +1923,6 @@ if ($should_verify && stream_isatty(STDIN)) {
 elseif ($should_verify) {
   echo sprintf('Verifying embedded script...%s', PHP_EOL);
 
-  // Non-interactive mode: pipe keystrokes to simulate a quick run.
   $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
   $verify_proc = proc_open('php ' . escapeshellarg($target_path), $descriptors, $verify_pipes);
 

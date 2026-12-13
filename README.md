@@ -159,7 +159,7 @@ To ship a single file instead, [embed](#embedding) the minified class in your sc
 
 Prompty has 5 widgets that ask a question, and `pause`, which waits for a key. Each question widget returns the answer, or `null` when the user presses <kbd>Escape</kbd> or <kbd>Ctrl+C</kbd>. Expand a widget's **Details** for its usage and examples.
 
-Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Escape sequences and other control characters are removed, so a value can't break the tree or control the terminal. `text` and `suggest` return the same printable text they drew. A [description](#descriptions-hints-and-help) also keeps its text styling.
+Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Prompty removes escape sequences such as colors, cursor moves and window titles, and drops every other control character, so a value can't break the tree or control the terminal. `text` and `suggest` return the same printable text they drew. A [description](#descriptions-hints-and-help) also keeps its text styling.
 
 <p align="center">
   <img src=".util/assets/widgets.svg" width="100%" alt="Text, select, multiselect and confirm widgets in sequence">
@@ -450,7 +450,7 @@ $starts_with = fn(string $typed): array => array_values(array_filter(
 $dish = Prompty::suggest('Dish', options: $starts_with);
 ```
 
-`options` takes a closure, so pass a named function as `find_dishes(...)`. Prompty calls the closure each time the typed text changes, and never for a discovered value. A return value that isn't an array suggests nothing, and entries that aren't strings or numbers are skipped.
+`options` takes a closure, so pass a named function as `find_dishes(...)`. Prompty calls the closure when the widget opens and each time the typed text changes, and never for a discovered value. A return value that isn't an array suggests nothing, and entries that aren't scalar values are skipped.
 
 </details>
 
@@ -591,7 +591,7 @@ Prompty::text('Dish name',
 );
 ```
 
-A description draws dim and italic. It keeps the SGR sequences it carries, so bold, italic, underline and colors written as `\e[...m` still show. Prompty removes every other escape sequence and control character. After a sequence that switches an attribute off, such as `\e[0m` or `\e[22m`, the text returns to dim italic. Each line ends with a full reset, so styling stops at the end of its line:
+A description draws dim and italic. It keeps the SGR sequences it carries, so bold, italic, underline and colors written as `\e[...m` still show. Prompty removes every other escape sequence, such as cursor moves and window titles, and drops the remaining control characters. After a sequence that switches an attribute off, such as `\e[0m` or `\e[22m`, the text returns to dim italic. Each line ends with a full reset, so styling stops at the end of its line:
 
 ```php
 Prompty::select('Course',
@@ -683,7 +683,7 @@ Prompty::note('The pear tart is running low.', type: 'warning');
 Prompty::note("The oven did not reach temperature.\nCheck the fan and try again.", type: 'error');
 ```
 
-```
+```text
 ●  The kitchen opens at 5pm.
 │
 ✓  Order sent to the kitchen.
@@ -831,11 +831,11 @@ Prompty::output($lines);
 The class has 4 helpers:
 
 - `Prompty::style($text, ...$styles)` wraps each line of `$text` in the named styles and ends it with a reset, so the next line starts unstyled. Inside a line, a nested `style()` call ends its own style and the outer style continues. With ANSI off, it returns `$text` unchanged.
-- `Prompty::strip($text)` removes ANSI escape sequences.
+- `Prompty::strip($text)` removes escape sequences, such as colors, cursor moves and window titles.
 - `Prompty::width($text)` returns the columns the widest line of `$text` takes. Escape sequences count as 0, and wide characters such as emoji count as 2.
 - `Prompty::terminalWidth()` returns the width Prompty wraps its lines to, as described in [Long lines](#long-lines).
 
-`style()` takes every key of the `colors` [configuration](#available-options) except `reset`: `dim`, `dim_italic`, `cyan`, `green`, `red`, `gray`, `bold`, `white`, `yellow`, `blue`, `italic` and `underline`. A `colors` override changes the codes `style()` writes. An unknown name throws an `InvalidArgumentException` that lists the available names.
+`style()` takes every key of the `colors` [configuration](#available-options) except `reset`, such as `bold`, `dim_italic` or `note_warning`. A `colors` override changes the codes `style()` writes. An unknown name throws an `InvalidArgumentException` that lists the available names.
 
 </details>
 
@@ -859,7 +859,7 @@ $ready = Prompty::task('Preheating the oven',
 
 The finished task looks like this:
 
-```
+```text
 ◆  Preheating the oven
 │  Fan oven, 180°C
 │  ✓ Oven ready
@@ -940,7 +940,7 @@ Prompty::task('Baking the tart',
 
 On a live terminal, the last 5 lines stay on screen under the label, with a count of the earlier lines. A line still being written, such as a progress meter, updates in place:
 
-```
+```text
 ◇  Baking the tart
 │  ↑ 2 more
 │    Rising 100%
@@ -952,7 +952,7 @@ On a live terminal, the last 5 lines stay on screen under the label, with a coun
 
 When the action succeeds, the window collapses into the result line:
 
-```
+```text
 ◆  Baking the tart
 │  ✓ Tart baked (7 lines)
 │
@@ -1000,7 +1000,7 @@ Prompty::task('Baking the tart',
 
 Without a live terminal, the tasks print:
 
-```
+```text
 ◇  Baking the tart
 │    Oven at 180°C
 │    ◇  Making the pastry
@@ -1109,7 +1109,7 @@ catch (\RuntimeException $e) {
 }
 ```
 
-```
+```text
 ┌  Kitchen order
 │
 ◆  Dish name
@@ -1123,7 +1123,7 @@ catch (\RuntimeException $e) {
 
 The flow draws no `failed` message when the step throws before the flow has drawn anything.
 
-A rejected `discovered:` value, `PROMPTY_*` variable or non-interactive `default` also draws its message in the tree. Other exceptions draw only the `failed` message, such as one thrown by a closure argument. To print the message only when the tree lacks it, check `Prompty::isDrawn()`:
+A `discovered:` value, `PROMPTY_*` variable or non-interactive `default` that fails `required` or `validate` also draws its message in the tree. Other exceptions draw only the `failed` message, such as one thrown by a closure argument. To print the message only when the tree lacks it, check `Prompty::isDrawn()`:
 
 ```php
 catch (\Throwable $e) {
@@ -1284,7 +1284,7 @@ $results = Prompty::flow()
   ->run();
 ```
 
-The flow calls `key()` when you add the step, and the other 3 methods when it reaches the step. A `->when()` after `->add()` replaces the provider's `condition()`. A `widget()` outside the 5 names, or `arguments()` holding a `ctx` key, throws an `UnexpectedValueException` when the flow reaches the step.
+The flow calls `key()` when you add the step, and the other 3 methods when it reaches the step. A `->when()` after `->add()` replaces the provider's `condition()`. A `widget()` outside the 5 names, or `arguments()` holding a `ctx` key or no string `label`, throws an `UnexpectedValueException` when the flow reaches the step.
 
 </details>
 
@@ -1403,7 +1403,7 @@ The headings sit in the tree among the steps:
 
 A section adds nothing to the results. Every step after it still receives every earlier answer in its conditions and closures, and numbering continues across sections. A newline in the title or the description starts a new line.
 
-A section's group is the steps up to the next section. The flow draws a heading only when at least 1 step in its group renders. In a flow with no `intro`, the first heading opens the tree with `┌`. To hide a heading by itself, follow it with `->when()`. The steps under it keep their own conditions.
+A section's group is the steps and notes up to the next section. The flow draws a heading only when at least 1 of them renders. In a flow with no `intro`, the first heading opens the tree with `┌`. To hide a heading by itself, follow it with `->when()`. The steps under it keep their own conditions.
 
 `->section()` throws an exception in 2 cases:
 
@@ -1414,7 +1414,7 @@ A section's group is the steps up to the next section. The flow draws a heading 
 
 ### Step back to an earlier step
 
-In a flow, press <kbd>Ctrl+U</kbd> to go back. The widget you're on disappears, and the previous step opens again with your answer filled in, as you gave it before any `transform`. Its children don't count as previous steps, so from a later sibling the key reopens the parent. From a step's first child, it reopens that parent. When the parent asked nothing, the key reopens the last of its children that did.
+In a flow, press <kbd>Ctrl+U</kbd> to go back. The widget you're on disappears, and the previous step opens again with your answer filled in, as you gave it before any `transform`. The previous step is the latest earlier step at the same depth or shallower that asked something: a previous sibling, else the parent. The children of a previous sibling don't count. When no such step asked anything, the key reopens the latest step that did, such as a child of a parent answered from an environment variable.
 
 <details>
 <summary><strong>Details:</strong> Step back to an earlier step</summary>
@@ -1477,7 +1477,7 @@ Prompty::multiselect('Extras',
   options: $extras, discovered: ['bread', 'olives']);
 ```
 
-The list form takes each entry as is. Use it to select an option key that contains a comma.
+The list form keeps each entry whole, so use it to select an option key that contains a comma.
 
 A confirm matches its value against the `truthy` and `falsy` lists, after trimming and ignoring case. The defaults are `1`, `true` and `yes` for yes, and `0`, `false` and `no` for no, so `YES` and `True` both count as yes. A boolean `discovered:` value is taken as is.
 
@@ -1668,7 +1668,7 @@ $extras = Prompty::multiselect('Extras', options: $extras, required: TRUE);
 
 An empty answer is a blank string, including one of only spaces, or a `multiselect` with nothing selected. A `text` or `suggest` answer that takes its `default` isn't empty. `select` and `confirm` always have an answer, so `required` rejects only a `select` whose `transform` returns `''`.
 
-The check runs after `transform` and before `validate`, so `validate` receives only answers that aren't empty. `required` also checks `discovered:` values, `PROMPTY_*` variables and the `default` in non-interactive mode. It throws for an empty one, as `validate` does for a rejected one:
+The check runs after `transform` and before `validate`, so with `required` set, `validate` receives only answers that aren't empty. `required` also checks `discovered:` values, `PROMPTY_*` variables and the `default` in non-interactive mode. It throws for an empty one, as `validate` does for a rejected one:
 
 ```text
 Discovered value "" for "Guest name" is not valid. Enter a name for the ticket.
@@ -1724,7 +1724,7 @@ Validator for "Dish name" returned bool. A validator returns NULL for a valid an
 
 A `discovered:` value or a `PROMPTY_*` variable goes through `validate` too. With nobody to ask again, the widget draws the rejected value and the message:
 
-```
+```text
 ◇  Dish name
 │  pear
 │  ▲ Name the whole dish, such as "pear tart".
@@ -1776,7 +1776,7 @@ $results = Prompty::flow()
 
 ### Available options
 
-The following table lists every option and its default:
+The following table lists every option:
 
 | Parameter         | Type                    | Description                                                                   |
 |-------------------|-------------------------|-------------------------------------------------------------------------------|
@@ -1790,7 +1790,7 @@ The following table lists every option and its default:
 | `scroll`          | `int`                   | Options select, multiselect and suggest show at once. Default `0` shows all.   |
 | `width`           | `int`                   | Columns that lines wrap to. Default `0` detects the terminal width.            |
 | `legend`          | `bool`                  | If true, each widget draws the keys it accepts. Default `false`.              |
-| `back_key`        | `string`                | Key that steps back in a flow, `ctrl-a` to `ctrl-z`. Default `ctrl-u`; `''` turns it off. |
+| `back_key`        | `string`                | Key that steps back in a flow, `ctrl-a` to `ctrl-z` except `ctrl-c`, `ctrl-h`, `ctrl-i`, `ctrl-j` and `ctrl-m`. Default `ctrl-u`; `''` turns it off. |
 | `symbols_unicode` | `array<string, string>` | Unicode symbol overrides.                                                     |
 | `symbols_ascii`   | `array<string, string>` | ASCII symbol overrides.                                                       |
 | `colors`          | `array<string, string>` | ANSI color escape overrides.                                                  |
@@ -1817,7 +1817,7 @@ The map-valued options take these keys:
 The map-valued options accept only the keys in the preceding list, which `Prompty::config()` also returns. An unknown key throws an `InvalidArgumentException` that lists the valid keys, so a misspelling fails at the call:
 
 ```text
-Configuration key "bogus" for "labels" is not valid. Available keys: yes, no, cancelled, none, separator, more.
+Configuration key "bogus" for "labels" is not valid. Available keys: yes, no, cancelled, none, separator, more, required, done, failed, line, lines, step_total, legend_move, legend_toggle, legend_enter, legend_space, legend_type, legend_yes_no, legend_any_key, legend_continue, legend_back.
 ```
 
 `truthy` and `falsy` must each hold at least 1 value, and neither accepts a blank value. Values match after trimming, so a blank entry would accept the empty value that `confirm` otherwise rejects.
@@ -2185,6 +2185,8 @@ php embed.php --stdout Prompty.min.php
 ```
 
 With `--stdout` or `--payload`, `embed.php` takes an output file path in place of a target script. The release workflow uses `--stdout` to build `Prompty.min.php` and `Prompty.compact.php`, and `--payload` to build the 2 `.payload` assets.
+
+Pass at most 1 of `--stdout`, `--payload` and `--check`. `--sums` works only with `--check`, and `--no-payload-file` only when embedding into a script. `embed.php` exits with an error when the options break 1 of these rules, or when it can't write an output file.
 
 </details>
 

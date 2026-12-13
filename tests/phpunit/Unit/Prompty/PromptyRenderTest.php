@@ -584,7 +584,6 @@ EXPECTED,
   }
 
   public static function dataProviderBodyPrefix(): \Iterator {
-    // bodyPrefix loops from level=1 to level<=depth.
     yield 'depth 1, open at 1' => [1, [1 => TRUE], '  |  '];
     yield 'depth 1, nothing open' => [1, [], '     '];
 
@@ -750,7 +749,10 @@ EXPECTED,
   public function testRedraw(array $initial_lines, array $new_lines, string $expected): void {
     $p = $this->createInstance();
 
-    $output = $this->captureOutput(function () use ($p, $initial_lines, $new_lines): void {
+    // Asserts on the raw clear sequence, which captureOutput() strips.
+    ob_start();
+
+    try {
       if ($initial_lines !== []) {
         $count = $this->callProtected($p, 'printLines', $initial_lines);
         $this->assertSame(count($initial_lines), $count);
@@ -758,14 +760,17 @@ EXPECTED,
 
       $new_count = $this->callProtected($p, 'redraw', count($initial_lines), $new_lines);
       $this->assertSame(count($new_lines), $new_count);
-    });
+    }
+    finally {
+      $output = ob_get_clean();
+    }
 
-    $this->assertStringContainsString($expected, $output);
+    $this->assertSame(str_replace("\n", PHP_EOL, $expected), $output);
   }
 
   public static function dataProviderRedraw(): \Iterator {
-    yield 'clears previous lines' => [['old line 1', 'old line 2'], ['new line 1', 'new line 2', 'new line 3'], 'new line 1'];
-    yield 'zero previous lines' => [[], ['line 1'], 'line 1'];
+    yield 'clears previous lines' => [['old line 1', 'old line 2'], ['new line 1', 'new line 2', 'new line 3'], "old line 1\nold line 2\n\033[2A\r\033[Jnew line 1\nnew line 2\nnew line 3\n"];
+    yield 'zero previous lines' => [[], ['line 1'], "line 1\n"];
   }
 
   #[DataProvider('dataProviderCursorVisibility')]
@@ -795,14 +800,30 @@ EXPECTED,
     $this->callProtected($p, 'restoreTty', 'dummy-settings');
   }
 
-  public function testSetupTtyNoTty(): void {
+  public function testSetupTty(): void {
     $p = $this->createInstance();
+    // The 'stty -g' command reads the settings of STDIN and prints nothing
+    // when STDIN is not a terminal. Windows has no stty.
+    $is_tty = PHP_OS_FAMILY !== 'Windows' && stream_isatty(STDIN);
+    $prev = NULL;
 
-    // Without a TTY attached, stty -g returns NULL.
-    $this->captureOutput(fn(): mixed => $this->callProtected($p, 'setupTty'));
+    try {
+      $this->captureOutput(fn(): mixed => $this->callProtected($p, 'setupTty'));
+      $prev = $this->getProperty($p, 'prevTty');
+    }
+    finally {
+      $this->captureOutput(fn(): mixed => $this->callProtected($p, 'teardownTty'));
+    }
 
-    $prev = $this->getProperty($p, 'prevTty');
-    $this->assertTrue($prev === NULL || is_string($prev));
+    if (!$is_tty) {
+      $this->assertNull($prev);
+
+      return;
+    }
+
+    $this->assertIsString($prev);
+    $this->assertNotSame('', $prev);
+    $this->assertSame(trim($prev), $prev);
   }
 
   #[DataProvider('dataProviderTeardownTty')]

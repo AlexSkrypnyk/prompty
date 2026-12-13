@@ -11,11 +11,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests what select and multiselect accept as options and defaults.
+ * Tests what select and multiselect accept as options, defaults and scroll.
  *
- * Covers 3 concerns: a widget declared with no options is rejected, a
- * default must name a declared option key, and numeric-string option keys
- * survive PHP's array-key cast.
+ * Covers 4 concerns: a widget declared with no options is rejected, a
+ * default must name a declared option key, a negative scroll size is
+ * rejected, and numeric-string option keys survive PHP's array-key cast.
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]

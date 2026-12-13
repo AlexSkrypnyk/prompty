@@ -13,8 +13,8 @@ use PHPUnit\Framework\Attributes\Group;
 /**
  * Tests for the 'transform' callback on every widget.
  *
- * A transform receives the answer and the flow results so far, and returns
- * the value the widget answers with and draws on its completed line.
+ * A transform receives only the answer, and returns the value the widget
+ * answers with and draws on its completed line.
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]

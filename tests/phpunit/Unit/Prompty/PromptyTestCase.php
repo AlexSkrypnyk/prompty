@@ -199,9 +199,9 @@ abstract class PromptyTestCase extends TestCase {
   /**
    * Install a singleton whose input stream carries the given keystrokes.
    *
-   * A widget reading past the end of the stream would otherwise fall through
-   * to STDIN and block, so any test that can reach an interactive loop feeds
-   * it from memory.
+   * Without an installed stream, widgets read STDIN and can block, so any
+   * test that can reach an interactive loop feeds it from memory. A widget
+   * that reads past the last keystroke gets 'eof' and cancels.
    *
    * @param string $keystrokes
    *   Raw keystroke bytes to feed.

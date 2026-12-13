@@ -665,7 +665,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
       Prompty::configure(width: 50, back_key: 'ctrl-c');
     }
     catch (\InvalidArgumentException) {
-      // The rejection is the point; the configuration is checked below.
+      // The rejection is expected; the configuration is asserted below.
     }
 
     $this->assertSame('ctrl-u', Prompty::config()['back_key']);

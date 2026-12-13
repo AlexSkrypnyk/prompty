@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
  *
  * Covers the interactive path, where an empty answer keeps the widget active
  * with the message drawn under it, and the resolved path, where an empty
- * answer throws before the widget draws.
+ * answer draws the failed widget and then throws.
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]

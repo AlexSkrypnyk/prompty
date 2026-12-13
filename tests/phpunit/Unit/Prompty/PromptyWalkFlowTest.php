@@ -157,7 +157,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
   }
 
   public static function dataProviderRejectsKeyUnderPrefix(): \Iterator {
-    // An empty prefix leaves the key to start the name on its own, and a name
+    // With an empty prefix the key starts the variable name, and a name
     // cannot start with a digit.
     yield 'digit-led key behind empty prefix' => ['2nd', ''];
     yield 'hyphenated prefix' => ['dish', 'MY-APP_'];
@@ -477,7 +477,6 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
       NULL,
     ];
 
-    // A separator line is drawn between the parent and a visible child.
     yield 'separator drawn before a visible child' => [
       [
         'parent' => [
@@ -496,7 +495,6 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
       "|  |\n",
     ];
 
-    // With every child hidden, no separator line is drawn at all.
     yield 'no separator when every child is hidden' => [
       ['parent' => ['value' => 'parent-val', 'children' => ['child' => ['value' => 'nope', 'condition' => fn($r): false => FALSE]]]],
       [],

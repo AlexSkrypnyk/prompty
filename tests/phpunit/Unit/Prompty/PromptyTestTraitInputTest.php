@@ -214,6 +214,46 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
     $this->assertNotSame($configured, $running);
   }
 
+  public function testWidgetAfterRunScriptCancels(): void {
+    $this->promptyRunScript(function (): void {
+      Prompty::text('Dish name');
+    }, $this->promptyKeys('pear tart', self::KEY_ENTER, 'onion soup', self::KEY_ENTER));
+
+    $dish = 'unset';
+    $output = $this->captureOutput(function () use (&$dish): void {
+      $dish = Prompty::text('Dish name');
+    });
+
+    $this->assertNull($dish);
+    $this->assertStringContainsString('(cancelled)', $output);
+  }
+
+  public function testWidgetAfterRunScriptReplacedInputCancels(): void {
+    $this->promptyRunScript(function (): void {
+      $this->promptyInput($this->promptyKeys('pear tart', self::KEY_ENTER, 'onion soup', self::KEY_ENTER));
+      Prompty::text('Dish name');
+    }, 'unread' . self::KEY_ENTER);
+
+    $dish = 'unset';
+    $output = $this->captureOutput(function () use (&$dish): void {
+      $dish = Prompty::text('Dish name');
+    });
+
+    $this->assertNull($dish);
+    $this->assertStringContainsString('(cancelled)', $output);
+  }
+
+  public function testTearDownClosesRunScriptStream(): void {
+    $this->promptyRunScript(function (): void {
+      Prompty::text('Dish name');
+    }, 'pear tart' . self::KEY_ENTER);
+    $stream = $this->inputStream();
+
+    $this->promptyTearDown();
+
+    $this->assertFalse(is_resource($stream));
+  }
+
   /**
    * Returns the input stream of the current instance.
    *

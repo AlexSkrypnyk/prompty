@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
  *
  * Covers the interactive path, where a rejected answer keeps the widget
  * active with the message drawn under it, and the discovered path, where a
- * rejected answer throws before the widget draws.
+ * rejected answer draws the failed widget and then throws.
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
@@ -353,7 +353,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
   public function testStandaloneDiscoveredRejectedMessageIsPrintable(): void {
     $this->installKeystrokes(self::KEY_ENTER, FALSE);
 
-    $this->captureOutputThrows(\InvalidArgumentException::class, 'Discovered value "pe]0;titlear" for "Dish name" is not valid. Too salty.', fn(): mixed => Prompty::text('Dish name', discovered: "pe\033]0;title\x07ar\u{009B}", validate: fn(): string => "Too\tsalty."), TRUE);
+    $this->captureOutputThrows(\InvalidArgumentException::class, 'Discovered value "pear" for "Dish name" is not valid. Too salty.', fn(): mixed => Prompty::text('Dish name', discovered: "pe\033]0;title\x07ar\u{009B}", validate: fn(): string => "Too\tsalty."), TRUE);
   }
 
   public function testStandaloneValidatorReceivesNoResults(): void {

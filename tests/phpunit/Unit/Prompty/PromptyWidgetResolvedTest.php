@@ -286,7 +286,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     yield 'one entry of several unknown' => [['a', 'zz'], NULL, 'Discovered value "zz" for "Pick" is not a valid option. Available options: a, b.'];
     yield 'env entry unknown' => [NULL, 'a,zz', 'Discovered value "zz" for "Pick" is not a valid option. Available options: a, b.'];
     yield 'option label is not a key' => [['Alpha'], NULL, 'Discovered value "Alpha" for "Pick" is not a valid option. Available options: a, b.'];
-    yield 'control characters are removed' => [NULL, "a,z\033]0;title\x07z", 'Discovered value "z]0;titlez" for "Pick" is not a valid option. Available options: a, b.'];
+    yield 'control characters are removed' => [NULL, "a,z\033]0;title\x07z", 'Discovered value "zz" for "Pick" is not a valid option. Available options: a, b.'];
   }
 
   #[DataProvider('dataProviderConfirmResolved')]

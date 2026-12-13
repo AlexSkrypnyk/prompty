@@ -316,7 +316,7 @@ final class PromptyWidgetSuggestTest extends PromptyTestCase {
   }
 
   public static function dataProviderInFlow(): \Iterator {
-    yield 'closure' => [
+    yield 'step with a scroll window' => [
       static fn(PromptyFlow $flow): PromptyFlow => $flow->suggest('dish', 'Dish', options: self::DISHES, scroll: 2),
       'ou' . self::KEY_DOWN . self::KEY_ENTER,
       ['dish' => 'Onion Soup'],

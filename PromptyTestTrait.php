@@ -70,7 +70,7 @@ trait PromptyTestTrait {
   public const KEY_DELETE = "\x1b[3~";
 
   /**
-   * The keystroke stream promptyInput() opened, closed by promptyTearDown().
+   * The keystroke stream of the singleton, closed by promptyTearDown().
    *
    * @var resource|null
    */
@@ -147,7 +147,8 @@ trait PromptyTestTrait {
    * @param callable $callback
    *   Typically: function () { require 'my-script.php'; }.
    * @param string $keystrokes
-   *   Raw keystroke bytes to feed.
+   *   Raw keystroke bytes to feed. Bytes the script leaves unread are dropped,
+   *   so a widget called after the script cancels.
    *
    * @return array{output: string}
    *   Terminal output, normalized by promptyNormalizeOutput().
@@ -167,6 +168,7 @@ trait PromptyTestTrait {
     }
 
     $this->promptySetStatic('instance', $instance);
+    $previous = $this->promptyInputStream;
 
     ob_start();
 
@@ -176,8 +178,22 @@ trait PromptyTestTrait {
     finally {
       $raw_output = ob_get_clean();
 
+      // The singleton outlives the call, so the stream it reads stays open
+      // until promptyTearDown(). A widget called later reads 'eof' and
+      // cancels. A promptyInput() call inside the callback has already
+      // closed the earlier stream and replaced this one.
       if ($stream !== NULL) {
-        fclose($stream);
+        if ($this->promptyInputStream === $previous) {
+          $this->promptyCloseInput();
+          $this->promptyInputStream = $stream;
+        }
+        else {
+          fclose($stream);
+        }
+
+        if (is_resource($this->promptyInputStream)) {
+          fseek($this->promptyInputStream, 0, SEEK_END);
+        }
       }
     }
 
@@ -220,7 +236,7 @@ trait PromptyTestTrait {
   }
 
   /**
-   * Close the keystroke stream promptyInput() opened, if it is still open.
+   * Close the keystroke stream of the singleton, if it is still open.
    */
   protected function promptyCloseInput(): void {
     if (is_resource($this->promptyInputStream)) {
@@ -360,7 +376,7 @@ trait PromptyTestTrait {
    * across promptyRun() calls until promptyTearDown() or a call with FALSE.
    *
    * @param bool $throw
-   *   TRUE to throw on a rejected answer, FALSE to re-prompt again.
+   *   TRUE to throw on a rejected answer, FALSE to re-prompt.
    */
   protected function promptyThrowOnInvalid(bool $throw = TRUE): void {
     $handler = static function (string $label, string|bool|array $value, string $reason): never {

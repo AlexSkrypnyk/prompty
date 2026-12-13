@@ -514,17 +514,24 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   }
 
   public function testRunErrorDrawsNothing(): void {
-    $r = NULL;
+    $this->installKeystrokes('');
+
+    // promptyRun() discards its buffer when the callback throws, and the
+    // normalized output of captureOutputThrows() hides escape sequences.
+    ob_start();
 
     try {
-      $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow->intro('Compose an order')->text('dish', 'Dish')->note('Served cold.', 'shout'));
+      Prompty::flow()->intro('Compose an order')->text('dish', 'Dish')->note('Served cold.', 'shout')->run();
+      $this->fail('An invalid note type did not throw.');
     }
-    catch (\InvalidArgumentException) {
-      $r = 'thrown';
+    catch (\InvalidArgumentException $exception) {
+      $this->assertSame('Note type "shout" is not valid. Use 1 of: info, success, warning, error.', $exception->getMessage());
+    }
+    finally {
+      $output = ob_get_clean();
     }
 
-    $this->assertSame('thrown', $r);
-    $this->expectOutputString('');
+    $this->assertSame('', $output);
   }
 
   public function testProvider(): void {
