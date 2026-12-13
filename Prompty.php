@@ -4396,10 +4396,16 @@ class Prompty {
     $text = preg_replace('/[\t\n\x0b\x0c\r]+/', ' ', $text) ?? $text;
     $text = preg_replace('/[\x00-\x1f\x7f]/', '', $text) ?? $text;
 
-    // Match the remaining C1 controls by character, since their second UTF-8
-    // byte also occurs inside characters such as 'ą'. Text that is not valid
-    // UTF-8 fails the /u match and keeps the result of the passes above.
-    return preg_replace('/\p{Cc}/u', '', $text) ?? $text;
+    // C1 controls are 0xC2 followed by 0x80-0x9F. 0xC2 is never a
+    // continuation byte, so the pair is matched by byte and text that is not
+    // valid UTF-8 is filtered too. A removal can join 2 bytes into a new
+    // pair, so the pass repeats until nothing is removed.
+    do {
+      $previous = $text;
+      $text = preg_replace('/\xC2[\x80-\x9F]/', '', $text) ?? $text;
+    } while ($text !== $previous);
+
+    return $text;
   }
 
   /**
