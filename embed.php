@@ -1737,7 +1737,10 @@ if ($to_stdout) {
 
   $standalone .= $payload;
 
-  file_put_contents($stdout_path, $standalone);
+  if (file_put_contents($stdout_path, $standalone) === FALSE) {
+    fwrite(STDERR, sprintf('Error: Could not write %s%s', $stdout_path, PHP_EOL));
+    exit(1);
+  }
 
   $lint_output = [];
   $lint_exit = 0;
@@ -1858,7 +1861,10 @@ if (count($written_regions) !== 1 || $written_regions[0]['region'] !== $payload)
   exit(1);
 }
 
-file_put_contents($target_path, $result);
+if (file_put_contents($target_path, $result) === FALSE) {
+  fwrite(STDERR, sprintf('Error: Could not write the target script %s%s', $target_path, PHP_EOL));
+  exit(1);
+}
 
 $lint_output = [];
 $lint_exit = 0;

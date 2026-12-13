@@ -554,6 +554,56 @@ final class EmbedScriptTest extends EmbedTestCase {
     yield 'target named like the payload file' => [['<target-payload-name>'], ['The payload file would overwrite the target script', 'Pass --no-payload-file.']];
   }
 
+  /**
+   * Run embed.php against a read-only file and assert it stops at the write.
+   *
+   * @param array<int, string> $args
+   *   Arguments for embed.php. '<target>' resolves to a prepared script and
+   *   '<tmp>' to the temporary directory.
+   * @param string $read_only
+   *   The file made read-only, relative to the temporary directory.
+   * @param string $expected_error
+   *   The error embed.php must print to stderr.
+   */
+  #[DataProvider('dataProviderEmbedUnwritableFile')]
+  public function testEmbedUnwritableFile(array $args, string $read_only, string $expected_error): void {
+    $resolved = [];
+
+    foreach ($args as $arg) {
+      $resolved[] = $arg === '<target>' ? $this->prepareTarget() : str_replace('<tmp>', self::$tmp, $arg);
+    }
+
+    $read_only_path = self::$tmp . '/' . $read_only;
+
+    if (!file_exists($read_only_path)) {
+      file_put_contents($read_only_path, "original\n");
+    }
+
+    $before = $this->readFile($read_only_path);
+    chmod($read_only_path, 0444);
+
+    if (PHP_OS_FAMILY === 'Windows' || is_writable($read_only_path)) {
+      $this->markTestSkipped('A read-only file mode does not stop this process from writing.');
+    }
+
+    $this->processRun('php', array_merge([self::$root . '/embed.php'], $resolved));
+
+    $this->assertProcessFailed();
+    $this->assertProcessErrorOutputContains(str_replace('<tmp>', self::$tmp, $expected_error));
+    $this->assertProcessAnyOutputNotContains(['PHP lint failed', 'Embedded into', 'Written to']);
+    $this->assertSame($before, $this->readFile($read_only_path));
+  }
+
+  public static function dataProviderEmbedUnwritableFile(): \Iterator {
+    yield 'target script' => [['--no-verify', '<target>'], 'starter.php', 'Error: Could not write the target script <tmp>/starter.php'];
+
+    yield 'payload file' => [['--no-verify', '<target>'], 'Prompty.min.payload', 'Error: Could not write the payload file <tmp>/Prompty.min.payload'];
+
+    yield '--stdout' => [['--stdout', '<tmp>/out.php'], 'out.php', 'Error: Could not write <tmp>/out.php'];
+
+    yield '--payload' => [['--payload', '<tmp>/out.payload'], 'out.payload', 'Error: Could not write <tmp>/out.payload'];
+  }
+
   public function testVersionAfterImprinting(): void {
     $target = $this->prepareTarget();
 
