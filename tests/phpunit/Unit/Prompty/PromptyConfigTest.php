@@ -432,7 +432,6 @@ final class PromptyConfigTest extends PromptyTestCase {
   public function testSingletonCreation(): void {
     $this->setStaticProperty('instance', NULL);
 
-    // Access config to trigger singleton creation.
     Prompty::config();
 
     $instance1 = $this->getStaticProperty('instance');

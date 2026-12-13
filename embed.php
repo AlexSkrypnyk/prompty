@@ -1558,8 +1558,6 @@ if ($source === FALSE) {
 $tokens = token_get_all($source);
 $identity = embed_source_identity($tokens);
 
-// Find the class header docblock: the T_DOC_COMMENT immediately before the
-// T_CLASS token.
 $class_header_index = NULL;
 $token_count = count($tokens);
 
@@ -1919,7 +1917,6 @@ if ($should_verify && stream_isatty(STDIN)) {
 elseif ($should_verify) {
   echo sprintf('Verifying embedded script...%s', PHP_EOL);
 
-  // Non-interactive mode: pipe keystrokes to simulate a quick run.
   $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
   $verify_proc = proc_open('php ' . escapeshellarg($target_path), $descriptors, $verify_pipes);
 

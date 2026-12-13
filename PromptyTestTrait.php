@@ -360,7 +360,7 @@ trait PromptyTestTrait {
    * across promptyRun() calls until promptyTearDown() or a call with FALSE.
    *
    * @param bool $throw
-   *   TRUE to throw on a rejected answer, FALSE to re-prompt again.
+   *   TRUE to throw on a rejected answer, FALSE to re-prompt.
    */
   protected function promptyThrowOnInvalid(bool $throw = TRUE): void {
     $handler = static function (string $label, string|bool|array $value, string $reason): never {

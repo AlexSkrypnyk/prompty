@@ -150,7 +150,7 @@ class Prompty {
   protected static ?self $instance = NULL;
 
   /**
-   * Whether a flow is running, so widgets leave the terminal to it.
+   * Whether a flow is running, so it sets up the terminal for its widgets.
    */
   protected static bool $isInFlow = FALSE;
 
@@ -888,9 +888,8 @@ class Prompty {
   /**
    * Get the library version.
    *
-   * Returns 'development' when the version token has not been replaced
-   * (i.e. running from source). During release, the __PROMPTY_VERSION__
-   * token is replaced with the actual tag.
+   * Returns 'development' when the __PROMPTY_VERSION__ token has not been
+   * replaced, as in a copy run from source.
    *
    * @return string
    *   The version string.
@@ -3465,9 +3464,9 @@ class Prompty {
   protected function typedCharacter(string $key): ?string {
     return match (TRUE) {
       $key === 'space' => ' ',
-      // Reject control bytes (ord < 32); accept printable ASCII and bytes
-      // 0x80-0xFF, so UTF-8 characters delivered 1 byte per readKey() call
-      // accumulate in the buffer.
+      // Bytes 0x80-0xFF are typed characters, as printable ASCII is, so a
+      // UTF-8 character read 1 byte per readKey() call accumulates in the
+      // buffer.
       strlen($key) === 1 && ord($key) >= 32 => $key,
       default => NULL,
     };
@@ -3861,7 +3860,6 @@ class Prompty {
     $rows = $this->printLines($this->renderLabel($label, 'active', 'cyan', $depth, $open));
     $index = count($this->streams);
 
-    // A live stream redraws the window; otherwise each line is printed once.
     $draw = $is_live ? function () use ($index, $label, $depth, $open, &$rows): void {
       $rows = $this->redraw($rows, array_merge($this->renderLabel($label, 'active', 'cyan', $depth, $open), $this->renderTaskWindow($this->streams[$index], $depth, $open)));
     } : function (string $line) use ($depth, $open): void {
@@ -3908,7 +3906,7 @@ class Prompty {
     $gap = $lines !== [] ? [$this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $settled) : '')] : [];
     $count = count($lines);
 
-    // A collapsed window says how much output it hid.
+    // A collapsed window draws the count of the lines it hid.
     $note = $is_live && $has_succeeded && $count > 0 ? sprintf(' (%d %s)', $count, $this->label($count === 1 ? 'line' : 'lines')) : '';
     $result = $this->renderTaskResult($has_succeeded, $resolved['hint'], $resolved['details'], $resolved['message'], $note, $depth, $settled);
 
@@ -4978,15 +4976,15 @@ class Prompty {
   protected function numberLabel(string $label, array $ctx): string {
     $label = $this->printable($label);
 
-    if (isset($ctx['number'])) {
-      /** @var string $number */
-      $number = $ctx['number'];
-      $suffix = is_int($ctx['total'] ?? NULL) ? sprintf($this->label('step_total'), (int) $number, $ctx['total']) : '(' . $number . ')';
-
-      return $label . ' ' . $this->color($suffix, 'dim');
+    if (!isset($ctx['number'])) {
+      return $label;
     }
 
-    return $label;
+    /** @var string $number */
+    $number = $ctx['number'];
+    $suffix = is_int($ctx['total'] ?? NULL) ? sprintf($this->label('step_total'), (int) $number, $ctx['total']) : '(' . $number . ')';
+
+    return $label . ' ' . $this->color($suffix, 'dim');
   }
 
   /**

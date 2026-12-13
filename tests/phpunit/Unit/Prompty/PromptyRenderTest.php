@@ -584,7 +584,6 @@ EXPECTED,
   }
 
   public static function dataProviderBodyPrefix(): \Iterator {
-    // bodyPrefix loops from level=1 to level<=depth.
     yield 'depth 1, open at 1' => [1, [1 => TRUE], '  |  '];
     yield 'depth 1, nothing open' => [1, [], '     '];
 
