@@ -514,17 +514,14 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   }
 
   public function testRunErrorDrawsNothing(): void {
-    $r = NULL;
+    $this->installKeystrokes('');
 
-    try {
-      $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow->intro('Compose an order')->text('dish', 'Dish')->note('Served cold.', 'shout'));
-    }
-    catch (\InvalidArgumentException) {
-      $r = 'thrown';
-    }
+    // promptyRun() discards its buffer when the callback throws.
+    $output = $this->captureOutputThrows(\InvalidArgumentException::class, 'Note type "shout" is not valid. Use 1 of: info, success, warning, error.', static function (): void {
+      Prompty::flow()->intro('Compose an order')->text('dish', 'Dish')->note('Served cold.', 'shout')->run();
+    });
 
-    $this->assertSame('thrown', $r);
-    $this->expectOutputString('');
+    $this->assertSame('', $output);
   }
 
   public function testProvider(): void {

@@ -13,7 +13,8 @@ use PHPUnit\Framework\Attributes\Group;
 /**
  * Tests for running a flow built with Prompty::flow().
  *
- * The whole-flow tests resolve answers from the environment.
+ * The whole-flow tests take their answers from the environment, from
+ * 'discovered' values or from keystrokes.
  *
  * Rendered output is captured, ANSI-stripped, and compared whole against a
  * heredoc, or against an escaped string where trailing whitespace is

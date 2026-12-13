@@ -438,6 +438,7 @@ final class PromptyConfigTest extends PromptyTestCase {
     Prompty::config();
     $instance2 = $this->getStaticProperty('instance');
 
+    $this->assertInstanceOf(Prompty::class, $instance1);
     $this->assertSame($instance1, $instance2);
   }
 

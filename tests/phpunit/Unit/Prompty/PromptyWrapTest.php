@@ -26,6 +26,13 @@ final class PromptyWrapTest extends PromptyTestCase {
    */
   protected const array CTX_NESTED = ['depth' => 1, 'is_last' => FALSE, 'open' => [1 => TRUE]];
 
+  /**
+   * Values setRawEnv() replaced, FALSE for a variable that was not set.
+   *
+   * @var array<string, string|false>
+   */
+  protected array $rawEnv = [];
+
   #[DataProvider('dataProviderDisplayWidth')]
   public function testDisplayWidth(string $text, int $expected): void {
     $p = $this->createInstance();
@@ -270,13 +277,15 @@ final class PromptyWrapTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderColumnsIgnoresInvalidEnvironment')]
   public function testColumnsIgnoresInvalidEnvironment(string $value): void {
+    $this->setRawEnv('COLUMNS', NULL);
+    $fallback = $this->callProtected($this->createInstance(['width' => 0]), 'columns');
+
     $this->setRawEnv('COLUMNS', $value);
-    $p = $this->createInstance(['width' => 0]);
+    $columns = $this->callProtected($this->createInstance(['width' => 0]), 'columns');
 
-    $columns = $this->callProtected($p, 'columns');
-
-    $this->assertIsInt($columns);
-    $this->assertGreaterThan(0, $columns);
+    $this->assertIsInt($fallback);
+    $this->assertGreaterThan(0, $fallback);
+    $this->assertSame($fallback, $columns);
   }
 
   public static function dataProviderColumnsIgnoresInvalidEnvironment(): \Iterator {
@@ -284,7 +293,7 @@ final class PromptyWrapTest extends PromptyTestCase {
     yield 'zero' => ['0'];
     yield 'negative' => ['-80'];
     yield 'text' => ['wide'];
-    yield 'fraction' => ['80.5'];
+    yield 'fraction' => ['33.5'];
   }
 
   public function testColumnsAreKeptWithinRefreshWindow(): void {
@@ -679,10 +688,28 @@ EXPECTED, $this->trimLines($r['output']));
 
   /**
    * Sets an environment variable restored when the test ends.
+   *
+   * @param string $name
+   *   The variable name.
+   * @param string|null $value
+   *   The value, or NULL to unset the variable.
    */
-  protected function setRawEnv(string $name, string $value): void {
-    putenv($name . '=' . $value);
-    $this->envKeys[] = $name;
+  protected function setRawEnv(string $name, ?string $value): void {
+    if (!array_key_exists($name, $this->rawEnv)) {
+      $this->rawEnv[$name] = getenv($name);
+    }
+
+    putenv($value === NULL ? $name : $name . '=' . $value);
+  }
+
+  protected function tearDown(): void {
+    foreach ($this->rawEnv as $name => $value) {
+      putenv($value === FALSE ? $name : $name . '=' . $value);
+    }
+
+    $this->rawEnv = [];
+
+    parent::tearDown();
   }
 
 }

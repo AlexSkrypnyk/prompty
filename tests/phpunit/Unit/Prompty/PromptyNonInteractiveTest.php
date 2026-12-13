@@ -12,8 +12,9 @@ use PHPUnit\Framework\Attributes\Group;
 /**
  * Tests widgets and flows that answer without reading input.
  *
- * Every test makes keystrokes available and asserts that none is read, so a
- * widget that fell through to its interactive loop would be caught.
+ * Most tests make keystrokes available and assert that none is read, so a
+ * widget that fell through to its interactive loop would be caught. The
+ * tests that switch input back on assert that the keystrokes are read.
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]

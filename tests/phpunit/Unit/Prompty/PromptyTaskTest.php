@@ -258,6 +258,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     $p = $this->createAndSetInstance([], TRUE);
     $this->setProperty($p, 'isTerminal', TRUE);
 
+    $thrown = NULL;
     ob_start();
 
     try {
@@ -265,12 +266,14 @@ final class PromptyTaskTest extends PromptyTestCase {
         throw new \RuntimeException('The oven door is open.');
       }, ctx: ['depth' => 0, 'open' => []]);
     }
-    catch (\RuntimeException) {
-      // Asserted on the output below.
+    catch (\RuntimeException $runtime_exception) {
+      $thrown = $runtime_exception;
     }
 
     $output = (string) ob_get_clean();
 
+    $this->assertInstanceOf(\RuntimeException::class, $thrown);
+    $this->assertSame('The oven door is open.', $thrown->getMessage());
     $this->assertSame("|  Preheating the oven\n\033[1A\r\033[Jo  Preheating the oven\n|  ! The oven door is open.\n|\n", str_replace(PHP_EOL, "\n", $this->stripColors($output)));
   }
 
