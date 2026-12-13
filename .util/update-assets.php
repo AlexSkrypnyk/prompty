@@ -1114,6 +1114,11 @@ expect "Allergy note" {
     wait_and_enter
 }
 
+# Text: Dish name with editable default - press enter (pear tart).
+expect "Dish name" {
+    wait_and_enter
+}
+
 expect eof
 EXPECT;
 
@@ -1245,6 +1250,18 @@ expect "Extras" {
 
 # Multiselect: Seats - press enter (pre-checked by an integer default).
 expect "Seats" {
+    wait_and_enter
+}
+
+# Multiselect: Extras in default order - press enter (herbs, bread).
+expect "Extras" {
+    wait_and_enter
+}
+
+# Multiselect: Drinks in selection order - select first, press enter.
+expect "Drinks" {
+    sleep {$delay}
+    toggle_space
     wait_and_enter
 }
 
