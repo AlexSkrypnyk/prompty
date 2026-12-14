@@ -148,6 +148,14 @@ class Prompty {
   protected const ESCAPE_PATTERN = '/\033(?:\[[0-?]*[ -\/]*[@-~]|[\]PX^_][^\007\033]*(?:\007|\033\\\\)?)/';
 
   /**
+   * A well-formed UTF-8 sequence, captured, or a single byte 0x80-0x9F.
+   *
+   * Replacing each match with its capture keeps every sequence and removes
+   * each byte 0x80-0x9F that no sequence holds.
+   */
+  protected const LONE_C1_PATTERN = '/([\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2})|[\x80-\x9F]/';
+
+  /**
    * The release version, or the placeholder token in an unreleased copy.
    */
   public const VERSION = '__PROMPTY_VERSION__';
@@ -4425,28 +4433,34 @@ class Prompty {
     // C1 controls are 0xC2 followed by 0x80-0x9F. 0xC2 is never a
     // continuation byte, so the pair is matched by byte and text that is not
     // valid UTF-8 is filtered too.
-    if (preg_match('/\xC2[\x80-\x9F]/', $text) !== 1) {
-      return $text;
-    }
+    if (preg_match('/\xC2[\x80-\x9F]/', $text) === 1) {
+      // A removal can join 2 bytes into a new pair, so each byte is checked
+      // against the last byte kept rather than rescanning the text.
+      $kept = $text;
+      $length = 0;
 
-    // A removal can join 2 bytes into a new pair, so each byte is checked
-    // against the last byte kept rather than rescanning the text.
-    $kept = $text;
-    $length = 0;
+      for ($i = 0, $count = strlen($text); $i < $count; $i++) {
+        $byte = ord($text[$i]);
 
-    for ($i = 0, $count = strlen($text); $i < $count; $i++) {
-      $byte = ord($text[$i]);
+        if ($length > 0 && $byte >= 0x80 && $byte <= 0x9F && $kept[$length - 1] === "\xC2") {
+          $length--;
 
-      if ($length > 0 && $byte >= 0x80 && $byte <= 0x9F && $kept[$length - 1] === "\xC2") {
-        $length--;
+          continue;
+        }
 
-        continue;
+        $kept[$length++] = $text[$i];
       }
 
-      $kept[$length++] = $text[$i];
+      $text = substr($kept, 0, $length);
     }
 
-    return substr($kept, 0, $length);
+    // A terminal in an 8-bit mode reads a single byte 0x80-0x9F as a C1
+    // control. No 0xC2 byte precedes one here, so removing it forms no pair.
+    if (preg_match('//u', $text) !== 1) {
+      $text = preg_replace(static::LONE_C1_PATTERN, '$1', $text) ?? $text;
+    }
+
+    return $text;
   }
 
   /**

@@ -75,6 +75,12 @@ final class PromptyInputTest extends PromptyTestCase {
     yield 'deeply nested c1 pairs' => [str_repeat("\xC2", 64000) . str_repeat("\x9B", 64000) . 'tart', 'tart'];
     yield 'c1 pair after a kept 0xC2 character' => ["\u{00A9}\u{009B}tart", "\u{00A9}tart"];
     yield 'invalid byte before a multibyte character' => ["\xFFpi\u{0105}tek", "\xFFpi\u{0105}tek"];
+    yield 'lone c1 byte' => ["pear\x9B2Ktart", 'pear2Ktart'];
+    yield 'lone c1 byte after an invalid byte' => ["x\xFF\x9B2Jtart", "x\xFF2Jtart"];
+    yield 'lone c1 bytes around a c1 pair' => ["pear\x9D\u{009B}\x9Ctart", 'peartart'];
+    yield 'cut short sequence ending in a c1 byte' => ["pear\xE2\x9Btart", "pear\xE2tart"];
+    yield 'multibyte character beside a lone c1 byte' => ["pi\u{0105}tek\x9D0;tart", "pi\u{0105}tek0;tart"];
+    yield 'four-byte character holding c1 bytes beside a lone c1 byte' => ["\u{1F350}\x90tart", "\u{1F350}tart"];
     yield 'nothing to strip' => ['', ''];
   }
 
