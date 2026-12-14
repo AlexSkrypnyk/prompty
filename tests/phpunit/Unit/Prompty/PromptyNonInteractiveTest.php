@@ -123,6 +123,25 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
     yield 'confirm discovered' => [fn(): mixed => Prompty::confirm('Send order?', discovered: 'maybe'), 'Discovered value "maybe" for "Send order?" is not a valid answer. Accepted values: 1, true, yes, 0, false, no.'];
   }
 
+  #[DataProvider('dataProviderLabelEscapesAreRemovedFromMessages')]
+  public function testLabelEscapesAreRemovedFromMessages(string $exception, \Closure $widget, string $message): void {
+    Prompty::configure(interactive: FALSE);
+
+    $this->captureOutputThrows($exception, $message, $widget);
+  }
+
+  public static function dataProviderLabelEscapesAreRemovedFromMessages(): \Iterator {
+    $label = "Pl\033[2Jat\u{009B}ing\033]0;title\x07";
+
+    yield 'no options' => [\InvalidArgumentException::class, fn(): mixed => Prompty::select($label), 'No options declared for "Plating". Provide at least one option.'];
+    yield 'negative scroll' => [\InvalidArgumentException::class, fn(): mixed => Prompty::select($label, options: self::COURSES, scroll: -1), 'Scroll size -1 for "Plating" is not valid. Use 0 to show every option, or the number of options to show at once.'];
+    yield 'unknown order' => [\InvalidArgumentException::class, fn(): mixed => Prompty::multiselect($label, options: self::EXTRAS, order: 'random'), 'Order "random" for "Plating" is not valid. Use "options", "default" or "selection".'];
+    yield 'order closure returns a string' => [\UnexpectedValueException::class, fn(): mixed => Prompty::multiselect($label, options: self::EXTRAS, default: ['bread', 'herbs'], order: fn(string $a, string $b): string => 'first'), 'Order for "Plating" returned string. An order closure compares 2 option keys and returns an int, as for usort().'];
+    yield 'transform returns an int' => [\UnexpectedValueException::class, fn(): mixed => Prompty::text($label, default: 'pear tart', transform: fn(string $value): int => 1), 'Transform for "Plating" returned int. A transform returns a string, the type the widget answers with.'];
+    yield 'validator returns a bool' => [\UnexpectedValueException::class, fn(): mixed => Prompty::text($label, default: 'pear tart', validate: fn(string $value): bool => FALSE), 'Validator for "Plating" returned bool. A validator returns NULL for a valid answer or an error message string.'];
+    yield 'task success callable returns an int' => [\UnexpectedValueException::class, fn(): mixed => Prompty::task($label, action: fn(): bool => TRUE, success: fn(): int => 1), 'The success callable for task "Plating" returned int. It must return the text to draw.'];
+  }
+
   #[DataProvider('dataProviderHelpIsNotDrawn')]
   public function testHelpIsNotDrawn(\Closure $widget): void {
     $r = $this->runNonInteractive($widget);

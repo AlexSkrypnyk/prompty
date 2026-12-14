@@ -2666,7 +2666,7 @@ class Prompty {
    */
   protected function assertScroll(int $scroll, string $subject): void {
     if ($scroll < 0) {
-      throw new \InvalidArgumentException(sprintf('Scroll size %d for "%s" is not valid. Use 0 to show every option, or the number of options to show at once.', $scroll, $subject));
+      throw new \InvalidArgumentException($this->printable(sprintf('Scroll size %d for "%s" is not valid. Use 0 to show every option, or the number of options to show at once.', $scroll, $subject)));
     }
   }
 
@@ -2713,7 +2713,7 @@ class Prompty {
    */
   protected function assertDeclaredOptions(string $label, array $options): void {
     if ($options === []) {
-      throw new \InvalidArgumentException(sprintf('No options declared for "%s". Provide at least one option.', $label));
+      throw new \InvalidArgumentException($this->printable(sprintf('No options declared for "%s". Provide at least one option.', $label)));
     }
   }
 
@@ -2800,7 +2800,7 @@ class Prompty {
    */
   protected function assertOrder(string|\Closure $order, string $label): void {
     if (is_string($order) && !in_array($order, ['options', 'default', 'selection'], TRUE)) {
-      throw new \InvalidArgumentException(sprintf('Order "%s" for "%s" is not valid. Use "options", "default" or "selection".', $order, $label));
+      throw new \InvalidArgumentException($this->printable(sprintf('Order "%s" for "%s" is not valid. Use "options", "default" or "selection".', $order, $label)));
     }
   }
 
@@ -2834,7 +2834,7 @@ class Prompty {
         if (!is_int($result)) {
           $this->teardownTty();
 
-          throw new \UnexpectedValueException(sprintf('Order for "%s" returned %s. An order closure compares 2 option keys and returns an int, as for usort().', $label, get_debug_type($result)));
+          throw new \UnexpectedValueException($this->printable(sprintf('Order for "%s" returned %s. An order closure compares 2 option keys and returns an int, as for usort().', $label, get_debug_type($result))));
         }
 
         return $result;
@@ -3174,7 +3174,7 @@ class Prompty {
   protected function rejectTransformed(string $label, string $actual, string $expected): never {
     $this->teardownTty();
 
-    throw new \UnexpectedValueException(sprintf('Transform for "%s" returned %s. A transform returns %s, the type the widget answers with.', $label, $actual, $expected));
+    throw new \UnexpectedValueException($this->printable(sprintf('Transform for "%s" returned %s. A transform returns %s, the type the widget answers with.', $label, $actual, $expected)));
   }
 
   /**
@@ -3222,7 +3222,7 @@ class Prompty {
         $error = $validate($value, $results);
 
         if ($error !== NULL && !is_string($error)) {
-          throw new \UnexpectedValueException(sprintf('Validator for "%s" returned %s. A validator returns NULL for a valid answer or an error message string.', $label, get_debug_type($error)));
+          throw new \UnexpectedValueException($this->printable(sprintf('Validator for "%s" returned %s. A validator returns NULL for a valid answer or an error message string.', $label, get_debug_type($error))));
         }
 
         $error = $error === NULL || trim($this->printable($error)) === '' ? NULL : trim($error);
@@ -3785,7 +3785,7 @@ class Prompty {
     $resolved = $text($value);
 
     if (!is_string($resolved)) {
-      throw new \UnexpectedValueException(sprintf('The %s callable for task "%s" returned %s. It must return the text to draw.', $parameter, $label, get_debug_type($resolved)), 0, $value instanceof \Throwable ? $value : NULL);
+      throw new \UnexpectedValueException($this->printable(sprintf('The %s callable for task "%s" returned %s. It must return the text to draw.', $parameter, $label, get_debug_type($resolved))), 0, $value instanceof \Throwable ? $value : NULL);
     }
 
     return $resolved;
