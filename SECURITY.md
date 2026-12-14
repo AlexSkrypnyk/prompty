@@ -6,7 +6,7 @@ Security fixes go into the [latest release](https://github.com/AlexSkrypnyk/prom
 
 ## Reporting a vulnerability
 
-Don't report a security problem in a public issue. On the [Security tab](https://github.com/AlexSkrypnyk/prompty/security/advisories/new), choose **Report a vulnerability** to open a private thread between you and the maintainers. If you can't use private reporting, email <alex@drevops.com>.
+Don't report a security problem in a public issue. On the [Security tab](https://github.com/AlexSkrypnyk/prompty/security/advisories/new), choose **Report a vulnerability** to open a private thread between you and the maintainers. If you can't use private reporting, email <security@drevops.com>.
 
 Include as much of the following as you can:
 
