@@ -124,8 +124,14 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
   }
 
   /**
+   * Tests that exception messages hold the label without escape sequences.
+   *
    * @param class-string<\Throwable> $exception
    *   The exception the widget throws.
+   * @param \Closure $widget
+   *   The widget call that throws.
+   * @param string $message
+   *   The expected exception message.
    */
   #[DataProvider('dataProviderLabelEscapesAreRemovedFromMessages')]
   public function testLabelEscapesAreRemovedFromMessages(string $exception, \Closure $widget, string $message): void {
