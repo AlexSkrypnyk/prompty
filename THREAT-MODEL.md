@@ -1,0 +1,70 @@
+# Threat model: Prompty
+<!-- threat-model-format: 1 -->
+
+## System
+Prompty is a zero-dependency, single-file PHP library for interactive CLI prompts (`Prompty.php`). Applications copy it, install it with Composer or embed a minified copy into their own script with `embed.php`. It runs inside the consuming application's CLI process. It reads keystrokes from a stream, writes ANSI escape sequences to the terminal and runs `stty`. It makes no network requests and writes no files. The release workflow builds, signs and attests the assets. The library ships without `tests/`, `playground/` and `.util/`: `.util/` is export-ignored and `playground/` holds example code.
+
+## Principals
+- P1 Remote party: whoever controls data that an application passes to the public API. Controls: widget labels, options and option labels, hints, descriptions, defaults, placeholders, `discovered` values, note and box text, table cells and the output of a streamed task. Trusted for: nothing.
+- P2 Pull request contributor: opens a pull request, often from a fork. Controls: the code and title of the pull request. Trusted for: nothing. A fork run gets a read-only token and no secrets.
+- P3 Third-party publisher: publishes a GitHub Action or Docker image that the workflows use. Controls: the code behind a new tag or digest. Trusted for: code that a maintainer merged by digest.
+- P4 Local user: types at the terminal. Controls: keystrokes and pasted text. Trusted for: their own session.
+- P5 Application developer: calls the library. Controls: configuration, callbacks such as transform, validate, order and task actions, the environment, `env_prefix`, step keys, section titles and the output target. Trusted for: everything their process can already do.
+- P6 Maintainer: cuts releases. Controls: tags, the `release` environment approval and the signing key. Trusted for: releases.
+
+## Assets
+- A1 Terminal integrity: the prompts, answers and results that the local user reads. A forged or hidden line makes the user answer a question they didn't see.
+- A2 Release integrity: the signing key and the signed `SHA256SUMS`, which every consumer checks a download against.
+- A3 Consumer scripts: scripts that embed Prompty and run on their users' machines.
+
+## Wanted
+- W1 Text from P1 that reaches the terminal as a control sequence and forges or hides a prompt line. Control sequences include cursor moves, erases, OSC titles, OSC hyperlinks and C1 bytes. Where: S1. Why: the library's main promise to applications. (assumed)
+- W2 Code from P2 or P3 that reaches the release job before it signs, or reaches the signed assets. Where: S3. Why: every consumer trusts the signature. (assumed)
+- W3 `embed.php --check` passing for embedded code that differs from the signed release. Where: S2. Why: consumers gate pull requests on it. (assumed)
+- W4 An answer from `discovered`, a default or the environment that skips the options, required or validate checks of a typed answer. Where: S1. (assumed)
+
+## Not wanted
+
+## Validation
+- V1 A terminal finding names the public API parameter that carries P1 text and the bytes that reach the terminal. Reproduce it with a test of the widget or renderer that draws the text, and run `composer test`. (assumed)
+- V2 A finding that depends on a terminal behavior names the terminal and its mode, such as an 8-bit mode that acts on C1 bytes. (assumed)
+- V3 A release finding names the workflow job and step, and the permission or secret that the attacker's code reaches. (assumed)
+
+## Surfaces
+### S1 Library public API
+- paths: `Prompty.php`
+- reached by: P1, P4, P5
+- input: widget arguments, flow steps, notes, tables, boxes and task output from P1; keystrokes from P4; configuration and callbacks from P5.
+- invariants:
+  - I1 Caller text reaches the terminal only through `printable()` or `styled()`. `styled()` keeps whole SGR sequences and runs the rest through `printable()`. `output()` prints the caller's lines as given. Enforced: `Prompty.php` `printable`, `styled`, `numberLabel`.
+  - I2 `printable()` removes CSI sequences, control strings, C0 bytes, DEL and UTF-8 encoded C1 pairs. In text that isn't valid UTF-8, it also removes each single byte 0x80-0x9F outside a UTF-8 sequence. Enforced: `Prompty.php` `printable`, `ESCAPE_PATTERN`, `LONE_C1_PATTERN`.
+  - I3 An exception message that holds a label, value or discovered answer passes through `printable()`. Enforced: `Prompty.php` `assertOptionKey`, `assertDiscoveredBool`, `assertResolvedValid`, `assertDeclaredOptions`, `assertScroll`, `assertOrder`, `orderKeys`, `rejectTransformed`, `validateAnswer`, `taskText`.
+  - I4 A discovered or environment answer, and a default answered without input, goes through the transform, required and validate checks before the widget draws. In an interactive widget, those checks run on the default or typed answer when the user accepts it. Enforced: `Prompty.php` `assertResolvedValid`.
+  - I5 `stty` runs only with constant arguments or the value read from `stty -g`. Enforced: `Prompty.php` `setupTty`, `restoreTty`.
+  - I6 The suggest filter builds its pattern with `preg_quote()`. Enforced: `Prompty.php` `suggest`.
+  - I7 An environment variable name built from `env_prefix` and a step key holds only letters, digits and underscores. Enforced: `Prompty.php` `assertSteps`.
+- sinks: `write()` to the terminal, `shell_exec('stty ...')` and exception messages that the application prints.
+
+### S2 Embedder and embed check
+- paths: `embed.php`
+- reached by: P2, through a consumer's embedded script, and P5
+- input: the script that `--check` reads and its `SHA256SUMS`; the class file and target script that the embedder reads.
+- invariants:
+  - I8 `--check` reads the script and `SHA256SUMS` and runs neither. Enforced: `embed.php` `embed_check`.
+  - I9 `--check` hashes only the region between the markers. It rejects a marker line that differs from the line `embed_marker_build()` writes. Enforced: `embed.php` `embed_check`.
+  - I10 The embedder runs the target only when the target's source contains `if (!getenv('SHOULD_PROCEED'))`, the kill-switch check it writes. Every path it passes to a command goes through `escapeshellarg()`. Enforced: `embed.php` `embed_git` and the `php -l` and verification runs.
+- sinks: `exec()`, `passthru()` and `proc_open()` of `php` and `git`; the workflow snippets that consumers copy.
+
+### S3 Release and dependency pipeline
+- paths: `.github/workflows/*.yml`, `.util/check-embed-release.php`, `renovate.json`
+- reached by: P2, P3, P6
+- input: pull request code and titles; new action tags and image digests; release tags.
+- invariants:
+  - I11 The build job has read-only repository access and no access to the signing key. Enforced: `.github/workflows/release.yml` build job `permissions`.
+  - I12 The publish job runs in the `release` environment. It signs only after the key that keys.openpgp.org confirms for the release address matches the signing key. Enforced: `.github/workflows/release.yml` `Sign checksums`.
+  - I13 The workflow checks the uploaded assets with `gpgv`, `sha256sum` and the attestation before it publishes the release. Enforced: `.github/workflows/release.yml` `Verify uploaded assets`.
+  - I14 A maintainer merges every GitHub Actions update. Updates to Docker digests in workflows and to the action versions that `embed.php` prints still merge automatically. Enforced: `renovate.json` `packageRules`.
+- sinks: the signing key, `SHA256SUMS.asc`, the attestation and the published release.
+
+## Global invariants
+- G1 The library makes no network requests, writes no files and runs no input as code. Enforced: `Prompty.php`.

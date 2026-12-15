@@ -148,6 +148,14 @@ class Prompty {
   protected const ESCAPE_PATTERN = '/\033(?:\[[0-?]*[ -\/]*[@-~]|[\]PX^_][^\007\033]*(?:\007|\033\\\\)?)/';
 
   /**
+   * A well-formed UTF-8 sequence, captured, or a single byte 0x80-0x9F.
+   *
+   * Replacing each match with its capture keeps every sequence and removes
+   * each byte 0x80-0x9F that no sequence holds.
+   */
+  protected const LONE_C1_PATTERN = '/([\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2})|[\x80-\x9F]/';
+
+  /**
    * The release version, or the placeholder token in an unreleased copy.
    */
   public const VERSION = '__PROMPTY_VERSION__';
@@ -2666,7 +2674,7 @@ class Prompty {
    */
   protected function assertScroll(int $scroll, string $subject): void {
     if ($scroll < 0) {
-      throw new \InvalidArgumentException(sprintf('Scroll size %d for "%s" is not valid. Use 0 to show every option, or the number of options to show at once.', $scroll, $subject));
+      throw new \InvalidArgumentException($this->printable(sprintf('Scroll size %d for "%s" is not valid. Use 0 to show every option, or the number of options to show at once.', $scroll, $subject)));
     }
   }
 
@@ -2713,7 +2721,7 @@ class Prompty {
    */
   protected function assertDeclaredOptions(string $label, array $options): void {
     if ($options === []) {
-      throw new \InvalidArgumentException(sprintf('No options declared for "%s". Provide at least one option.', $label));
+      throw new \InvalidArgumentException($this->printable(sprintf('No options declared for "%s". Provide at least one option.', $label)));
     }
   }
 
@@ -2800,7 +2808,7 @@ class Prompty {
    */
   protected function assertOrder(string|\Closure $order, string $label): void {
     if (is_string($order) && !in_array($order, ['options', 'default', 'selection'], TRUE)) {
-      throw new \InvalidArgumentException(sprintf('Order "%s" for "%s" is not valid. Use "options", "default" or "selection".', $order, $label));
+      throw new \InvalidArgumentException($this->printable(sprintf('Order "%s" for "%s" is not valid. Use "options", "default" or "selection".', $order, $label)));
     }
   }
 
@@ -2834,7 +2842,7 @@ class Prompty {
         if (!is_int($result)) {
           $this->teardownTty();
 
-          throw new \UnexpectedValueException(sprintf('Order for "%s" returned %s. An order closure compares 2 option keys and returns an int, as for usort().', $label, get_debug_type($result)));
+          throw new \UnexpectedValueException($this->printable(sprintf('Order for "%s" returned %s. An order closure compares 2 option keys and returns an int, as for usort().', $label, get_debug_type($result))));
         }
 
         return $result;
@@ -3174,7 +3182,7 @@ class Prompty {
   protected function rejectTransformed(string $label, string $actual, string $expected): never {
     $this->teardownTty();
 
-    throw new \UnexpectedValueException(sprintf('Transform for "%s" returned %s. A transform returns %s, the type the widget answers with.', $label, $actual, $expected));
+    throw new \UnexpectedValueException($this->printable(sprintf('Transform for "%s" returned %s. A transform returns %s, the type the widget answers with.', $label, $actual, $expected)));
   }
 
   /**
@@ -3222,7 +3230,7 @@ class Prompty {
         $error = $validate($value, $results);
 
         if ($error !== NULL && !is_string($error)) {
-          throw new \UnexpectedValueException(sprintf('Validator for "%s" returned %s. A validator returns NULL for a valid answer or an error message string.', $label, get_debug_type($error)));
+          throw new \UnexpectedValueException($this->printable(sprintf('Validator for "%s" returned %s. A validator returns NULL for a valid answer or an error message string.', $label, get_debug_type($error))));
         }
 
         $error = $error === NULL || trim($this->printable($error)) === '' ? NULL : trim($error);
@@ -3785,7 +3793,7 @@ class Prompty {
     $resolved = $text($value);
 
     if (!is_string($resolved)) {
-      throw new \UnexpectedValueException(sprintf('The %s callable for task "%s" returned %s. It must return the text to draw.', $parameter, $label, get_debug_type($resolved)), 0, $value instanceof \Throwable ? $value : NULL);
+      throw new \UnexpectedValueException($this->printable(sprintf('The %s callable for task "%s" returned %s. It must return the text to draw.', $parameter, $label, get_debug_type($resolved))), 0, $value instanceof \Throwable ? $value : NULL);
     }
 
     return $resolved;
@@ -4425,28 +4433,34 @@ class Prompty {
     // C1 controls are 0xC2 followed by 0x80-0x9F. 0xC2 is never a
     // continuation byte, so the pair is matched by byte and text that is not
     // valid UTF-8 is filtered too.
-    if (preg_match('/\xC2[\x80-\x9F]/', $text) !== 1) {
-      return $text;
-    }
+    if (preg_match('/\xC2[\x80-\x9F]/', $text) === 1) {
+      // A removal can join 2 bytes into a new pair, so each byte is checked
+      // against the last byte kept rather than rescanning the text.
+      $kept = $text;
+      $length = 0;
 
-    // A removal can join 2 bytes into a new pair, so each byte is checked
-    // against the last byte kept rather than rescanning the text.
-    $kept = $text;
-    $length = 0;
+      for ($i = 0, $count = strlen($text); $i < $count; $i++) {
+        $byte = ord($text[$i]);
 
-    for ($i = 0, $count = strlen($text); $i < $count; $i++) {
-      $byte = ord($text[$i]);
+        if ($length > 0 && $byte >= 0x80 && $byte <= 0x9F && $kept[$length - 1] === "\xC2") {
+          $length--;
 
-      if ($length > 0 && $byte >= 0x80 && $byte <= 0x9F && $kept[$length - 1] === "\xC2") {
-        $length--;
+          continue;
+        }
 
-        continue;
+        $kept[$length++] = $text[$i];
       }
 
-      $kept[$length++] = $text[$i];
+      $text = substr($kept, 0, $length);
     }
 
-    return substr($kept, 0, $length);
+    // A terminal in an 8-bit mode reads a single byte 0x80-0x9F as a C1
+    // control. No 0xC2 byte precedes one here, so removing it forms no pair.
+    if (preg_match('//u', $text) !== 1) {
+      $text = preg_replace(static::LONE_C1_PATTERN, '$1', $text) ?? $text;
+    }
+
+    return $text;
   }
 
   /**

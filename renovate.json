@@ -33,6 +33,13 @@
             "groupSlug": "all"
         },
         {
+            "description": "Actions run in the release job that signs the assets, so a maintainer merges their updates.",
+            "matchManagers": ["github-actions"],
+            "groupName": "GitHub Actions",
+            "groupSlug": "github-actions",
+            "automerge": false
+        },
+        {
             "matchManagers": ["custom.regex"],
             "pinDigests": false,
             "rangeStrategy": "replace"
