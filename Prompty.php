@@ -3863,7 +3863,8 @@ class Prompty {
     $this->stopAnimation($spinner);
 
     $result = $this->renderTaskResult($resolved['ok'], $resolved['hint'], $resolved['details'], $resolved['message'], '', $depth, $resolved['open']);
-    $drawn = $is_live || $is_label_held ? [...$this->renderTaskLabel($label, $resolved['ok'], $depth, $resolved['open']), ...$result] : $result;
+    $label_rows = $is_live || $is_label_held ? $this->renderTaskLabel($label, $resolved['ok'], $depth, $resolved['open']) : [];
+    $drawn = [...$label_rows, ...$result];
     $this->drawTo($output, fn(): int => $is_live ? $this->redraw($rows, $drawn) : $this->printLines($drawn));
 
     if ($thrown instanceof \Throwable) {
