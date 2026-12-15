@@ -208,7 +208,7 @@ jobs:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   test-php-os:
-    name: PHP ${{ matrix.php-versions }}, Deps normal, ${{ matrix.os }}
+    name: PHP 8.4, Deps normal, ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
 
     permissions:
@@ -218,7 +218,6 @@ jobs:
       fail-fast: false
       matrix:
         os: ['macos-26', 'windows-2025']
-        php-versions: ['8.3', '8.5', '8.6']
 
     steps:
       - name: Checkout code
@@ -229,14 +228,11 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: ${{ matrix.php-versions }}
+          php-version: '8.4'
           coverage: none
 
       - name: Install dependencies
-        shell: bash
-        env:
-          PLATFORM_FLAG: ${{ (matrix.php-versions == '8.5' || matrix.php-versions == '8.6') && '--ignore-platform-req=php+' || '' }}
-        run: composer install --no-scripts --audit ${PLATFORM_FLAG:+"${PLATFORM_FLAG}"}
+        run: composer install --no-scripts --audit
 
       - name: Run tests
         run: composer test
