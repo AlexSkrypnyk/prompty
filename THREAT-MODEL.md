@@ -26,7 +26,7 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
 ## Not wanted
 
 ## Validation
-- V1 A terminal finding names the public API parameter that carries P1 text and the bytes that reach the terminal after `printable()`. Add the case to the `printable()` data provider in `tests/phpunit/Unit/Prompty/PromptyInputTest.php` and run `composer test`. (assumed)
+- V1 A terminal finding names the public API parameter that carries P1 text and the bytes that reach the terminal. Reproduce it with a test of the widget or renderer that draws the text, and run `composer test`. (assumed)
 - V2 A finding that depends on a terminal behavior names the terminal and its mode, such as an 8-bit mode that acts on C1 bytes. (assumed)
 - V3 A release finding names the workflow job and step, and the permission or secret that the attacker's code reaches. (assumed)
 
@@ -36,10 +36,10 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
 - reached by: P1, P4, P5
 - input: widget arguments, flow steps, notes, tables, boxes and task output from P1; keystrokes from P4; configuration and callbacks from P5.
 - invariants:
-  - I1 Caller text reaches the terminal only through `printable()` or `styled()`. `styled()` keeps whole SGR sequences and runs the rest through `printable()`. Enforced: `Prompty.php` `printable`, `styled`, `numberLabel`.
+  - I1 Caller text reaches the terminal only through `printable()` or `styled()`. `styled()` keeps whole SGR sequences and runs the rest through `printable()`. `output()` prints the caller's lines as given. Enforced: `Prompty.php` `printable`, `styled`, `numberLabel`.
   - I2 `printable()` removes CSI sequences, control strings, C0 bytes, DEL and UTF-8 encoded C1 pairs. In text that isn't valid UTF-8, it also removes each single byte 0x80-0x9F outside a UTF-8 sequence. Enforced: `Prompty.php` `printable`, `ESCAPE_PATTERN`, `LONE_C1_PATTERN`.
   - I3 An exception message that holds a label, value or discovered answer passes through `printable()`. Enforced: `Prompty.php` `assertOptionKey`, `assertDiscoveredBool`, `assertResolvedValid`, `assertDeclaredOptions`, `assertScroll`, `assertOrder`, `orderKeys`, `rejectTransformed`, `validateAnswer`, `taskText`.
-  - I4 A discovered, default or environment answer goes through the transform, required and validate checks of a typed answer before the widget draws. Enforced: `Prompty.php` `assertResolvedValid`.
+  - I4 A discovered or environment answer, and a default answered without input, goes through the transform, required and validate checks before the widget draws. In an interactive widget, those checks run on the default or typed answer when the user accepts it. Enforced: `Prompty.php` `assertResolvedValid`.
   - I5 `stty` runs only with constant arguments or the value read from `stty -g`. Enforced: `Prompty.php` `setupTty`, `restoreTty`.
   - I6 The suggest filter builds its pattern with `preg_quote()`. Enforced: `Prompty.php` `suggest`.
   - I7 An environment variable name built from `env_prefix` and a step key holds only letters, digits and underscores. Enforced: `Prompty.php` `assertSteps`.
@@ -52,7 +52,7 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
 - invariants:
   - I8 `--check` reads the script and `SHA256SUMS` and runs neither. Enforced: `embed.php` `embed_check`.
   - I9 `--check` hashes only the region between the markers. It rejects a marker line that differs from the line `embed_marker_build()` writes. Enforced: `embed.php` `embed_check`.
-  - I10 The embedder runs the target only when the target has a kill switch. Every path it passes to a command goes through `escapeshellarg()`. Enforced: `embed.php` `embed_git` and the `php -l` and verification runs.
+  - I10 The embedder runs the target only when the target's source contains `if (!getenv('SHOULD_PROCEED'))`, the kill-switch check it writes. Every path it passes to a command goes through `escapeshellarg()`. Enforced: `embed.php` `embed_git` and the `php -l` and verification runs.
 - sinks: `exec()`, `passthru()` and `proc_open()` of `php` and `git`; the workflow snippets that consumers copy.
 
 ### S3 Release and dependency pipeline
