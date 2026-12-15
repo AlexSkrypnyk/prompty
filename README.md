@@ -890,7 +890,7 @@ A `hint` callable isn't called after an exception, because the action returned n
 
 The spinner animates in a forked child process, which needs the `pcntl` and `posix` extensions. Without them, it shows 1 still frame. It also shows a still frame while your script buffers output with `ob_start()` or writes to a callable [output target](#output-target).
 
-A task redraws only on a live terminal: interactive, with ANSI on and output going to a terminal. Otherwise, the label is printed before the action runs and the result after it.
+A task redraws only on a live terminal: interactive, with ANSI on and output going to a terminal. Otherwise, the task prints the label with its final symbol and the result after the action returns. A [streamed](#streamed-output) task prints its label first, because its output prints under the label as it arrives.
 
 Inside a [flow](#flows), `->task()` adds a keyed step that takes `->when()` and `->children()` like any other. The flow stores `true` when the action succeeded and `false` when it failed:
 
@@ -1348,7 +1348,7 @@ $results = Prompty::flow()
 ◆  Send order? (3/3)
 │  Yes
 │
-◇  Preheating the oven
+◆  Preheating the oven
 │  ✓ Oven ready
 ```
 
