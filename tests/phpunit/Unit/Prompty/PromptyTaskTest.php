@@ -28,7 +28,7 @@ final class PromptyTaskTest extends PromptyTestCase {
   public static function dataProviderTaskPrinted(): \Iterator {
     yield 'success' => [
       fn(): mixed => Prompty::task('Preheating the oven', action: fn(): bool => TRUE, success: 'Oven ready'),
-      "◇  Preheating the oven\n│  ✓ Oven ready\n│\n",
+      "◆  Preheating the oven\n│  ✓ Oven ready\n│\n",
     ];
 
     yield 'failure' => [
@@ -38,7 +38,7 @@ final class PromptyTaskTest extends PromptyTestCase {
 
     yield 'default success line' => [
       fn(): mixed => Prompty::task('Preheating the oven', action: fn(): bool => TRUE),
-      "◇  Preheating the oven\n│  ✓ Done\n│\n",
+      "◆  Preheating the oven\n│  ✓ Done\n│\n",
     ];
 
     yield 'default failure line' => [
@@ -48,17 +48,17 @@ final class PromptyTaskTest extends PromptyTestCase {
 
     yield 'NULL is a success' => [
       fn(): mixed => Prompty::task('Preheating the oven', action: fn(): null => NULL, success: 'Oven ready', failure: 'Oven cold'),
-      "◇  Preheating the oven\n│  ✓ Oven ready\n│\n",
+      "◆  Preheating the oven\n│  ✓ Oven ready\n│\n",
     ];
 
     yield 'hint' => [
       fn(): mixed => Prompty::task('Preheating the oven', action: fn(): bool => TRUE, hint: 'Fan oven, 180°C', success: 'Oven ready'),
-      "◇  Preheating the oven\n│  Fan oven, 180°C\n│  ✓ Oven ready\n│\n",
+      "◆  Preheating the oven\n│  Fan oven, 180°C\n│  ✓ Oven ready\n│\n",
     ];
 
     yield 'multiline hint' => [
       fn(): mixed => Prompty::task('Preheating the oven', action: fn(): bool => TRUE, hint: "Fan oven, 180°C\nShelf 2"),
-      "◇  Preheating the oven\n│  Fan oven, 180°C\n│  Shelf 2\n│  ✓ Done\n│\n",
+      "◆  Preheating the oven\n│  Fan oven, 180°C\n│  Shelf 2\n│  ✓ Done\n│\n",
     ];
 
     yield 'callables receive the return value' => [
@@ -67,7 +67,7 @@ final class PromptyTaskTest extends PromptyTestCase {
         hint: fn(int $grams): string => sprintf('Scale shows %dg', $grams),
         success: fn(int $grams): string => sprintf('Weighed %dg', $grams),
       ),
-      "◇  Weighing the flour\n│  Scale shows 450g\n│  ✓ Weighed 450g\n│\n",
+      "◆  Weighing the flour\n│  Scale shows 450g\n│  ✓ Weighed 450g\n│\n",
     ];
 
     yield 'failure callable receives FALSE' => [
@@ -77,22 +77,22 @@ final class PromptyTaskTest extends PromptyTestCase {
 
     yield 'list of strings as details' => [
       fn(): mixed => Prompty::task('Setting the table', action: fn(): array => ['Table 7', 'Seats 2 and 4'], success: 'Table set'),
-      "◇  Setting the table\n│    Table 7\n│    Seats 2 and 4\n│  ✓ Table set\n│\n",
+      "◆  Setting the table\n│    Table 7\n│    Seats 2 and 4\n│  ✓ Table set\n│\n",
     ];
 
     yield 'array that is not a list draws no details' => [
       fn(): mixed => Prompty::task('Setting the table', action: fn(): array => ['table' => 'Table 7'], success: 'Table set'),
-      "◇  Setting the table\n│  ✓ Table set\n│\n",
+      "◆  Setting the table\n│  ✓ Table set\n│\n",
     ];
 
     yield 'list with a non-string draws no details' => [
       fn(): mixed => Prompty::task('Setting the table', action: fn(): array => ['Table 7', 4], success: 'Table set'),
-      "◇  Setting the table\n│  ✓ Table set\n│\n",
+      "◆  Setting the table\n│  ✓ Table set\n│\n",
     ];
 
     yield 'text is printable' => [
       fn(): mixed => Prompty::task("Preheating\tthe oven\033[2J", action: fn(): array => ["Fan\x07 on"], hint: "Shelf\033[2J 2", success: "Oven\x07 ready"),
-      "◇  Preheating the oven\n│  Shelf 2\n│    Fan on\n│  ✓ Oven ready\n│\n",
+      "◆  Preheating the oven\n│  Shelf 2\n│    Fan on\n│  ✓ Oven ready\n│\n",
     ];
 
     yield 'long result wraps under its text' => [
@@ -106,7 +106,7 @@ final class PromptyTaskTest extends PromptyTestCase {
 
     $output = $this->captureOutput(fn(): mixed => Prompty::task('Preheating the oven', action: fn(): bool => TRUE, success: 'Oven ready'));
 
-    $this->assertSame("o  Preheating the oven\n|  + Oven ready\n|\n", $output);
+    $this->assertSame("+  Preheating the oven\n|  + Oven ready\n|\n", $output);
   }
 
   public function testTaskColors(): void {
@@ -119,12 +119,12 @@ final class PromptyTaskTest extends PromptyTestCase {
 
     $bar = "\033[90m|\033[0m";
     $this->assertSame(implode(PHP_EOL, [
-      "\033[36mo\033[0m  Preheating the oven",
+      "\033[36m+\033[0m  Preheating the oven",
       $bar . "  \033[2mShelf 2\033[0m",
       $bar . "    \033[2mFan on\033[0m",
       $bar . "  \033[32m+ Oven ready\033[0m",
       $bar,
-      "\033[36mo\033[0m  Proving the dough",
+      "\033[31mo\033[0m  Proving the dough",
       $bar . "  \033[31m! Dough did not rise\033[0m",
       $bar,
     ]) . PHP_EOL, $output);
@@ -150,20 +150,26 @@ final class PromptyTaskTest extends PromptyTestCase {
     yield 'list' => [['Fan on']];
   }
 
-  public function testTaskLabelIsPrintedBeforeActionRuns(): void {
+  #[DataProvider('dataProviderTaskLabelIsPrintedAfterActionRuns')]
+  public function testTaskLabelIsPrintedAfterActionRuns(bool $result, string $expected): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
 
-    $seen = '';
-    $output = $this->captureOutput(function () use (&$seen): void {
-      Prompty::task('Preheating the oven', action: function () use (&$seen): bool {
+    $seen = NULL;
+    $output = $this->captureOutput(function () use (&$seen, $result): void {
+      Prompty::task('Preheating the oven', action: function () use (&$seen, $result): bool {
         $seen = (string) ob_get_contents();
 
-        return TRUE;
+        return $result;
       });
     });
 
-    $this->assertSame("o  Preheating the oven\n", $this->promptyNormalizeOutput($seen));
-    $this->assertSame("o  Preheating the oven\n|  + Done\n|\n", $output);
+    $this->assertSame('', $seen);
+    $this->assertSame($expected, $output);
+  }
+
+  public static function dataProviderTaskLabelIsPrintedAfterActionRuns(): \Iterator {
+    yield 'success' => [TRUE, "+  Preheating the oven\n|  + Done\n|\n"];
+    yield 'failure' => [FALSE, "o  Preheating the oven\n|  ! Failed\n|\n"];
   }
 
   #[DataProvider('dataProviderTaskLive')]
@@ -360,7 +366,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     $this->assertSame('The oven door is open.', $thrown->getPrevious()->getMessage());
     $this->assertFalse(Prompty::isDrawn($thrown));
     $this->assertFalse(Prompty::isDrawn($thrown->getPrevious()));
-    $this->assertSame("o  Preheating the oven\n", $output);
+    $this->assertSame('', $output);
   }
 
   #[DataProvider('dataProviderTaskTextCallableInvalid')]
@@ -369,7 +375,7 @@ final class PromptyTaskTest extends PromptyTestCase {
 
     $output = $this->captureOutputThrows(\UnexpectedValueException::class, $message, fn(): mixed => Prompty::task('Preheating the oven', ...$arguments));
 
-    $this->assertSame("o  Preheating the oven\n", $output);
+    $this->assertSame('', $output);
   }
 
   public static function dataProviderTaskTextCallableInvalid(): \Iterator {
@@ -444,7 +450,7 @@ final class PromptyTaskTest extends PromptyTestCase {
 
     $this->assertSame(['dish' => 'Pear tart', 'rush' => FALSE, 'note' => NULL], $answers);
     $this->assertSame(['dish' => 'Pear tart', 'rush' => FALSE, 'note' => NULL, 'oven' => TRUE], $result);
-    $this->assertStringContainsString("◇  Preheating the oven\n│  ✓ Oven ready for Pear tart\n│\n", $output);
+    $this->assertStringContainsString("◆  Preheating the oven\n│  ✓ Oven ready for Pear tart\n│\n", $output);
   }
 
   public function testTaskInFlowActionCallableGetsAnswers(): void {
@@ -473,7 +479,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     });
 
     $this->assertSame(['dish' => 'pear tart', 'oven' => TRUE, 'proof' => FALSE, 'unused' => NULL, 'send' => TRUE], $result);
-    $this->assertSame("\n┌  Compose an order\n│\n◆  Dish name\n│  pear tart\n│\n◇  Preheating the oven\n│  ✓ Oven ready\n│\n◇  Proving the dough\n│  ▲ Dough did not rise\n│\n◆  Send order?\n│  Yes\n│\n", $output);
+    $this->assertSame("\n┌  Compose an order\n│\n◆  Dish name\n│  pear tart\n│\n◆  Preheating the oven\n│  ✓ Oven ready\n│\n◇  Proving the dough\n│  ▲ Dough did not rise\n│\n◆  Send order?\n│  Yes\n│\n", $output);
   }
 
   public function testTaskInFlowNestedAndNumbered(): void {
@@ -487,7 +493,22 @@ final class PromptyTaskTest extends PromptyTestCase {
         ->run(numbering: TRUE, unicode: TRUE, interactive: FALSE);
     });
 
-    $this->assertSame("◆  Course (1)\n│  Main\n│\n│  │\n│  ◇  Preheating the oven (1.1)\n│  │  Fan oven, 180°C\n│  │    Fan on\n│  │  ✓ Oven ready\n│  │  \n│  ◆  Rest before serving? (1.2)\n│     Yes\n│     \n", $output);
+    $this->assertSame("◆  Course (1)\n│  Main\n│\n│  │\n│  ◆  Preheating the oven (1.1)\n│  │  Fan oven, 180°C\n│  │    Fan on\n│  │  ✓ Oven ready\n│  │  \n│  ◆  Rest before serving? (1.2)\n│     Yes\n│     \n", $output);
+  }
+
+  public function testTaskInFlowNestedFailure(): void {
+    $output = $this->captureOutput(function (): void {
+      Prompty::flow()
+        ->select('course', 'Course', options: ['main' => 'Main', 'dessert' => 'Dessert'], default: 'main')
+          ->children()
+            ->task('oven', 'Preheating the oven', action: fn(): bool => FALSE, failure: 'Oven cold')
+            ->confirm('rest', 'Rest before serving?')
+              ->when(fn(array $r): bool => $r['oven'] === TRUE)
+          ->end()
+        ->run(unicode: TRUE, interactive: FALSE);
+    });
+
+    $this->assertSame("◆  Course\n│  Main\n│\n│  │\n│  ◇  Preheating the oven\n│     ▲ Oven cold\n│     \n", $output);
   }
 
   public function testTaskInFlowChildrenRun(): void {
