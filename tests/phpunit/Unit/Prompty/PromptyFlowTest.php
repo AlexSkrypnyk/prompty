@@ -221,7 +221,7 @@ final class PromptyFlowTest extends PromptyTestCase {
       static fn(): mixed => Prompty::flow()
         ->task('fire', 'Firing the order', static fn(): bool => TRUE)
         ->run(intro: 'Kitchen order', outro: 'Order sent!', unicode: FALSE, interactive: FALSE),
-      "\n#  Kitchen order\n|\no  Firing the order\n|  + Done\n|\n#  Order sent!\n\n",
+      "\n#  Kitchen order\n|\n+  Firing the order\n|  + Done\n|\n#  Order sent!\n\n",
     ];
 
     yield 'after a nested child' => [

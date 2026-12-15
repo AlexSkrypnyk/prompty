@@ -351,7 +351,7 @@ final class PromptyNoteTest extends PromptyTestCase {
         }, unicode: FALSE, ansi: FALSE, interactive: FALSE);
     });
 
-    $this->assertSame("o  Preheating the oven\n*  Fan oven, 180°C.\n|\n|  + Done\n|\n+  Order sent to the kitchen.\n|\n", $output);
+    $this->assertSame("*  Fan oven, 180°C.\n|\n+  Preheating the oven\n|  + Done\n|\n+  Order sent to the kitchen.\n|\n", $output);
   }
 
   public function testNoteInFlowKeepsLeadingSpacesOfWrappedLine(): void {

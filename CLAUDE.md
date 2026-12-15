@@ -14,7 +14,9 @@ builder), `PromptyTestTrait.php` (test helper).
   `pause` and `task` always run and return their answer. A flow passes them
   `ctx`.
 - **Tasks** - `task()` redraws only when `isLive()`; tests set the `isTerminal`
-  property to force it. A flow calls a task's action with the answers and
+  property to force it. Otherwise a spinner task prints its label after the
+  action, with the final symbol. A streamed task, and a task captured by a
+  stream, print the label first. A flow calls a task's action with the answers and
   stores its outcome as a bool. An action's exception draws the failure line,
   then is rethrown. The spinner runs in a `pcntl_fork()` child. `stream: TRUE` captures output with
   `ob_start()` at chunk size 1; a buffer handler can't echo, so `write()`

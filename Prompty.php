@@ -2254,8 +2254,10 @@ class Prompty {
    * it, and shows 1 static frame otherwise.
    *
    * Without a live terminal - non-interactive, ANSI off, or output that is not
-   * a terminal - the label is printed before the action runs and the rest is
-   * printed after it.
+   * a terminal - nothing is printed while the action runs. The label, with
+   * its final symbol, and the rest are printed after it. A streamed task, and
+   * a task inside a streamed task's action, print the label before the
+   * action, since a stream prints each line as it arrives.
    *
    * An exception from the action draws the failure line, then is rethrown.
    *
@@ -3824,7 +3826,15 @@ class Prompty {
     $frames = preg_split('//u', $this->cfgSymbols['spinner'], -1, PREG_SPLIT_NO_EMPTY) ?: [$this->cfgSymbols['spinner']];
     $frame = fn(int $index): array => $this->renderMarkedLabel($label, $this->color($frames[$index % count($frames)], 'cyan'), $depth, $open);
 
-    $rows = $this->printLines($is_live ? $frame(0) : $this->renderLabel($label, 'active', 'cyan', $depth, $open));
+    // Without redraw, the label is printed after the action, so it shows the
+    // final symbol. An enclosing stream shows each line as it arrives, so the
+    // label is printed first there.
+    $is_label_held = !$is_live && !$this->isCapturedByStream();
+    $rows = match (TRUE) {
+      $is_live => $this->printLines($frame(0)),
+      $is_label_held => 0,
+      default => $this->printLines($this->renderLabel($label, 'active', 'cyan', $depth, $open)),
+    };
     $spinner = $is_live ? $this->animate($frame, $rows) : NULL;
     $value = NULL;
     $thrown = NULL;
@@ -3853,7 +3863,8 @@ class Prompty {
     $this->stopAnimation($spinner);
 
     $result = $this->renderTaskResult($resolved['ok'], $resolved['hint'], $resolved['details'], $resolved['message'], '', $depth, $resolved['open']);
-    $drawn = $is_live ? [...$this->renderTaskLabel($label, $resolved['ok'], $depth, $resolved['open']), ...$result] : $result;
+    $label_rows = $is_live || $is_label_held ? $this->renderTaskLabel($label, $resolved['ok'], $depth, $resolved['open']) : [];
+    $drawn = [...$label_rows, ...$result];
     $this->drawTo($output, fn(): int => $is_live ? $this->redraw($rows, $drawn) : $this->printLines($drawn));
 
     if ($thrown instanceof \Throwable) {
