@@ -37,7 +37,7 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
 - input: widget arguments, flow steps, notes, tables, boxes and task output from P1; keystrokes from P4; configuration and callbacks from P5.
 - invariants:
   - I1 Caller text reaches the terminal only through `printable()` or `styled()`. `styled()` keeps whole SGR sequences and runs the rest through `printable()`. Enforced: `Prompty.php` `printable`, `styled`, `numberLabel`.
-  - I2 `printable()` removes CSI sequences, control strings, C0 bytes, DEL and UTF-8 encoded C1 pairs. In text that isn't valid UTF-8, it also removes each single byte 0x80-0x9F outside a UTF-8 sequence. It keeps a continuation byte 0x80-0x9F inside a valid sequence. Enforced: `Prompty.php` `printable`, `ESCAPE_PATTERN`, `LONE_C1_PATTERN`.
+  - I2 `printable()` removes CSI sequences, control strings, C0 bytes, DEL and UTF-8 encoded C1 pairs. In text that isn't valid UTF-8, it also removes each single byte 0x80-0x9F outside a UTF-8 sequence. Enforced: `Prompty.php` `printable`, `ESCAPE_PATTERN`, `LONE_C1_PATTERN`.
   - I3 An exception message that holds a label, value or discovered answer passes through `printable()`. Enforced: `Prompty.php` `assertOptionKey`, `assertDiscoveredBool`, `assertResolvedValid`, `assertDeclaredOptions`, `assertScroll`, `assertOrder`, `orderKeys`, `rejectTransformed`, `validateAnswer`, `taskText`.
   - I4 A discovered, default or environment answer goes through the transform, required and validate checks of a typed answer before the widget draws. Enforced: `Prompty.php` `assertResolvedValid`.
   - I5 `stty` runs only with constant arguments or the value read from `stty -g`. Enforced: `Prompty.php` `setupTty`, `restoreTty`.
