@@ -123,6 +123,10 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
     yield 'confirm discovered' => [fn(): mixed => Prompty::confirm('Send order?', discovered: 'maybe'), 'Discovered value "maybe" for "Send order?" is not a valid answer. Accepted values: 1, true, yes, 0, false, no.'];
   }
 
+  /**
+   * @param class-string<\Throwable> $exception
+   *   The exception the widget throws.
+   */
   #[DataProvider('dataProviderLabelEscapesAreRemovedFromMessages')]
   public function testLabelEscapesAreRemovedFromMessages(string $exception, \Closure $widget, string $message): void {
     Prompty::configure(interactive: FALSE);
