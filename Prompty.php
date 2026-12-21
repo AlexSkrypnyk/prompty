@@ -13,7 +13,7 @@ namespace AlexSkrypnyk\Prompty;
  * @license MIT
  * @see LICENSE file for full license text.
  *
- * Copyright (c) 2026 Alex Skrypnyk (alex@drevops.com)
+ * Copyright (c) 2026 Alex Skrypnyk
  * https://github.com/AlexSkrypnyk/prompty
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy

@@ -325,7 +325,8 @@ final class EmbedScriptTest extends EmbedTestCase {
       default => $this->writeAndRead($is_compact, $kind, $path),
     };
 
-    $this->assertStringContainsString('Copyright (c)', $content);
+    $this->assertStringContainsString(" * Copyright (c) 2026 Alex Skrypnyk\n * https://github.com/AlexSkrypnyk/prompty\n", $content);
+    $this->assertDoesNotMatchRegularExpression('/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/', $content);
     $this->assertStringContainsString('@license MIT', $content);
     $this->assertStringContainsString(" * used as a part of other files.\n */\n// @phpstan-ignore-next-line\nclass Prompty", $content);
     $this->assertStringNotContainsString('PromptyConfig', $content);
