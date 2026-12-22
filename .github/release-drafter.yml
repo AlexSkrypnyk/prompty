@@ -45,7 +45,7 @@ template: |
   # Verify the signature.
   gpg --verify SHA256SUMS.asc SHA256SUMS
 
-  # Verify the checksums of the downloaded files.
+  # Verify the checksums. Each asset you downloaded must show OK.
   sha256sum --ignore-missing -c SHA256SUMS
   ```
 

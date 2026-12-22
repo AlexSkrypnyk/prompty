@@ -136,7 +136,7 @@ composer build
 php .util/build-release.php .artifacts/release
 ```
 
-The sizes count the `__PROMPTY_VERSION__` token, which a release replaces with its version, so a released payload is a few bytes smaller than its ceiling.
+The ceilings count the 19 bytes of the `__PROMPTY_VERSION__` token. A release replaces the token with its version, so a released payload differs from these sizes by the difference in length.
 
 `composer test-builds` runs the unit tests against `full`, `slim` and `output`, then against each module on top of only the modules it needs. A module that calls another one without `@prompty-requires` fails its own run. To test some of them, pass their names after `--`, as in `composer test-builds -- slim tasks`.
 

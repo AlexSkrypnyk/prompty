@@ -45,7 +45,7 @@ gpg --verify SHA256SUMS.asc SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
 ```
 
-`--ignore-missing` lets the check pass when you've downloaded only some of the assets. If you've downloaded all of them, drop it.
+`--ignore-missing` lets the check pass when you've downloaded only some of the assets. If you've downloaded all of them, drop it. Confirm that the output lists every asset you downloaded as `OK`.
 
 After `Good signature`, `gpg --verify` warns that the key `is not certified with a trusted signature`. gpg prints this for every key you haven't marked as trusted in your own keyring, so expect it on a first check.
 
