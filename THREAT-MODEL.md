@@ -65,7 +65,7 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
   - I12 The publish job runs in the `release` environment. It signs only after the key that keys.openpgp.org confirms for the release address matches the signing key. Enforced: `.github/workflows/release.yml` `Sign checksums`.
   - I13 The workflow checks the uploaded assets with `gpgv`, `sha256sum` and the attestation before it publishes the release. Enforced: `.github/workflows/release.yml` `Verify uploaded assets`.
   - I14 A maintainer merges every GitHub Actions update. Updates to Docker digests in workflows and to the action versions that `embed.php` prints still merge automatically. Enforced: `renovate.json` `packageRules`.
-  - I16 The release packages the committed root `Prompty.php`. `release.yml` doesn't check it against `src/`, so a release relies on the `lint` job passing before the merge. Enforced: `.github/workflows/test-php.yml` `lint`.
+  - I16 The release packages the committed root `Prompty.php`. `release.yml` doesn't check it against `src/`, so a release relies on the `lint` and `test-php` jobs passing before the merge. Enforced: `.github/workflows/test-php.yml` `lint`, and `test-php` through `BuildScriptTest`.
 - sinks: the signing key, `SHA256SUMS.asc`, the attestation and the published release.
 
 ## Global invariants

@@ -89,7 +89,7 @@ function main(array $argv): void {
  *   file does not open with the preamble.
  */
 function assemble(string $source_dir): string {
-  $files = array_map(basename(...), glob($source_dir . '/*') ?: []);
+  $files = array_filter(scandir($source_dir) ?: [], static fn(string $file): bool => !str_starts_with($file, '.'));
   $missing = array_diff(SOURCES, $files);
   $unlisted = array_diff($files, SOURCES);
 

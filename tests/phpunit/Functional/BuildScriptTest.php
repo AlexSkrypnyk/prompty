@@ -65,6 +65,17 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->assertSame(['Prompty', 'PromptyStepInterface', 'PromptyFlow'], $declarations[1]);
   }
 
+  public function testBuildReadsDirectoryNamedLikeGlobPattern(): void {
+    $source_dir = self::$tmp . '/src[1]';
+    rename($this->sourceDir, $source_dir);
+    file_put_contents($source_dir . '/.hidden', '');
+
+    $this->runBuild($source_dir, $this->output);
+
+    $this->assertProcessSuccessful();
+    $this->assertFileEquals(self::$root . '/Prompty.php', $this->output);
+  }
+
   public function testCheckPassesFreshBuildAndFailsStaleOne(): void {
     $this->runBuild($this->sourceDir, $this->output);
     $this->runBuild('--check', $this->sourceDir, $this->output);
