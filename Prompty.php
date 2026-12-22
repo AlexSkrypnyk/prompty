@@ -71,18 +71,18 @@ namespace AlexSkrypnyk\Prompty;
  */
 class Prompty extends PromptyBase {
 
-  use PromptyTableBoxTrait;
-  use PromptyLegendTrait;
-  use PromptyTasksTrait;
-  use PromptySuggestTrait;
-  use PromptyMultiselectTrait;
-  use PromptySelectTrait;
-  use PromptyConfirmTrait;
-  use PromptyTextTrait;
-  use PromptyPauseTrait;
-  use PromptyStepBackTrait;
-  use PromptyFlowTrait;
   use PromptyInputTrait;
+  use PromptyTextTrait;
+  use PromptySelectTrait;
+  use PromptyMultiselectTrait;
+  use PromptySuggestTrait;
+  use PromptyConfirmTrait;
+  use PromptyPauseTrait;
+  use PromptyLegendTrait;
+  use PromptyFlowTrait;
+  use PromptyStepBackTrait;
+  use PromptyTasksTrait;
+  use PromptyTableBoxTrait;
 
 }
 
@@ -146,948 +146,16 @@ interface PromptyStepInterface {
  * that take a callable on the widget itself keep their meaning: transform,
  * validate, order, a suggest's options and a task's action, hint, success
  * and failure.
- *
- * @phpstan-import-type PromptyAnswers from Prompty
- * @phpstan-import-type PromptyFlowOptions from Prompty
  */
-class PromptyFlow {
-
-  /**
-   * Open scopes, outermost first, each holding the steps added to it.
-   *
-   * @var list<list<array<string, mixed>>>
-   */
-  protected array $scopes = [[]];
-
-  /**
-   * Keys of the steps whose child scopes are open, outermost first.
-   *
-   * @var list<string>
-   */
-  protected array $parents = [];
-
-  /**
-   * Every step key added, so a reused key is rejected where it is added.
-   *
-   * @var array<string, true>
-   */
-  protected array $keys = [];
-
-  /**
-   * The key of the step added last, or NULL before the first step.
-   */
-  protected ?string $last = NULL;
-
-  /**
-   * The intro message or callable set with intro().
-   *
-   * @var string|callable|null
-   */
-  protected $intro;
-
-  /**
-   * Receives the top-level steps and the run options, and runs the flow.
-   *
-   * @var \Closure(list<array<string, mixed>>, PromptyFlowOptions): (PromptyAnswers|null)
-   */
-  protected \Closure $runner;
-
-  /**
-   * Constructs a flow builder.
-   *
-   * @param \Closure(list<array<string, mixed>>, PromptyFlowOptions): (PromptyAnswers|null) $runner
-   *   Receives the top-level steps and the run options, and runs the flow.
-   */
-  public function __construct(\Closure $runner) {
-    $this->runner = $runner;
-  }
-
-  /**
-   * Sets the message drawn before the first step.
-   *
-   * @param string|callable $message
-   *   The intro message, or a callable that receives the answers so far and
-   *   returns the message, or NULL when it draws its own output. An intro
-   *   passed to run() replaces it.
-   *
-   * @return static
-   *   The flow.
-   */
-  public function intro(string|callable $message): static {
-    $this->intro = $message;
-
-    return $this;
-  }
-
-  /**
-   * Adds a heading over the top-level steps that follow it.
-   *
-   * The heading is drawn only when a step before the next section renders.
-   *
-   * @param string $title
-   *   The heading text, drawn bold. A newline starts another heading line.
-   * @param string $description
-   *   Optional description drawn dim below the title.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @throws \LogicException
-   *   When a child scope is open.
-   * @throws \InvalidArgumentException
-   *   When the title is blank.
-   */
-  public function section(string $title, string $description = ''): static {
-    if ($this->parents !== []) {
-      throw new \LogicException(sprintf('Section "%s" is among the children of step "%s". A section heads top-level steps, so close the children with end() first.', $title, $this->parents[count($this->parents) - 1]));
-    }
-
-    if (trim($title) === '') {
-      throw new \InvalidArgumentException('A section must have a title: it is the heading drawn above its steps.');
-    }
-
-    return $this->addEntry(['__section' => $title, '__description' => $description, '__condition' => NULL]);
-  }
-
-  /**
-   * Adds a note drawn in the tree where it sits.
-   *
-   * A closure given for the message or the type receives the answers so far
-   * and runs when the note is reached.
-   *
-   * @param string|\Closure $message
-   *   The message. A newline starts another line, and SGR styling is kept.
-   * @param string|\Closure $type
-   *   One of 'info', 'success', 'warning' or 'error'. run() rejects any other
-   *   string, and a closure's return value is checked when the note is drawn.
-   *
-   * @return static
-   *   The flow.
-   */
-  public function note(string|\Closure $message, string|\Closure $type = 'info'): static {
-    return $this->addEntry(['__note' => $message, '__type' => $type, '__condition' => NULL]);
-  }
-
-  /**
-   * Adds a text input step.
-   *
-   * @param string $key
-   *   The step key the answer is stored under.
-   * @param string|\Closure $label
-   *   The widget label.
-   * @param string|\Closure $default
-   *   Pre-filled value that the first printable key replaces.
-   * @param string|\Closure $placeholder
-   *   Placeholder text shown while the input is empty. It is never the answer.
-   * @param string|\Closure $description
-   *   Optional description rendered below the label.
-   * @param string|\Closure $help
-   *   Optional help rendered below the input.
-   * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input.
-   * @param callable|null $transform
-   *   Optional transform of the answer.
-   * @param bool|string|\Closure $required
-   *   TRUE or a message to reject a blank answer.
-   * @param callable|null $validate
-   *   Optional validator of the answer.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @see \AlexSkrypnyk\Prompty\Prompty::text()
-   */
-  public function text(
-    string $key,
-    string|\Closure $label,
-    string|\Closure $default = '',
-    string|\Closure $placeholder = '',
-    string|\Closure $description = '',
-    string|\Closure $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string|\Closure $required = FALSE,
-    ?callable $validate = NULL,
-  ): static {
-    $resolved = [
-      'label' => $label,
-      'default' => $default,
-      'placeholder' => $placeholder,
-      'description' => $description,
-      'help' => $help,
-      'discovered' => $discovered,
-      'required' => $required,
-    ];
-
-    $fixed = ['transform' => $transform, 'validate' => $validate];
-
-    return $this->addWidget($key, Prompty::text(...), $resolved, $fixed);
-  }
-
-  /**
-   * Adds a single-select step.
-   *
-   * @param string $key
-   *   The step key the answer is stored under.
-   * @param string|\Closure $label
-   *   The widget label.
-   * @param array<int|string, string>|\Closure $options
-   *   Map of option key to display label.
-   * @param string|\Closure $default
-   *   Option key to focus initially.
-   * @param string|\Closure $description
-   *   Optional description rendered below the label.
-   * @param array<int|string, string>|\Closure $hints
-   *   Map of option key to hint text.
-   * @param int|\Closure|null $scroll
-   *   Options drawn at once. NULL uses the configured value.
-   * @param string|\Closure $help
-   *   Optional help rendered below the options.
-   * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input.
-   * @param callable|null $transform
-   *   Optional transform of the answer.
-   * @param bool|string|\Closure $required
-   *   TRUE or a message to reject a blank answer.
-   * @param callable|null $validate
-   *   Optional validator of the answer.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @see \AlexSkrypnyk\Prompty\Prompty::select()
-   */
-  public function select(
-    string $key,
-    string|\Closure $label,
-    array|\Closure $options = [],
-    string|\Closure $default = '',
-    string|\Closure $description = '',
-    array|\Closure $hints = [],
-    int|\Closure|null $scroll = NULL,
-    string|\Closure $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string|\Closure $required = FALSE,
-    ?callable $validate = NULL,
-  ): static {
-    $resolved = [
-      'label' => $label,
-      'options' => $options,
-      'default' => $default,
-      'description' => $description,
-      'hints' => $hints,
-      'scroll' => $scroll,
-      'help' => $help,
-      'discovered' => $discovered,
-      'required' => $required,
-    ];
-
-    $fixed = ['transform' => $transform, 'validate' => $validate];
-
-    return $this->addWidget($key, Prompty::select(...), $resolved, $fixed);
-  }
-
-  /**
-   * Adds a multi-select step.
-   *
-   * @param string $key
-   *   The step key the answer is stored under.
-   * @param string|\Closure $label
-   *   The widget label.
-   * @param array<int|string, string>|\Closure $options
-   *   Map of option key to display label.
-   * @param list<int|string>|\Closure $default
-   *   Option keys to pre-check.
-   * @param string|\Closure $description
-   *   Optional description rendered below the label.
-   * @param array<int|string, string>|\Closure $hints
-   *   Map of option key to hint text.
-   * @param int|\Closure|null $scroll
-   *   Options drawn at once. NULL uses the configured value.
-   * @param string|\Closure $order
-   *   The order of the answer's keys, or a comparator.
-   * @param string|\Closure $help
-   *   Optional help rendered below the options.
-   * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input.
-   * @param callable|null $transform
-   *   Optional transform of the answer.
-   * @param bool|string|\Closure $required
-   *   TRUE or a message to reject an empty answer.
-   * @param callable|null $validate
-   *   Optional validator of the answer.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @see \AlexSkrypnyk\Prompty\Prompty::multiselect()
-   */
-  public function multiselect(
-    string $key,
-    string|\Closure $label,
-    array|\Closure $options = [],
-    array|\Closure $default = [],
-    string|\Closure $description = '',
-    array|\Closure $hints = [],
-    int|\Closure|null $scroll = NULL,
-    string|\Closure $order = 'options',
-    string|\Closure $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string|\Closure $required = FALSE,
-    ?callable $validate = NULL,
-  ): static {
-    $resolved = [
-      'label' => $label,
-      'options' => $options,
-      'default' => $default,
-      'description' => $description,
-      'hints' => $hints,
-      'scroll' => $scroll,
-      'help' => $help,
-      'discovered' => $discovered,
-      'required' => $required,
-    ];
-
-    $fixed = ['order' => $order, 'transform' => $transform, 'validate' => $validate];
-
-    return $this->addWidget($key, Prompty::multiselect(...), $resolved, $fixed);
-  }
-
-  /**
-   * Adds a text input step that suggests matching options.
-   *
-   * @param string $key
-   *   The step key the answer is stored under.
-   * @param string|\Closure $label
-   *   The widget label.
-   * @param array<int|string, string>|\Closure $options
-   *   The suggestions, or a closure that receives the typed text and returns
-   *   them. This closure does not receive the answers.
-   * @param string|\Closure $default
-   *   Pre-filled value that the first printable key replaces.
-   * @param string|\Closure $placeholder
-   *   Placeholder text shown while the input is empty. It is never the answer.
-   * @param string|\Closure $description
-   *   Optional description rendered below the label.
-   * @param int|\Closure|null $scroll
-   *   Suggestions drawn at once. NULL uses the configured value.
-   * @param string|\Closure $help
-   *   Optional help rendered below the suggestions.
-   * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input.
-   * @param callable|null $transform
-   *   Optional transform of the answer.
-   * @param bool|string|\Closure $required
-   *   TRUE or a message to reject a blank answer.
-   * @param callable|null $validate
-   *   Optional validator of the answer.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @see \AlexSkrypnyk\Prompty\Prompty::suggest()
-   */
-  public function suggest(
-    string $key,
-    string|\Closure $label,
-    array|\Closure $options = [],
-    string|\Closure $default = '',
-    string|\Closure $placeholder = '',
-    string|\Closure $description = '',
-    int|\Closure|null $scroll = NULL,
-    string|\Closure $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string|\Closure $required = FALSE,
-    ?callable $validate = NULL,
-  ): static {
-    $resolved = [
-      'label' => $label,
-      'default' => $default,
-      'placeholder' => $placeholder,
-      'description' => $description,
-      'scroll' => $scroll,
-      'help' => $help,
-      'discovered' => $discovered,
-      'required' => $required,
-    ];
-
-    $fixed = ['options' => $options, 'transform' => $transform, 'validate' => $validate];
-
-    return $this->addWidget($key, Prompty::suggest(...), $resolved, $fixed);
-  }
-
-  /**
-   * Adds a yes/no step.
-   *
-   * @param string $key
-   *   The step key the answer is stored under.
-   * @param string|\Closure $label
-   *   The widget label.
-   * @param bool|\Closure $default
-   *   The answer focused initially.
-   * @param string|\Closure $description
-   *   Optional description rendered below the label.
-   * @param bool|\Closure $cancel_on_no
-   *   Cancel the flow when the answer is no.
-   * @param string|\Closure $help
-   *   Optional help rendered below the answers.
-   * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input.
-   * @param callable|null $transform
-   *   Optional transform of the answer.
-   * @param bool|string|\Closure $required
-   *   Accepted so every widget shares 1 signature.
-   * @param callable|null $validate
-   *   Optional validator of the answer.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @see \AlexSkrypnyk\Prompty\Prompty::confirm()
-   */
-  public function confirm(
-    string $key,
-    string|\Closure $label,
-    bool|\Closure $default = TRUE,
-    string|\Closure $description = '',
-    bool|\Closure $cancel_on_no = FALSE,
-    string|\Closure $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string|\Closure $required = FALSE,
-    ?callable $validate = NULL,
-  ): static {
-    $resolved = [
-      'label' => $label,
-      'default' => $default,
-      'description' => $description,
-      'cancel_on_no' => $cancel_on_no,
-      'help' => $help,
-      'discovered' => $discovered,
-      'required' => $required,
-    ];
-
-    $fixed = ['transform' => $transform, 'validate' => $validate];
-
-    return $this->addWidget($key, Prompty::confirm(...), $resolved, $fixed);
-  }
-
-  /**
-   * Adds a step that waits for a key before the flow continues.
-   *
-   * @param string $key
-   *   The step key the answer is stored under.
-   * @param string|\Closure $label
-   *   The widget label.
-   * @param string|\Closure $description
-   *   Optional description rendered below the label.
-   * @param string|\Closure $help
-   *   Optional help rendered below the label.
-   * @param bool|\Closure $enter_only
-   *   Continue only on Enter.
-   * @param bool|\Closure $erase
-   *   Remove the pause from the screen once it continues.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @see \AlexSkrypnyk\Prompty\Prompty::pause()
-   */
-  public function pause(
-    string $key,
-    string|\Closure $label,
-    string|\Closure $description = '',
-    string|\Closure $help = '',
-    bool|\Closure $enter_only = FALSE,
-    bool|\Closure $erase = FALSE,
-  ): static {
-    $resolved = [
-      'label' => $label,
-      'description' => $description,
-      'help' => $help,
-      'enter_only' => $enter_only,
-      'erase' => $erase,
-    ];
-
-    return $this->addWidget($key, Prompty::pause(...), $resolved);
-  }
-
-  /**
-   * Adds a step that runs an action under a spinner, or with its output drawn.
-   *
-   * The flow stores TRUE when the action succeeded and FALSE when it failed.
-   *
-   * @param string $key
-   *   The step key the outcome is stored under.
-   * @param string|\Closure $label
-   *   The task label.
-   * @param callable $action
-   *   The work to run. Receives the answers collected so far, with NULL for a
-   *   skipped step, and returns FALSE on failure.
-   * @param string|callable $hint
-   *   Optional dim line under the label, or a callable that receives the
-   *   action's return value.
-   * @param string|callable $success
-   *   The result line on success, or a callable that receives the action's
-   *   return value.
-   * @param string|callable $failure
-   *   The result line on failure, or a callable that receives the action's
-   *   return value, or the exception it threw.
-   * @param bool|\Closure $stream
-   *   Draw what the action writes instead of a spinner.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @see \AlexSkrypnyk\Prompty\Prompty::task()
-   */
-  public function task(
-    string $key,
-    string|\Closure $label,
-    callable $action,
-    string|callable $hint = '',
-    string|callable $success = '',
-    string|callable $failure = '',
-    bool|\Closure $stream = FALSE,
-  ): static {
-    // Prompty::task() calls the action with no arguments, so the action is
-    // resolved to a closure bound to the answers.
-    $bind = static fn(array $results): \Closure => static fn(): mixed => $action($results);
-    $resolved = ['label' => $label, 'action' => $bind, 'stream' => $stream];
-    $fixed = ['hint' => $hint, 'success' => $success, 'failure' => $failure];
-
-    // A flow stores the outcome rather than the return value, which can be
-    // NULL, the value a cancelled step answers with.
-    return $this->addWidget($key, Prompty::task(...), $resolved, $fixed, static fn(mixed $value): bool => $value !== FALSE);
-  }
-
-  /**
-   * Adds a step an application describes as an object.
-   *
-   * @param \AlexSkrypnyk\Prompty\PromptyStepInterface $step
-   *   The step. A when() after it replaces its condition().
-   *
-   * @return static
-   *   The flow.
-   */
-  public function add(PromptyStepInterface $step): static {
-    $key = $step->key();
-
-    $call = static function (array $ctx) use ($step, $key): mixed {
-      $widgets = [
-        'text' => Prompty::text(...),
-        'select' => Prompty::select(...),
-        'multiselect' => Prompty::multiselect(...),
-        'suggest' => Prompty::suggest(...),
-        'confirm' => Prompty::confirm(...),
-      ];
-
-      $widget = $step->widget();
-
-      if (!isset($widgets[$widget])) {
-        throw new \UnexpectedValueException(sprintf('Step "%s" names the widget "%s". A step provider names 1 of: %s.', $key, $widget, implode(', ', array_keys($widgets))));
-      }
-
-      /** @var array<string, mixed> $results */
-      $results = $ctx['results'];
-      $arguments = $step->arguments($results);
-
-      if (array_key_exists('ctx', $arguments)) {
-        throw new \UnexpectedValueException(sprintf('The arguments of step "%s" include "ctx". The flow passes the context to the widget itself.', $key));
-      }
-
-      if (!is_string($arguments['label'] ?? NULL)) {
-        throw new \UnexpectedValueException(sprintf('The arguments of step "%s" have no string "label". A step provider returns named arguments, such as [\'label\' => \'Dessert\'].', $key));
-      }
-
-      return static::callWidget($widgets[$widget], $arguments, $ctx);
-    };
-
-    return $this->addStep($key, $call, $step->condition(...));
-  }
-
-  /**
-   * Sets the condition of the step, section or note added last.
-   *
-   * @param callable $condition
-   *   Receives the answers collected so far, with NULL for a skipped step,
-   *   and returns FALSE to skip the step and its children.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @throws \LogicException
-   *   When the current scope has nothing to apply the condition to.
-   */
-  public function when(callable $condition): static {
-    $scope = count($this->scopes) - 1;
-    $entry = array_key_last($this->scopes[$scope]);
-
-    if ($entry === NULL) {
-      throw new \LogicException($this->emptyScopeMessage('when() sets the condition of the step added before it'));
-    }
-
-    $this->scopes[$scope][$entry]['__condition'] = $condition;
-
-    return $this;
-  }
-
-  /**
-   * Leaves the step added last out of the step numbering.
-   *
-   * The step draws no number and is not counted in the 'total' numbering.
-   * Its children draw no numbers either.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @throws \LogicException
-   *   When the entry added last is not a step.
-   */
-  public function unnumbered(): static {
-    $entry = $this->lastStep('unnumbered()', 'leaves out the number of the step added before it', 'Only a step has a number.');
-    $this->scopes[count($this->scopes) - 1][$entry]['__numbered'] = FALSE;
-
-    return $this;
-  }
-
-  /**
-   * Opens a scope for the children of the step added last.
-   *
-   * Steps added until the matching end() run after the step, nested under it.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @throws \LogicException
-   *   When the entry added last is not a step.
-   */
-  public function children(): static {
-    $entry = $this->lastStep('children()', 'opens a scope under the step added before it', 'Only a step takes children.');
-    $step = $this->scopes[count($this->scopes) - 1][$entry];
-
-    /** @var string $key */
-    $key = $step['__key'];
-    /** @var list<array<string, mixed>> $children */
-    $children = $step['__children'];
-    $this->parents[] = $key;
-    $this->scopes[] = $children;
-
-    return $this;
-  }
-
-  /**
-   * Closes the scope the last children() opened.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @throws \LogicException
-   *   When no scope is open.
-   */
-  public function end(): static {
-    if ($this->parents === []) {
-      throw new \LogicException($this->last === NULL ? 'end() closes a scope opened with children(), and none is open.' : sprintf('end() after step "%s" closes a scope opened with children(), and none is open.', $this->last));
-    }
-
-    $children = array_pop($this->scopes);
-    array_pop($this->parents);
-
-    $scope = count($this->scopes) - 1;
-    $entry = array_key_last($this->scopes[$scope]);
-
-    if ($entry !== NULL) {
-      $this->scopes[$scope][$entry]['__children'] = $children;
-    }
-
-    return $this;
-  }
-
-  /**
-   * Runs the flow.
-   *
-   * @param string|callable|null $intro
-   *   Intro message drawn before the first step. NULL keeps the one set with
-   *   intro(). A callable receives the answers so far and returns the
-   *   message, or NULL when it draws its own output.
-   * @param string|callable|null $outro
-   *   Outro message drawn after the last step, or a callable as for $intro.
-   * @param string|callable|null $cancelled
-   *   Message drawn when the flow is cancelled, or a callable as for $intro.
-   * @param string|callable|null $failed
-   *   Message drawn when a step throws after the flow has drawn anything,
-   *   before the exception is rethrown, or a callable as for $intro. NULL
-   *   draws the 'failed' label.
-   * @param bool|string $numbering
-   *   TRUE numbers steps as (1), (2) and nested (2.1). 'total' also shows the
-   *   number of top-level steps due, through the 'step_total' label. FALSE
-   *   draws no numbers. A step marked with unnumbered() takes no number.
-   * @param array<string, string>|null $symbols_unicode
-   *   Partial unicode symbol overrides.
-   * @param array<string, string>|null $symbols_ascii
-   *   Partial ASCII symbol overrides.
-   * @param array<string, string>|null $colors
-   *   Partial ANSI color overrides.
-   * @param array<string, string>|null $spacing
-   *   Partial spacing overrides.
-   * @param array<string, string>|null $labels
-   *   Partial label overrides.
-   * @param bool|null $unicode
-   *   Force unicode (TRUE) or ASCII (FALSE). NULL keeps the current setting.
-   * @param bool|null $ansi
-   *   Force ANSI colors (TRUE) or suppress them (FALSE). NULL keeps the
-   *   current setting.
-   * @param string|null $env_prefix
-   *   Environment variable prefix.
-   * @param list<string>|null $truthy
-   *   Values treated as TRUE.
-   * @param list<string>|null $falsy
-   *   Values treated as FALSE.
-   * @param mixed $output
-   *   Where rendered output is written: a writable stream resource, or a
-   *   callable that receives each chunk as a string.
-   * @param bool|string|null $interactive
-   *   Read input (TRUE), or answer every step without reading it (FALSE).
-   *   'auto' reads input only when STDIN is a terminal.
-   * @param int|null $scroll
-   *   Options a select or multiselect, or suggestions a suggest, draws at
-   *   once. 0 draws every one.
-   * @param int|null $width
-   *   Terminal columns that rendered lines wrap to. 0 detects the width.
-   * @param bool|null $legend
-   *   Draw the keys each widget accepts under it (TRUE), or leave them out.
-   * @param string|null $back_key
-   *   The key that steps back to the previous step, from 'ctrl-a' to
-   *   'ctrl-z'. '' turns stepping back off.
-   *
-   * @return PromptyAnswers|null
-   *   The answers keyed by step key, with NULL for a skipped step, or NULL
-   *   when the flow is cancelled.
-   *
-   * @throws \InvalidArgumentException
-   *   When $numbering is a string other than 'total', a configuration option
-   *   is one configure() rejects, the environment variable a step is looked
-   *   up as cannot be exported, or a note has a string type that is not a
-   *   note type.
-   * @throws \LogicException
-   *   When a scope opened with children() is still open.
-   * @throws \UnexpectedValueException
-   *   When an intro, outro, cancelled or failed callable returns anything
-   *   other than a string or NULL.
-   */
-  public function run(
-    string|callable|null $intro = NULL,
-    string|callable|null $outro = NULL,
-    string|callable|null $cancelled = NULL,
-    string|callable|null $failed = NULL,
-    bool|string $numbering = FALSE,
-    ?array $symbols_unicode = NULL,
-    ?array $symbols_ascii = NULL,
-    ?array $colors = NULL,
-    ?array $spacing = NULL,
-    ?array $labels = NULL,
-    ?bool $unicode = NULL,
-    ?bool $ansi = NULL,
-    ?string $env_prefix = NULL,
-    ?array $truthy = NULL,
-    ?array $falsy = NULL,
-    mixed $output = NULL,
-    bool|string|null $interactive = NULL,
-    ?int $scroll = NULL,
-    ?int $width = NULL,
-    ?bool $legend = NULL,
-    ?string $back_key = NULL,
-  ): ?array {
-    if ($this->parents !== []) {
-      throw new \LogicException(sprintf('The children of step "%s" are still open. Close them with end() before run().', $this->parents[count($this->parents) - 1]));
-    }
-
-    $options = [
-      'intro' => $intro ?? $this->intro,
-      'outro' => $outro,
-      'cancelled' => $cancelled,
-      'failed' => $failed,
-      'numbering' => $numbering,
-      'symbols_unicode' => $symbols_unicode,
-      'symbols_ascii' => $symbols_ascii,
-      'colors' => $colors,
-      'spacing' => $spacing,
-      'labels' => $labels,
-      'unicode' => $unicode,
-      'ansi' => $ansi,
-      'env_prefix' => $env_prefix,
-      'truthy' => $truthy,
-      'falsy' => $falsy,
-      'output' => $output,
-      'interactive' => $interactive,
-      'scroll' => $scroll,
-      'width' => $width,
-      'legend' => $legend,
-      'back_key' => $back_key,
-    ];
-
-    return ($this->runner)($this->scopes[0], $options);
-  }
-
-  /**
-   * Adds a widget step whose closure arguments resolve when it is reached.
-   *
-   * @param string $key
-   *   The step key.
-   * @param \Closure $widget
-   *   Receives the named arguments and the flow context, and asks the step.
-   * @param array<string, mixed> $resolved
-   *   Arguments that take the return value of a closure given for them.
-   * @param array<string, mixed> $fixed
-   *   Arguments passed as given.
-   * @param \Closure|null $outcome
-   *   Maps the widget's return value to the answer the flow stores, or NULL
-   *   to store it as is.
-   *
-   * @return static
-   *   The flow.
-   */
-  protected function addWidget(string $key, \Closure $widget, array $resolved, array $fixed = [], ?\Closure $outcome = NULL): static {
-    $call = static function (array $ctx) use ($widget, $resolved, $fixed, $outcome): mixed {
-      /** @var array<string, mixed> $results */
-      $results = $ctx['results'];
-      $arguments = array_map(static fn(mixed $value): mixed => $value instanceof \Closure ? $value($results) : $value, $resolved);
-      $value = static::callWidget($widget, [...$arguments, ...$fixed], $ctx);
-
-      return $outcome instanceof \Closure ? $outcome($value) : $value;
-    };
-
-    return $this->addStep($key, $call);
-  }
-
-  /**
-   * Calls a widget with named arguments built when its step is reached.
-   *
-   * @param \Closure $widget
-   *   The widget.
-   * @param array<string, mixed> $arguments
-   *   The widget's named arguments.
-   * @param array<string, mixed> $ctx
-   *   The flow context.
-   *
-   * @return mixed
-   *   The widget's return value.
-   */
-  protected static function callWidget(\Closure $widget, array $arguments, array $ctx): mixed {
-    return $widget(...$arguments, ctx: $ctx);
-  }
-
-  /**
-   * Adds a keyed step to the current scope.
-   *
-   * @param string $key
-   *   The step key.
-   * @param \Closure $call
-   *   Receives the flow context and returns the answer, or NULL to cancel.
-   * @param callable|null $condition
-   *   The step condition, or NULL for none.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @throws \InvalidArgumentException
-   *   When the key is empty or already used anywhere in the flow.
-   */
-  protected function addStep(string $key, \Closure $call, ?callable $condition = NULL): static {
-    if ($key === '') {
-      throw new \InvalidArgumentException('A step must have a key: it names the answer in the results and the variable the answer can come from.');
-    }
-
-    // The results are flat, so a key reused anywhere in the tree would let a
-    // later answer overwrite an earlier one.
-    if (isset($this->keys[$key])) {
-      throw new \InvalidArgumentException(sprintf('Step "%s" appears more than once in the flow. Each answer is stored under its step key, so a later step would overwrite the earlier answer in the results.', $key));
-    }
-
-    $this->keys[$key] = TRUE;
-    $this->last = $key;
-
-    return $this->addEntry([
-      '__key' => $key,
-      '__call' => $call,
-      '__children' => [],
-      '__condition' => $condition,
-      '__numbered' => TRUE,
-    ]);
-  }
-
-  /**
-   * Appends a step, section or note to the current scope.
-   *
-   * @param array<string, mixed> $entry
-   *   The step array.
-   *
-   * @return static
-   *   The flow.
-   */
-  protected function addEntry(array $entry): static {
-    $this->scopes[count($this->scopes) - 1][] = $entry;
-
-    return $this;
-  }
-
-  /**
-   * Finds the step added last to the current scope.
-   *
-   * @param string $method
-   *   The calling method's name, such as 'children()'.
-   * @param string $action
-   *   What the method does, for the message when the scope is empty.
-   * @param string $rule
-   *   Why the entry must be a step, for the message when it is not.
-   *
-   * @return int
-   *   The step's index in the current scope.
-   *
-   * @throws \LogicException
-   *   When the current scope is empty, or its last entry is a section or a
-   *   note.
-   */
-  protected function lastStep(string $method, string $action, string $rule): int {
-    $scope = $this->scopes[count($this->scopes) - 1];
-    $entry = array_key_last($scope);
-
-    if ($entry === NULL) {
-      throw new \LogicException($this->emptyScopeMessage($method . ' ' . $action));
-    }
-
-    $step = $scope[$entry];
-
-    if (!isset($step['__key'])) {
-      $kind = isset($step['__section']) ? 'section' : 'note';
-      $text = $step['__section'] ?? $step['__note'];
-
-      // A closure message has no text until the note is reached.
-      throw new \LogicException(is_string($text) ? sprintf('%s follows the %s "%s". %s', $method, $kind, $text, $rule) : sprintf('%s follows a note. %s', $method, $rule));
-    }
-
-    return $entry;
-  }
-
-  /**
-   * Builds the message for a call that needs an entry in an empty scope.
-   *
-   * @param string $action
-   *   What the call does, starting with its name.
-   *
-   * @return string
-   *   The message, naming the step whose children are empty.
-   */
-  protected function emptyScopeMessage(string $action): string {
-    if ($this->parents === []) {
-      return $action . ', and the flow has no step yet.';
-    }
-
-    return sprintf('%s, and the children of step "%s" have no step yet.', $action, $this->parents[count($this->parents) - 1]);
-  }
+class PromptyFlow extends PromptyFlowBase {
+
+  use PromptyTextStepTrait;
+  use PromptySelectStepTrait;
+  use PromptyMultiselectStepTrait;
+  use PromptySuggestStepTrait;
+  use PromptyConfirmStepTrait;
+  use PromptyPauseStepTrait;
+  use PromptyTasksStepTrait;
 
 }
 
@@ -3470,367 +2538,2903 @@ abstract class PromptyBase {
 }
 
 /**
- * Draws tables and boxes.
+ * Holds what a flow builder needs, whatever widgets the build has.
+ *
+ * That is the intro, sections, notes, step providers, conditions, scopes and
+ * the run. Each widget module adds its step method with a trait.
+ *
+ * @phpstan-import-type PromptyAnswers from Prompty
+ * @phpstan-import-type PromptyFlowOptions from Prompty
  */
-trait PromptyTableBoxTrait {
+abstract class PromptyFlowBase {
 
   /**
-   * Prints a table.
+   * Open scopes, outermost first, each holding the steps added to it.
    *
-   * Columns take the width of their widest cell. When the table is wider
-   * than the terminal, the widest column shrinks and its cells wrap. A cell
-   * may hold a newline to start another line.
+   * @var list<list<array<string, mixed>>>
+   */
+  protected array $scopes = [[]];
+
+  /**
+   * Keys of the steps whose child scopes are open, outermost first.
    *
-   * @param array<mixed> $rows
-   *   The rows. A row is a list of cells, or a string drawn as a section row
-   *   that spans every column. A cell is a string, an integer or a float.
-   * @param array<mixed> $headers
-   *   The header cells, or [] for no header row.
+   * @var list<string>
+   */
+  protected array $parents = [];
+
+  /**
+   * Every step key added, so a reused key is rejected where it is added.
+   *
+   * @var array<string, true>
+   */
+  protected array $keys = [];
+
+  /**
+   * The key of the step added last, or NULL before the first step.
+   */
+  protected ?string $last = NULL;
+
+  /**
+   * The intro message or callable set with intro().
+   *
+   * @var string|callable|null
+   */
+  protected $intro;
+
+  /**
+   * Receives the top-level steps and the run options, and runs the flow.
+   *
+   * @var \Closure(list<array<string, mixed>>, PromptyFlowOptions): (PromptyAnswers|null)
+   */
+  protected \Closure $runner;
+
+  /**
+   * Constructs a flow builder.
+   *
+   * @param \Closure(list<array<string, mixed>>, PromptyFlowOptions): (PromptyAnswers|null) $runner
+   *   Receives the top-level steps and the run options, and runs the flow.
+   */
+  public function __construct(\Closure $runner) {
+    $this->runner = $runner;
+  }
+
+  /**
+   * Sets the message drawn before the first step.
+   *
+   * @param string|callable $message
+   *   The intro message, or a callable that receives the answers so far and
+   *   returns the message, or NULL when it draws its own output. An intro
+   *   passed to run() replaces it.
+   *
+   * @return static
+   *   The flow.
+   */
+  public function intro(string|callable $message): static {
+    $this->intro = $message;
+
+    return $this;
+  }
+
+  /**
+   * Adds a heading over the top-level steps that follow it.
+   *
+   * The heading is drawn only when a step before the next section renders.
+   *
+   * @param string $title
+   *   The heading text, drawn bold. A newline starts another heading line.
+   * @param string $description
+   *   Optional description drawn dim below the title.
+   *
+   * @return static
+   *   The flow.
+   *
+   * @throws \LogicException
+   *   When a child scope is open.
+   * @throws \InvalidArgumentException
+   *   When the title is blank.
+   */
+  public function section(string $title, string $description = ''): static {
+    if ($this->parents !== []) {
+      throw new \LogicException(sprintf('Section "%s" is among the children of step "%s". A section heads top-level steps, so close the children with end() first.', $title, $this->parents[count($this->parents) - 1]));
+    }
+
+    if (trim($title) === '') {
+      throw new \InvalidArgumentException('A section must have a title: it is the heading drawn above its steps.');
+    }
+
+    return $this->addEntry(['__section' => $title, '__description' => $description, '__condition' => NULL]);
+  }
+
+  /**
+   * Adds a note drawn in the tree where it sits.
+   *
+   * A closure given for the message or the type receives the answers so far
+   * and runs when the note is reached.
+   *
+   * @param string|\Closure $message
+   *   The message. A newline starts another line, and SGR styling is kept.
+   * @param string|\Closure $type
+   *   One of 'info', 'success', 'warning' or 'error'. run() rejects any other
+   *   string, and a closure's return value is checked when the note is drawn.
+   *
+   * @return static
+   *   The flow.
+   */
+  public function note(string|\Closure $message, string|\Closure $type = 'info'): static {
+    return $this->addEntry(['__note' => $message, '__type' => $type, '__condition' => NULL]);
+  }
+
+  /**
+   * Adds a step an application describes as an object.
+   *
+   * @param \AlexSkrypnyk\Prompty\PromptyStepInterface $step
+   *   The step. A when() after it replaces its condition().
+   *
+   * @return static
+   *   The flow.
+   */
+  public function add(PromptyStepInterface $step): static {
+    $key = $step->key();
+
+    $call = static function (array $ctx) use ($step, $key): mixed {
+      $widgets = [
+        'text' => Prompty::text(...),
+        'select' => Prompty::select(...),
+        'multiselect' => Prompty::multiselect(...),
+        'suggest' => Prompty::suggest(...),
+        'confirm' => Prompty::confirm(...),
+      ];
+
+      $widget = $step->widget();
+
+      if (!isset($widgets[$widget])) {
+        throw new \UnexpectedValueException(sprintf('Step "%s" names the widget "%s". A step provider names 1 of: %s.', $key, $widget, implode(', ', array_keys($widgets))));
+      }
+
+      /** @var array<string, mixed> $results */
+      $results = $ctx['results'];
+      $arguments = $step->arguments($results);
+
+      if (array_key_exists('ctx', $arguments)) {
+        throw new \UnexpectedValueException(sprintf('The arguments of step "%s" include "ctx". The flow passes the context to the widget itself.', $key));
+      }
+
+      if (!is_string($arguments['label'] ?? NULL)) {
+        throw new \UnexpectedValueException(sprintf('The arguments of step "%s" have no string "label". A step provider returns named arguments, such as [\'label\' => \'Dessert\'].', $key));
+      }
+
+      return static::callWidget($widgets[$widget], $arguments, $ctx);
+    };
+
+    return $this->addStep($key, $call, $step->condition(...));
+  }
+
+  /**
+   * Sets the condition of the step, section or note added last.
+   *
+   * @param callable $condition
+   *   Receives the answers collected so far, with NULL for a skipped step,
+   *   and returns FALSE to skip the step and its children.
+   *
+   * @return static
+   *   The flow.
+   *
+   * @throws \LogicException
+   *   When the current scope has nothing to apply the condition to.
+   */
+  public function when(callable $condition): static {
+    $scope = count($this->scopes) - 1;
+    $entry = array_key_last($this->scopes[$scope]);
+
+    if ($entry === NULL) {
+      throw new \LogicException($this->emptyScopeMessage('when() sets the condition of the step added before it'));
+    }
+
+    $this->scopes[$scope][$entry]['__condition'] = $condition;
+
+    return $this;
+  }
+
+  /**
+   * Leaves the step added last out of the step numbering.
+   *
+   * The step draws no number and is not counted in the 'total' numbering.
+   * Its children draw no numbers either.
+   *
+   * @return static
+   *   The flow.
+   *
+   * @throws \LogicException
+   *   When the entry added last is not a step.
+   */
+  public function unnumbered(): static {
+    $entry = $this->lastStep('unnumbered()', 'leaves out the number of the step added before it', 'Only a step has a number.');
+    $this->scopes[count($this->scopes) - 1][$entry]['__numbered'] = FALSE;
+
+    return $this;
+  }
+
+  /**
+   * Opens a scope for the children of the step added last.
+   *
+   * Steps added until the matching end() run after the step, nested under it.
+   *
+   * @return static
+   *   The flow.
+   *
+   * @throws \LogicException
+   *   When the entry added last is not a step.
+   */
+  public function children(): static {
+    $entry = $this->lastStep('children()', 'opens a scope under the step added before it', 'Only a step takes children.');
+    $step = $this->scopes[count($this->scopes) - 1][$entry];
+
+    /** @var string $key */
+    $key = $step['__key'];
+    /** @var list<array<string, mixed>> $children */
+    $children = $step['__children'];
+    $this->parents[] = $key;
+    $this->scopes[] = $children;
+
+    return $this;
+  }
+
+  /**
+   * Closes the scope the last children() opened.
+   *
+   * @return static
+   *   The flow.
+   *
+   * @throws \LogicException
+   *   When no scope is open.
+   */
+  public function end(): static {
+    if ($this->parents === []) {
+      throw new \LogicException($this->last === NULL ? 'end() closes a scope opened with children(), and none is open.' : sprintf('end() after step "%s" closes a scope opened with children(), and none is open.', $this->last));
+    }
+
+    $children = array_pop($this->scopes);
+    array_pop($this->parents);
+
+    $scope = count($this->scopes) - 1;
+    $entry = array_key_last($this->scopes[$scope]);
+
+    if ($entry !== NULL) {
+      $this->scopes[$scope][$entry]['__children'] = $children;
+    }
+
+    return $this;
+  }
+
+  /**
+   * Runs the flow.
+   *
+   * @param string|callable|null $intro
+   *   Intro message drawn before the first step. NULL keeps the one set with
+   *   intro(). A callable receives the answers so far and returns the
+   *   message, or NULL when it draws its own output.
+   * @param string|callable|null $outro
+   *   Outro message drawn after the last step, or a callable as for $intro.
+   * @param string|callable|null $cancelled
+   *   Message drawn when the flow is cancelled, or a callable as for $intro.
+   * @param string|callable|null $failed
+   *   Message drawn when a step throws after the flow has drawn anything,
+   *   before the exception is rethrown, or a callable as for $intro. NULL
+   *   draws the 'failed' label.
+   * @param bool|string $numbering
+   *   TRUE numbers steps as (1), (2) and nested (2.1). 'total' also shows the
+   *   number of top-level steps due, through the 'step_total' label. FALSE
+   *   draws no numbers. A step marked with unnumbered() takes no number.
+   * @param array<string, string>|null $symbols_unicode
+   *   Partial unicode symbol overrides.
+   * @param array<string, string>|null $symbols_ascii
+   *   Partial ASCII symbol overrides.
+   * @param array<string, string>|null $colors
+   *   Partial ANSI color overrides.
+   * @param array<string, string>|null $spacing
+   *   Partial spacing overrides.
+   * @param array<string, string>|null $labels
+   *   Partial label overrides.
+   * @param bool|null $unicode
+   *   Force unicode (TRUE) or ASCII (FALSE). NULL keeps the current setting.
+   * @param bool|null $ansi
+   *   Force ANSI colors (TRUE) or suppress them (FALSE). NULL keeps the
+   *   current setting.
+   * @param string|null $env_prefix
+   *   Environment variable prefix.
+   * @param list<string>|null $truthy
+   *   Values treated as TRUE.
+   * @param list<string>|null $falsy
+   *   Values treated as FALSE.
+   * @param mixed $output
+   *   Where rendered output is written: a writable stream resource, or a
+   *   callable that receives each chunk as a string.
+   * @param bool|string|null $interactive
+   *   Read input (TRUE), or answer every step without reading it (FALSE).
+   *   'auto' reads input only when STDIN is a terminal.
+   * @param int|null $scroll
+   *   Options a select or multiselect, or suggestions a suggest, draws at
+   *   once. 0 draws every one.
+   * @param int|null $width
+   *   Terminal columns that rendered lines wrap to. 0 detects the width.
+   * @param bool|null $legend
+   *   Draw the keys each widget accepts under it (TRUE), or leave them out.
+   * @param string|null $back_key
+   *   The key that steps back to the previous step, from 'ctrl-a' to
+   *   'ctrl-z'. '' turns stepping back off.
+   *
+   * @return PromptyAnswers|null
+   *   The answers keyed by step key, with NULL for a skipped step, or NULL
+   *   when the flow is cancelled.
    *
    * @throws \InvalidArgumentException
-   *   When a row is neither a list of cells nor a string, or a cell is not a
-   *   string, an integer or a float.
+   *   When $numbering is a string other than 'total', a configuration option
+   *   is one configure() rejects, the environment variable a step is looked
+   *   up as cannot be exported, or a note has a string type that is not a
+   *   note type.
+   * @throws \LogicException
+   *   When a scope opened with children() is still open.
+   * @throws \UnexpectedValueException
+   *   When an intro, outro, cancelled or failed callable returns anything
+   *   other than a string or NULL.
    */
-  public static function table(array $rows, array $headers = []): void {
-    $p = static::instance();
-    $lines = $p->renderTable($rows, $headers);
+  public function run(
+    string|callable|null $intro = NULL,
+    string|callable|null $outro = NULL,
+    string|callable|null $cancelled = NULL,
+    string|callable|null $failed = NULL,
+    bool|string $numbering = FALSE,
+    ?array $symbols_unicode = NULL,
+    ?array $symbols_ascii = NULL,
+    ?array $colors = NULL,
+    ?array $spacing = NULL,
+    ?array $labels = NULL,
+    ?bool $unicode = NULL,
+    ?bool $ansi = NULL,
+    ?string $env_prefix = NULL,
+    ?array $truthy = NULL,
+    ?array $falsy = NULL,
+    mixed $output = NULL,
+    bool|string|null $interactive = NULL,
+    ?int $scroll = NULL,
+    ?int $width = NULL,
+    ?bool $legend = NULL,
+    ?string $back_key = NULL,
+  ): ?array {
+    if ($this->parents !== []) {
+      throw new \LogicException(sprintf('The children of step "%s" are still open. Close them with end() before run().', $this->parents[count($this->parents) - 1]));
+    }
 
-    if ($lines === []) {
+    $options = [
+      'intro' => $intro ?? $this->intro,
+      'outro' => $outro,
+      'cancelled' => $cancelled,
+      'failed' => $failed,
+      'numbering' => $numbering,
+      'symbols_unicode' => $symbols_unicode,
+      'symbols_ascii' => $symbols_ascii,
+      'colors' => $colors,
+      'spacing' => $spacing,
+      'labels' => $labels,
+      'unicode' => $unicode,
+      'ansi' => $ansi,
+      'env_prefix' => $env_prefix,
+      'truthy' => $truthy,
+      'falsy' => $falsy,
+      'output' => $output,
+      'interactive' => $interactive,
+      'scroll' => $scroll,
+      'width' => $width,
+      'legend' => $legend,
+      'back_key' => $back_key,
+    ];
+
+    return ($this->runner)($this->scopes[0], $options);
+  }
+
+  /**
+   * Adds a widget step whose closure arguments resolve when it is reached.
+   *
+   * @param string $key
+   *   The step key.
+   * @param \Closure $widget
+   *   Receives the named arguments and the flow context, and asks the step.
+   * @param array<string, mixed> $resolved
+   *   Arguments that take the return value of a closure given for them.
+   * @param array<string, mixed> $fixed
+   *   Arguments passed as given.
+   * @param \Closure|null $outcome
+   *   Maps the widget's return value to the answer the flow stores, or NULL
+   *   to store it as is.
+   *
+   * @return static
+   *   The flow.
+   */
+  protected function addWidget(string $key, \Closure $widget, array $resolved, array $fixed = [], ?\Closure $outcome = NULL): static {
+    $call = static function (array $ctx) use ($widget, $resolved, $fixed, $outcome): mixed {
+      /** @var array<string, mixed> $results */
+      $results = $ctx['results'];
+      $arguments = array_map(static fn(mixed $value): mixed => $value instanceof \Closure ? $value($results) : $value, $resolved);
+      $value = static::callWidget($widget, [...$arguments, ...$fixed], $ctx);
+
+      return $outcome instanceof \Closure ? $outcome($value) : $value;
+    };
+
+    return $this->addStep($key, $call);
+  }
+
+  /**
+   * Calls a widget with named arguments built when its step is reached.
+   *
+   * @param \Closure $widget
+   *   The widget.
+   * @param array<string, mixed> $arguments
+   *   The widget's named arguments.
+   * @param array<string, mixed> $ctx
+   *   The flow context.
+   *
+   * @return mixed
+   *   The widget's return value.
+   */
+  protected static function callWidget(\Closure $widget, array $arguments, array $ctx): mixed {
+    return $widget(...$arguments, ctx: $ctx);
+  }
+
+  /**
+   * Adds a keyed step to the current scope.
+   *
+   * @param string $key
+   *   The step key.
+   * @param \Closure $call
+   *   Receives the flow context and returns the answer, or NULL to cancel.
+   * @param callable|null $condition
+   *   The step condition, or NULL for none.
+   *
+   * @return static
+   *   The flow.
+   *
+   * @throws \InvalidArgumentException
+   *   When the key is empty or already used anywhere in the flow.
+   */
+  protected function addStep(string $key, \Closure $call, ?callable $condition = NULL): static {
+    if ($key === '') {
+      throw new \InvalidArgumentException('A step must have a key: it names the answer in the results and the variable the answer can come from.');
+    }
+
+    // The results are flat, so a key reused anywhere in the tree would let a
+    // later answer overwrite an earlier one.
+    if (isset($this->keys[$key])) {
+      throw new \InvalidArgumentException(sprintf('Step "%s" appears more than once in the flow. Each answer is stored under its step key, so a later step would overwrite the earlier answer in the results.', $key));
+    }
+
+    $this->keys[$key] = TRUE;
+    $this->last = $key;
+
+    return $this->addEntry([
+      '__key' => $key,
+      '__call' => $call,
+      '__children' => [],
+      '__condition' => $condition,
+      '__numbered' => TRUE,
+    ]);
+  }
+
+  /**
+   * Appends a step, section or note to the current scope.
+   *
+   * @param array<string, mixed> $entry
+   *   The step array.
+   *
+   * @return static
+   *   The flow.
+   */
+  protected function addEntry(array $entry): static {
+    $this->scopes[count($this->scopes) - 1][] = $entry;
+
+    return $this;
+  }
+
+  /**
+   * Finds the step added last to the current scope.
+   *
+   * @param string $method
+   *   The calling method's name, such as 'children()'.
+   * @param string $action
+   *   What the method does, for the message when the scope is empty.
+   * @param string $rule
+   *   Why the entry must be a step, for the message when it is not.
+   *
+   * @return int
+   *   The step's index in the current scope.
+   *
+   * @throws \LogicException
+   *   When the current scope is empty, or its last entry is a section or a
+   *   note.
+   */
+  protected function lastStep(string $method, string $action, string $rule): int {
+    $scope = $this->scopes[count($this->scopes) - 1];
+    $entry = array_key_last($scope);
+
+    if ($entry === NULL) {
+      throw new \LogicException($this->emptyScopeMessage($method . ' ' . $action));
+    }
+
+    $step = $scope[$entry];
+
+    if (!isset($step['__key'])) {
+      $kind = isset($step['__section']) ? 'section' : 'note';
+      $text = $step['__section'] ?? $step['__note'];
+
+      // A closure message has no text until the note is reached.
+      throw new \LogicException(is_string($text) ? sprintf('%s follows the %s "%s". %s', $method, $kind, $text, $rule) : sprintf('%s follows a note. %s', $method, $rule));
+    }
+
+    return $entry;
+  }
+
+  /**
+   * Builds the message for a call that needs an entry in an empty scope.
+   *
+   * @param string $action
+   *   What the call does, starting with its name.
+   *
+   * @return string
+   *   The message, naming the step whose children are empty.
+   */
+  protected function emptyScopeMessage(string $action): string {
+    if ($this->parents === []) {
+      return $action . ', and the flow has no step yet.';
+    }
+
+    return sprintf('%s, and the children of step "%s" have no step yet.', $action, $this->parents[count($this->parents) - 1]);
+  }
+
+}
+
+/**
+ * Reads and edits what the user types, and checks the answer it makes.
+ *
+ * Holds key reading, input editing, raw terminal mode, and the transform,
+ * required and validate checks every question widget runs on its answer.
+ */
+trait PromptyInputTrait {
+
+  /**
+   * Microseconds to wait for each further byte of a key.
+   *
+   * A key is an escape sequence or a multibyte character, and a terminal
+   * writes all bytes of a key's sequence at once. The wait covers a
+   * sequence split in transit, such as over SSH, and is the delay before a
+   * lone Escape press registers.
+   */
+  protected const ESCAPE_TIMEOUT = 50000;
+
+  /**
+   * Coerces a discovered value to a boolean using the truthy/falsy lists.
+   *
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   * @param mixed $value
+   *   The discovered value.
+   * @param list<string> $truthy
+   *   Values treated as TRUE.
+   * @param list<string> $falsy
+   *   Values treated as FALSE.
+   *
+   * @return bool
+   *   The coerced boolean.
+   *
+   * @throws \InvalidArgumentException
+   *   When the value appears in neither list.
+   */
+  protected function assertDiscoveredBool(string $label, mixed $value, array $truthy, array $falsy): bool {
+    if (is_bool($value)) {
+      return $value;
+    }
+
+    $display = is_scalar($value) ? trim((string) $value) : get_debug_type($value);
+    $normalize = fn(string $token): string => strtolower(trim($token));
+    $normalized = $normalize($display);
+
+    if (in_array($normalized, array_map($normalize, $truthy), TRUE)) {
+      return TRUE;
+    }
+
+    if (in_array($normalized, array_map($normalize, $falsy), TRUE)) {
+      return FALSE;
+    }
+
+    $accepted = implode(', ', array_merge($truthy, $falsy));
+
+    throw new \InvalidArgumentException($this->printable(sprintf('Discovered value "%s" for "%s" is not a valid answer. Accepted values: %s.', $display, $label, $accepted)));
+  }
+
+  /**
+   * Applies a widget's transform to a string answer.
+   *
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   * @param callable|null $transform
+   *   The transform, or NULL when the widget has none.
+   * @param string $value
+   *   The answer, as the widget would return it.
+   *
+   * @return string
+   *   The transformed answer, or $value when there is no transform.
+   *
+   * @throws \UnexpectedValueException
+   *   When the transform returns anything other than a string.
+   */
+  protected function transformString(string $label, ?callable $transform, string $value): string {
+    if ($transform === NULL) {
+      return $value;
+    }
+
+    $transformed = $this->runTransform($transform, $value);
+
+    if (!is_string($transformed)) {
+      $this->rejectTransformed($label, get_debug_type($transformed), 'a string');
+    }
+
+    return $transformed;
+  }
+
+  /**
+   * Applies a widget's transform to a list of option keys.
+   *
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   * @param callable|null $transform
+   *   The transform, or NULL when the widget has none.
+   * @param list<string> $value
+   *   The answer, as the widget would return it.
+   *
+   * @return list<string>
+   *   The transformed answer, or $value when there is no transform.
+   *
+   * @throws \UnexpectedValueException
+   *   When the transform returns anything other than a list of strings.
+   */
+  protected function transformKeys(string $label, ?callable $transform, array $value): array {
+    if ($transform === NULL) {
+      return $value;
+    }
+
+    $transformed = $this->runTransform($transform, $value);
+
+    if (!is_array($transformed) || !array_is_list($transformed)) {
+      $this->rejectTransformed($label, get_debug_type($transformed), 'a list of strings');
+    }
+
+    $keys = [];
+
+    foreach ($transformed as $entry) {
+      if (!is_string($entry)) {
+        $this->rejectTransformed($label, 'a list holding ' . get_debug_type($entry), 'a list of strings');
+      }
+
+      $keys[] = $entry;
+    }
+
+    return $keys;
+  }
+
+  /**
+   * Applies a widget's transform to a boolean answer.
+   *
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   * @param callable|null $transform
+   *   The transform, or NULL when the widget has none.
+   * @param bool $value
+   *   The answer, as the widget would return it.
+   *
+   * @return bool
+   *   The transformed answer, or $value when there is no transform.
+   *
+   * @throws \UnexpectedValueException
+   *   When the transform returns anything other than a boolean.
+   */
+  protected function transformBool(string $label, ?callable $transform, bool $value): bool {
+    if ($transform === NULL) {
+      return $value;
+    }
+
+    $transformed = $this->runTransform($transform, $value);
+
+    if (!is_bool($transformed)) {
+      $this->rejectTransformed($label, get_debug_type($transformed), 'a boolean');
+    }
+
+    return $transformed;
+  }
+
+  /**
+   * Calls a widget's transform.
+   *
+   * The transform is caller code that can run while the terminal is in raw
+   * mode, so the terminal is restored before any exception leaves the widget.
+   *
+   * @param callable $transform
+   *   The transform.
+   * @param string|bool|list<string> $value
+   *   The answer, as the widget would return it.
+   *
+   * @return mixed
+   *   Whatever the transform returns.
+   */
+  protected function runTransform(callable $transform, string|bool|array $value): mixed {
+    try {
+      return $transform($value);
+    }
+    catch (\Throwable $throwable) {
+      $this->teardownTty();
+
+      throw $throwable;
+    }
+  }
+
+  /**
+   * Rejects a transformed answer of the wrong type.
+   *
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   * @param string $actual
+   *   A description of what the transform returned.
+   * @param string $expected
+   *   A description of the type the widget answers with.
+   *
+   * @throws \UnexpectedValueException
+   *   Always.
+   */
+  protected function rejectTransformed(string $label, string $actual, string $expected): never {
+    $this->teardownTty();
+
+    throw new \UnexpectedValueException($this->printable(sprintf('Transform for "%s" returned %s. A transform returns %s, the type the widget answers with.', $label, $actual, $expected)));
+  }
+
+  /**
+   * Runs a widget's validator against an answer.
+   *
+   * The validator is caller code that can run while the terminal is in raw
+   * mode, so the terminal is restored before any exception leaves the widget.
+   *
+   * An empty answer to a required widget is rejected before the validator
+   * runs, so the validator only receives answers that are not empty.
+   *
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   * @param bool|string $required
+   *   FALSE, TRUE to reject an empty answer with the 'required' label, or the
+   *   message to reject it with.
+   * @param callable|null $validate
+   *   The validator, or NULL when the widget has none.
+   * @param string|bool|list<string> $value
+   *   The answer, as the widget would return it.
+   * @param array<string, mixed> $results
+   *   The flow results collected so far.
+   *
+   * @return string|null
+   *   The trimmed error message, or NULL when the answer is valid. A message
+   *   with no printable text counts as valid.
+   *
+   * @throws \UnexpectedValueException
+   *   When the validator returns neither NULL nor a string.
+   */
+  protected function validateAnswer(string $label, bool|string $required, ?callable $validate, string|bool|array $value, array $results): ?string {
+    $is_empty = is_array($value) ? $value === [] : is_string($value) && trim($value) === '';
+
+    if (($required === FALSE || !$is_empty) && $validate === NULL) {
+      return NULL;
+    }
+
+    try {
+      if ($required !== FALSE && $is_empty) {
+        // A blank message would read as no error, so it takes the label.
+        $error = is_string($required) && trim($this->printable($required)) !== '' ? trim($required) : $this->label('required');
+      }
+      else {
+        /** @var callable $validate */
+        $error = $validate($value, $results);
+
+        if ($error !== NULL && !is_string($error)) {
+          throw new \UnexpectedValueException($this->printable(sprintf('Validator for "%s" returned %s. A validator returns NULL for a valid answer or an error message string.', $label, get_debug_type($error))));
+        }
+
+        $error = $error === NULL || trim($this->printable($error)) === '' ? NULL : trim($error);
+      }
+
+      if ($error !== NULL && static::$onInvalid instanceof \Closure) {
+        (static::$onInvalid)($label, $value, $error);
+      }
+    }
+    catch (\Throwable $throwable) {
+      $this->teardownTty();
+
+      throw $throwable;
+    }
+
+    return $error;
+  }
+
+  /**
+   * Rejects an empty or invalid answer that was resolved without input.
+   *
+   * The rejected answer is drawn with its error message before the exception
+   * is thrown.
+   *
+   * @param string $parameter
+   *   The source of the answer, capitalized, opening the error message:
+   *   'Discovered' or 'Default'.
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   * @param bool|string $required
+   *   FALSE, TRUE to reject an empty answer with the 'required' label, or the
+   *   message to reject it with.
+   * @param callable|null $validate
+   *   The validator, or NULL when the widget has none.
+   * @param string|bool|list<string> $value
+   *   The resolved answer, as the widget would return it.
+   * @param array<string, mixed> $results
+   *   The flow results collected so far.
+   * @param \Closure $render_failed
+   *   Receives the error message and returns the lines that draw the rejected
+   *   answer.
+   *
+   * @throws \InvalidArgumentException
+   *   When the answer is required and empty, or the validator returns an
+   *   error message.
+   */
+  protected function assertResolvedValid(string $parameter, string $label, bool|string $required, ?callable $validate, string|bool|array $value, array $results, \Closure $render_failed): void {
+    $error = $this->validateAnswer($label, $required, $validate, $value, $results);
+
+    if ($error === NULL) {
       return;
     }
 
-    $p->printLines($lines);
+    // A list is shown in the comma-separated form a variable supplies it in.
+    $display = match (TRUE) {
+      is_bool($value) => $value ? 'true' : 'false',
+      is_array($value) => implode(',', $value),
+      default => $value,
+    };
+
+    /** @var array<int, string> $lines */
+    $lines = $render_failed($error);
+    $this->printLines($lines);
+
+    $this->throwDrawn(new \InvalidArgumentException($this->printable(sprintf('%s value "%s" for "%s" is not valid. %s', $parameter, $display, $label, $error))));
   }
 
   /**
-   * Prints content in a box, under an optional title.
+   * Reads a single keypress from the input stream and returns its name.
    *
-   * The box is as wide as its widest line, up to the terminal width. A line
-   * wider than that wraps, and its further rows keep its leading spaces.
+   * A stream that is exhausted or cannot be read yields 'eof', which ends the
+   * widget instead of being retried. Any other control byte from 0x01 to
+   * 0x1A reads as 'ctrl-a' to 'ctrl-z'.
    *
-   * @param string $content
-   *   The text in the box. A newline starts another line.
-   * @param string $title
-   *   The title drawn above the content and underlined, or '' for none.
+   * Reading a key marks the flow step being rendered as one that asked,
+   * unless $is_asking is FALSE.
+   *
+   * @param bool $is_asking
+   *   Whether the key answers a question the step can be reopened for.
+   *
+   * @return string
+   *   The key name.
    */
-  public static function box(string $content, string $title = ''): void {
+  protected function readKey(bool $is_asking = TRUE): string {
+    if ($is_asking) {
+      $this->recordAsked();
+    }
+
+    $stream = $this->input ?? STDIN;
+    $char = fread($stream, 1);
+
+    if ($char === FALSE || $char === '') {
+      return 'eof';
+    }
+
+    return match (TRUE) {
+      $char === "\x03" => 'ctrl-c',
+      $char === "\n", $char === "\r" => 'enter',
+      $char === "\x7f", $char === "\x08" => 'backspace',
+      $char === "\t" => 'tab',
+      $char === ' ' => 'space',
+      $char === "\x1b" => $this->readEscapeSequence($stream),
+      ord($char) >= 0x01 && ord($char) <= 0x1A => 'ctrl-' . chr(ord($char) + 0x60),
+      default => $char,
+    };
+  }
+
+  /**
+   * Reads the rest of an escape sequence and returns the key it encodes.
+   *
+   * A terminal sends a cursor key as ESC followed by a CSI ('[') or SS3 ('O')
+   * sequence. Any other ESC reads as the Escape key, including ESC followed
+   * by a plain byte, which a terminal sends for a key pressed with Alt.
+   *
+   * @param resource $stream
+   *   The input stream, positioned after the ESC byte.
+   *
+   * @return string
+   *   'up', 'down', 'right', 'left', 'home' or 'end' for a cursor key,
+   *   'delete' for the Delete key, 'unknown' for any other complete
+   *   sequence, or 'escape'.
+   */
+  protected function readEscapeSequence($stream): string {
+    $introducer = $this->readSequenceByte($stream);
+
+    if ($introducer !== '[' && $introducer !== 'O') {
+      return 'escape';
+    }
+
+    $sequence = '';
+
+    // An SS3 sequence ends after 1 byte. A CSI sequence continues through
+    // bytes in 0x20-0x3F and ends with the first byte outside that range.
+    do {
+      $byte = $this->readSequenceByte($stream);
+
+      if ($byte === '') {
+        return 'escape';
+      }
+
+      $sequence .= $byte;
+    } while ($introducer === '[' && ord($byte) >= 0x20 && ord($byte) <= 0x3F);
+
+    return match ($sequence) {
+      'A' => 'up',
+      'B' => 'down',
+      'C' => 'right',
+      'D' => 'left',
+      // Terminals disagree on Home and End: xterm sends 'H' and 'F', the
+      // Linux console '1~' and '4~', rxvt '7~' and '8~'.
+      'H', '1~', '7~' => 'home',
+      'F', '4~', '8~' => 'end',
+      '3~' => 'delete',
+      default => 'unknown',
+    };
+  }
+
+  /**
+   * Reads the next byte of a key if it arrives in time.
+   *
+   * A key is an escape sequence or a multibyte character.
+   *
+   * @param resource $stream
+   *   The input stream.
+   *
+   * @return string
+   *   The byte, or an empty string when none arrives within ESCAPE_TIMEOUT or
+   *   the stream has ended.
+   */
+  protected function readSequenceByte($stream): string {
+    $read = [$stream];
+    $write = NULL;
+    $except = NULL;
+
+    // Seekable streams such as php://memory are read without a poll: their
+    // bytes are all present, and stream_select() rejects a memory stream. A
+    // failed poll returns FALSE, not 0, and falls through to the read.
+    if (!stream_get_meta_data($stream)['seekable'] && stream_select($read, $write, $except, 0, static::ESCAPE_TIMEOUT) === 0) {
+      return '';
+    }
+
+    return (string) fread($stream, 1);
+  }
+
+  /**
+   * Reads the remaining bytes of a UTF-8 character whose first byte is a key.
+   *
+   * A key is read 1 byte at a time by readKey(), so a multibyte character left
+   * unread would reach the next widget as stray bytes. A byte that cannot
+   * lead a UTF-8 character is read alone.
+   *
+   * @param string $key
+   *   A key returned by readKey().
+   */
+  protected function readCharacterRest(string $key): void {
+    if (strlen($key) !== 1) {
+      return;
+    }
+
+    $byte = ord($key);
+    $rest = match (TRUE) {
+      $byte >= 0xC2 && $byte <= 0xDF => 1,
+      $byte >= 0xE0 && $byte <= 0xEF => 2,
+      $byte >= 0xF0 && $byte <= 0xF4 => 3,
+      default => 0,
+    };
+
+    $stream = $this->input ?? STDIN;
+
+    // A Latin-1 terminal sends an accented letter as 1 byte that reads as a
+    // lead byte, so a missing byte ends the read instead of blocking.
+    while ($rest > 0 && $this->readSequenceByte($stream) !== '') {
+      $rest--;
+    }
+  }
+
+  /**
+   * Checks whether a key leaves the widget without an answer.
+   *
+   * @param string $key
+   *   A key name returned by readKey().
+   *
+   * @return bool
+   *   TRUE for the 2 cancel keys and for the end of the input stream.
+   */
+  protected function isCancelKey(string $key): bool {
+    return in_array($key, ['ctrl-c', 'escape', 'eof'], TRUE);
+  }
+
+  /**
+   * Checks whether a key types into an input buffer or moves its cursor.
+   *
+   * @param string $key
+   *   A key name returned by readKey().
+   *
+   * @return bool
+   *   TRUE for a printable character, the space and the keys editInput()
+   *   moves or deletes with.
+   */
+  protected function isEditKey(string $key): bool {
+    if ($this->typedCharacter($key) !== NULL) {
+      return TRUE;
+    }
+
+    return in_array($key, ['left', 'right', 'home', 'end', 'backspace', 'delete'], TRUE);
+  }
+
+  /**
+   * Returns the character a key types into an input buffer.
+   *
+   * @param string $key
+   *   A key name returned by readKey().
+   *
+   * @return string|null
+   *   ' ' for the space, the byte itself for a printable byte, or NULL for a
+   *   key that types nothing.
+   */
+  protected function typedCharacter(string $key): ?string {
+    return match (TRUE) {
+      $key === 'space' => ' ',
+      // Bytes 0x80-0xFF are typed characters, as printable ASCII is, so a
+      // UTF-8 character read 1 byte per readKey() call accumulates in the
+      // buffer.
+      strlen($key) === 1 && ord($key) >= 32 => $key,
+      default => NULL,
+    };
+  }
+
+  /**
+   * Applies a key to an input buffer split at the cursor.
+   *
+   * Moving and deleting step over 1 character, as firstCluster() and
+   * lastCluster() measure it.
+   *
+   * @param string $key
+   *   A key name returned by readKey().
+   * @param string $before
+   *   The buffer before the cursor.
+   * @param string $after
+   *   The buffer from the cursor on.
+   * @param bool $is_replacing
+   *   TRUE to replace the whole buffer with a typed character instead of
+   *   inserting it at the cursor.
+   *
+   * @return array{string, string}
+   *   The buffer before and from the cursor once the key is applied. A key
+   *   that does not edit leaves both unchanged.
+   */
+  protected function editInput(string $key, string $before, string $after, bool $is_replacing = FALSE): array {
+    $typed = $this->typedCharacter($key);
+
+    if ($typed !== NULL) {
+      return $is_replacing ? [$typed, ''] : [$before . $typed, $after];
+    }
+
+    $last = $this->lastCluster($before);
+    $next = $this->firstCluster($after);
+
+    return match (TRUE) {
+      $key === 'left' => [substr($before, 0, strlen($before) - strlen($last)), $last . $after],
+      $key === 'right' => [$before . $next, substr($after, strlen($next))],
+      $key === 'home' => ['', $before . $after],
+      $key === 'end' => [$before . $after, ''],
+      $key === 'backspace' => [substr($before, 0, strlen($before) - strlen($last)), $after],
+      $key === 'delete' => [$before, substr($after, strlen($next))],
+      default => [$before, $after],
+    };
+  }
+
+  /**
+   * Puts the terminal into raw mode and saves the settings it replaces.
+   *
+   * Leaves prevTty NULL when an input stream is injected or stdin is not a
+   * TTY.
+   */
+  protected function setupTty(): void {
+    $this->prevTty = $this->input === NULL ? (shell_exec('stty -g 2>' . static::NULL_DEVICE) ?: NULL) : NULL;
+
+    if ($this->prevTty !== NULL) {
+      // @codeCoverageIgnoreStart
+      $this->prevTty = trim($this->prevTty);
+      $this->enterRawMode();
+      $this->hideCursor();
+      // @codeCoverageIgnoreEnd
+    }
+  }
+
+  /**
+   * Restores the terminal settings saved by setupTty() and shows the cursor.
+   */
+  protected function teardownTty(): void {
+    if ($this->prevTty !== NULL) {
+      // @codeCoverageIgnoreStart
+      $this->restoreTty($this->prevTty);
+      $this->showCursor();
+      $this->prevTty = NULL;
+      // @codeCoverageIgnoreEnd
+    }
+  }
+
+  /**
+   * Renders the input of a text or suggest widget with its cursor.
+   *
+   * An untouched default draws in 'input_default', any other buffer in
+   * 'white', and an empty buffer shows $placeholder. The cursor is a block
+   * after the buffer, or the character under it drawn in 'input_cursor'. That
+   * style draws nothing with ANSI off, so the block goes before the character.
+   *
+   * @param string $before
+   *   The buffer before the cursor.
+   * @param string $after
+   *   The buffer from the cursor on.
+   * @param bool $is_default_untouched
+   *   TRUE while the buffer holds the seeded default and no key has edited
+   *   it or moved its cursor.
+   * @param string $placeholder
+   *   Text shown while the buffer is empty.
+   *
+   * @return string
+   *   The styled input, without a gutter.
+   */
+  protected function renderInput(string $before, string $after, bool $is_default_untouched, string $placeholder): string {
+    $block = $this->color('█', 'cyan');
+
+    if ($before === '' && $after === '') {
+      return $this->color($placeholder, 'gray') . $block;
+    }
+
+    $style = $is_default_untouched ? 'input_default' : 'white';
+
+    // The buffer holds bytes as typed, and a paste can put a control
+    // character among them.
+    $before = $this->color($this->printable($before), $style);
+    $after = $this->printable($after);
+
+    if ($after === '') {
+      return $before . $block;
+    }
+
+    $next = $this->firstCluster($after);
+    $rest = $this->color(substr($after, strlen($next)), $style);
+
+    if ($this->cfgColors['input_cursor'] === '') {
+      return $before . $block . $next . $rest;
+    }
+
+    return $before . $this->color($next, 'input_cursor') . $rest;
+  }
+
+}
+
+/**
+ * Asks for a line of text.
+ */
+trait PromptyTextTrait {
+
+  /**
+   * Renders a text input widget, returning the user's input string.
+   *
+   * @param string $label
+   *   The widget label shown to the user.
+   * @param string $default
+   *   Pre-filled value seeded into the input buffer. The first printable key
+   *   replaces it, and any other key leaves it in the buffer to edit. It is
+   *   the answer when it is submitted unedited or no input is read.
+   * @param string $placeholder
+   *   Placeholder text shown when the input is empty. It is never the answer.
+   * @param string $description
+   *   Optional description rendered below the label.
+   * @param string $help
+   *   Optional help rendered below the input while the widget is active.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input. It is trimmed, and an
+   *   empty result resolves to $default.
+   * @param callable|null $transform
+   *   Optional transform. Receives the answer string and returns the string
+   *   the widget answers with.
+   * @param bool|string $required
+   *   TRUE to reject a blank answer with the 'required' label, or the message
+   *   to reject it with. Checked after $transform and before $validate.
+   * @param callable|null $validate
+   *   Optional validator. Receives the answer string and the flow results
+   *   collected so far, and returns NULL when the answer is valid or an error
+   *   message when it is not.
+   * @param array<string, mixed>|null $ctx
+   *   Flow context passed by the flow walker.
+   *
+   * @return string|null
+   *   The entered string, or NULL when the widget is cancelled.
+   *
+   * @throws \InvalidArgumentException
+   *   When a discovered value, or the default answered without input, is
+   *   blank while $required is set, or fails $validate.
+   * @throws \UnexpectedValueException
+   *   When $transform returns anything other than a string, or $validate
+   *   returns neither NULL nor a string.
+   */
+  public static function text(
+    string $label,
+    string $default = '',
+    string $placeholder = '',
+    string $description = '',
+    string $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+    ?array $ctx = NULL,
+  ): ?string {
     $p = static::instance();
-    $p->printLines($p->renderBox($content, $title));
-  }
+    $ctx ??= [
+      'depth' => 0,
+      'is_last' => FALSE,
+      'open' => [],
+    ];
+    $is_standalone = !static::$isInFlow;
+    /** @var array<string, mixed> $results */
+    $results = $ctx['results'] ?? [];
+    $plain_label = $label;
 
-  /**
-   * Renders the lines of a table.
-   *
-   * @param array<mixed> $rows
-   *   The rows, as passed to table().
-   * @param array<mixed> $headers
-   *   The header cells, as passed to table().
-   *
-   * @return list<string>
-   *   The rendered table lines, or [] when there are no rows and no headers.
-   *
-   * @throws \InvalidArgumentException
-   *   When a row or a cell is not valid.
-   */
-  protected function renderTable(array $rows, array $headers): array {
-    if ($rows === [] && $headers === []) {
-      return [];
-    }
+    /** @var string $default */
+    $default = $p->previousAnswer($ctx, $default, is_string(...));
+    $default = $p->printable($default);
+    $placeholder = $p->printable($placeholder);
+    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
+    $resolved_display = NULL;
+    /** @var int $depth */
+    $depth = $ctx['depth'] ?? 0;
+    /** @var array<int, bool> $open */
+    $open = $ctx['open'] ?? [];
+    $label = $p->numberLabel($label, $ctx);
 
-    $items = [];
+    if ($resolved !== NULL || !$p->cfgIsInteractive) {
+      /** @var int|float|string|bool|null $resolved */
+      $resolved_display = trim($p->printable((string) $resolved));
 
-    if ($headers !== []) {
-      $items[] = ['cells' => $this->tableCells($headers, 'headers'), 'text' => '', 'base' => 'bold'];
-    }
-
-    foreach (array_values($rows) as $index => $row) {
-      $items[] = is_string($row)
-        ? ['cells' => NULL, 'text' => $row, 'base' => 'bold']
-        : ['cells' => $this->tableCells($row, sprintf('row %d', $index)), 'text' => '', 'base' => ''];
-    }
-
-    $widths = $this->tableWidths($items);
-    $span = [array_sum($widths) + 3 * (count($widths) - 1)];
-
-    $lines = [];
-    $previous = NULL;
-
-    foreach ($items as $index => $item) {
-      $is_cells = $item['cells'] !== NULL;
-
-      // Cell rows follow each other without a rule. A header row, a section
-      // row and the table edges are ruled off.
-      if ($previous === NULL) {
-        $lines[] = $this->boxRule($widths, FALSE, $is_cells, 'top');
-      }
-      elseif (!$is_cells || $previous['cells'] === NULL || ($index === 1 && $headers !== [])) {
-        $lines[] = $this->boxRule($widths, $previous['cells'] !== NULL, $is_cells, 'middle');
+      if ($resolved_display === '') {
+        $resolved_display = $default;
       }
 
-      $lines = $is_cells
-        ? array_merge($lines, $this->boxRows($item['cells'], $widths, $item['base']))
-        : array_merge($lines, $this->boxRows([$item['text']], $span, $item['base']));
-
-      $previous = $item;
+      // Transform and validate before raw mode is entered, so a rejected value
+      // cannot leave the terminal unrestored.
+      $resolved_display = $p->printable($p->transformString($plain_label, $transform, $resolved_display));
+      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $resolved_display, $results, fn(string $error): array => $p->renderFailed($label, $resolved_display, $error, $depth, $open));
     }
 
-    $lines[] = $this->boxRule($widths, $previous !== NULL && $previous['cells'] !== NULL, FALSE, 'bottom');
-    $lines[] = $this->bar();
-
-    return $lines;
-  }
-
-  /**
-   * Validates a table row and returns its cells as strings.
-   *
-   * @param mixed $row
-   *   The row or the headers passed to table().
-   * @param string $name
-   *   The name of the row in an error message.
-   *
-   * @return list<string>
-   *   The cells in order.
-   *
-   * @throws \InvalidArgumentException
-   *   When the row is not an array or a cell is not a string, an integer or
-   *   a float.
-   */
-  protected function tableCells(mixed $row, string $name): array {
-    if (!is_array($row)) {
-      throw new \InvalidArgumentException(sprintf('Table %s of type "%s" is not valid. Provide a list of cells, or a string for a section row.', $name, get_debug_type($row)));
+    if ($is_standalone && $p->cfgIsInteractive) {
+      $p->setupTty();
     }
 
-    $cells = [];
+    if ($resolved_display !== NULL) {
+      $open = $p->settleOpen($resolved_display, $open);
+      $p->printLines($p->renderCompleted($label, $resolved_display, $depth, $open));
 
-    foreach ($row as $cell) {
-      if (!is_string($cell) && !is_int($cell) && !is_float($cell)) {
-        throw new \InvalidArgumentException(sprintf('Table %s holds a cell of type "%s". A cell must be a string, an integer or a float.', $name, get_debug_type($cell)));
+      if ($is_standalone) {
+        // @codeCoverageIgnoreStart
+        $p->teardownTty();
+        // @codeCoverageIgnoreEnd
       }
 
-      $cells[] = (string) $cell;
+      return $resolved_display;
     }
 
-    return $cells;
-  }
+    $render_active = function (string $before, string $after, bool $is_default_untouched, ?string $error) use ($p, $label, $placeholder, $description, $help, $depth, $open): array {
+      $display = $p->renderInput($before, $after, $is_default_untouched, $placeholder);
 
-  /**
-   * Calculates the content width of each table column.
-   *
-   * A section row wider than the columns widens the last column. While the
-   * table is wider than the terminal, the widest column loses 1 column, the
-   * rightmost of equally wide ones first. No column shrinks below 1.
-   *
-   * @param list<array{cells: list<string>|null, text: string, base: string}> $items
-   *   The cell rows and section rows of the table.
-   *
-   * @return list<int>
-   *   The content width of each column.
-   */
-  protected function tableWidths(array $items): array {
-    $count = max(1, ...array_map(fn(array $item): int => count($item['cells'] ?? []), $items));
-    $widths = array_fill(0, $count, 0);
-    $section = 0;
+      if ($depth === 0) {
+        $lines = $p->renderLabel($label, 'active', 'cyan');
+        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
+        $lines = array_merge($lines, $p->wrap($p->bar() . $p->cfgSpacing['indent'], $display, $p->bar() . $p->cfgSpacing['indent']));
+        $lines = array_merge($lines, $p->renderError($error));
+        $lines = array_merge($lines, $p->renderHelp($help));
+        $lines = array_merge($lines, $p->renderLegend('text'));
+        $lines[] = $p->bar();
 
-    foreach ($items as $item) {
-      if ($item['cells'] === NULL) {
-        $section = max($section, $this->blockWidth($item['text'], $item['base']));
+        return $lines;
+      }
+
+      $body_prefix = $p->bodyPrefix($depth, $open);
+
+      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
+      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
+      $lines = array_merge($lines, $p->wrap($p->bar() . $body_prefix, $display, $p->bar() . $body_prefix));
+      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
+      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
+      $lines = array_merge($lines, $p->renderLegend('text', $depth, $open));
+      $lines[] = $p->bar() . $body_prefix;
+
+      return $lines;
+    };
+
+    $before = $default;
+    $after = '';
+    // An answer replayed by stepping back is edited, not replaced.
+    $is_default_untouched = $default !== '' && !is_string($ctx['previous'] ?? NULL);
+    $error = NULL;
+    $line_count = $p->printLines($render_active($before, $after, $is_default_untouched, $error));
+
+    while (TRUE) {
+      $key = $p->readKey();
+
+      if ($p->requestBack($key)) {
+        return NULL;
+      }
+
+      if ($p->isCancelKey($key)) {
+        $p->redraw($line_count, $p->renderCancelled($label, $before . $after, $depth, $open));
+
+        if ($is_standalone) {
+          // @codeCoverageIgnoreStart
+          $p->teardownTty();
+          // @codeCoverageIgnoreEnd
+        }
+
+        return NULL;
+      }
+
+      if ($key === 'enter') {
+        $value = $p->printable($before . $after);
+        $display = $p->printable($p->transformString($plain_label, $transform, $value));
+        $error = $p->validateAnswer($plain_label, $required, $validate, $display, $results);
+
+        if ($error === NULL) {
+          $p->recordInput($value);
+          $open = $p->settleOpen($display, $open);
+          $p->redraw($line_count, $p->renderCompleted($label, $display, $depth, $open));
+
+          if ($is_standalone) {
+            // @codeCoverageIgnoreStart
+            $p->teardownTty();
+            // @codeCoverageIgnoreEnd
+          }
+
+          return $display;
+        }
+
+        $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $error));
 
         continue;
       }
 
-      foreach ($item['cells'] as $column => $cell) {
-        $widths[$column] = max($widths[$column], $this->blockWidth($cell, $item['base']));
+      $previous = $before . $after;
+      [$before, $after] = $p->editInput($key, $before, $after, $is_default_untouched);
+
+      if ($p->isEditKey($key)) {
+        $is_default_untouched = FALSE;
       }
+
+      if ($before . $after !== $previous) {
+        $error = NULL;
+      }
+
+      $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $error));
+    }
+  }
+
+}
+
+/**
+ * Asks for 1 option.
+ *
+ * Holds the option checks and the scrolling every option list draws with.
+ */
+trait PromptySelectTrait {
+
+  /**
+   * Renders a single-select widget, returning the chosen option key.
+   *
+   * @param string $label
+   *   The widget label shown to the user.
+   * @param array<int|string, string> $options
+   *   Map of option key to display label. Must not be empty.
+   * @param string $default
+   *   Option key to focus initially. An empty string focuses the first option;
+   *   anything else must be a key of $options.
+   * @param string $description
+   *   Optional description rendered below the label.
+   * @param array<int|string, string> $hints
+   *   Map of option key to hint text.
+   * @param int|null $scroll
+   *   Options drawn at once; the window shifts to keep the focused option in
+   *   view. 0 draws every option, and NULL uses the configured value.
+   * @param string $help
+   *   Optional help rendered below the options while the widget is active.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input. Must be a key of
+   *   $options. A blank value is rejected: a single choice has no answer that
+   *   means "nothing chosen".
+   * @param callable|null $transform
+   *   Optional transform. Receives the selected option key and returns the
+   *   string the widget answers with. The completed line shows the option
+   *   label for a key of $options, and the string itself for any other value.
+   * @param bool|string $required
+   *   TRUE to reject a blank answer with the 'required' label, or the message
+   *   to reject it with. Checked after $transform and before $validate. A
+   *   selected key is never blank, so only a transformed answer can fail.
+   * @param callable|null $validate
+   *   Optional validator. Receives the selected option key and the flow
+   *   results collected so far, and returns NULL when the answer is valid or
+   *   an error message when it is not.
+   * @param array<string, mixed>|null $ctx
+   *   Flow context passed by the flow walker.
+   *
+   * @return string|null
+   *   The selected option key, or NULL when the widget is cancelled.
+   *
+   * @throws \InvalidArgumentException
+   *   When $options is empty, a default or discovered value is not a key of
+   *   $options, $scroll is negative, or the answer resolved without input is
+   *   blank while $required is set, or fails $validate.
+   * @throws \UnexpectedValueException
+   *   When $transform returns anything other than a string, or $validate
+   *   returns neither NULL nor a string.
+   */
+  public static function select(
+    string $label,
+    array $options = [],
+    string $default = '',
+    string $description = '',
+    array $hints = [],
+    ?int $scroll = NULL,
+    string $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+    ?array $ctx = NULL,
+  ): ?string {
+    $p = static::instance();
+    $ctx ??= [
+      'depth' => 0,
+      'is_last' => FALSE,
+      'open' => [],
+    ];
+    $is_standalone = !static::$isInFlow;
+    $plain_label = $label;
+
+    // Validate before raw mode is entered, so a rejected call cannot leave
+    // the terminal unrestored.
+    $p->assertDeclaredOptions($label, $options);
+    /** @var string $default */
+    $default = $p->previousAnswer($ctx, $default, fn(mixed $answer): bool => is_string($answer) && array_key_exists($answer, $options));
+    $default_key = $default === '' ? NULL : $p->assertOptionKey('Default', $label, $default, $options);
+    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
+    $resolved_key = $resolved === NULL ? NULL : $p->assertOptionKey('Discovered', $label, $resolved, $options);
+    $visible = $p->visibleOptions($label, $scroll, count($options));
+    /** @var array<string, mixed> $results */
+    $results = $ctx['results'] ?? [];
+
+    if ($resolved_key === NULL && !$p->cfgIsInteractive) {
+      $resolved_key = $default_key ?? $p->optionKeys($options)[0];
     }
 
-    $widths[$count - 1] += max(0, $section - (array_sum($widths) + 3 * ($count - 1)));
+    /** @var int $depth */
+    $depth = $ctx['depth'] ?? 0;
+    /** @var array<int, bool> $open */
+    $open = $ctx['open'] ?? [];
+    $label = $p->numberLabel($label, $ctx);
 
-    // Each column adds a vertical border and 2 spaces of padding, and the
-    // table adds 1 closing border.
-    $available = $this->columns() - $this->displayWidth($this->boxGutter()) - 3 * $count - 1;
-
-    while (array_sum($widths) > $available && max($widths) > 1) {
-      $widest = array_keys($widths, max($widths), TRUE);
-      $widths[(int) end($widest)]--;
+    if ($resolved_key !== NULL) {
+      $resolved_key = $p->transformString($plain_label, $transform, $resolved_key);
+      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $resolved_key, $results, fn(string $error): array => $p->renderFailed($label, $p->optionDisplay($resolved_key, $options), $error, $depth, $open));
     }
 
-    return array_values($widths);
+    if ($is_standalone && $p->cfgIsInteractive) {
+      $p->setupTty();
+    }
+
+    $option_keys = $p->optionKeys($options);
+    $option_labels = array_map($p->printable(...), array_values($options));
+    $ordered_hints = array_map(fn(string $key) => $hints[$key] ?? '', $option_keys);
+
+    if ($resolved_key !== NULL) {
+      $open = $p->settleOpen($resolved_key, $open);
+      $p->printLines($p->renderCompleted($label, $p->optionDisplay($resolved_key, $options), $depth, $open));
+
+      if ($is_standalone) {
+        // @codeCoverageIgnoreStart
+        $p->teardownTty();
+        // @codeCoverageIgnoreEnd
+      }
+
+      return $resolved_key;
+    }
+
+    $render_active = function (int $focused, int $first, ?string $error) use ($p, $label, $option_labels, $description, $ordered_hints, $help, $visible, $depth, $open): array {
+      $window = array_slice($option_labels, $first, $visible, TRUE);
+      $rows = [];
+
+      if ($depth === 0) {
+        $lines = $p->renderLabel($label, 'active', 'cyan');
+        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
+
+        foreach ($window as $index => $option) {
+          $is_focused = $index === $focused;
+          $radio = $p->color($p->cfgSymbols[$is_focused ? 'radio_on' : 'radio_off'], $is_focused ? 'green' : 'dim');
+          $text = $is_focused ? $option : $p->color($option, 'dim');
+
+          $rows = array_merge($rows, $p->wrap($p->bar() . $p->pointer($is_focused) . $radio . ' ', $text, $p->bar() . $p->pad($p->pointer(FALSE) . $radio . ' ')));
+
+          if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
+            $rows = array_merge($rows, $p->renderHint($ordered_hints[$index]));
+          }
+        }
+
+        $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($option_labels)));
+        $lines = array_merge($lines, $p->renderError($error));
+        $lines = array_merge($lines, $p->renderHelp($help));
+        $lines = array_merge($lines, $p->renderLegend('select'));
+        $lines[] = $p->bar();
+
+        return $lines;
+      }
+
+      $body_prefix = $p->bodyPrefix($depth, $open);
+
+      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
+      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
+
+      foreach ($window as $index => $option) {
+        $is_focused = $index === $focused;
+        $radio = $p->color($p->cfgSymbols[$is_focused ? 'radio_on' : 'radio_off'], $is_focused ? 'green' : 'dim');
+        $text = $is_focused ? $option : $p->color($option, 'dim');
+
+        $rows = array_merge($rows, $p->wrap($p->bar() . $body_prefix . $p->pointer($is_focused) . $radio . ' ', $text, $p->bar() . $body_prefix . $p->pad($p->pointer(FALSE) . $radio . ' ')));
+
+        if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
+          $rows = array_merge($rows, $p->renderHint($ordered_hints[$index], $depth, $open));
+        }
+      }
+
+      $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($option_labels), $depth, $open));
+      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
+      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
+      $lines = array_merge($lines, $p->renderLegend('select', $depth, $open));
+      $lines[] = $p->bar() . $body_prefix;
+
+      return $lines;
+    };
+
+    $focused = 0;
+
+    if ($default_key !== NULL) {
+      // The default was checked against the same keys, so it is always found.
+      $focused = (int) array_search($default_key, $option_keys, TRUE);
+    }
+
+    $error = NULL;
+    $first = $p->scrollWindow(0, $focused, $visible);
+    $line_count = $p->printLines($render_active($focused, $first, $error));
+
+    while (TRUE) {
+      $key = $p->readKey();
+
+      if ($p->requestBack($key)) {
+        return NULL;
+      }
+
+      if ($p->isCancelKey($key)) {
+        $p->redraw($line_count, $p->renderCancelled($label, $option_labels[$focused], $depth, $open));
+
+        if ($is_standalone) {
+          // @codeCoverageIgnoreStart
+          $p->teardownTty();
+          // @codeCoverageIgnoreEnd
+        }
+
+        return NULL;
+      }
+
+      if ($key === 'enter') {
+        $selected_key = $p->transformString($plain_label, $transform, $option_keys[$focused]);
+        $error = $p->validateAnswer($plain_label, $required, $validate, $selected_key, $results);
+
+        if ($error === NULL) {
+          $p->recordInput($option_keys[$focused]);
+          $open = $p->settleOpen($selected_key, $open);
+          $p->redraw($line_count, $p->renderCompleted($label, $p->optionDisplay($selected_key, $options), $depth, $open));
+
+          if ($is_standalone) {
+            // @codeCoverageIgnoreStart
+            $p->teardownTty();
+            // @codeCoverageIgnoreEnd
+          }
+
+          return $selected_key;
+        }
+
+        $line_count = $p->redraw($line_count, $render_active($focused, $first, $error));
+
+        continue;
+      }
+
+      $previous = $focused;
+
+      if ($key === 'up' || $key === 'left') {
+        $focused = ($focused - 1 + count($option_labels)) % count($option_labels);
+      }
+      elseif ($key === 'down' || $key === 'right') {
+        $focused = ($focused + 1) % count($option_labels);
+      }
+
+      if ($focused !== $previous) {
+        $error = NULL;
+      }
+
+      $first = $p->scrollWindow($first, $focused, $visible);
+      $line_count = $p->redraw($line_count, $render_active($focused, $first, $error));
+    }
   }
 
   /**
-   * Renders the lines of a box.
+   * Rejects a widget declared without options.
    *
-   * @param string $content
-   *   The text in the box.
-   * @param string $title
-   *   The title, or '' for none.
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   * @param array<int|string, string> $options
+   *   Map of option key to display label.
    *
-   * @return list<string>
-   *   The rendered box lines.
+   * @throws \InvalidArgumentException
+   *   When $options is empty.
    */
-  protected function renderBox(string $content, string $title): array {
-    $available = $this->columns() - $this->displayWidth($this->boxGutter()) - 4;
-    $width = max(1, min($available, max($this->blockWidth($content, ''), $this->blockWidth($title, 'bold'))));
+  protected function assertDeclaredOptions(string $label, array $options): void {
+    if ($options === []) {
+      throw new \InvalidArgumentException($this->printable(sprintf('No options declared for "%s". Provide at least one option.', $label)));
+    }
+  }
 
-    $lines = [$this->boxRule([$width], FALSE, FALSE, 'top')];
+  /**
+   * Validates a supplied value against a widget's declared options.
+   *
+   * @param string $parameter
+   *   The parameter that supplied the value, capitalized, opening the error
+   *   message: 'Discovered' or 'Default'.
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   * @param mixed $value
+   *   The supplied value.
+   * @param array<int|string, string> $options
+   *   Map of option key to display label.
+   *
+   * @return string
+   *   The supplied value as a trimmed option key.
+   *
+   * @throws \InvalidArgumentException
+   *   When the value is not a key of $options.
+   */
+  protected function assertOptionKey(string $parameter, string $label, mixed $value, array $options): string {
+    $key = is_scalar($value) ? trim((string) $value) : get_debug_type($value);
 
-    if ($title !== '') {
-      $title_lines = $this->blockLines($title, 'bold', $width);
-      $underline = max(0, ...array_map($this->displayWidth(...), $title_lines));
+    if (!array_key_exists($key, $options)) {
+      $available = $options === [] ? 'none' : implode(', ', $this->optionKeys($options));
 
-      $lines = array_merge($lines, $this->boxRows([$title], [$width], 'bold'));
-      $lines[] = $this->boxFrame([$this->color(str_repeat($this->cfgSymbols['box_horizontal'], $underline), 'gray')], [$width]);
+      throw new \InvalidArgumentException($this->printable(sprintf('%s value "%s" for "%s" is not a valid option. Available options: %s.', $parameter, $key, $label, $available)));
     }
 
+    return $key;
+  }
+
+  /**
+   * Lists a widget's option keys as strings.
+   *
+   * PHP casts a canonical decimal-integer string array key to an int, so
+   * array_keys() over options such as ['10' => 'Table 10'] yields ints.
+   *
+   * @param array<int|string, string> $options
+   *   Map of option key to display label.
+   *
+   * @return list<string>
+   *   The option keys in declaration order.
+   */
+  protected function optionKeys(array $options): array {
+    return array_map(strval(...), array_keys($options));
+  }
+
+  /**
+   * Returns the text the completed line shows for a single answer key.
+   *
+   * @param string $key
+   *   The answer key.
+   * @param array<int|string, string> $options
+   *   Map of option key to display label.
+   *
+   * @return string
+   *   The option label for a key of $options, or the key itself.
+   */
+  protected function optionDisplay(string $key, array $options): string {
+    return array_key_exists($key, $options) ? $options[$key] : $key;
+  }
+
+  /**
+   * Resolves how many of a widget's options are drawn at once.
+   *
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   * @param int|null $scroll
+   *   The widget's scroll size, or NULL to use the configured one.
+   * @param int $count
+   *   The number of declared options.
+   *
+   * @return int
+   *   The number of options to draw, at most $count.
+   *
+   * @throws \InvalidArgumentException
+   *   When the scroll size is negative.
+   */
+  protected function visibleOptions(string $label, ?int $scroll, int $count): int {
+    $scroll ??= $this->cfgScroll;
+    $this->assertScroll($scroll, $label);
+
+    return $scroll === 0 ? $count : min($scroll, $count);
+  }
+
+  /**
+   * Moves a window of options so that it contains the focused option.
+   *
+   * @param int $first
+   *   Index of the first option in the window.
+   * @param int $focused
+   *   Index of the focused option.
+   * @param int $visible
+   *   The number of options in the window.
+   *
+   * @return int
+   *   Index of the first option in the moved window. It changes only when the
+   *   focused option is outside the window.
+   */
+  protected function scrollWindow(int $first, int $focused, int $visible): int {
+    if ($focused < $first) {
+      return $focused;
+    }
+
+    if ($focused >= $first + $visible) {
+      return $focused - $visible + 1;
+    }
+
+    return $first;
+  }
+
+  /**
+   * Returns the pointer gutter shown before an option's indicator.
+   *
+   * Marks the focused row independently of the selection state, so it stays
+   * distinguishable even when it is already checked.
+   *
+   * @param bool $is_focused
+   *   Whether this option is the focused one.
+   *
+   * @return string
+   *   The styled pointer when focused, or equal-width padding when not,
+   *   followed by a separating space.
+   */
+  protected function pointer(bool $is_focused): string {
+    return ($is_focused ? $this->color($this->cfgSymbols['pointer'], 'cyan') : ' ') . ' ';
+  }
+
+  /**
+   * Frames a window of option rows with the count hidden on each side.
+   *
+   * Both indicator rows are drawn while the list is windowed, blank on a side
+   * with nothing hidden, so the widget keeps its height as the window moves.
+   *
+   * @param array<int, string> $rows
+   *   The rendered rows of the options in the window, hints included.
+   * @param int $first
+   *   Index of the first option in the window.
+   * @param int $visible
+   *   The number of options in the window.
+   * @param int $count
+   *   The number of declared options.
+   * @param int $depth
+   *   The current nesting depth.
+   * @param array<int, bool> $open
+   *   Tracks which depth levels have continuing siblings.
+   *
+   * @return array<int, string>
+   *   The rows between the indicators, or the rows alone when every option is
+   *   in the window.
+   */
+  protected function renderScrollWindow(array $rows, int $first, int $visible, int $count, int $depth = 0, array $open = []): array {
+    if ($visible >= $count) {
+      return $rows;
+    }
+
+    $prefix = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : '');
+    $indicator = fn(string $symbol, int $hidden): string => $hidden > 0
+      ? $prefix . $this->pointer(FALSE) . $this->color($this->cfgSymbols[$symbol] . ' ' . $hidden . ' ' . $this->label('more'), 'dim')
+      : $prefix;
+
     return [
-      ...$lines,
-      ...$this->boxRows([$content], [$width], ''),
-      $this->boxRule([$width], FALSE, FALSE, 'bottom'),
-      $this->bar(),
+      $indicator('scroll_up', $first),
+      ...$rows,
+      $indicator('scroll_down', $count - $first - $visible),
     ];
   }
 
-  /**
-   * Returns the tree gutter drawn before every line of a table or a box.
-   */
-  protected function boxGutter(): string {
-    return $this->bar() . $this->cfgSpacing['indent'];
-  }
+}
+
+/**
+ * Asks for any number of options, and orders the answer.
+ */
+trait PromptyMultiselectTrait {
 
   /**
-   * Renders a horizontal rule of a table or a box.
+   * Renders a multi-select widget, returning an array of chosen option keys.
    *
-   * @param list<int> $widths
-   *   The content width of each column.
-   * @param bool $has_columns_above
-   *   Whether the row above the rule is divided into columns.
-   * @param bool $has_columns_below
-   *   Whether the row below the rule is divided into columns.
-   * @param string $edge
-   *   Where the rule sits in the frame: 'top', 'bottom' or 'middle'.
+   * @param string $label
+   *   The widget label shown to the user.
+   * @param array<int|string, string> $options
+   *   Map of option key to display label. Must not be empty.
+   * @param list<int|string> $default
+   *   Option keys pre-checked when the widget is rendered interactively, and
+   *   the answer when it is not. Every entry must be a key of $options; an
+   *   empty list pre-checks nothing.
+   * @param string $description
+   *   Optional description rendered below the label.
+   * @param array<int|string, string> $hints
+   *   Map of option key to hint text.
+   * @param int|null $scroll
+   *   Options drawn at once; the window shifts to keep the focused option in
+   *   view, and opens on the first pre-checked option. 0 draws every option,
+   *   and NULL uses the configured value.
+   * @param string|\Closure $order
+   *   The order of the answered keys. 'options' follows $options. 'default'
+   *   puts the keys of $default first, in $default order, then the rest in
+   *   option order. 'selection' follows the order the keys were checked, with
+   *   $default checked first; a discovered value keeps the order it gives.
+   *   A closure is a comparator, as for usort(): it receives 2 option keys
+   *   and returns an int. Keys it ranks equal keep the 'selection' order.
+   * @param string $help
+   *   Optional help rendered below the options while the widget is active.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input. Every entry must be a
+   *   key of $options. A blank value selects nothing.
+   * @param callable|null $transform
+   *   Optional transform. Receives the list of selected option keys and
+   *   returns the list of strings the widget answers with. The completed line
+   *   shows the option label for each key of $options, and the string itself
+   *   for any other entry.
+   * @param bool|string $required
+   *   TRUE to reject an empty selection with the 'required' label, or the
+   *   message to reject it with. Checked after $transform and before
+   *   $validate.
+   * @param callable|null $validate
+   *   Optional validator. Receives the list of selected option keys and the
+   *   flow results collected so far, and returns NULL when the answer is valid
+   *   or an error message when it is not.
+   * @param array<string, mixed>|null $ctx
+   *   Flow context passed by the flow walker.
    *
-   * @return string
-   *   The rule, after the gutter.
+   * @return list<string>|null
+   *   The selected option keys, deduplicated and in $order, or NULL when the
+   *   widget is cancelled.
+   *
+   * @throws \InvalidArgumentException
+   *   When $options is empty, a default or discovered entry is not a key of
+   *   $options, $scroll is negative, $order is not a known order, or the
+   *   answer resolved without input is empty while $required is set, or fails
+   *   $validate.
+   * @throws \UnexpectedValueException
+   *   When $transform returns anything other than a list of strings, an
+   *   $order closure returns anything other than an int, or $validate returns
+   *   neither NULL nor a string.
    */
-  protected function boxRule(array $widths, bool $has_columns_above, bool $has_columns_below, string $edge): string {
-    $join = match (TRUE) {
-      $has_columns_above && $has_columns_below => 'box_cross',
-      $has_columns_above => 'box_bottom_tee',
-      $has_columns_below => 'box_top_tee',
-      default => 'box_horizontal',
+  public static function multiselect(
+    string $label,
+    array $options = [],
+    array $default = [],
+    string $description = '',
+    array $hints = [],
+    ?int $scroll = NULL,
+    string|\Closure $order = 'options',
+    string $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+    ?array $ctx = NULL,
+  ): ?array {
+    $p = static::instance();
+    $ctx ??= [
+      'depth' => 0,
+      'is_last' => FALSE,
+      'open' => [],
+    ];
+    $is_standalone = !static::$isInFlow;
+    $plain_label = $label;
+
+    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
+
+    // An environment variable holds 1 string, so several answers arrive
+    // comma-separated, and a scalar from either source is split the same way.
+    // A list is taken as given, so it can select an option key with a comma.
+    if (is_scalar($resolved)) {
+      $resolved = explode(',', (string) $resolved);
+    }
+
+    // Validate before raw mode is entered, so a rejected call cannot leave
+    // the terminal unrestored.
+    $p->assertDeclaredOptions($label, $options);
+    /** @var list<int|string> $default */
+    $default = $p->previousAnswer($ctx, $default, fn(mixed $answer): bool => is_array($answer) && array_is_list($answer) && $answer === array_values(array_filter($answer, fn(mixed $key): bool => is_string($key) && array_key_exists($key, $options))));
+    $default_keys = $p->assertOptionKeys('Default', $label, $default, $options);
+    $resolved_keys = $resolved === NULL ? NULL : $p->assertOptionKeys('Discovered', $label, $resolved, $options);
+    $visible = $p->visibleOptions($label, $scroll, count($options));
+    $p->assertOrder($order, $label);
+    /** @var array<string, mixed> $results */
+    $results = $ctx['results'] ?? [];
+
+    if ($resolved_keys === NULL && !$p->cfgIsInteractive) {
+      $resolved_keys = $default_keys;
+    }
+
+    /** @var int $depth */
+    $depth = $ctx['depth'] ?? 0;
+    /** @var array<int, bool> $open */
+    $open = $ctx['open'] ?? [];
+    $label = $p->numberLabel($label, $ctx);
+
+    if ($resolved_keys !== NULL) {
+      $resolved_keys = $p->orderKeys($plain_label, $resolved_keys, $order, $options, $default_keys);
+      $resolved_keys = $p->transformKeys($plain_label, $transform, $resolved_keys);
+      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $resolved_keys, $results, fn(string $error): array => $p->renderFailed($label, $p->optionsDisplay($resolved_keys, $options), $error, $depth, $open));
+    }
+
+    if ($is_standalone && $p->cfgIsInteractive) {
+      $p->setupTty();
+    }
+
+    $option_keys = $p->optionKeys($options);
+    $option_labels = array_map($p->printable(...), array_values($options));
+    $ordered_hints = array_map(fn(string $key) => $hints[$key] ?? '', $option_keys);
+
+    if ($resolved_keys !== NULL) {
+      $open = $p->settleOpen($resolved_keys, $open);
+      $p->printLines($p->renderCompleted($label, $p->optionsDisplay($resolved_keys, $options), $depth, $open));
+
+      if ($is_standalone) {
+        // @codeCoverageIgnoreStart
+        $p->teardownTty();
+        // @codeCoverageIgnoreEnd
+      }
+
+      return $resolved_keys;
+    }
+
+    $render_active = function (int $focused, array $checked, int $first, ?string $error) use ($p, $label, $option_labels, $description, $ordered_hints, $help, $visible, $depth, $open): array {
+      $window = array_slice($option_labels, $first, $visible, TRUE);
+      $rows = [];
+
+      if ($depth === 0) {
+        $lines = $p->renderLabel($label, 'active', 'cyan');
+        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
+
+        foreach ($window as $index => $option) {
+          $is_checked = $checked[$index] ?? FALSE;
+          $is_focused = $index === $focused;
+          $check = $p->color($p->cfgSymbols[$is_checked ? 'check_on' : 'check_off'], $is_focused || $is_checked ? 'green' : 'dim');
+          $text = $is_focused || $is_checked ? $option : $p->color($option, 'dim');
+
+          $rows = array_merge($rows, $p->wrap($p->bar() . $p->pointer($is_focused) . $check . ' ', $text, $p->bar() . $p->pad($p->pointer(FALSE) . $check . ' ')));
+
+          if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
+            $rows = array_merge($rows, $p->renderHint($ordered_hints[$index]));
+          }
+        }
+
+        $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($option_labels)));
+        $lines = array_merge($lines, $p->renderError($error));
+        $lines = array_merge($lines, $p->renderHelp($help));
+        $lines = array_merge($lines, $p->renderLegend('multiselect'));
+        $lines[] = $p->bar();
+
+        return $lines;
+      }
+
+      $body_prefix = $p->bodyPrefix($depth, $open);
+
+      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
+      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
+
+      foreach ($window as $index => $option) {
+        $is_checked = $checked[$index] ?? FALSE;
+        $is_focused = $index === $focused;
+        $check = $p->color($p->cfgSymbols[$is_checked ? 'check_on' : 'check_off'], $is_focused || $is_checked ? 'green' : 'dim');
+        $text = $is_focused || $is_checked ? $option : $p->color($option, 'dim');
+
+        $rows = array_merge($rows, $p->wrap($p->bar() . $body_prefix . $p->pointer($is_focused) . $check . ' ', $text, $p->bar() . $body_prefix . $p->pad($p->pointer(FALSE) . $check . ' ')));
+
+        if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
+          $rows = array_merge($rows, $p->renderHint($ordered_hints[$index], $depth, $open));
+        }
+      }
+
+      $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($option_labels), $depth, $open));
+      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
+      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
+      $lines = array_merge($lines, $p->renderLegend('multiselect', $depth, $open));
+      $lines[] = $p->bar() . $body_prefix;
+
+      return $lines;
     };
 
-    [$left, $right] = match ($edge) {
-      'top' => ['box_top_left', 'box_top_right'],
-      'bottom' => ['box_bottom_left', 'box_bottom_right'],
-      default => ['box_left_tee', 'box_right_tee'],
-    };
+    $focused = 0;
 
-    $segments = array_map(fn(int $width): string => str_repeat($this->cfgSymbols['box_horizontal'], $width + 2), $widths);
+    // A window that opened at the top could hide every pre-checked option, so
+    // it opens on the first one. A list drawn in full keeps focus at the top.
+    if ($visible < count($option_keys) && $default_keys !== []) {
+      $focused = (int) array_search($p->orderKeys($plain_label, $default_keys, 'options', $options, [])[0], $option_keys, TRUE);
+    }
 
-    return $this->boxGutter() . $this->color($this->cfgSymbols[$left] . implode($this->cfgSymbols[$join], $segments) . $this->cfgSymbols[$right], 'gray');
+    $checked = array_map(fn(string $key): bool => in_array($key, $default_keys, TRUE), $option_keys);
+    // Checked keys in the order they were checked, with the default first.
+    $selection = $default_keys;
+    $error = NULL;
+    $first = $p->scrollWindow(0, $focused, $visible);
+    $line_count = $p->printLines($render_active($focused, $checked, $first, $error));
+
+    while (TRUE) {
+      $key = $p->readKey();
+
+      if ($p->requestBack($key)) {
+        return NULL;
+      }
+
+      if ($p->isCancelKey($key)) {
+        $p->redraw($line_count, $p->renderCancelled($label, '', $depth, $open));
+
+        if ($is_standalone) {
+          // @codeCoverageIgnoreStart
+          $p->teardownTty();
+          // @codeCoverageIgnoreEnd
+        }
+
+        return NULL;
+      }
+
+      if ($key === 'enter') {
+        $ordered_keys = $p->orderKeys($plain_label, $selection, $order, $options, $default_keys);
+        $selected_keys = $p->transformKeys($plain_label, $transform, $ordered_keys);
+        $error = $p->validateAnswer($plain_label, $required, $validate, $selected_keys, $results);
+
+        if ($error === NULL) {
+          $p->recordInput($ordered_keys);
+          $open = $p->settleOpen($selected_keys, $open);
+          $p->redraw($line_count, $p->renderCompleted($label, $p->optionsDisplay($selected_keys, $options), $depth, $open));
+
+          if ($is_standalone) {
+            // @codeCoverageIgnoreStart
+            $p->teardownTty();
+            // @codeCoverageIgnoreEnd
+          }
+
+          return $selected_keys;
+        }
+
+        $line_count = $p->redraw($line_count, $render_active($focused, $checked, $first, $error));
+
+        continue;
+      }
+
+      $previous = $checked;
+
+      if ($key === 'space') {
+        $checked[$focused] = !$checked[$focused];
+        $selection = array_values(array_diff($selection, [$option_keys[$focused]]));
+
+        if ($checked[$focused]) {
+          $selection[] = $option_keys[$focused];
+        }
+      }
+      elseif ($key === 'up' || $key === 'left') {
+        $focused = ($focused - 1 + count($option_labels)) % count($option_labels);
+      }
+      elseif ($key === 'down' || $key === 'right') {
+        $focused = ($focused + 1) % count($option_labels);
+      }
+
+      if ($checked !== $previous) {
+        $error = NULL;
+      }
+
+      $first = $p->scrollWindow($first, $focused, $visible);
+      $line_count = $p->redraw($line_count, $render_active($focused, $checked, $first, $error));
+    }
   }
 
   /**
-   * Renders 1 row of cells, wrapped to the column widths.
+   * Validates supplied multiselect values against the declared options.
    *
-   * @param list<string> $cells
-   *   The cell texts. A missing cell is drawn empty.
-   * @param list<int> $widths
-   *   The content width of each column.
-   * @param string $base
-   *   The color the cell texts are drawn in.
+   * Entries that are empty after trimming are dropped, so an empty value and a
+   * trailing comma both mean "nothing selected". Surviving entries are checked
+   * for membership and returned in the order given, each at its first
+   * position.
+   *
+   * @param string $parameter
+   *   The parameter that supplied the value, capitalized, opening the error
+   *   message: 'Discovered' or 'Default'.
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   * @param mixed $value
+   *   The supplied value: a list of option keys, or a single option key.
+   * @param array<int|string, string> $options
+   *   Map of option key to display label.
    *
    * @return list<string>
-   *   The rendered lines, as many as the tallest cell needs.
+   *   The selected option keys, deduplicated and in the order given.
+   *
+   * @throws \InvalidArgumentException
+   *   When any entry is not a key of $options.
    */
-  protected function boxRows(array $cells, array $widths, string $base): array {
-    $columns = [];
+  protected function assertOptionKeys(string $parameter, string $label, mixed $value, array $options): array {
+    $entries = is_array($value) ? $value : [$value];
+    $selected = [];
 
-    foreach ($widths as $column => $width) {
-      $columns[] = $this->blockLines($cells[$column] ?? '', $base, $width);
+    foreach ($entries as $entry) {
+      if (is_scalar($entry) && trim((string) $entry) === '') {
+        continue;
+      }
+
+      $selected[] = $this->assertOptionKey($parameter, $label, $entry, $options);
     }
 
-    $height = max(1, ...array_map(count(...), $columns));
-    $lines = [];
-
-    for ($line = 0; $line < $height; $line++) {
-      $lines[] = $this->boxFrame(array_map(fn(array $column_lines): string => $column_lines[$line] ?? '', $columns), $widths);
-    }
-
-    return $lines;
+    return array_values(array_unique($selected));
   }
 
   /**
-   * Draws 1 line of a table or a box between vertical borders.
+   * Rejects a multiselect answer order that is not known.
    *
-   * @param list<string> $contents
-   *   The content of each column on this line.
-   * @param list<int> $widths
-   *   The content width of each column.
+   * @param string|\Closure $order
+   *   The order to check. A closure is always accepted.
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   *
+   * @throws \InvalidArgumentException
+   *   When $order is a string other than 'options', 'default' or 'selection'.
+   */
+  protected function assertOrder(string|\Closure $order, string $label): void {
+    if (is_string($order) && !in_array($order, ['options', 'default', 'selection'], TRUE)) {
+      throw new \InvalidArgumentException($this->printable(sprintf('Order "%s" for "%s" is not valid. Use "options", "default" or "selection".', $order, $label)));
+    }
+  }
+
+  /**
+   * Arranges selected multiselect keys in an answer order.
+   *
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   * @param list<string> $keys
+   *   The selected option keys, in the order they were selected.
+   * @param string|\Closure $order
+   *   One of 'options', 'default' or 'selection', or a comparator closure.
+   * @param array<int|string, string> $options
+   *   Map of option key to display label.
+   * @param list<string> $default_keys
+   *   The default option keys, in default order.
+   *
+   * @return list<string>
+   *   The selected keys in $order.
+   *
+   * @throws \UnexpectedValueException
+   *   When a comparator returns anything other than an int.
+   */
+  protected function orderKeys(string $label, array $keys, string|\Closure $order, array $options, array $default_keys): array {
+    if ($order instanceof \Closure) {
+      // usort() is stable, so keys the comparator ranks equal keep the order
+      // they were selected in.
+      usort($keys, function (string $a, string $b) use ($label, $order): int {
+        $result = $order($a, $b);
+
+        if (!is_int($result)) {
+          $this->teardownTty();
+
+          throw new \UnexpectedValueException($this->printable(sprintf('Order for "%s" returned %s. An order closure compares 2 option keys and returns an int, as for usort().', $label, get_debug_type($result))));
+        }
+
+        return $result;
+      });
+
+      return $keys;
+    }
+
+    $in_options = array_values(array_filter($this->optionKeys($options), fn(string $key): bool => in_array($key, $keys, TRUE)));
+
+    return match ($order) {
+      'selection' => $keys,
+      'default' => [
+        ...array_values(array_filter($default_keys, fn(string $key): bool => in_array($key, $keys, TRUE))),
+        ...array_values(array_filter($in_options, fn(string $key): bool => !in_array($key, $default_keys, TRUE))),
+      ],
+      default => $in_options,
+    };
+  }
+
+  /**
+   * Returns the text the completed line shows for a list of answer keys.
+   *
+   * @param list<string> $keys
+   *   The answer keys.
+   * @param array<int|string, string> $options
+   *   Map of option key to display label.
    *
    * @return string
-   *   The line, after the gutter.
+   *   The comma-separated labels, or the 'none' label for an empty list.
    */
-  protected function boxFrame(array $contents, array $widths): string {
-    $border = $this->color($this->cfgSymbols['box_vertical'], 'gray');
-    $line = $this->boxGutter() . $border;
-
-    foreach ($widths as $column => $width) {
-      $content = $contents[$column] ?? '';
-      $line .= ' ' . $content . str_repeat(' ', max(0, $width - $this->displayWidth($content))) . ' ' . $border;
+  protected function optionsDisplay(array $keys, array $options): string {
+    if ($keys === []) {
+      return $this->label('none');
     }
 
-    return $line;
+    return implode(', ', array_map(fn(string $key): string => $this->optionDisplay($key, $options), $keys));
+  }
+
+}
+
+/**
+ * Asks for text, and suggests the options that match it.
+ */
+trait PromptySuggestTrait {
+
+  /**
+   * Renders a text input that suggests matching options as the user types.
+   *
+   * @param string $label
+   *   The widget label shown to the user.
+   * @param array<int|string, string>|\Closure $options
+   *   The suggestions, or a closure that receives the typed text and returns
+   *   the suggestions for it. A list is filtered to the entries that contain
+   *   the typed text, ignoring case; its keys are ignored. A closure's return
+   *   value is drawn as given: a value that is not an array suggests nothing,
+   *   and entries that are not scalar are skipped. A list must not be empty.
+   * @param string $default
+   *   Pre-filled value seeded into the input buffer. The first printable key
+   *   replaces it, and any other key leaves it in the buffer to edit. It is
+   *   the answer when it is submitted unedited or no input is read.
+   * @param string $placeholder
+   *   Placeholder text shown when the input is empty. It is never the answer.
+   * @param string $description
+   *   Optional description rendered below the label.
+   * @param int|null $scroll
+   *   Suggestions drawn at once; the window shifts to keep the focused one in
+   *   view. 0 draws every suggestion, and NULL uses the configured value.
+   * @param string $help
+   *   Optional help rendered below the suggestions while the widget is active.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input. It is trimmed, and an
+   *   empty result resolves to $default. It need not be one of the
+   *   suggestions.
+   * @param callable|null $transform
+   *   Optional transform. Receives the answer string and returns the string
+   *   the widget answers with.
+   * @param bool|string $required
+   *   TRUE to reject a blank answer with the 'required' label, or the message
+   *   to reject it with.
+   * @param callable|null $validate
+   *   Optional validator. Receives the answer string and the flow results
+   *   collected so far, and returns NULL when the answer is valid or an error
+   *   message when it is not.
+   * @param array<string, mixed>|null $ctx
+   *   Flow context passed by the flow walker.
+   *
+   * @return string|null
+   *   The focused suggestion, or the typed text when no suggestion is focused,
+   *   or NULL when the widget is cancelled.
+   *
+   * @throws \InvalidArgumentException
+   *   When $options is an empty list, $scroll is negative, or the answer
+   *   resolved without input is blank while $required is set or fails
+   *   $validate.
+   * @throws \UnexpectedValueException
+   *   When $transform returns anything other than a string, or $validate
+   *   returns neither NULL nor a string.
+   */
+  public static function suggest(
+    string $label,
+    array|\Closure $options = [],
+    string $default = '',
+    string $placeholder = '',
+    string $description = '',
+    ?int $scroll = NULL,
+    string $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+    ?array $ctx = NULL,
+  ): ?string {
+    $p = static::instance();
+    $ctx ??= [
+      'depth' => 0,
+      'is_last' => FALSE,
+      'open' => [],
+    ];
+    $is_standalone = !static::$isInFlow;
+    /** @var array<string, mixed> $results */
+    $results = $ctx['results'] ?? [];
+    $plain_label = $label;
+
+    // Validate before raw mode is entered, so a rejected call cannot leave
+    // the terminal unrestored.
+    if (is_array($options)) {
+      $p->assertDeclaredOptions($label, $options);
+    }
+
+    $p->assertScroll($scroll ?? $p->cfgScroll, $label);
+
+    /** @var string $default */
+    $default = $p->previousAnswer($ctx, $default, is_string(...));
+    $default = $p->printable($default);
+    $placeholder = $p->printable($placeholder);
+    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
+    $resolved_display = NULL;
+    /** @var int $depth */
+    $depth = $ctx['depth'] ?? 0;
+    /** @var array<int, bool> $open */
+    $open = $ctx['open'] ?? [];
+    $label = $p->numberLabel($label, $ctx);
+
+    if ($resolved !== NULL || !$p->cfgIsInteractive) {
+      /** @var int|float|string|bool|null $resolved */
+      $resolved_display = trim($p->printable((string) $resolved));
+
+      if ($resolved_display === '') {
+        $resolved_display = $default;
+      }
+
+      $resolved_display = $p->printable($p->transformString($plain_label, $transform, $resolved_display));
+      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $resolved_display, $results, fn(string $error): array => $p->renderFailed($label, $resolved_display, $error, $depth, $open));
+    }
+
+    if ($is_standalone && $p->cfgIsInteractive) {
+      $p->setupTty();
+    }
+
+    if ($resolved_display !== NULL) {
+      $open = $p->settleOpen($resolved_display, $open);
+      $p->printLines($p->renderCompleted($label, $resolved_display, $depth, $open));
+
+      if ($is_standalone) {
+        // @codeCoverageIgnoreStart
+        $p->teardownTty();
+        // @codeCoverageIgnoreEnd
+      }
+
+      return $resolved_display;
+    }
+
+    $render_active = function (string $before, string $after, bool $is_default_untouched, array $matches, ?int $focused, int $first, int $visible, ?string $error) use ($p, $label, $placeholder, $description, $help, $depth, $open): array {
+      $display = $p->renderInput($before, $after, $is_default_untouched, $placeholder);
+      $body_prefix = $depth > 0 ? $p->bodyPrefix($depth, $open) : '';
+      $rows = [];
+
+      foreach (array_slice($matches, $first, $visible, TRUE) as $index => $match) {
+        $is_focused = $index === $focused;
+        $gutter = $p->bar() . $body_prefix . $p->pointer($is_focused);
+        $rows = array_merge($rows, $p->wrap($gutter, $is_focused ? $match : $p->color($match, 'dim'), $p->bar() . $body_prefix . $p->pad($p->pointer(FALSE))));
+      }
+
+      if ($depth === 0) {
+        $lines = $p->renderLabel($label, 'active', 'cyan');
+        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
+        $lines = array_merge($lines, $p->wrap($p->bar() . $p->cfgSpacing['indent'], $display, $p->bar() . $p->cfgSpacing['indent']));
+        $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($matches)));
+        $lines = array_merge($lines, $p->renderError($error));
+        $lines = array_merge($lines, $p->renderHelp($help));
+        $lines = array_merge($lines, $p->renderLegend('suggest'));
+        $lines[] = $p->bar();
+
+        return $lines;
+      }
+
+      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
+      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
+      $lines = array_merge($lines, $p->wrap($p->bar() . $body_prefix, $display, $p->bar() . $body_prefix));
+      $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($matches), $depth, $open));
+      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
+      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
+      $lines = array_merge($lines, $p->renderLegend('suggest', $depth, $open));
+      $lines[] = $p->bar() . $body_prefix;
+
+      return $lines;
+    };
+
+    $before = $default;
+    $after = '';
+    // An answer replayed by stepping back is edited, not replaced.
+    $is_default_untouched = $default !== '' && !is_string($ctx['previous'] ?? NULL);
+    $matches = $p->suggestMatches($options, $before);
+    $visible = $p->visibleOptions($label, $scroll, count($matches));
+    $focused = NULL;
+    $first = 0;
+    $error = NULL;
+    $line_count = $p->printLines($render_active($before, $after, $is_default_untouched, $matches, $focused, $first, $visible, $error));
+
+    while (TRUE) {
+      $key = $p->readKey();
+
+      if ($p->requestBack($key)) {
+        return NULL;
+      }
+
+      if ($p->isCancelKey($key)) {
+        $p->redraw($line_count, $p->renderCancelled($label, $focused !== NULL ? $matches[$focused] : $before . $after, $depth, $open));
+
+        if ($is_standalone) {
+          // @codeCoverageIgnoreStart
+          $p->teardownTty();
+          // @codeCoverageIgnoreEnd
+        }
+
+        return NULL;
+      }
+
+      if ($key === 'enter') {
+        $value = $p->printable($before . $after);
+        $display = $focused !== NULL ? $matches[$focused] : $value;
+        $display = $p->printable($p->transformString($plain_label, $transform, $display));
+        $error = $p->validateAnswer($plain_label, $required, $validate, $display, $results);
+
+        if ($error === NULL) {
+          $p->recordInput($focused !== NULL ? $matches[$focused] : $value);
+          $open = $p->settleOpen($display, $open);
+          $p->redraw($line_count, $p->renderCompleted($label, $display, $depth, $open));
+
+          if ($is_standalone) {
+            // @codeCoverageIgnoreStart
+            $p->teardownTty();
+            // @codeCoverageIgnoreEnd
+          }
+
+          return $display;
+        }
+
+        $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $matches, $focused, $first, $visible, $error));
+
+        continue;
+      }
+
+      $typed = $before . $after;
+      $previous_focus = $focused;
+
+      // Focus steps through the matches and then back to none, so the typed
+      // text can still be submitted as is.
+      if ($key === 'down' && $matches !== []) {
+        $focused = $focused === NULL ? 0 : ($focused + 1 < count($matches) ? $focused + 1 : NULL);
+      }
+      elseif ($key === 'up' && $matches !== []) {
+        $focused = $focused === NULL ? count($matches) - 1 : ($focused > 0 ? $focused - 1 : NULL);
+      }
+      else {
+        [$before, $after] = $p->editInput($key, $before, $after, $is_default_untouched);
+      }
+
+      if ($p->isEditKey($key)) {
+        $is_default_untouched = FALSE;
+      }
+
+      $value = $before . $after;
+
+      // A typed character can replace a default with the same text, so it
+      // counts as a change even when $value is unchanged.
+      if ($value !== $typed || $p->typedCharacter($key) !== NULL) {
+        $matches = $p->suggestMatches($options, $value);
+        $visible = $p->visibleOptions($label, $scroll, count($matches));
+        $focused = NULL;
+        $first = 0;
+      }
+      elseif ($focused !== NULL) {
+        $first = $p->scrollWindow($first, $focused, $visible);
+      }
+
+      if ($value !== $typed || $focused !== $previous_focus) {
+        $error = NULL;
+      }
+
+      $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $matches, $focused, $first, $visible, $error));
+    }
   }
 
   /**
-   * Splits styled text into lines and wraps each to a width.
+   * Lists the suggestions for the typed text.
    *
-   * The rows of a wrapped line keep its leading spaces when they leave room
-   * for content. A style the text leaves open is reset at the end of every
-   * row, so it does not reach the padding or the border.
-   *
-   * @param string $text
-   *   The text. A newline starts another line.
-   * @param string $base
-   *   The color the text is drawn in.
-   * @param int $width
-   *   The columns available on each row.
+   * @param array<int|string, string>|\Closure $options
+   *   The suggestions, or a closure returning them for the typed text.
+   * @param string $typed
+   *   The text in the input buffer.
    *
    * @return list<string>
-   *   The rows.
+   *   The matching suggestions as printable text, in the order given.
    */
-  protected function blockLines(string $text, string $base, int $width): array {
-    $rows = [];
+  protected function suggestMatches(array|\Closure $options, string $typed): array {
+    $typed = $this->printable($typed);
 
-    foreach (explode("\n", $text) as $text_line) {
-      $indent = str_repeat(' ', strspn($text_line, ' '));
-      $indent = strlen($indent) < $width ? $indent : '';
+    if ($options instanceof \Closure) {
+      $found = $options($typed);
 
-      foreach ($this->wrapWithin('', $this->styled($text_line, $base), $indent, $width, $width - strlen($indent)) as $row) {
-        preg_match_all('/\033\[[0-9;:]*m/', $row, $matches);
-        $last = end($matches[0]);
-        $rows[] = $last !== FALSE && preg_match('/^\033\[0*m$/', $last) !== 1 ? $row . $this->cfgColors['reset'] : $row;
+      return is_array($found) ? array_values(array_map(fn(string|int|float|bool $entry): string => $this->printable((string) $entry), array_filter($found, is_scalar(...)))) : [];
+    }
+
+    $candidates = array_values(array_map($this->printable(...), $options));
+
+    if ($typed === '') {
+      return $candidates;
+    }
+
+    // A UTF-8 character typed 1 byte at a time leaves the buffer invalid until
+    // its last byte arrives, and a /u pattern cannot be built from it.
+    $pattern = preg_match('//u', $typed) === 1 ? '/' . preg_quote($typed, '/') . '/iu' : NULL;
+
+    // Text that is not valid UTF-8 is compared byte by byte, folding ASCII
+    // case only.
+    return array_values(array_filter($candidates, function (string $candidate) use ($pattern, $typed): bool {
+      $matched = $pattern === NULL ? FALSE : preg_match($pattern, $candidate);
+
+      return $matched === FALSE ? stripos($candidate, (string) $typed) !== FALSE : $matched === 1;
+    }));
+  }
+
+}
+
+/**
+ * Asks a yes or no question.
+ */
+trait PromptyConfirmTrait {
+
+  /**
+   * Renders a yes/no confirm widget, returning TRUE for yes and FALSE for no.
+   *
+   * @param string $label
+   *   The widget label shown to the user.
+   * @param bool $default
+   *   The default selection (TRUE for yes, FALSE for no).
+   * @param string $description
+   *   Optional description rendered below the label.
+   * @param bool $cancel_on_no
+   *   Answer NULL instead of FALSE once the answer settles on no, after
+   *   $transform and $validate. The widget draws its completed line, and a
+   *   flow ends as cancelled.
+   * @param string $help
+   *   Optional help rendered below the answers while the widget is active.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input. A boolean is taken as
+   *   is; anything else must appear in the truthy or falsy list. A blank value
+   *   is rejected: yes and no are the only answers.
+   * @param callable|null $transform
+   *   Optional transform. Receives the boolean answer and returns the boolean
+   *   the widget answers with.
+   * @param bool|string $required
+   *   Accepted so every widget shares 1 signature. A boolean answer is never
+   *   empty, so it has no effect.
+   * @param callable|null $validate
+   *   Optional validator. Receives the boolean answer and the flow results
+   *   collected so far, and returns NULL when the answer is valid or an error
+   *   message when it is not.
+   * @param array<string, mixed>|null $ctx
+   *   Flow context passed by the flow walker.
+   *
+   * @return bool|null
+   *   TRUE for yes and FALSE for no, or NULL when the widget is cancelled or
+   *   answered no with $cancel_on_no.
+   *
+   * @throws \InvalidArgumentException
+   *   When a discovered value appears in neither the truthy nor falsy list,
+   *   or the answer resolved without input fails $validate.
+   * @throws \UnexpectedValueException
+   *   When $transform returns anything other than a boolean, or $validate
+   *   returns neither NULL nor a string.
+   */
+  public static function confirm(
+    string $label,
+    bool $default = TRUE,
+    string $description = '',
+    bool $cancel_on_no = FALSE,
+    string $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+    ?array $ctx = NULL,
+  ): ?bool {
+    $p = static::instance();
+    $ctx ??= [
+      'depth' => 0,
+      'is_last' => FALSE,
+      'open' => [],
+    ];
+    $is_standalone = !static::$isInFlow;
+    $plain_label = $label;
+
+    /** @var list<string> $truthy */
+    $truthy = $ctx['truthy'] ?? $p->cfgTruthy;
+    /** @var list<string> $falsy */
+    $falsy = $ctx['falsy'] ?? $p->cfgFalsy;
+    /** @var bool $default */
+    $default = $p->previousAnswer($ctx, $default, is_bool(...));
+
+    // Validate before raw mode is entered, so a rejected value cannot leave
+    // the terminal unrestored.
+    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
+    $is_resolved_yes = $resolved === NULL ? NULL : $p->assertDiscoveredBool($label, $resolved, $truthy, $falsy);
+    /** @var array<string, mixed> $results */
+    $results = $ctx['results'] ?? [];
+
+    if ($is_resolved_yes === NULL && !$p->cfgIsInteractive) {
+      $is_resolved_yes = $default;
+    }
+
+    /** @var int $depth */
+    $depth = $ctx['depth'] ?? 0;
+    /** @var array<int, bool> $open */
+    $open = $ctx['open'] ?? [];
+    $label = $p->numberLabel($label, $ctx);
+
+    if ($is_resolved_yes !== NULL) {
+      $is_resolved_yes = $p->transformBool($plain_label, $transform, $is_resolved_yes);
+      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $is_resolved_yes, $results, fn(string $error): array => $p->renderFailed($label, $is_resolved_yes ? $p->label('yes') : $p->label('no'), $error, $depth, $open));
+    }
+
+    if ($is_standalone && $p->cfgIsInteractive) {
+      $p->setupTty();
+    }
+
+    if ($is_resolved_yes !== NULL) {
+      $is_cancelling = $cancel_on_no && !$is_resolved_yes;
+      // A cancelling answer ends the flow, so later steps' conditions stay
+      // unevaluated.
+      $open = $is_cancelling ? $open : $p->settleOpen($is_resolved_yes, $open);
+      $p->printLines($p->renderCompleted($label, $is_resolved_yes ? $p->label('yes') : $p->label('no'), $depth, $open));
+
+      if ($is_standalone) {
+        // @codeCoverageIgnoreStart
+        $p->teardownTty();
+        // @codeCoverageIgnoreEnd
+      }
+
+      return $is_cancelling ? NULL : $is_resolved_yes;
+    }
+
+    $render_active = function (bool $is_yes_focused, ?string $error) use ($p, $label, $description, $help, $depth, $open): array {
+      $options_display = $is_yes_focused
+        ? $p->color($p->cfgSymbols['radio_on'], 'green') . ' ' . $p->label('yes') . ' ' . $p->color($p->label('separator'), 'dim')
+          . ' ' . $p->color($p->cfgSymbols['radio_off'], 'dim') . ' ' . $p->color($p->label('no'), 'dim')
+        : $p->color($p->cfgSymbols['radio_off'], 'dim') . ' ' . $p->color($p->label('yes'), 'dim') . ' ' . $p->color($p->label('separator'), 'dim')
+          . ' ' . $p->color($p->cfgSymbols['radio_on'], 'green') . ' ' . $p->label('no');
+
+      if ($depth === 0) {
+        $lines = $p->renderLabel($label, 'active', 'cyan');
+        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
+        $lines = array_merge($lines, $p->wrap($p->bar() . $p->cfgSpacing['indent'], $options_display, $p->bar() . $p->cfgSpacing['indent']));
+        $lines = array_merge($lines, $p->renderError($error));
+        $lines = array_merge($lines, $p->renderHelp($help));
+        $lines = array_merge($lines, $p->renderLegend('confirm'));
+        $lines[] = $p->bar();
+
+        return $lines;
+      }
+
+      $body_prefix = $p->bodyPrefix($depth, $open);
+
+      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
+      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
+      $lines = array_merge($lines, $p->wrap($p->bar() . $body_prefix, $options_display, $p->bar() . $body_prefix));
+      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
+      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
+      $lines = array_merge($lines, $p->renderLegend('confirm', $depth, $open));
+      $lines[] = $p->bar() . $body_prefix;
+
+      return $lines;
+    };
+
+    $is_yes = $default;
+    $error = NULL;
+    $line_count = $p->printLines($render_active($is_yes, $error));
+
+    while (TRUE) {
+      $key = $p->readKey();
+
+      if ($p->requestBack($key)) {
+        return NULL;
+      }
+
+      if ($p->isCancelKey($key)) {
+        $p->redraw($line_count, $p->renderCancelled($label, $is_yes ? $p->label('yes') : $p->label('no'), $depth, $open));
+
+        if ($is_standalone) {
+          // @codeCoverageIgnoreStart
+          $p->teardownTty();
+          // @codeCoverageIgnoreEnd
+        }
+
+        return NULL;
+      }
+
+      if ($key === 'enter') {
+        $answer = $p->transformBool($plain_label, $transform, $is_yes);
+        $error = $p->validateAnswer($plain_label, $required, $validate, $answer, $results);
+
+        if ($error === NULL) {
+          $p->recordInput($is_yes);
+          $is_cancelling = $cancel_on_no && !$answer;
+          $open = $is_cancelling ? $open : $p->settleOpen($answer, $open);
+          $p->redraw($line_count, $p->renderCompleted($label, $answer ? $p->label('yes') : $p->label('no'), $depth, $open));
+
+          if ($is_standalone) {
+            // @codeCoverageIgnoreStart
+            $p->teardownTty();
+            // @codeCoverageIgnoreEnd
+          }
+
+          return $is_cancelling ? NULL : $answer;
+        }
+
+        $line_count = $p->redraw($line_count, $render_active($is_yes, $error));
+
+        continue;
+      }
+
+      $was_yes = $is_yes;
+
+      if (in_array($key, ['left', 'right', 'up', 'down', 'tab'], TRUE)) {
+        $is_yes = !$is_yes;
+      }
+      elseif ($key === 'y' || $key === 'Y') {
+        $is_yes = TRUE;
+      }
+      elseif ($key === 'n' || $key === 'N') {
+        $is_yes = FALSE;
+      }
+
+      if ($is_yes !== $was_yes) {
+        $error = NULL;
+      }
+
+      $line_count = $p->redraw($line_count, $render_active($is_yes, $error));
+    }
+  }
+
+}
+
+/**
+ * Waits for a key.
+ */
+trait PromptyPauseTrait {
+
+  /**
+   * Draws a message and waits for a key before continuing.
+   *
+   * Any key continues, unless $enter_only is set. Escape and Ctrl+C cancel.
+   * In non-interactive mode the widget continues without reading input.
+   *
+   * @param string $label
+   *   The message shown to the user, such as "Press any key to continue".
+   * @param string $description
+   *   Optional description rendered below the message.
+   * @param string $help
+   *   Optional help rendered below the description while the widget waits.
+   * @param bool $enter_only
+   *   Continue only on Enter and ignore every other key.
+   * @param bool $erase
+   *   Erase the message once a key continues, instead of replacing it with a
+   *   completed line.
+   * @param array<string, mixed>|null $ctx
+   *   Flow context passed by the flow walker.
+   *
+   * @return bool|null
+   *   TRUE once a key continues, or NULL when the widget is cancelled.
+   */
+  public static function pause(
+    string $label,
+    string $description = '',
+    string $help = '',
+    bool $enter_only = FALSE,
+    bool $erase = FALSE,
+    ?array $ctx = NULL,
+  ): ?bool {
+    $p = static::instance();
+    $ctx ??= [
+      'depth' => 0,
+      'is_last' => FALSE,
+      'open' => [],
+    ];
+    $is_standalone = !static::$isInFlow;
+
+    /** @var int $depth */
+    $depth = $ctx['depth'] ?? 0;
+    /** @var array<int, bool> $open */
+    $open = $ctx['open'] ?? [];
+    $label = $p->numberLabel($label, $ctx);
+
+    $finish = function (int $line_count) use ($p, $label, $erase, $depth, $open): bool {
+      $open = $p->settleOpen(TRUE, $open);
+
+      if ($erase) {
+        $p->clearRows($line_count);
+
+        return TRUE;
+      }
+
+      $completed = $p->renderLabel($label, 'completed', 'cyan', $depth, $open);
+      $completed[] = $p->bar() . ($depth > 0 ? $p->bodyPrefix($depth, $open) : '');
+      $p->redraw($line_count, $completed);
+
+      return TRUE;
+    };
+
+    if (!$p->cfgIsInteractive) {
+      return $finish(0);
+    }
+
+    if ($is_standalone) {
+      $p->setupTty();
+    }
+
+    $body_prefix = $depth > 0 ? $p->bodyPrefix($depth, $open) : '';
+    $gutter = $p->bar() . ($depth > 0 ? $body_prefix : $p->cfgSpacing['indent']);
+    $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
+
+    // The description ends with a separator for an input line, which a pause
+    // does not draw.
+    $lines = array_merge($lines, $description !== '' ? array_slice($p->renderDescription($description, $depth, $open), 0, -1) : []);
+    $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
+    $lines = array_merge($lines, $p->renderLegend($enter_only ? 'pause_enter' : 'pause', $depth, $open));
+    $lines[] = $p->bar() . $body_prefix;
+    $line_count = $p->printLines($lines);
+
+    try {
+      while (TRUE) {
+        // A pause asks nothing, so stepping back passes over it.
+        $key = $p->readKey(is_asking: FALSE);
+
+        if ($p->requestBack($key)) {
+          return NULL;
+        }
+
+        if ($p->isCancelKey($key)) {
+          $p->redraw($line_count, [
+            ...$p->renderLabel($label, 'active', 'red', $depth, $open),
+            $gutter . $p->color($p->label('cancelled'), 'red'),
+            $p->bar() . $body_prefix,
+          ]);
+
+          return NULL;
+        }
+
+        if ($key === 'enter' || !$enter_only) {
+          $p->readCharacterRest($key);
+
+          return $finish($line_count);
+        }
       }
     }
-
-    return $rows;
-  }
-
-  /**
-   * Measures the widest line of styled text.
-   *
-   * @param string $text
-   *   The text. A newline starts another line.
-   * @param string $base
-   *   The color the text is drawn in.
-   *
-   * @return int
-   *   The width in columns of the widest line.
-   */
-  protected function blockWidth(string $text, string $base): int {
-    return max(array_map(fn(string $text_line): int => $this->displayWidth($this->styled($text_line, $base)), explode("\n", $text)));
+    finally {
+      if ($is_standalone) {
+        $p->teardownTty();
+      }
+    }
   }
 
 }
@@ -3884,6 +5488,997 @@ trait PromptyLegendTrait {
     $segments = array_filter($segments, fn(string $segment): bool => trim($segment) !== '');
 
     return $this->renderHelp(implode(' ' . $this->cfgSymbols['legend_separator'] . ' ', $segments), $depth, $open);
+  }
+
+}
+
+/**
+ * Runs the steps a flow builder declares, and draws them as a tree.
+ *
+ * @phpstan-import-type PromptyAnswers from Prompty
+ * @phpstan-import-type PromptyFlowOptions from Prompty
+ */
+trait PromptyFlowTrait {
+
+  /**
+   * Tree connector tracking.
+   *
+   * @var array<int, bool>
+   */
+  protected array $open = [];
+
+  /**
+   * Starts a flow, returning the builder that declares and runs its steps.
+   *
+   * @return \AlexSkrypnyk\Prompty\PromptyFlow
+   *   An empty flow.
+   */
+  public static function flow(): PromptyFlow {
+    return new PromptyFlow(static::runFlow(...));
+  }
+
+  /**
+   * Appends a step number suffix to a label when numbering is enabled.
+   *
+   * @param string $label
+   *   The original label text.
+   * @param array<string, mixed> $ctx
+   *   Flow context.
+   *
+   * @return string
+   *   The label with an optional step number suffix.
+   */
+  protected function numberLabel(string $label, array $ctx): string {
+    $label = parent::numberLabel($label, $ctx);
+
+    if (!isset($ctx['number'])) {
+      return $label;
+    }
+
+    /** @var string $number */
+    $number = $ctx['number'];
+    $suffix = is_int($ctx['total'] ?? NULL) ? sprintf($this->label('step_total'), (int) $number, $ctx['total']) : '(' . $number . ')';
+
+    return $label . ' ' . $this->color($suffix, 'dim');
+  }
+
+  /**
+   * Renders the heading lines of a flow section.
+   *
+   * @param string $title
+   *   The section title. A newline starts another title line.
+   * @param string $description
+   *   The section description, or '' for none. A newline starts another
+   *   description line.
+   * @param bool $is_first
+   *   Whether nothing has been drawn above the heading in the flow. The
+   *   heading then opens the tree as an intro does.
+   *
+   * @return array<int, string>
+   *   The rendered heading lines.
+   */
+  protected function renderSection(string $title, string $description, bool $is_first): array {
+    $lines = $is_first ? [''] : [];
+    $symbol = $this->color($this->cfgSymbols[$is_first ? 'intro' : 'section'], 'gray');
+
+    $gutter = $this->bar() . $this->cfgSpacing['indent'];
+
+    foreach (explode("\n", $title) as $index => $text_line) {
+      $lines = array_merge($lines, $this->wrap(($index === 0 ? $symbol : $this->bar()) . $this->cfgSpacing['indent'], $this->color($this->printable($text_line), 'bold'), $gutter));
+    }
+
+    if ($description !== '') {
+      foreach (explode("\n", $description) as $text_line) {
+        $lines = array_merge($lines, $this->wrapIndented($gutter, $this->color($this->printable($text_line), 'dim'), $gutter));
+      }
+    }
+
+    $lines[] = $this->bar();
+
+    return $lines;
+  }
+
+  /**
+   * Runs the steps a flow builder declared.
+   *
+   * Flow state and terminal state are restored on every exit path, including
+   * when a step, condition or callback throws. An exception thrown while the
+   * steps run draws the failed message below what the flow has drawn, then
+   * is rethrown.
+   *
+   * @param list<array<string, mixed>> $steps
+   *   The top-level steps, as PromptyFlow builds them.
+   * @param PromptyFlowOptions $options
+   *   The options PromptyFlow::run() documents.
+   *
+   * @return PromptyAnswers|null
+   *   The answers keyed by step key, NULL for a skipped step, or NULL when
+   *   the flow is cancelled.
+   */
+  protected static function runFlow(array $steps, array $options): ?array {
+    [
+      'intro' => $intro,
+      'outro' => $outro,
+      'cancelled' => $cancelled,
+      'failed' => $failed,
+      'numbering' => $numbering,
+      'symbols_unicode' => $symbols_unicode,
+      'symbols_ascii' => $symbols_ascii,
+      'colors' => $colors,
+      'spacing' => $spacing,
+      'labels' => $labels,
+      'unicode' => $unicode,
+      'ansi' => $ansi,
+      'env_prefix' => $env_prefix,
+      'truthy' => $truthy,
+      'falsy' => $falsy,
+      'output' => $output,
+      'interactive' => $interactive,
+      'scroll' => $scroll,
+      'width' => $width,
+      'legend' => $legend,
+      'back_key' => $back_key,
+    ] = $options;
+
+    $p = static::instance();
+    $snapshot = NULL;
+
+    if (is_string($numbering) && $numbering !== 'total') {
+      throw new \InvalidArgumentException(sprintf('Numbering "%s" for "numbering" is not valid. Use TRUE to number steps, "total" to number them with the total, or FALSE for no numbers.', $numbering));
+    }
+
+    if ($symbols_unicode !== NULL
+      || $symbols_ascii !== NULL
+      || $colors !== NULL
+      || $spacing !== NULL
+      || $labels !== NULL
+      || $unicode !== NULL
+      || $ansi !== NULL
+      || $env_prefix !== NULL
+      || $truthy !== NULL
+      || $falsy !== NULL
+      || $output !== NULL
+      || $interactive !== NULL
+      || $scroll !== NULL
+      || $width !== NULL
+      || $legend !== NULL
+      || $back_key !== NULL) {
+      $snapshot = $p->snapshotConfig();
+      static::configure($symbols_unicode, $symbols_ascii, $colors, $spacing, $labels, $unicode, $ansi, $env_prefix, $truthy, $falsy, $output, $interactive, $scroll, $width, $legend, $back_key);
+    }
+
+    $p->results = [];
+    $p->rows = 0;
+    $p->resetStepBack();
+    static::$isInFlow = TRUE;
+
+    try {
+      $p->assertSteps($steps);
+
+      $options = [
+        'numbering' => $numbering,
+      ];
+
+      if ($p->cfgIsInteractive) {
+        $p->setupTty();
+      }
+
+      if ($p->prevTty !== NULL) {
+        // @codeCoverageIgnoreStart
+        // Restore the terminal on a fatal error, which skips the finally
+        // below. teardownTty() clears prevTty, so this is a no-op once the
+        // finally has run.
+        register_shutdown_function(function () use ($p): void {
+          $p->teardownTty();
+        });
+        // @codeCoverageIgnoreEnd
+      }
+
+      $p->drawFlowMessage('intro', $intro);
+
+      try {
+        // Stepping back restarts the walk, which replays the steps before the
+        // reopened one from their answers without drawing them.
+        do {
+          $p->results = [];
+          $p->open = [];
+          $p->hasDrawn = $intro !== NULL;
+          $outcome = $p->walkFlow($steps, 0, $options, '');
+        } while ($outcome === 'back');
+      }
+      catch (\Throwable $throwable) {
+        // The walk marks a step drawn only once it returns, so the rows a
+        // throwing step printed count too.
+        if ($p->hasDrawn || $p->rows > 0) {
+          $p->hasDrawn = TRUE;
+          $p->drawFlowMessage('failed', $failed ?? $p->label('failed'));
+        }
+
+        throw $throwable;
+      }
+
+      if ($outcome === 'cancelled') {
+        $p->drawFlowMessage('cancelled', $cancelled);
+
+        return NULL;
+      }
+
+      $p->drawFlowMessage('outro', $outro);
+
+      return $p->results;
+    }
+    finally {
+      $p->teardownTty();
+      $p->pending = NULL;
+      $p->hasDrawn = FALSE;
+      $p->rows = 0;
+      $p->resetStepBack();
+      static::$isInFlow = FALSE;
+
+      if ($snapshot !== NULL) {
+        $p->restoreConfig($snapshot);
+      }
+    }
+  }
+
+  /**
+   * Draws a flow's intro, outro, cancelled or failed message.
+   *
+   * @param string $parameter
+   *   The run() parameter the message came from: 'intro', 'outro',
+   *   'cancelled' or 'failed'. 'intro' draws an intro banner, the others an
+   *   outro banner, red for 'failed'.
+   * @param string|callable|null $message
+   *   The message, a callable that receives the answers so far and returns
+   *   the message or NULL, or NULL to draw nothing.
+   *
+   * @throws \UnexpectedValueException
+   *   When the callable returns anything other than a string or NULL.
+   */
+  protected function drawFlowMessage(string $parameter, string|callable|null $message): void {
+    // A string that names a function is callable, so it is checked first.
+    if ($message !== NULL && !is_string($message)) {
+      $resolved = $message($this->results);
+
+      if ($resolved !== NULL && !is_string($resolved)) {
+        throw new \UnexpectedValueException(sprintf('The %s callable of a flow returned %s. It must return the text to draw, or NULL when it draws its own.', $parameter, get_debug_type($resolved)));
+      }
+
+      $message = $resolved;
+    }
+
+    if ($message === NULL) {
+      return;
+    }
+
+    $this->printLines($parameter === 'intro' ? $this->renderIntro($message) : $this->renderOutro($message, !$this->hasDrawn, $parameter === 'failed' ? 'red' : 'green'));
+  }
+
+  /**
+   * Rejects steps that cannot run with the flow's configuration.
+   *
+   * A step is looked up as its key uppercased behind the prefix, and the
+   * prefix is a run option, so the name is checked when the flow starts.
+   *
+   * A parent process can set a name that is not a shell identifier, but a
+   * shell cannot export it and most .env files cannot hold it. Such a step
+   * could never be filled through either.
+   *
+   * @param list<array<string, mixed>> $steps
+   *   Flow steps, as PromptyFlow builds them.
+   *
+   * @throws \InvalidArgumentException
+   *   When the name a step resolves through is not a valid variable name, or
+   *   a note has a type that is not one of NOTE_TYPES.
+   */
+  protected function assertSteps(array $steps): void {
+    foreach ($steps as $step) {
+      if ($this->isSection($step)) {
+        continue;
+      }
+
+      if ($this->isNote($step)) {
+        // A closure type is checked when the note is drawn.
+        if (is_string($step['__type'])) {
+          $this->assertNoteType($step['__type']);
+        }
+
+        continue;
+      }
+
+      /** @var string $key */
+      $key = $step['__key'];
+      $name = $this->cfgEnvPrefix . strtoupper($key);
+
+      // The name is checked rather than the key, so a prefix that cannot be
+      // exported is caught as well as a key that cannot.
+      if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name) !== 1) {
+        throw new \InvalidArgumentException(sprintf('Step "%s" is looked up as the environment variable "%s", which cannot be exported. A variable name may hold only letters, digits and underscores, and may not start with a digit.', $key, $name));
+      }
+
+      /** @var list<array<string, mixed>> $children */
+      $children = $step['__children'];
+      $this->assertSteps($children);
+    }
+  }
+
+  /**
+   * Extracts the condition callback a flow step was declared with.
+   *
+   * @param array<string, mixed> $step
+   *   A flow step array.
+   *
+   * @return callable|null
+   *   The condition callback, or NULL when the step is unconditional.
+   */
+  protected function stepCondition(array $step): ?callable {
+    $condition = $step['__condition'] ?? NULL;
+
+    return is_callable($condition) ? $condition : NULL;
+  }
+
+  /**
+   * Checks whether a flow step is a section heading.
+   *
+   * @param array<string, mixed> $step
+   *   A flow step array.
+   *
+   * @return bool
+   *   TRUE when the step was declared with PromptyFlow::section().
+   */
+  protected function isSection(array $step): bool {
+    return array_key_exists('__section', $step);
+  }
+
+  /**
+   * Checks whether a flow step is a note.
+   *
+   * @param array<string, mixed> $step
+   *   A flow step array.
+   *
+   * @return bool
+   *   TRUE when the step was declared with PromptyFlow::note().
+   */
+  protected function isNote(array $step): bool {
+    return array_key_exists('__note', $step);
+  }
+
+  /**
+   * Checks whether a flow step takes a number when numbering is on.
+   *
+   * @param array<string, mixed> $step
+   *   A flow step array.
+   *
+   * @return bool
+   *   FALSE when the step was declared with PromptyFlow::unnumbered().
+   */
+  protected function isNumbered(array $step): bool {
+    return ($step['__numbered'] ?? TRUE) !== FALSE;
+  }
+
+  /**
+   * Checks whether any of the given steps would render against the results.
+   *
+   * @param list<array<string, mixed>> $steps
+   *   Flow steps to test.
+   * @param array<string, mixed> $results
+   *   The answers each condition is tested against.
+   *
+   * @return bool
+   *   TRUE when at least 1 step is unconditional or its condition passes.
+   */
+  protected function isAnyStepVisible(array $steps, array $results): bool {
+    foreach ($steps as $step) {
+      $condition = $this->stepCondition($step);
+
+      if ($condition === NULL || $condition($results)) {
+        return TRUE;
+      }
+    }
+
+    return FALSE;
+  }
+
+  /**
+   * Counts the steps that are due against the current results.
+   *
+   * @param list<array<string, mixed>> $steps
+   *   Flow steps still to come at 1 depth.
+   *
+   * @return int
+   *   The number of numbered steps whose condition is absent or passes.
+   */
+  protected function dueStepCount(array $steps): int {
+    $count = 0;
+
+    foreach ($steps as $step) {
+      if ($this->isSection($step) || $this->isNote($step) || !$this->isNumbered($step)) {
+        continue;
+      }
+
+      $condition = $this->stepCondition($step);
+
+      if ($condition === NULL || $this->predictCondition($condition)) {
+        $count++;
+      }
+    }
+
+    return $count;
+  }
+
+  /**
+   * Tests a condition ahead of its step against the current results.
+   *
+   * The condition may read an answer that has not been collected yet, so a
+   * warning or an exception counts as a failed condition. The step's own
+   * evaluation in walkFlow() runs unguarded.
+   *
+   * @param callable $condition
+   *   The step condition.
+   *
+   * @return bool
+   *   TRUE when the condition returns a truthy value without an error.
+   */
+  protected function predictCondition(callable $condition): bool {
+    set_error_handler(static function (int $severity, string $message): never {
+      throw new \ErrorException($message, 0, $severity);
+    });
+
+    try {
+      return (bool) $condition($this->results);
+    }
+    catch (\Throwable) {
+      return FALSE;
+    }
+    finally {
+      restore_error_handler();
+    }
+  }
+
+  /**
+   * Marks whether a depth level still has siblings to come.
+   *
+   * @param int $depth
+   *   The nesting depth to mark. Depth 0 has no connector.
+   * @param bool $is_last
+   *   Whether the step being rendered is the last visible one at that depth.
+   */
+  protected function markOpen(int $depth, bool $is_last): void {
+    if ($depth < 1) {
+      return;
+    }
+
+    if ($is_last) {
+      unset($this->open[$depth]);
+
+      return;
+    }
+
+    $this->open[$depth] = TRUE;
+  }
+
+  /**
+   * Settles the tree connector once the step's answer is known.
+   *
+   * Later siblings' conditions run against the results each will see when
+   * reached, so none reads an answer that has not been collected.
+   *
+   * walkFlow() settles again from the stored value, so the next render gets
+   * the exact state when that value differs from the drawn one. The widget's
+   * own lines keep the state it settled, because they were drawn first.
+   *
+   * @param mixed $value
+   *   The answer the step resolved to.
+   * @param array<int, bool> $open
+   *   The state to return when no flow step is being rendered.
+   *
+   * @return array<int, bool>
+   *   The connector state for the step's own lines.
+   */
+  protected function settleOpen(mixed $value, array $open): array {
+    $pending = $this->pending;
+
+    if ($pending === NULL) {
+      return $open;
+    }
+
+    $results = $this->results;
+    $results[(string) $pending['key']] = $value;
+
+    $this->markOpen($pending['depth'], !$this->isAnyStepVisible($pending['rest'], $results));
+
+    return $this->open;
+  }
+
+  /**
+   * Draws a section heading when its group has a step that will render.
+   *
+   * A group step's condition can only read an answer from the group once an
+   * earlier group step renders, and that step already makes the group
+   * visible. Testing the group against the current results is therefore
+   * exact.
+   *
+   * @param array<string, mixed> $section
+   *   The section step array.
+   * @param list<array<string, mixed>> $rest
+   *   The steps after the section.
+   */
+  protected function drawSection(array $section, array $rest): void {
+    $condition = $this->stepCondition($section);
+
+    if ($condition !== NULL && !$condition($this->results)) {
+      return;
+    }
+
+    $group = [];
+
+    foreach ($rest as $step) {
+      if ($this->isSection($step)) {
+        break;
+      }
+
+      $group[] = $step;
+    }
+
+    if (!$this->isAnyStepVisible($group, $this->results)) {
+      return;
+    }
+
+    /** @var string $title */
+    $title = $section['__section'];
+    /** @var string $description */
+    $description = $section['__description'] ?? '';
+    $this->printLines($this->renderSection($title, $description, !$this->hasDrawn));
+    $this->hasDrawn = TRUE;
+  }
+
+  /**
+   * Draws a flow note at its depth in the tree, unless its condition fails.
+   *
+   * @param array<string, mixed> $note
+   *   The note step array.
+   * @param list<array<string, mixed>> $rest
+   *   The steps after the note at the same depth.
+   * @param int $depth
+   *   The nesting depth of the note.
+   *
+   * @throws \UnexpectedValueException
+   *   When a closure message or type returns anything other than a string.
+   * @throws \InvalidArgumentException
+   *   When a closure type returns a type that is not one of NOTE_TYPES.
+   */
+  protected function drawNote(array $note, array $rest, int $depth): void {
+    $condition = $this->stepCondition($note);
+
+    if ($condition !== NULL && !$condition($this->results)) {
+      return;
+    }
+
+    // The answers so far are known, so the connector settles before drawing.
+    $this->markOpen($depth, !$this->isAnyStepVisible($rest, $this->results));
+
+    // A replayed note is already on screen, so its closures don't run again.
+    if ($this->isReplaying()) {
+      $this->hasDrawn = TRUE;
+
+      return;
+    }
+
+    $message = $this->noteText('message', $note['__note'], 'the text to draw');
+    $type = $this->noteText('type', $note['__type'], sprintf('1 of: %s', implode(', ', static::NOTE_TYPES)));
+    $this->assertNoteType($type);
+
+    $this->printLines($this->renderNote($message, $type, $depth, $this->open));
+    $this->hasDrawn = TRUE;
+  }
+
+  /**
+   * Resolves a flow note's message or type against the answers so far.
+   *
+   * @param string $parameter
+   *   The note() parameter the value came from.
+   * @param mixed $value
+   *   A string, or a closure that receives the answers so far.
+   * @param string $expected
+   *   What the closure must return, for the error message.
+   *
+   * @return string
+   *   The resolved string.
+   *
+   * @throws \UnexpectedValueException
+   *   When the closure returns anything other than a string.
+   */
+  protected function noteText(string $parameter, mixed $value, string $expected): string {
+    if (!$value instanceof \Closure) {
+      /** @var string $value */
+      return $value;
+    }
+
+    $resolved = $value($this->results);
+
+    if (!is_string($resolved)) {
+      throw new \UnexpectedValueException(sprintf('The %s closure of a note returned %s. It must return %s.', $parameter, get_debug_type($resolved), $expected));
+    }
+
+    return $resolved;
+  }
+
+  /**
+   * Answers NULL for skipped steps and for every step under them.
+   *
+   * @param list<array<string, mixed>> $steps
+   *   The skipped steps. Sections and notes among them store nothing.
+   */
+  protected function skipSteps(array $steps): void {
+    foreach ($steps as $step) {
+      if ($this->isSection($step) || $this->isNote($step)) {
+        continue;
+      }
+
+      /** @var string $key */
+      $key = $step['__key'];
+      $this->results[$key] = NULL;
+
+      /** @var list<array<string, mixed>> $children */
+      $children = $step['__children'];
+      $this->skipSteps($children);
+    }
+  }
+
+  /**
+   * Recursively walks flow steps, executing each widget and collecting results.
+   *
+   * @param list<array<string, mixed>> $steps
+   *   Flow steps, as PromptyFlow builds them.
+   * @param int $depth
+   *   The current nesting depth.
+   * @param array<string, mixed> $options
+   *   Flow options; only the 'numbering' key is read.
+   * @param string $number_prefix
+   *   Dot-separated prefix for hierarchical step numbering.
+   *
+   * @return string
+   *   'done' when every step completed, 'cancelled' when the user cancelled,
+   *   or 'back' when the user stepped back and the walk has to restart.
+   */
+  protected function walkFlow(array $steps, int $depth, array $options, string $number_prefix): string {
+    $step_number = 0;
+    $index = 0;
+
+    foreach ($steps as $step) {
+      $index++;
+
+      if ($this->isSection($step)) {
+        $this->drawSection($step, array_slice($steps, $index));
+
+        continue;
+      }
+
+      if ($this->isNote($step)) {
+        $this->drawNote($step, array_slice($steps, $index), $depth);
+
+        continue;
+      }
+
+      /** @var string $key */
+      $key = $step['__key'];
+      /** @var callable(array<string, mixed>): (string|bool|list<string>|null) $call */
+      $call = $step['__call'];
+      /** @var list<array<string, mixed>> $children */
+      $children = $step['__children'];
+
+      $condition = $this->stepCondition($step);
+
+      if ($condition !== NULL && !$condition($this->results)) {
+        $this->skipSteps([$step]);
+
+        continue;
+      }
+
+      $is_numbered = ($options['numbering'] ?? FALSE) && $this->isNumbered($step);
+
+      if ($is_numbered) {
+        $step_number++;
+      }
+
+      $rest = array_slice($steps, $index);
+
+      // A later sibling's condition cannot be decided until this step is
+      // answered, so every remaining step counts as one that may render. The
+      // widget settles the connector from its answer before it draws.
+      $this->markOpen($depth, $rest === []);
+      $this->pending = ['key' => $key, 'depth' => $depth, 'rest' => $rest];
+
+      $number = $number_prefix !== '' ? $number_prefix . '.' . $step_number : (string) $step_number;
+      $total = $is_numbered && $depth === 0 && $options['numbering'] === 'total' ? $step_number + $this->dueStepCount($rest) : NULL;
+      $env_value = getenv($this->cfgEnvPrefix . strtoupper($key));
+
+      $ctx = [
+        'depth' => $depth,
+        'is_last' => $rest === [],
+        'open' => $this->open,
+        'results' => $this->results,
+        'number' => $is_numbered ? $number : NULL,
+        'total' => $total,
+        'discovered' => $env_value !== FALSE ? $env_value : NULL,
+        'truthy' => $this->cfgTruthy,
+        'falsy' => $this->cfgFalsy,
+      ];
+
+      $ctx = $this->openStep($key, $ctx);
+      /** @var string|bool|list<string>|null $value */
+      $value = $ctx['replayed'] ?? $call($ctx);
+
+      if ($value === NULL) {
+        $this->pending = NULL;
+
+        if ($this->reopenStep()) {
+          return 'back';
+        }
+
+        // The widget has drawn its cancelled state.
+        $this->hasDrawn = TRUE;
+
+        return 'cancelled';
+      }
+
+      $this->results[$key] = $value;
+      $this->hasDrawn = TRUE;
+
+      // A widget settles the connector before it draws; this settles a step
+      // whose widget did not, so its children still see the exact state.
+      $this->settleOpen($value, $this->open);
+      $this->pending = NULL;
+
+      if (!$this->isAnyStepVisible($children, $this->results)) {
+        $this->skipSteps($children);
+
+        continue;
+      }
+
+      $child_depth = $depth + 1;
+      $sep = $this->bar() . $this->labelPrefix($child_depth, $this->open) . $this->bar();
+      $this->printLines([$sep]);
+
+      $child_options = $is_numbered ? $options : [...$options, 'numbering' => FALSE];
+      $outcome = $this->walkFlow($children, $child_depth, $child_options, $number);
+
+      if ($outcome !== 'done') {
+        return $outcome;
+      }
+    }
+
+    return 'done';
+  }
+
+}
+
+/**
+ * Reopens an earlier step of a flow, and replays the steps before it.
+ */
+trait PromptyStepBackTrait {
+
+  /**
+   * The steps the running flow has started, in order.
+   *
+   * Each entry holds the step key, its depth, the rows printed before it and
+   * whether its widget read a key.
+   *
+   * @var list<array{key: string, depth: int, rows: int, asked: bool}>
+   */
+  protected array $journal = [];
+
+  /**
+   * Answers from before the user stepped back, which replayed steps take.
+   *
+   * @var array<string, string|bool|list<string>>
+   */
+  protected array $previous = [];
+
+  /**
+   * The input each asked step was accepted with, before its transform.
+   *
+   * A reopened step and the steps after it start from these.
+   *
+   * @var array<string, mixed>
+   */
+  protected array $inputs = [];
+
+  /**
+   * The step key the flow replays up to after stepping back, or NULL.
+   *
+   * Steps before it take their previous answers without being drawn.
+   */
+  protected ?string $replay = NULL;
+
+  /**
+   * The journal index of the step to reopen, set when the user steps back.
+   */
+  protected ?int $stepBack = NULL;
+
+  /**
+   * Checks whether a key steps back, and records the request when it does.
+   *
+   * The key steps back only in a flow step that has an earlier step to
+   * reopen; anywhere else it does nothing.
+   *
+   * @param string $key
+   *   A key name returned by readKey().
+   *
+   * @return bool
+   *   TRUE when the widget ends so the flow can reopen an earlier step.
+   */
+  protected function requestBack(string $key): bool {
+    if ($this->cfgBackKey === '' || $key !== $this->cfgBackKey || $this->pending === NULL) {
+      return FALSE;
+    }
+
+    $this->stepBack = $this->backTarget();
+
+    return $this->stepBack !== NULL;
+  }
+
+  /**
+   * Finds the journal entry of the step to reopen when stepping back.
+   *
+   * The step to reopen is the latest earlier step that read a key, at the
+   * running step's depth or shallower: a previous sibling, else the parent.
+   * When there is none, it is the latest earlier step that read a key.
+   *
+   * @return int|null
+   *   The index of the entry in the journal, or NULL when there is none.
+   */
+  protected function backTarget(): ?int {
+    $earlier = $this->journal;
+    $current = array_pop($earlier);
+    $depth = $current['depth'] ?? 0;
+    $deeper = NULL;
+
+    for ($index = count($earlier) - 1; $index >= 0; $index--) {
+      if (!$earlier[$index]['asked']) {
+        continue;
+      }
+
+      if ($earlier[$index]['depth'] <= $depth) {
+        return $index;
+      }
+
+      $deeper ??= $index;
+    }
+
+    // A parent that asked nothing, such as one answered from the environment,
+    // leaves only its children to go back to.
+    return $deeper;
+  }
+
+  /**
+   * Prepares a step's context, and decides whether the step is replayed.
+   *
+   * @param string $key
+   *   The step key.
+   * @param array<string, mixed> $ctx
+   *   The flow context.
+   *
+   * @return array<string, mixed>
+   *   The context, with 'previous' set to the input an answered step was
+   *   accepted with, and 'replayed' to the answer of a step to replay.
+   */
+  protected function openStep(string $key, array $ctx): array {
+    if (array_key_exists($key, $this->inputs)) {
+      $ctx['previous'] = $this->inputs[$key];
+    }
+
+    // A step before the reopened one takes its previous answer without
+    // being drawn or built again. A step with no previous answer, which a
+    // condition that changes on its own can produce, ends the replay.
+    if ($this->replay !== NULL && $this->replay !== $key && array_key_exists($key, $this->previous)) {
+      $ctx['replayed'] = $this->previous[$key];
+
+      return $ctx;
+    }
+
+    /** @var int $depth */
+    $depth = $ctx['depth'];
+    $this->replay = NULL;
+    $this->journal[] = ['key' => $key, 'depth' => $depth, 'rows' => $this->rows, 'asked' => FALSE];
+
+    return $ctx;
+  }
+
+  /**
+   * Checks whether the walk replays steps before the reopened one.
+   *
+   * @return bool
+   *   TRUE until the walk reaches the reopened step.
+   */
+  protected function isReplaying(): bool {
+    return $this->replay !== NULL;
+  }
+
+  /**
+   * Erases the steps drawn since the step to reopen, and plans the replay.
+   *
+   * The answers so far are kept as defaults, and the walk that follows
+   * replays the steps before the reopened one without drawing them.
+   *
+   * @return bool
+   *   TRUE when requestBack() chose a step to reopen.
+   */
+  protected function reopenStep(): bool {
+    if ($this->stepBack === NULL) {
+      return FALSE;
+    }
+
+    $entry = $this->journal[$this->stepBack];
+
+    // A skipped step's NULL would replay as a cancellation, and would hide the
+    // answer the step had before it was skipped.
+    $this->previous = array_replace($this->previous, array_filter($this->results, fn(mixed $value): bool => $value !== NULL));
+    $this->clearRows($this->rows - $entry['rows']);
+    $this->journal = array_slice($this->journal, 0, $this->stepBack);
+    $this->replay = $entry['key'];
+    $this->stepBack = NULL;
+
+    return TRUE;
+  }
+
+  /**
+   * Clears the state stepping back keeps for the running flow.
+   */
+  protected function resetStepBack(): void {
+    $this->journal = [];
+    $this->previous = [];
+    $this->inputs = [];
+    $this->replay = NULL;
+    $this->stepBack = NULL;
+  }
+
+  /**
+   * Marks the running flow step as one that read a key.
+   */
+  protected function recordAsked(): void {
+    $last = array_key_last($this->journal);
+
+    if ($last !== NULL) {
+      $this->journal[$last]['asked'] = TRUE;
+    }
+  }
+
+  /**
+   * Records the input an asked flow step was accepted with.
+   *
+   * @param mixed $input
+   *   The input before the widget's transform: the typed text, the focused
+   *   option key, the checked option keys or the focused answer.
+   */
+  protected function recordInput(mixed $input): void {
+    if ($this->pending !== NULL) {
+      $this->inputs[(string) $this->pending['key']] = $input;
+    }
+  }
+
+  /**
+   * Returns the input a reopened step was accepted with, when it suits.
+   *
+   * @param array<string, mixed> $ctx
+   *   The flow context, carrying 'previous' when the step was answered
+   *   before the user stepped back.
+   * @param mixed $default
+   *   The widget's declared default.
+   * @param \Closure $accepts
+   *   Receives the previous input and returns whether the widget can start
+   *   from it.
+   *
+   * @return mixed
+   *   The previous input, or $default when there is none or it does not
+   *   suit the widget.
+   */
+  protected function previousAnswer(array $ctx, mixed $default, \Closure $accepts): mixed {
+    if (!array_key_exists('previous', $ctx) || !$accepts($ctx['previous'])) {
+      return $default;
+    }
+
+    return $ctx['previous'];
   }
 
 }
@@ -4721,3340 +7316,812 @@ trait PromptyTasksTrait {
 }
 
 /**
- * Asks for text, and suggests the options that match it.
+ * Draws tables and boxes.
  */
-trait PromptySuggestTrait {
+trait PromptyTableBoxTrait {
 
   /**
-   * Renders a text input that suggests matching options as the user types.
+   * Prints a table.
    *
-   * @param string $label
-   *   The widget label shown to the user.
-   * @param array<int|string, string>|\Closure $options
-   *   The suggestions, or a closure that receives the typed text and returns
-   *   the suggestions for it. A list is filtered to the entries that contain
-   *   the typed text, ignoring case; its keys are ignored. A closure's return
-   *   value is drawn as given: a value that is not an array suggests nothing,
-   *   and entries that are not scalar are skipped. A list must not be empty.
-   * @param string $default
-   *   Pre-filled value seeded into the input buffer. The first printable key
-   *   replaces it, and any other key leaves it in the buffer to edit. It is
-   *   the answer when it is submitted unedited or no input is read.
-   * @param string $placeholder
-   *   Placeholder text shown when the input is empty. It is never the answer.
-   * @param string $description
-   *   Optional description rendered below the label.
-   * @param int|null $scroll
-   *   Suggestions drawn at once; the window shifts to keep the focused one in
-   *   view. 0 draws every suggestion, and NULL uses the configured value.
-   * @param string $help
-   *   Optional help rendered below the suggestions while the widget is active.
-   * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input. It is trimmed, and an
-   *   empty result resolves to $default. It need not be one of the
-   *   suggestions.
-   * @param callable|null $transform
-   *   Optional transform. Receives the answer string and returns the string
-   *   the widget answers with.
-   * @param bool|string $required
-   *   TRUE to reject a blank answer with the 'required' label, or the message
-   *   to reject it with.
-   * @param callable|null $validate
-   *   Optional validator. Receives the answer string and the flow results
-   *   collected so far, and returns NULL when the answer is valid or an error
-   *   message when it is not.
-   * @param array<string, mixed>|null $ctx
-   *   Flow context passed by the flow walker.
+   * Columns take the width of their widest cell. When the table is wider
+   * than the terminal, the widest column shrinks and its cells wrap. A cell
+   * may hold a newline to start another line.
    *
-   * @return string|null
-   *   The focused suggestion, or the typed text when no suggestion is focused,
-   *   or NULL when the widget is cancelled.
+   * @param array<mixed> $rows
+   *   The rows. A row is a list of cells, or a string drawn as a section row
+   *   that spans every column. A cell is a string, an integer or a float.
+   * @param array<mixed> $headers
+   *   The header cells, or [] for no header row.
    *
    * @throws \InvalidArgumentException
-   *   When $options is an empty list, $scroll is negative, or the answer
-   *   resolved without input is blank while $required is set or fails
-   *   $validate.
-   * @throws \UnexpectedValueException
-   *   When $transform returns anything other than a string, or $validate
-   *   returns neither NULL nor a string.
+   *   When a row is neither a list of cells nor a string, or a cell is not a
+   *   string, an integer or a float.
    */
-  public static function suggest(
-    string $label,
-    array|\Closure $options = [],
-    string $default = '',
-    string $placeholder = '',
-    string $description = '',
-    ?int $scroll = NULL,
-    string $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string $required = FALSE,
-    ?callable $validate = NULL,
-    ?array $ctx = NULL,
-  ): ?string {
+  public static function table(array $rows, array $headers = []): void {
     $p = static::instance();
-    $ctx ??= [
-      'depth' => 0,
-      'is_last' => FALSE,
-      'open' => [],
-    ];
-    $is_standalone = !static::$isInFlow;
-    /** @var array<string, mixed> $results */
-    $results = $ctx['results'] ?? [];
-    $plain_label = $label;
+    $lines = $p->renderTable($rows, $headers);
 
-    // Validate before raw mode is entered, so a rejected call cannot leave
-    // the terminal unrestored.
-    if (is_array($options)) {
-      $p->assertDeclaredOptions($label, $options);
+    if ($lines === []) {
+      return;
     }
 
-    $p->assertScroll($scroll ?? $p->cfgScroll, $label);
-
-    /** @var string $default */
-    $default = $p->previousAnswer($ctx, $default, is_string(...));
-    $default = $p->printable($default);
-    $placeholder = $p->printable($placeholder);
-    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
-    $resolved_display = NULL;
-    /** @var int $depth */
-    $depth = $ctx['depth'] ?? 0;
-    /** @var array<int, bool> $open */
-    $open = $ctx['open'] ?? [];
-    $label = $p->numberLabel($label, $ctx);
-
-    if ($resolved !== NULL || !$p->cfgIsInteractive) {
-      /** @var int|float|string|bool|null $resolved */
-      $resolved_display = trim($p->printable((string) $resolved));
-
-      if ($resolved_display === '') {
-        $resolved_display = $default;
-      }
-
-      $resolved_display = $p->printable($p->transformString($plain_label, $transform, $resolved_display));
-      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $resolved_display, $results, fn(string $error): array => $p->renderFailed($label, $resolved_display, $error, $depth, $open));
-    }
-
-    if ($is_standalone && $p->cfgIsInteractive) {
-      $p->setupTty();
-    }
-
-    if ($resolved_display !== NULL) {
-      $open = $p->settleOpen($resolved_display, $open);
-      $p->printLines($p->renderCompleted($label, $resolved_display, $depth, $open));
-
-      if ($is_standalone) {
-        // @codeCoverageIgnoreStart
-        $p->teardownTty();
-        // @codeCoverageIgnoreEnd
-      }
-
-      return $resolved_display;
-    }
-
-    $render_active = function (string $before, string $after, bool $is_default_untouched, array $matches, ?int $focused, int $first, int $visible, ?string $error) use ($p, $label, $placeholder, $description, $help, $depth, $open): array {
-      $display = $p->renderInput($before, $after, $is_default_untouched, $placeholder);
-      $body_prefix = $depth > 0 ? $p->bodyPrefix($depth, $open) : '';
-      $rows = [];
-
-      foreach (array_slice($matches, $first, $visible, TRUE) as $index => $match) {
-        $is_focused = $index === $focused;
-        $gutter = $p->bar() . $body_prefix . $p->pointer($is_focused);
-        $rows = array_merge($rows, $p->wrap($gutter, $is_focused ? $match : $p->color($match, 'dim'), $p->bar() . $body_prefix . $p->pad($p->pointer(FALSE))));
-      }
-
-      if ($depth === 0) {
-        $lines = $p->renderLabel($label, 'active', 'cyan');
-        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
-        $lines = array_merge($lines, $p->wrap($p->bar() . $p->cfgSpacing['indent'], $display, $p->bar() . $p->cfgSpacing['indent']));
-        $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($matches)));
-        $lines = array_merge($lines, $p->renderError($error));
-        $lines = array_merge($lines, $p->renderHelp($help));
-        $lines = array_merge($lines, $p->renderLegend('suggest'));
-        $lines[] = $p->bar();
-
-        return $lines;
-      }
-
-      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
-      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
-      $lines = array_merge($lines, $p->wrap($p->bar() . $body_prefix, $display, $p->bar() . $body_prefix));
-      $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($matches), $depth, $open));
-      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
-      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
-      $lines = array_merge($lines, $p->renderLegend('suggest', $depth, $open));
-      $lines[] = $p->bar() . $body_prefix;
-
-      return $lines;
-    };
-
-    $before = $default;
-    $after = '';
-    // An answer replayed by stepping back is edited, not replaced.
-    $is_default_untouched = $default !== '' && !is_string($ctx['previous'] ?? NULL);
-    $matches = $p->suggestMatches($options, $before);
-    $visible = $p->visibleOptions($label, $scroll, count($matches));
-    $focused = NULL;
-    $first = 0;
-    $error = NULL;
-    $line_count = $p->printLines($render_active($before, $after, $is_default_untouched, $matches, $focused, $first, $visible, $error));
-
-    while (TRUE) {
-      $key = $p->readKey();
-
-      if ($p->requestBack($key)) {
-        return NULL;
-      }
-
-      if ($p->isCancelKey($key)) {
-        $p->redraw($line_count, $p->renderCancelled($label, $focused !== NULL ? $matches[$focused] : $before . $after, $depth, $open));
-
-        if ($is_standalone) {
-          // @codeCoverageIgnoreStart
-          $p->teardownTty();
-          // @codeCoverageIgnoreEnd
-        }
-
-        return NULL;
-      }
-
-      if ($key === 'enter') {
-        $value = $p->printable($before . $after);
-        $display = $focused !== NULL ? $matches[$focused] : $value;
-        $display = $p->printable($p->transformString($plain_label, $transform, $display));
-        $error = $p->validateAnswer($plain_label, $required, $validate, $display, $results);
-
-        if ($error === NULL) {
-          $p->recordInput($focused !== NULL ? $matches[$focused] : $value);
-          $open = $p->settleOpen($display, $open);
-          $p->redraw($line_count, $p->renderCompleted($label, $display, $depth, $open));
-
-          if ($is_standalone) {
-            // @codeCoverageIgnoreStart
-            $p->teardownTty();
-            // @codeCoverageIgnoreEnd
-          }
-
-          return $display;
-        }
-
-        $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $matches, $focused, $first, $visible, $error));
-
-        continue;
-      }
-
-      $typed = $before . $after;
-      $previous_focus = $focused;
-
-      // Focus steps through the matches and then back to none, so the typed
-      // text can still be submitted as is.
-      if ($key === 'down' && $matches !== []) {
-        $focused = $focused === NULL ? 0 : ($focused + 1 < count($matches) ? $focused + 1 : NULL);
-      }
-      elseif ($key === 'up' && $matches !== []) {
-        $focused = $focused === NULL ? count($matches) - 1 : ($focused > 0 ? $focused - 1 : NULL);
-      }
-      else {
-        [$before, $after] = $p->editInput($key, $before, $after, $is_default_untouched);
-      }
-
-      if ($p->isEditKey($key)) {
-        $is_default_untouched = FALSE;
-      }
-
-      $value = $before . $after;
-
-      // A typed character can replace a default with the same text, so it
-      // counts as a change even when $value is unchanged.
-      if ($value !== $typed || $p->typedCharacter($key) !== NULL) {
-        $matches = $p->suggestMatches($options, $value);
-        $visible = $p->visibleOptions($label, $scroll, count($matches));
-        $focused = NULL;
-        $first = 0;
-      }
-      elseif ($focused !== NULL) {
-        $first = $p->scrollWindow($first, $focused, $visible);
-      }
-
-      if ($value !== $typed || $focused !== $previous_focus) {
-        $error = NULL;
-      }
-
-      $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $matches, $focused, $first, $visible, $error));
-    }
+    $p->printLines($lines);
   }
 
   /**
-   * Lists the suggestions for the typed text.
+   * Prints content in a box, under an optional title.
    *
-   * @param array<int|string, string>|\Closure $options
-   *   The suggestions, or a closure returning them for the typed text.
-   * @param string $typed
-   *   The text in the input buffer.
+   * The box is as wide as its widest line, up to the terminal width. A line
+   * wider than that wraps, and its further rows keep its leading spaces.
    *
-   * @return list<string>
-   *   The matching suggestions as printable text, in the order given.
-   */
-  protected function suggestMatches(array|\Closure $options, string $typed): array {
-    $typed = $this->printable($typed);
-
-    if ($options instanceof \Closure) {
-      $found = $options($typed);
-
-      return is_array($found) ? array_values(array_map(fn(string|int|float|bool $entry): string => $this->printable((string) $entry), array_filter($found, is_scalar(...)))) : [];
-    }
-
-    $candidates = array_values(array_map($this->printable(...), $options));
-
-    if ($typed === '') {
-      return $candidates;
-    }
-
-    // A UTF-8 character typed 1 byte at a time leaves the buffer invalid until
-    // its last byte arrives, and a /u pattern cannot be built from it.
-    $pattern = preg_match('//u', $typed) === 1 ? '/' . preg_quote($typed, '/') . '/iu' : NULL;
-
-    // Text that is not valid UTF-8 is compared byte by byte, folding ASCII
-    // case only.
-    return array_values(array_filter($candidates, function (string $candidate) use ($pattern, $typed): bool {
-      $matched = $pattern === NULL ? FALSE : preg_match($pattern, $candidate);
-
-      return $matched === FALSE ? stripos($candidate, (string) $typed) !== FALSE : $matched === 1;
-    }));
-  }
-
-}
-
-/**
- * Asks for any number of options, and orders the answer.
- */
-trait PromptyMultiselectTrait {
-
-  /**
-   * Renders a multi-select widget, returning an array of chosen option keys.
-   *
-   * @param string $label
-   *   The widget label shown to the user.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label. Must not be empty.
-   * @param list<int|string> $default
-   *   Option keys pre-checked when the widget is rendered interactively, and
-   *   the answer when it is not. Every entry must be a key of $options; an
-   *   empty list pre-checks nothing.
-   * @param string $description
-   *   Optional description rendered below the label.
-   * @param array<int|string, string> $hints
-   *   Map of option key to hint text.
-   * @param int|null $scroll
-   *   Options drawn at once; the window shifts to keep the focused option in
-   *   view, and opens on the first pre-checked option. 0 draws every option,
-   *   and NULL uses the configured value.
-   * @param string|\Closure $order
-   *   The order of the answered keys. 'options' follows $options. 'default'
-   *   puts the keys of $default first, in $default order, then the rest in
-   *   option order. 'selection' follows the order the keys were checked, with
-   *   $default checked first; a discovered value keeps the order it gives.
-   *   A closure is a comparator, as for usort(): it receives 2 option keys
-   *   and returns an int. Keys it ranks equal keep the 'selection' order.
-   * @param string $help
-   *   Optional help rendered below the options while the widget is active.
-   * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input. Every entry must be a
-   *   key of $options. A blank value selects nothing.
-   * @param callable|null $transform
-   *   Optional transform. Receives the list of selected option keys and
-   *   returns the list of strings the widget answers with. The completed line
-   *   shows the option label for each key of $options, and the string itself
-   *   for any other entry.
-   * @param bool|string $required
-   *   TRUE to reject an empty selection with the 'required' label, or the
-   *   message to reject it with. Checked after $transform and before
-   *   $validate.
-   * @param callable|null $validate
-   *   Optional validator. Receives the list of selected option keys and the
-   *   flow results collected so far, and returns NULL when the answer is valid
-   *   or an error message when it is not.
-   * @param array<string, mixed>|null $ctx
-   *   Flow context passed by the flow walker.
-   *
-   * @return list<string>|null
-   *   The selected option keys, deduplicated and in $order, or NULL when the
-   *   widget is cancelled.
-   *
-   * @throws \InvalidArgumentException
-   *   When $options is empty, a default or discovered entry is not a key of
-   *   $options, $scroll is negative, $order is not a known order, or the
-   *   answer resolved without input is empty while $required is set, or fails
-   *   $validate.
-   * @throws \UnexpectedValueException
-   *   When $transform returns anything other than a list of strings, an
-   *   $order closure returns anything other than an int, or $validate returns
-   *   neither NULL nor a string.
-   */
-  public static function multiselect(
-    string $label,
-    array $options = [],
-    array $default = [],
-    string $description = '',
-    array $hints = [],
-    ?int $scroll = NULL,
-    string|\Closure $order = 'options',
-    string $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string $required = FALSE,
-    ?callable $validate = NULL,
-    ?array $ctx = NULL,
-  ): ?array {
-    $p = static::instance();
-    $ctx ??= [
-      'depth' => 0,
-      'is_last' => FALSE,
-      'open' => [],
-    ];
-    $is_standalone = !static::$isInFlow;
-    $plain_label = $label;
-
-    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
-
-    // An environment variable holds 1 string, so several answers arrive
-    // comma-separated, and a scalar from either source is split the same way.
-    // A list is taken as given, so it can select an option key with a comma.
-    if (is_scalar($resolved)) {
-      $resolved = explode(',', (string) $resolved);
-    }
-
-    // Validate before raw mode is entered, so a rejected call cannot leave
-    // the terminal unrestored.
-    $p->assertDeclaredOptions($label, $options);
-    /** @var list<int|string> $default */
-    $default = $p->previousAnswer($ctx, $default, fn(mixed $answer): bool => is_array($answer) && array_is_list($answer) && $answer === array_values(array_filter($answer, fn(mixed $key): bool => is_string($key) && array_key_exists($key, $options))));
-    $default_keys = $p->assertOptionKeys('Default', $label, $default, $options);
-    $resolved_keys = $resolved === NULL ? NULL : $p->assertOptionKeys('Discovered', $label, $resolved, $options);
-    $visible = $p->visibleOptions($label, $scroll, count($options));
-    $p->assertOrder($order, $label);
-    /** @var array<string, mixed> $results */
-    $results = $ctx['results'] ?? [];
-
-    if ($resolved_keys === NULL && !$p->cfgIsInteractive) {
-      $resolved_keys = $default_keys;
-    }
-
-    /** @var int $depth */
-    $depth = $ctx['depth'] ?? 0;
-    /** @var array<int, bool> $open */
-    $open = $ctx['open'] ?? [];
-    $label = $p->numberLabel($label, $ctx);
-
-    if ($resolved_keys !== NULL) {
-      $resolved_keys = $p->orderKeys($plain_label, $resolved_keys, $order, $options, $default_keys);
-      $resolved_keys = $p->transformKeys($plain_label, $transform, $resolved_keys);
-      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $resolved_keys, $results, fn(string $error): array => $p->renderFailed($label, $p->optionsDisplay($resolved_keys, $options), $error, $depth, $open));
-    }
-
-    if ($is_standalone && $p->cfgIsInteractive) {
-      $p->setupTty();
-    }
-
-    $option_keys = $p->optionKeys($options);
-    $option_labels = array_map($p->printable(...), array_values($options));
-    $ordered_hints = array_map(fn(string $key) => $hints[$key] ?? '', $option_keys);
-
-    if ($resolved_keys !== NULL) {
-      $open = $p->settleOpen($resolved_keys, $open);
-      $p->printLines($p->renderCompleted($label, $p->optionsDisplay($resolved_keys, $options), $depth, $open));
-
-      if ($is_standalone) {
-        // @codeCoverageIgnoreStart
-        $p->teardownTty();
-        // @codeCoverageIgnoreEnd
-      }
-
-      return $resolved_keys;
-    }
-
-    $render_active = function (int $focused, array $checked, int $first, ?string $error) use ($p, $label, $option_labels, $description, $ordered_hints, $help, $visible, $depth, $open): array {
-      $window = array_slice($option_labels, $first, $visible, TRUE);
-      $rows = [];
-
-      if ($depth === 0) {
-        $lines = $p->renderLabel($label, 'active', 'cyan');
-        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
-
-        foreach ($window as $index => $option) {
-          $is_checked = $checked[$index] ?? FALSE;
-          $is_focused = $index === $focused;
-          $check = $p->color($p->cfgSymbols[$is_checked ? 'check_on' : 'check_off'], $is_focused || $is_checked ? 'green' : 'dim');
-          $text = $is_focused || $is_checked ? $option : $p->color($option, 'dim');
-
-          $rows = array_merge($rows, $p->wrap($p->bar() . $p->pointer($is_focused) . $check . ' ', $text, $p->bar() . $p->pad($p->pointer(FALSE) . $check . ' ')));
-
-          if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
-            $rows = array_merge($rows, $p->renderHint($ordered_hints[$index]));
-          }
-        }
-
-        $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($option_labels)));
-        $lines = array_merge($lines, $p->renderError($error));
-        $lines = array_merge($lines, $p->renderHelp($help));
-        $lines = array_merge($lines, $p->renderLegend('multiselect'));
-        $lines[] = $p->bar();
-
-        return $lines;
-      }
-
-      $body_prefix = $p->bodyPrefix($depth, $open);
-
-      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
-      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
-
-      foreach ($window as $index => $option) {
-        $is_checked = $checked[$index] ?? FALSE;
-        $is_focused = $index === $focused;
-        $check = $p->color($p->cfgSymbols[$is_checked ? 'check_on' : 'check_off'], $is_focused || $is_checked ? 'green' : 'dim');
-        $text = $is_focused || $is_checked ? $option : $p->color($option, 'dim');
-
-        $rows = array_merge($rows, $p->wrap($p->bar() . $body_prefix . $p->pointer($is_focused) . $check . ' ', $text, $p->bar() . $body_prefix . $p->pad($p->pointer(FALSE) . $check . ' ')));
-
-        if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
-          $rows = array_merge($rows, $p->renderHint($ordered_hints[$index], $depth, $open));
-        }
-      }
-
-      $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($option_labels), $depth, $open));
-      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
-      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
-      $lines = array_merge($lines, $p->renderLegend('multiselect', $depth, $open));
-      $lines[] = $p->bar() . $body_prefix;
-
-      return $lines;
-    };
-
-    $focused = 0;
-
-    // A window that opened at the top could hide every pre-checked option, so
-    // it opens on the first one. A list drawn in full keeps focus at the top.
-    if ($visible < count($option_keys) && $default_keys !== []) {
-      $focused = (int) array_search($p->orderKeys($plain_label, $default_keys, 'options', $options, [])[0], $option_keys, TRUE);
-    }
-
-    $checked = array_map(fn(string $key): bool => in_array($key, $default_keys, TRUE), $option_keys);
-    // Checked keys in the order they were checked, with the default first.
-    $selection = $default_keys;
-    $error = NULL;
-    $first = $p->scrollWindow(0, $focused, $visible);
-    $line_count = $p->printLines($render_active($focused, $checked, $first, $error));
-
-    while (TRUE) {
-      $key = $p->readKey();
-
-      if ($p->requestBack($key)) {
-        return NULL;
-      }
-
-      if ($p->isCancelKey($key)) {
-        $p->redraw($line_count, $p->renderCancelled($label, '', $depth, $open));
-
-        if ($is_standalone) {
-          // @codeCoverageIgnoreStart
-          $p->teardownTty();
-          // @codeCoverageIgnoreEnd
-        }
-
-        return NULL;
-      }
-
-      if ($key === 'enter') {
-        $ordered_keys = $p->orderKeys($plain_label, $selection, $order, $options, $default_keys);
-        $selected_keys = $p->transformKeys($plain_label, $transform, $ordered_keys);
-        $error = $p->validateAnswer($plain_label, $required, $validate, $selected_keys, $results);
-
-        if ($error === NULL) {
-          $p->recordInput($ordered_keys);
-          $open = $p->settleOpen($selected_keys, $open);
-          $p->redraw($line_count, $p->renderCompleted($label, $p->optionsDisplay($selected_keys, $options), $depth, $open));
-
-          if ($is_standalone) {
-            // @codeCoverageIgnoreStart
-            $p->teardownTty();
-            // @codeCoverageIgnoreEnd
-          }
-
-          return $selected_keys;
-        }
-
-        $line_count = $p->redraw($line_count, $render_active($focused, $checked, $first, $error));
-
-        continue;
-      }
-
-      $previous = $checked;
-
-      if ($key === 'space') {
-        $checked[$focused] = !$checked[$focused];
-        $selection = array_values(array_diff($selection, [$option_keys[$focused]]));
-
-        if ($checked[$focused]) {
-          $selection[] = $option_keys[$focused];
-        }
-      }
-      elseif ($key === 'up' || $key === 'left') {
-        $focused = ($focused - 1 + count($option_labels)) % count($option_labels);
-      }
-      elseif ($key === 'down' || $key === 'right') {
-        $focused = ($focused + 1) % count($option_labels);
-      }
-
-      if ($checked !== $previous) {
-        $error = NULL;
-      }
-
-      $first = $p->scrollWindow($first, $focused, $visible);
-      $line_count = $p->redraw($line_count, $render_active($focused, $checked, $first, $error));
-    }
-  }
-
-  /**
-   * Validates supplied multiselect values against the declared options.
-   *
-   * Entries that are empty after trimming are dropped, so an empty value and a
-   * trailing comma both mean "nothing selected". Surviving entries are checked
-   * for membership and returned in the order given, each at its first
-   * position.
-   *
-   * @param string $parameter
-   *   The parameter that supplied the value, capitalized, opening the error
-   *   message: 'Discovered' or 'Default'.
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   * @param mixed $value
-   *   The supplied value: a list of option keys, or a single option key.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
-   *
-   * @return list<string>
-   *   The selected option keys, deduplicated and in the order given.
-   *
-   * @throws \InvalidArgumentException
-   *   When any entry is not a key of $options.
-   */
-  protected function assertOptionKeys(string $parameter, string $label, mixed $value, array $options): array {
-    $entries = is_array($value) ? $value : [$value];
-    $selected = [];
-
-    foreach ($entries as $entry) {
-      if (is_scalar($entry) && trim((string) $entry) === '') {
-        continue;
-      }
-
-      $selected[] = $this->assertOptionKey($parameter, $label, $entry, $options);
-    }
-
-    return array_values(array_unique($selected));
-  }
-
-  /**
-   * Rejects a multiselect answer order that is not known.
-   *
-   * @param string|\Closure $order
-   *   The order to check. A closure is always accepted.
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   *
-   * @throws \InvalidArgumentException
-   *   When $order is a string other than 'options', 'default' or 'selection'.
-   */
-  protected function assertOrder(string|\Closure $order, string $label): void {
-    if (is_string($order) && !in_array($order, ['options', 'default', 'selection'], TRUE)) {
-      throw new \InvalidArgumentException($this->printable(sprintf('Order "%s" for "%s" is not valid. Use "options", "default" or "selection".', $order, $label)));
-    }
-  }
-
-  /**
-   * Arranges selected multiselect keys in an answer order.
-   *
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   * @param list<string> $keys
-   *   The selected option keys, in the order they were selected.
-   * @param string|\Closure $order
-   *   One of 'options', 'default' or 'selection', or a comparator closure.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
-   * @param list<string> $default_keys
-   *   The default option keys, in default order.
-   *
-   * @return list<string>
-   *   The selected keys in $order.
-   *
-   * @throws \UnexpectedValueException
-   *   When a comparator returns anything other than an int.
-   */
-  protected function orderKeys(string $label, array $keys, string|\Closure $order, array $options, array $default_keys): array {
-    if ($order instanceof \Closure) {
-      // usort() is stable, so keys the comparator ranks equal keep the order
-      // they were selected in.
-      usort($keys, function (string $a, string $b) use ($label, $order): int {
-        $result = $order($a, $b);
-
-        if (!is_int($result)) {
-          $this->teardownTty();
-
-          throw new \UnexpectedValueException($this->printable(sprintf('Order for "%s" returned %s. An order closure compares 2 option keys and returns an int, as for usort().', $label, get_debug_type($result))));
-        }
-
-        return $result;
-      });
-
-      return $keys;
-    }
-
-    $in_options = array_values(array_filter($this->optionKeys($options), fn(string $key): bool => in_array($key, $keys, TRUE)));
-
-    return match ($order) {
-      'selection' => $keys,
-      'default' => [
-        ...array_values(array_filter($default_keys, fn(string $key): bool => in_array($key, $keys, TRUE))),
-        ...array_values(array_filter($in_options, fn(string $key): bool => !in_array($key, $default_keys, TRUE))),
-      ],
-      default => $in_options,
-    };
-  }
-
-  /**
-   * Returns the text the completed line shows for a list of answer keys.
-   *
-   * @param list<string> $keys
-   *   The answer keys.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
-   *
-   * @return string
-   *   The comma-separated labels, or the 'none' label for an empty list.
-   */
-  protected function optionsDisplay(array $keys, array $options): string {
-    if ($keys === []) {
-      return $this->label('none');
-    }
-
-    return implode(', ', array_map(fn(string $key): string => $this->optionDisplay($key, $options), $keys));
-  }
-
-}
-
-/**
- * Asks for 1 option.
- *
- * Holds the option checks and the scrolling every option list draws with.
- */
-trait PromptySelectTrait {
-
-  /**
-   * Renders a single-select widget, returning the chosen option key.
-   *
-   * @param string $label
-   *   The widget label shown to the user.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label. Must not be empty.
-   * @param string $default
-   *   Option key to focus initially. An empty string focuses the first option;
-   *   anything else must be a key of $options.
-   * @param string $description
-   *   Optional description rendered below the label.
-   * @param array<int|string, string> $hints
-   *   Map of option key to hint text.
-   * @param int|null $scroll
-   *   Options drawn at once; the window shifts to keep the focused option in
-   *   view. 0 draws every option, and NULL uses the configured value.
-   * @param string $help
-   *   Optional help rendered below the options while the widget is active.
-   * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input. Must be a key of
-   *   $options. A blank value is rejected: a single choice has no answer that
-   *   means "nothing chosen".
-   * @param callable|null $transform
-   *   Optional transform. Receives the selected option key and returns the
-   *   string the widget answers with. The completed line shows the option
-   *   label for a key of $options, and the string itself for any other value.
-   * @param bool|string $required
-   *   TRUE to reject a blank answer with the 'required' label, or the message
-   *   to reject it with. Checked after $transform and before $validate. A
-   *   selected key is never blank, so only a transformed answer can fail.
-   * @param callable|null $validate
-   *   Optional validator. Receives the selected option key and the flow
-   *   results collected so far, and returns NULL when the answer is valid or
-   *   an error message when it is not.
-   * @param array<string, mixed>|null $ctx
-   *   Flow context passed by the flow walker.
-   *
-   * @return string|null
-   *   The selected option key, or NULL when the widget is cancelled.
-   *
-   * @throws \InvalidArgumentException
-   *   When $options is empty, a default or discovered value is not a key of
-   *   $options, $scroll is negative, or the answer resolved without input is
-   *   blank while $required is set, or fails $validate.
-   * @throws \UnexpectedValueException
-   *   When $transform returns anything other than a string, or $validate
-   *   returns neither NULL nor a string.
-   */
-  public static function select(
-    string $label,
-    array $options = [],
-    string $default = '',
-    string $description = '',
-    array $hints = [],
-    ?int $scroll = NULL,
-    string $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string $required = FALSE,
-    ?callable $validate = NULL,
-    ?array $ctx = NULL,
-  ): ?string {
-    $p = static::instance();
-    $ctx ??= [
-      'depth' => 0,
-      'is_last' => FALSE,
-      'open' => [],
-    ];
-    $is_standalone = !static::$isInFlow;
-    $plain_label = $label;
-
-    // Validate before raw mode is entered, so a rejected call cannot leave
-    // the terminal unrestored.
-    $p->assertDeclaredOptions($label, $options);
-    /** @var string $default */
-    $default = $p->previousAnswer($ctx, $default, fn(mixed $answer): bool => is_string($answer) && array_key_exists($answer, $options));
-    $default_key = $default === '' ? NULL : $p->assertOptionKey('Default', $label, $default, $options);
-    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
-    $resolved_key = $resolved === NULL ? NULL : $p->assertOptionKey('Discovered', $label, $resolved, $options);
-    $visible = $p->visibleOptions($label, $scroll, count($options));
-    /** @var array<string, mixed> $results */
-    $results = $ctx['results'] ?? [];
-
-    if ($resolved_key === NULL && !$p->cfgIsInteractive) {
-      $resolved_key = $default_key ?? $p->optionKeys($options)[0];
-    }
-
-    /** @var int $depth */
-    $depth = $ctx['depth'] ?? 0;
-    /** @var array<int, bool> $open */
-    $open = $ctx['open'] ?? [];
-    $label = $p->numberLabel($label, $ctx);
-
-    if ($resolved_key !== NULL) {
-      $resolved_key = $p->transformString($plain_label, $transform, $resolved_key);
-      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $resolved_key, $results, fn(string $error): array => $p->renderFailed($label, $p->optionDisplay($resolved_key, $options), $error, $depth, $open));
-    }
-
-    if ($is_standalone && $p->cfgIsInteractive) {
-      $p->setupTty();
-    }
-
-    $option_keys = $p->optionKeys($options);
-    $option_labels = array_map($p->printable(...), array_values($options));
-    $ordered_hints = array_map(fn(string $key) => $hints[$key] ?? '', $option_keys);
-
-    if ($resolved_key !== NULL) {
-      $open = $p->settleOpen($resolved_key, $open);
-      $p->printLines($p->renderCompleted($label, $p->optionDisplay($resolved_key, $options), $depth, $open));
-
-      if ($is_standalone) {
-        // @codeCoverageIgnoreStart
-        $p->teardownTty();
-        // @codeCoverageIgnoreEnd
-      }
-
-      return $resolved_key;
-    }
-
-    $render_active = function (int $focused, int $first, ?string $error) use ($p, $label, $option_labels, $description, $ordered_hints, $help, $visible, $depth, $open): array {
-      $window = array_slice($option_labels, $first, $visible, TRUE);
-      $rows = [];
-
-      if ($depth === 0) {
-        $lines = $p->renderLabel($label, 'active', 'cyan');
-        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
-
-        foreach ($window as $index => $option) {
-          $is_focused = $index === $focused;
-          $radio = $p->color($p->cfgSymbols[$is_focused ? 'radio_on' : 'radio_off'], $is_focused ? 'green' : 'dim');
-          $text = $is_focused ? $option : $p->color($option, 'dim');
-
-          $rows = array_merge($rows, $p->wrap($p->bar() . $p->pointer($is_focused) . $radio . ' ', $text, $p->bar() . $p->pad($p->pointer(FALSE) . $radio . ' ')));
-
-          if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
-            $rows = array_merge($rows, $p->renderHint($ordered_hints[$index]));
-          }
-        }
-
-        $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($option_labels)));
-        $lines = array_merge($lines, $p->renderError($error));
-        $lines = array_merge($lines, $p->renderHelp($help));
-        $lines = array_merge($lines, $p->renderLegend('select'));
-        $lines[] = $p->bar();
-
-        return $lines;
-      }
-
-      $body_prefix = $p->bodyPrefix($depth, $open);
-
-      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
-      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
-
-      foreach ($window as $index => $option) {
-        $is_focused = $index === $focused;
-        $radio = $p->color($p->cfgSymbols[$is_focused ? 'radio_on' : 'radio_off'], $is_focused ? 'green' : 'dim');
-        $text = $is_focused ? $option : $p->color($option, 'dim');
-
-        $rows = array_merge($rows, $p->wrap($p->bar() . $body_prefix . $p->pointer($is_focused) . $radio . ' ', $text, $p->bar() . $body_prefix . $p->pad($p->pointer(FALSE) . $radio . ' ')));
-
-        if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
-          $rows = array_merge($rows, $p->renderHint($ordered_hints[$index], $depth, $open));
-        }
-      }
-
-      $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($option_labels), $depth, $open));
-      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
-      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
-      $lines = array_merge($lines, $p->renderLegend('select', $depth, $open));
-      $lines[] = $p->bar() . $body_prefix;
-
-      return $lines;
-    };
-
-    $focused = 0;
-
-    if ($default_key !== NULL) {
-      // The default was checked against the same keys, so it is always found.
-      $focused = (int) array_search($default_key, $option_keys, TRUE);
-    }
-
-    $error = NULL;
-    $first = $p->scrollWindow(0, $focused, $visible);
-    $line_count = $p->printLines($render_active($focused, $first, $error));
-
-    while (TRUE) {
-      $key = $p->readKey();
-
-      if ($p->requestBack($key)) {
-        return NULL;
-      }
-
-      if ($p->isCancelKey($key)) {
-        $p->redraw($line_count, $p->renderCancelled($label, $option_labels[$focused], $depth, $open));
-
-        if ($is_standalone) {
-          // @codeCoverageIgnoreStart
-          $p->teardownTty();
-          // @codeCoverageIgnoreEnd
-        }
-
-        return NULL;
-      }
-
-      if ($key === 'enter') {
-        $selected_key = $p->transformString($plain_label, $transform, $option_keys[$focused]);
-        $error = $p->validateAnswer($plain_label, $required, $validate, $selected_key, $results);
-
-        if ($error === NULL) {
-          $p->recordInput($option_keys[$focused]);
-          $open = $p->settleOpen($selected_key, $open);
-          $p->redraw($line_count, $p->renderCompleted($label, $p->optionDisplay($selected_key, $options), $depth, $open));
-
-          if ($is_standalone) {
-            // @codeCoverageIgnoreStart
-            $p->teardownTty();
-            // @codeCoverageIgnoreEnd
-          }
-
-          return $selected_key;
-        }
-
-        $line_count = $p->redraw($line_count, $render_active($focused, $first, $error));
-
-        continue;
-      }
-
-      $previous = $focused;
-
-      if ($key === 'up' || $key === 'left') {
-        $focused = ($focused - 1 + count($option_labels)) % count($option_labels);
-      }
-      elseif ($key === 'down' || $key === 'right') {
-        $focused = ($focused + 1) % count($option_labels);
-      }
-
-      if ($focused !== $previous) {
-        $error = NULL;
-      }
-
-      $first = $p->scrollWindow($first, $focused, $visible);
-      $line_count = $p->redraw($line_count, $render_active($focused, $first, $error));
-    }
-  }
-
-  /**
-   * Rejects a widget declared without options.
-   *
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
-   *
-   * @throws \InvalidArgumentException
-   *   When $options is empty.
-   */
-  protected function assertDeclaredOptions(string $label, array $options): void {
-    if ($options === []) {
-      throw new \InvalidArgumentException($this->printable(sprintf('No options declared for "%s". Provide at least one option.', $label)));
-    }
-  }
-
-  /**
-   * Validates a supplied value against a widget's declared options.
-   *
-   * @param string $parameter
-   *   The parameter that supplied the value, capitalized, opening the error
-   *   message: 'Discovered' or 'Default'.
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   * @param mixed $value
-   *   The supplied value.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
-   *
-   * @return string
-   *   The supplied value as a trimmed option key.
-   *
-   * @throws \InvalidArgumentException
-   *   When the value is not a key of $options.
-   */
-  protected function assertOptionKey(string $parameter, string $label, mixed $value, array $options): string {
-    $key = is_scalar($value) ? trim((string) $value) : get_debug_type($value);
-
-    if (!array_key_exists($key, $options)) {
-      $available = $options === [] ? 'none' : implode(', ', $this->optionKeys($options));
-
-      throw new \InvalidArgumentException($this->printable(sprintf('%s value "%s" for "%s" is not a valid option. Available options: %s.', $parameter, $key, $label, $available)));
-    }
-
-    return $key;
-  }
-
-  /**
-   * Lists a widget's option keys as strings.
-   *
-   * PHP casts a canonical decimal-integer string array key to an int, so
-   * array_keys() over options such as ['10' => 'Table 10'] yields ints.
-   *
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
-   *
-   * @return list<string>
-   *   The option keys in declaration order.
-   */
-  protected function optionKeys(array $options): array {
-    return array_map(strval(...), array_keys($options));
-  }
-
-  /**
-   * Returns the text the completed line shows for a single answer key.
-   *
-   * @param string $key
-   *   The answer key.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
-   *
-   * @return string
-   *   The option label for a key of $options, or the key itself.
-   */
-  protected function optionDisplay(string $key, array $options): string {
-    return array_key_exists($key, $options) ? $options[$key] : $key;
-  }
-
-  /**
-   * Resolves how many of a widget's options are drawn at once.
-   *
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   * @param int|null $scroll
-   *   The widget's scroll size, or NULL to use the configured one.
-   * @param int $count
-   *   The number of declared options.
-   *
-   * @return int
-   *   The number of options to draw, at most $count.
-   *
-   * @throws \InvalidArgumentException
-   *   When the scroll size is negative.
-   */
-  protected function visibleOptions(string $label, ?int $scroll, int $count): int {
-    $scroll ??= $this->cfgScroll;
-    $this->assertScroll($scroll, $label);
-
-    return $scroll === 0 ? $count : min($scroll, $count);
-  }
-
-  /**
-   * Moves a window of options so that it contains the focused option.
-   *
-   * @param int $first
-   *   Index of the first option in the window.
-   * @param int $focused
-   *   Index of the focused option.
-   * @param int $visible
-   *   The number of options in the window.
-   *
-   * @return int
-   *   Index of the first option in the moved window. It changes only when the
-   *   focused option is outside the window.
-   */
-  protected function scrollWindow(int $first, int $focused, int $visible): int {
-    if ($focused < $first) {
-      return $focused;
-    }
-
-    if ($focused >= $first + $visible) {
-      return $focused - $visible + 1;
-    }
-
-    return $first;
-  }
-
-  /**
-   * Returns the pointer gutter shown before an option's indicator.
-   *
-   * Marks the focused row independently of the selection state, so it stays
-   * distinguishable even when it is already checked.
-   *
-   * @param bool $is_focused
-   *   Whether this option is the focused one.
-   *
-   * @return string
-   *   The styled pointer when focused, or equal-width padding when not,
-   *   followed by a separating space.
-   */
-  protected function pointer(bool $is_focused): string {
-    return ($is_focused ? $this->color($this->cfgSymbols['pointer'], 'cyan') : ' ') . ' ';
-  }
-
-  /**
-   * Frames a window of option rows with the count hidden on each side.
-   *
-   * Both indicator rows are drawn while the list is windowed, blank on a side
-   * with nothing hidden, so the widget keeps its height as the window moves.
-   *
-   * @param array<int, string> $rows
-   *   The rendered rows of the options in the window, hints included.
-   * @param int $first
-   *   Index of the first option in the window.
-   * @param int $visible
-   *   The number of options in the window.
-   * @param int $count
-   *   The number of declared options.
-   * @param int $depth
-   *   The current nesting depth.
-   * @param array<int, bool> $open
-   *   Tracks which depth levels have continuing siblings.
-   *
-   * @return array<int, string>
-   *   The rows between the indicators, or the rows alone when every option is
-   *   in the window.
-   */
-  protected function renderScrollWindow(array $rows, int $first, int $visible, int $count, int $depth = 0, array $open = []): array {
-    if ($visible >= $count) {
-      return $rows;
-    }
-
-    $prefix = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : '');
-    $indicator = fn(string $symbol, int $hidden): string => $hidden > 0
-      ? $prefix . $this->pointer(FALSE) . $this->color($this->cfgSymbols[$symbol] . ' ' . $hidden . ' ' . $this->label('more'), 'dim')
-      : $prefix;
-
-    return [
-      $indicator('scroll_up', $first),
-      ...$rows,
-      $indicator('scroll_down', $count - $first - $visible),
-    ];
-  }
-
-}
-
-/**
- * Asks a yes or no question.
- */
-trait PromptyConfirmTrait {
-
-  /**
-   * Renders a yes/no confirm widget, returning TRUE for yes and FALSE for no.
-   *
-   * @param string $label
-   *   The widget label shown to the user.
-   * @param bool $default
-   *   The default selection (TRUE for yes, FALSE for no).
-   * @param string $description
-   *   Optional description rendered below the label.
-   * @param bool $cancel_on_no
-   *   Answer NULL instead of FALSE once the answer settles on no, after
-   *   $transform and $validate. The widget draws its completed line, and a
-   *   flow ends as cancelled.
-   * @param string $help
-   *   Optional help rendered below the answers while the widget is active.
-   * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input. A boolean is taken as
-   *   is; anything else must appear in the truthy or falsy list. A blank value
-   *   is rejected: yes and no are the only answers.
-   * @param callable|null $transform
-   *   Optional transform. Receives the boolean answer and returns the boolean
-   *   the widget answers with.
-   * @param bool|string $required
-   *   Accepted so every widget shares 1 signature. A boolean answer is never
-   *   empty, so it has no effect.
-   * @param callable|null $validate
-   *   Optional validator. Receives the boolean answer and the flow results
-   *   collected so far, and returns NULL when the answer is valid or an error
-   *   message when it is not.
-   * @param array<string, mixed>|null $ctx
-   *   Flow context passed by the flow walker.
-   *
-   * @return bool|null
-   *   TRUE for yes and FALSE for no, or NULL when the widget is cancelled or
-   *   answered no with $cancel_on_no.
-   *
-   * @throws \InvalidArgumentException
-   *   When a discovered value appears in neither the truthy nor falsy list,
-   *   or the answer resolved without input fails $validate.
-   * @throws \UnexpectedValueException
-   *   When $transform returns anything other than a boolean, or $validate
-   *   returns neither NULL nor a string.
-   */
-  public static function confirm(
-    string $label,
-    bool $default = TRUE,
-    string $description = '',
-    bool $cancel_on_no = FALSE,
-    string $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string $required = FALSE,
-    ?callable $validate = NULL,
-    ?array $ctx = NULL,
-  ): ?bool {
-    $p = static::instance();
-    $ctx ??= [
-      'depth' => 0,
-      'is_last' => FALSE,
-      'open' => [],
-    ];
-    $is_standalone = !static::$isInFlow;
-    $plain_label = $label;
-
-    /** @var list<string> $truthy */
-    $truthy = $ctx['truthy'] ?? $p->cfgTruthy;
-    /** @var list<string> $falsy */
-    $falsy = $ctx['falsy'] ?? $p->cfgFalsy;
-    /** @var bool $default */
-    $default = $p->previousAnswer($ctx, $default, is_bool(...));
-
-    // Validate before raw mode is entered, so a rejected value cannot leave
-    // the terminal unrestored.
-    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
-    $is_resolved_yes = $resolved === NULL ? NULL : $p->assertDiscoveredBool($label, $resolved, $truthy, $falsy);
-    /** @var array<string, mixed> $results */
-    $results = $ctx['results'] ?? [];
-
-    if ($is_resolved_yes === NULL && !$p->cfgIsInteractive) {
-      $is_resolved_yes = $default;
-    }
-
-    /** @var int $depth */
-    $depth = $ctx['depth'] ?? 0;
-    /** @var array<int, bool> $open */
-    $open = $ctx['open'] ?? [];
-    $label = $p->numberLabel($label, $ctx);
-
-    if ($is_resolved_yes !== NULL) {
-      $is_resolved_yes = $p->transformBool($plain_label, $transform, $is_resolved_yes);
-      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $is_resolved_yes, $results, fn(string $error): array => $p->renderFailed($label, $is_resolved_yes ? $p->label('yes') : $p->label('no'), $error, $depth, $open));
-    }
-
-    if ($is_standalone && $p->cfgIsInteractive) {
-      $p->setupTty();
-    }
-
-    if ($is_resolved_yes !== NULL) {
-      $is_cancelling = $cancel_on_no && !$is_resolved_yes;
-      // A cancelling answer ends the flow, so later steps' conditions stay
-      // unevaluated.
-      $open = $is_cancelling ? $open : $p->settleOpen($is_resolved_yes, $open);
-      $p->printLines($p->renderCompleted($label, $is_resolved_yes ? $p->label('yes') : $p->label('no'), $depth, $open));
-
-      if ($is_standalone) {
-        // @codeCoverageIgnoreStart
-        $p->teardownTty();
-        // @codeCoverageIgnoreEnd
-      }
-
-      return $is_cancelling ? NULL : $is_resolved_yes;
-    }
-
-    $render_active = function (bool $is_yes_focused, ?string $error) use ($p, $label, $description, $help, $depth, $open): array {
-      $options_display = $is_yes_focused
-        ? $p->color($p->cfgSymbols['radio_on'], 'green') . ' ' . $p->label('yes') . ' ' . $p->color($p->label('separator'), 'dim')
-          . ' ' . $p->color($p->cfgSymbols['radio_off'], 'dim') . ' ' . $p->color($p->label('no'), 'dim')
-        : $p->color($p->cfgSymbols['radio_off'], 'dim') . ' ' . $p->color($p->label('yes'), 'dim') . ' ' . $p->color($p->label('separator'), 'dim')
-          . ' ' . $p->color($p->cfgSymbols['radio_on'], 'green') . ' ' . $p->label('no');
-
-      if ($depth === 0) {
-        $lines = $p->renderLabel($label, 'active', 'cyan');
-        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
-        $lines = array_merge($lines, $p->wrap($p->bar() . $p->cfgSpacing['indent'], $options_display, $p->bar() . $p->cfgSpacing['indent']));
-        $lines = array_merge($lines, $p->renderError($error));
-        $lines = array_merge($lines, $p->renderHelp($help));
-        $lines = array_merge($lines, $p->renderLegend('confirm'));
-        $lines[] = $p->bar();
-
-        return $lines;
-      }
-
-      $body_prefix = $p->bodyPrefix($depth, $open);
-
-      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
-      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
-      $lines = array_merge($lines, $p->wrap($p->bar() . $body_prefix, $options_display, $p->bar() . $body_prefix));
-      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
-      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
-      $lines = array_merge($lines, $p->renderLegend('confirm', $depth, $open));
-      $lines[] = $p->bar() . $body_prefix;
-
-      return $lines;
-    };
-
-    $is_yes = $default;
-    $error = NULL;
-    $line_count = $p->printLines($render_active($is_yes, $error));
-
-    while (TRUE) {
-      $key = $p->readKey();
-
-      if ($p->requestBack($key)) {
-        return NULL;
-      }
-
-      if ($p->isCancelKey($key)) {
-        $p->redraw($line_count, $p->renderCancelled($label, $is_yes ? $p->label('yes') : $p->label('no'), $depth, $open));
-
-        if ($is_standalone) {
-          // @codeCoverageIgnoreStart
-          $p->teardownTty();
-          // @codeCoverageIgnoreEnd
-        }
-
-        return NULL;
-      }
-
-      if ($key === 'enter') {
-        $answer = $p->transformBool($plain_label, $transform, $is_yes);
-        $error = $p->validateAnswer($plain_label, $required, $validate, $answer, $results);
-
-        if ($error === NULL) {
-          $p->recordInput($is_yes);
-          $is_cancelling = $cancel_on_no && !$answer;
-          $open = $is_cancelling ? $open : $p->settleOpen($answer, $open);
-          $p->redraw($line_count, $p->renderCompleted($label, $answer ? $p->label('yes') : $p->label('no'), $depth, $open));
-
-          if ($is_standalone) {
-            // @codeCoverageIgnoreStart
-            $p->teardownTty();
-            // @codeCoverageIgnoreEnd
-          }
-
-          return $is_cancelling ? NULL : $answer;
-        }
-
-        $line_count = $p->redraw($line_count, $render_active($is_yes, $error));
-
-        continue;
-      }
-
-      $was_yes = $is_yes;
-
-      if (in_array($key, ['left', 'right', 'up', 'down', 'tab'], TRUE)) {
-        $is_yes = !$is_yes;
-      }
-      elseif ($key === 'y' || $key === 'Y') {
-        $is_yes = TRUE;
-      }
-      elseif ($key === 'n' || $key === 'N') {
-        $is_yes = FALSE;
-      }
-
-      if ($is_yes !== $was_yes) {
-        $error = NULL;
-      }
-
-      $line_count = $p->redraw($line_count, $render_active($is_yes, $error));
-    }
-  }
-
-}
-
-/**
- * Asks for a line of text.
- */
-trait PromptyTextTrait {
-
-  /**
-   * Renders a text input widget, returning the user's input string.
-   *
-   * @param string $label
-   *   The widget label shown to the user.
-   * @param string $default
-   *   Pre-filled value seeded into the input buffer. The first printable key
-   *   replaces it, and any other key leaves it in the buffer to edit. It is
-   *   the answer when it is submitted unedited or no input is read.
-   * @param string $placeholder
-   *   Placeholder text shown when the input is empty. It is never the answer.
-   * @param string $description
-   *   Optional description rendered below the label.
-   * @param string $help
-   *   Optional help rendered below the input while the widget is active.
-   * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input. It is trimmed, and an
-   *   empty result resolves to $default.
-   * @param callable|null $transform
-   *   Optional transform. Receives the answer string and returns the string
-   *   the widget answers with.
-   * @param bool|string $required
-   *   TRUE to reject a blank answer with the 'required' label, or the message
-   *   to reject it with. Checked after $transform and before $validate.
-   * @param callable|null $validate
-   *   Optional validator. Receives the answer string and the flow results
-   *   collected so far, and returns NULL when the answer is valid or an error
-   *   message when it is not.
-   * @param array<string, mixed>|null $ctx
-   *   Flow context passed by the flow walker.
-   *
-   * @return string|null
-   *   The entered string, or NULL when the widget is cancelled.
-   *
-   * @throws \InvalidArgumentException
-   *   When a discovered value, or the default answered without input, is
-   *   blank while $required is set, or fails $validate.
-   * @throws \UnexpectedValueException
-   *   When $transform returns anything other than a string, or $validate
-   *   returns neither NULL nor a string.
-   */
-  public static function text(
-    string $label,
-    string $default = '',
-    string $placeholder = '',
-    string $description = '',
-    string $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string $required = FALSE,
-    ?callable $validate = NULL,
-    ?array $ctx = NULL,
-  ): ?string {
-    $p = static::instance();
-    $ctx ??= [
-      'depth' => 0,
-      'is_last' => FALSE,
-      'open' => [],
-    ];
-    $is_standalone = !static::$isInFlow;
-    /** @var array<string, mixed> $results */
-    $results = $ctx['results'] ?? [];
-    $plain_label = $label;
-
-    /** @var string $default */
-    $default = $p->previousAnswer($ctx, $default, is_string(...));
-    $default = $p->printable($default);
-    $placeholder = $p->printable($placeholder);
-    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
-    $resolved_display = NULL;
-    /** @var int $depth */
-    $depth = $ctx['depth'] ?? 0;
-    /** @var array<int, bool> $open */
-    $open = $ctx['open'] ?? [];
-    $label = $p->numberLabel($label, $ctx);
-
-    if ($resolved !== NULL || !$p->cfgIsInteractive) {
-      /** @var int|float|string|bool|null $resolved */
-      $resolved_display = trim($p->printable((string) $resolved));
-
-      if ($resolved_display === '') {
-        $resolved_display = $default;
-      }
-
-      // Transform and validate before raw mode is entered, so a rejected value
-      // cannot leave the terminal unrestored.
-      $resolved_display = $p->printable($p->transformString($plain_label, $transform, $resolved_display));
-      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $resolved_display, $results, fn(string $error): array => $p->renderFailed($label, $resolved_display, $error, $depth, $open));
-    }
-
-    if ($is_standalone && $p->cfgIsInteractive) {
-      $p->setupTty();
-    }
-
-    if ($resolved_display !== NULL) {
-      $open = $p->settleOpen($resolved_display, $open);
-      $p->printLines($p->renderCompleted($label, $resolved_display, $depth, $open));
-
-      if ($is_standalone) {
-        // @codeCoverageIgnoreStart
-        $p->teardownTty();
-        // @codeCoverageIgnoreEnd
-      }
-
-      return $resolved_display;
-    }
-
-    $render_active = function (string $before, string $after, bool $is_default_untouched, ?string $error) use ($p, $label, $placeholder, $description, $help, $depth, $open): array {
-      $display = $p->renderInput($before, $after, $is_default_untouched, $placeholder);
-
-      if ($depth === 0) {
-        $lines = $p->renderLabel($label, 'active', 'cyan');
-        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
-        $lines = array_merge($lines, $p->wrap($p->bar() . $p->cfgSpacing['indent'], $display, $p->bar() . $p->cfgSpacing['indent']));
-        $lines = array_merge($lines, $p->renderError($error));
-        $lines = array_merge($lines, $p->renderHelp($help));
-        $lines = array_merge($lines, $p->renderLegend('text'));
-        $lines[] = $p->bar();
-
-        return $lines;
-      }
-
-      $body_prefix = $p->bodyPrefix($depth, $open);
-
-      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
-      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
-      $lines = array_merge($lines, $p->wrap($p->bar() . $body_prefix, $display, $p->bar() . $body_prefix));
-      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
-      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
-      $lines = array_merge($lines, $p->renderLegend('text', $depth, $open));
-      $lines[] = $p->bar() . $body_prefix;
-
-      return $lines;
-    };
-
-    $before = $default;
-    $after = '';
-    // An answer replayed by stepping back is edited, not replaced.
-    $is_default_untouched = $default !== '' && !is_string($ctx['previous'] ?? NULL);
-    $error = NULL;
-    $line_count = $p->printLines($render_active($before, $after, $is_default_untouched, $error));
-
-    while (TRUE) {
-      $key = $p->readKey();
-
-      if ($p->requestBack($key)) {
-        return NULL;
-      }
-
-      if ($p->isCancelKey($key)) {
-        $p->redraw($line_count, $p->renderCancelled($label, $before . $after, $depth, $open));
-
-        if ($is_standalone) {
-          // @codeCoverageIgnoreStart
-          $p->teardownTty();
-          // @codeCoverageIgnoreEnd
-        }
-
-        return NULL;
-      }
-
-      if ($key === 'enter') {
-        $value = $p->printable($before . $after);
-        $display = $p->printable($p->transformString($plain_label, $transform, $value));
-        $error = $p->validateAnswer($plain_label, $required, $validate, $display, $results);
-
-        if ($error === NULL) {
-          $p->recordInput($value);
-          $open = $p->settleOpen($display, $open);
-          $p->redraw($line_count, $p->renderCompleted($label, $display, $depth, $open));
-
-          if ($is_standalone) {
-            // @codeCoverageIgnoreStart
-            $p->teardownTty();
-            // @codeCoverageIgnoreEnd
-          }
-
-          return $display;
-        }
-
-        $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $error));
-
-        continue;
-      }
-
-      $previous = $before . $after;
-      [$before, $after] = $p->editInput($key, $before, $after, $is_default_untouched);
-
-      if ($p->isEditKey($key)) {
-        $is_default_untouched = FALSE;
-      }
-
-      if ($before . $after !== $previous) {
-        $error = NULL;
-      }
-
-      $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $error));
-    }
-  }
-
-}
-
-/**
- * Waits for a key.
- */
-trait PromptyPauseTrait {
-
-  /**
-   * Draws a message and waits for a key before continuing.
-   *
-   * Any key continues, unless $enter_only is set. Escape and Ctrl+C cancel.
-   * In non-interactive mode the widget continues without reading input.
-   *
-   * @param string $label
-   *   The message shown to the user, such as "Press any key to continue".
-   * @param string $description
-   *   Optional description rendered below the message.
-   * @param string $help
-   *   Optional help rendered below the description while the widget waits.
-   * @param bool $enter_only
-   *   Continue only on Enter and ignore every other key.
-   * @param bool $erase
-   *   Erase the message once a key continues, instead of replacing it with a
-   *   completed line.
-   * @param array<string, mixed>|null $ctx
-   *   Flow context passed by the flow walker.
-   *
-   * @return bool|null
-   *   TRUE once a key continues, or NULL when the widget is cancelled.
-   */
-  public static function pause(
-    string $label,
-    string $description = '',
-    string $help = '',
-    bool $enter_only = FALSE,
-    bool $erase = FALSE,
-    ?array $ctx = NULL,
-  ): ?bool {
-    $p = static::instance();
-    $ctx ??= [
-      'depth' => 0,
-      'is_last' => FALSE,
-      'open' => [],
-    ];
-    $is_standalone = !static::$isInFlow;
-
-    /** @var int $depth */
-    $depth = $ctx['depth'] ?? 0;
-    /** @var array<int, bool> $open */
-    $open = $ctx['open'] ?? [];
-    $label = $p->numberLabel($label, $ctx);
-
-    $finish = function (int $line_count) use ($p, $label, $erase, $depth, $open): bool {
-      $open = $p->settleOpen(TRUE, $open);
-
-      if ($erase) {
-        $p->clearRows($line_count);
-
-        return TRUE;
-      }
-
-      $completed = $p->renderLabel($label, 'completed', 'cyan', $depth, $open);
-      $completed[] = $p->bar() . ($depth > 0 ? $p->bodyPrefix($depth, $open) : '');
-      $p->redraw($line_count, $completed);
-
-      return TRUE;
-    };
-
-    if (!$p->cfgIsInteractive) {
-      return $finish(0);
-    }
-
-    if ($is_standalone) {
-      $p->setupTty();
-    }
-
-    $body_prefix = $depth > 0 ? $p->bodyPrefix($depth, $open) : '';
-    $gutter = $p->bar() . ($depth > 0 ? $body_prefix : $p->cfgSpacing['indent']);
-    $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
-
-    // The description ends with a separator for an input line, which a pause
-    // does not draw.
-    $lines = array_merge($lines, $description !== '' ? array_slice($p->renderDescription($description, $depth, $open), 0, -1) : []);
-    $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
-    $lines = array_merge($lines, $p->renderLegend($enter_only ? 'pause_enter' : 'pause', $depth, $open));
-    $lines[] = $p->bar() . $body_prefix;
-    $line_count = $p->printLines($lines);
-
-    try {
-      while (TRUE) {
-        // A pause asks nothing, so stepping back passes over it.
-        $key = $p->readKey(is_asking: FALSE);
-
-        if ($p->requestBack($key)) {
-          return NULL;
-        }
-
-        if ($p->isCancelKey($key)) {
-          $p->redraw($line_count, [
-            ...$p->renderLabel($label, 'active', 'red', $depth, $open),
-            $gutter . $p->color($p->label('cancelled'), 'red'),
-            $p->bar() . $body_prefix,
-          ]);
-
-          return NULL;
-        }
-
-        if ($key === 'enter' || !$enter_only) {
-          $p->readCharacterRest($key);
-
-          return $finish($line_count);
-        }
-      }
-    }
-    finally {
-      if ($is_standalone) {
-        $p->teardownTty();
-      }
-    }
-  }
-
-}
-
-/**
- * Reopens an earlier step of a flow, and replays the steps before it.
- */
-trait PromptyStepBackTrait {
-
-  /**
-   * The steps the running flow has started, in order.
-   *
-   * Each entry holds the step key, its depth, the rows printed before it and
-   * whether its widget read a key.
-   *
-   * @var list<array{key: string, depth: int, rows: int, asked: bool}>
-   */
-  protected array $journal = [];
-
-  /**
-   * Answers from before the user stepped back, which replayed steps take.
-   *
-   * @var array<string, string|bool|list<string>>
-   */
-  protected array $previous = [];
-
-  /**
-   * The input each asked step was accepted with, before its transform.
-   *
-   * A reopened step and the steps after it start from these.
-   *
-   * @var array<string, mixed>
-   */
-  protected array $inputs = [];
-
-  /**
-   * The step key the flow replays up to after stepping back, or NULL.
-   *
-   * Steps before it take their previous answers without being drawn.
-   */
-  protected ?string $replay = NULL;
-
-  /**
-   * The journal index of the step to reopen, set when the user steps back.
-   */
-  protected ?int $stepBack = NULL;
-
-  /**
-   * Checks whether a key steps back, and records the request when it does.
-   *
-   * The key steps back only in a flow step that has an earlier step to
-   * reopen; anywhere else it does nothing.
-   *
-   * @param string $key
-   *   A key name returned by readKey().
-   *
-   * @return bool
-   *   TRUE when the widget ends so the flow can reopen an earlier step.
-   */
-  protected function requestBack(string $key): bool {
-    if ($this->cfgBackKey === '' || $key !== $this->cfgBackKey || $this->pending === NULL) {
-      return FALSE;
-    }
-
-    $this->stepBack = $this->backTarget();
-
-    return $this->stepBack !== NULL;
-  }
-
-  /**
-   * Finds the journal entry of the step to reopen when stepping back.
-   *
-   * The step to reopen is the latest earlier step that read a key, at the
-   * running step's depth or shallower: a previous sibling, else the parent.
-   * When there is none, it is the latest earlier step that read a key.
-   *
-   * @return int|null
-   *   The index of the entry in the journal, or NULL when there is none.
-   */
-  protected function backTarget(): ?int {
-    $earlier = $this->journal;
-    $current = array_pop($earlier);
-    $depth = $current['depth'] ?? 0;
-    $deeper = NULL;
-
-    for ($index = count($earlier) - 1; $index >= 0; $index--) {
-      if (!$earlier[$index]['asked']) {
-        continue;
-      }
-
-      if ($earlier[$index]['depth'] <= $depth) {
-        return $index;
-      }
-
-      $deeper ??= $index;
-    }
-
-    // A parent that asked nothing, such as one answered from the environment,
-    // leaves only its children to go back to.
-    return $deeper;
-  }
-
-  /**
-   * Prepares a step's context, and decides whether the step is replayed.
-   *
-   * @param string $key
-   *   The step key.
-   * @param array<string, mixed> $ctx
-   *   The flow context.
-   *
-   * @return array<string, mixed>
-   *   The context, with 'previous' set to the input an answered step was
-   *   accepted with, and 'replayed' to the answer of a step to replay.
-   */
-  protected function openStep(string $key, array $ctx): array {
-    if (array_key_exists($key, $this->inputs)) {
-      $ctx['previous'] = $this->inputs[$key];
-    }
-
-    // A step before the reopened one takes its previous answer without
-    // being drawn or built again. A step with no previous answer, which a
-    // condition that changes on its own can produce, ends the replay.
-    if ($this->replay !== NULL && $this->replay !== $key && array_key_exists($key, $this->previous)) {
-      $ctx['replayed'] = $this->previous[$key];
-
-      return $ctx;
-    }
-
-    /** @var int $depth */
-    $depth = $ctx['depth'];
-    $this->replay = NULL;
-    $this->journal[] = ['key' => $key, 'depth' => $depth, 'rows' => $this->rows, 'asked' => FALSE];
-
-    return $ctx;
-  }
-
-  /**
-   * Checks whether the walk replays steps before the reopened one.
-   *
-   * @return bool
-   *   TRUE until the walk reaches the reopened step.
-   */
-  protected function isReplaying(): bool {
-    return $this->replay !== NULL;
-  }
-
-  /**
-   * Erases the steps drawn since the step to reopen, and plans the replay.
-   *
-   * The answers so far are kept as defaults, and the walk that follows
-   * replays the steps before the reopened one without drawing them.
-   *
-   * @return bool
-   *   TRUE when requestBack() chose a step to reopen.
-   */
-  protected function reopenStep(): bool {
-    if ($this->stepBack === NULL) {
-      return FALSE;
-    }
-
-    $entry = $this->journal[$this->stepBack];
-
-    // A skipped step's NULL would replay as a cancellation, and would hide the
-    // answer the step had before it was skipped.
-    $this->previous = array_replace($this->previous, array_filter($this->results, fn(mixed $value): bool => $value !== NULL));
-    $this->clearRows($this->rows - $entry['rows']);
-    $this->journal = array_slice($this->journal, 0, $this->stepBack);
-    $this->replay = $entry['key'];
-    $this->stepBack = NULL;
-
-    return TRUE;
-  }
-
-  /**
-   * Clears the state stepping back keeps for the running flow.
-   */
-  protected function resetStepBack(): void {
-    $this->journal = [];
-    $this->previous = [];
-    $this->inputs = [];
-    $this->replay = NULL;
-    $this->stepBack = NULL;
-  }
-
-  /**
-   * Marks the running flow step as one that read a key.
-   */
-  protected function recordAsked(): void {
-    $last = array_key_last($this->journal);
-
-    if ($last !== NULL) {
-      $this->journal[$last]['asked'] = TRUE;
-    }
-  }
-
-  /**
-   * Records the input an asked flow step was accepted with.
-   *
-   * @param mixed $input
-   *   The input before the widget's transform: the typed text, the focused
-   *   option key, the checked option keys or the focused answer.
-   */
-  protected function recordInput(mixed $input): void {
-    if ($this->pending !== NULL) {
-      $this->inputs[(string) $this->pending['key']] = $input;
-    }
-  }
-
-  /**
-   * Returns the input a reopened step was accepted with, when it suits.
-   *
-   * @param array<string, mixed> $ctx
-   *   The flow context, carrying 'previous' when the step was answered
-   *   before the user stepped back.
-   * @param mixed $default
-   *   The widget's declared default.
-   * @param \Closure $accepts
-   *   Receives the previous input and returns whether the widget can start
-   *   from it.
-   *
-   * @return mixed
-   *   The previous input, or $default when there is none or it does not
-   *   suit the widget.
-   */
-  protected function previousAnswer(array $ctx, mixed $default, \Closure $accepts): mixed {
-    if (!array_key_exists('previous', $ctx) || !$accepts($ctx['previous'])) {
-      return $default;
-    }
-
-    return $ctx['previous'];
-  }
-
-}
-
-/**
- * Runs the steps a flow builder declares, and draws them as a tree.
- *
- * @phpstan-import-type PromptyAnswers from Prompty
- * @phpstan-import-type PromptyFlowOptions from Prompty
- */
-trait PromptyFlowTrait {
-
-  /**
-   * Tree connector tracking.
-   *
-   * @var array<int, bool>
-   */
-  protected array $open = [];
-
-  /**
-   * Starts a flow, returning the builder that declares and runs its steps.
-   *
-   * @return \AlexSkrypnyk\Prompty\PromptyFlow
-   *   An empty flow.
-   */
-  public static function flow(): PromptyFlow {
-    return new PromptyFlow(static::runFlow(...));
-  }
-
-  /**
-   * Appends a step number suffix to a label when numbering is enabled.
-   *
-   * @param string $label
-   *   The original label text.
-   * @param array<string, mixed> $ctx
-   *   Flow context.
-   *
-   * @return string
-   *   The label with an optional step number suffix.
-   */
-  protected function numberLabel(string $label, array $ctx): string {
-    $label = parent::numberLabel($label, $ctx);
-
-    if (!isset($ctx['number'])) {
-      return $label;
-    }
-
-    /** @var string $number */
-    $number = $ctx['number'];
-    $suffix = is_int($ctx['total'] ?? NULL) ? sprintf($this->label('step_total'), (int) $number, $ctx['total']) : '(' . $number . ')';
-
-    return $label . ' ' . $this->color($suffix, 'dim');
-  }
-
-  /**
-   * Renders the heading lines of a flow section.
-   *
+   * @param string $content
+   *   The text in the box. A newline starts another line.
    * @param string $title
-   *   The section title. A newline starts another title line.
-   * @param string $description
-   *   The section description, or '' for none. A newline starts another
-   *   description line.
-   * @param bool $is_first
-   *   Whether nothing has been drawn above the heading in the flow. The
-   *   heading then opens the tree as an intro does.
-   *
-   * @return array<int, string>
-   *   The rendered heading lines.
+   *   The title drawn above the content and underlined, or '' for none.
    */
-  protected function renderSection(string $title, string $description, bool $is_first): array {
-    $lines = $is_first ? [''] : [];
-    $symbol = $this->color($this->cfgSymbols[$is_first ? 'intro' : 'section'], 'gray');
+  public static function box(string $content, string $title = ''): void {
+    $p = static::instance();
+    $p->printLines($p->renderBox($content, $title));
+  }
 
-    $gutter = $this->bar() . $this->cfgSpacing['indent'];
-
-    foreach (explode("\n", $title) as $index => $text_line) {
-      $lines = array_merge($lines, $this->wrap(($index === 0 ? $symbol : $this->bar()) . $this->cfgSpacing['indent'], $this->color($this->printable($text_line), 'bold'), $gutter));
+  /**
+   * Renders the lines of a table.
+   *
+   * @param array<mixed> $rows
+   *   The rows, as passed to table().
+   * @param array<mixed> $headers
+   *   The header cells, as passed to table().
+   *
+   * @return list<string>
+   *   The rendered table lines, or [] when there are no rows and no headers.
+   *
+   * @throws \InvalidArgumentException
+   *   When a row or a cell is not valid.
+   */
+  protected function renderTable(array $rows, array $headers): array {
+    if ($rows === [] && $headers === []) {
+      return [];
     }
 
-    if ($description !== '') {
-      foreach (explode("\n", $description) as $text_line) {
-        $lines = array_merge($lines, $this->wrapIndented($gutter, $this->color($this->printable($text_line), 'dim'), $gutter));
+    $items = [];
+
+    if ($headers !== []) {
+      $items[] = ['cells' => $this->tableCells($headers, 'headers'), 'text' => '', 'base' => 'bold'];
+    }
+
+    foreach (array_values($rows) as $index => $row) {
+      $items[] = is_string($row)
+        ? ['cells' => NULL, 'text' => $row, 'base' => 'bold']
+        : ['cells' => $this->tableCells($row, sprintf('row %d', $index)), 'text' => '', 'base' => ''];
+    }
+
+    $widths = $this->tableWidths($items);
+    $span = [array_sum($widths) + 3 * (count($widths) - 1)];
+
+    $lines = [];
+    $previous = NULL;
+
+    foreach ($items as $index => $item) {
+      $is_cells = $item['cells'] !== NULL;
+
+      // Cell rows follow each other without a rule. A header row, a section
+      // row and the table edges are ruled off.
+      if ($previous === NULL) {
+        $lines[] = $this->boxRule($widths, FALSE, $is_cells, 'top');
       }
+      elseif (!$is_cells || $previous['cells'] === NULL || ($index === 1 && $headers !== [])) {
+        $lines[] = $this->boxRule($widths, $previous['cells'] !== NULL, $is_cells, 'middle');
+      }
+
+      $lines = $is_cells
+        ? array_merge($lines, $this->boxRows($item['cells'], $widths, $item['base']))
+        : array_merge($lines, $this->boxRows([$item['text']], $span, $item['base']));
+
+      $previous = $item;
     }
 
+    $lines[] = $this->boxRule($widths, $previous !== NULL && $previous['cells'] !== NULL, FALSE, 'bottom');
     $lines[] = $this->bar();
 
     return $lines;
   }
 
   /**
-   * Runs the steps a flow builder declared.
+   * Validates a table row and returns its cells as strings.
    *
-   * Flow state and terminal state are restored on every exit path, including
-   * when a step, condition or callback throws. An exception thrown while the
-   * steps run draws the failed message below what the flow has drawn, then
-   * is rethrown.
+   * @param mixed $row
+   *   The row or the headers passed to table().
+   * @param string $name
+   *   The name of the row in an error message.
    *
-   * @param list<array<string, mixed>> $steps
-   *   The top-level steps, as PromptyFlow builds them.
-   * @param PromptyFlowOptions $options
-   *   The options PromptyFlow::run() documents.
-   *
-   * @return PromptyAnswers|null
-   *   The answers keyed by step key, NULL for a skipped step, or NULL when
-   *   the flow is cancelled.
-   */
-  protected static function runFlow(array $steps, array $options): ?array {
-    [
-      'intro' => $intro,
-      'outro' => $outro,
-      'cancelled' => $cancelled,
-      'failed' => $failed,
-      'numbering' => $numbering,
-      'symbols_unicode' => $symbols_unicode,
-      'symbols_ascii' => $symbols_ascii,
-      'colors' => $colors,
-      'spacing' => $spacing,
-      'labels' => $labels,
-      'unicode' => $unicode,
-      'ansi' => $ansi,
-      'env_prefix' => $env_prefix,
-      'truthy' => $truthy,
-      'falsy' => $falsy,
-      'output' => $output,
-      'interactive' => $interactive,
-      'scroll' => $scroll,
-      'width' => $width,
-      'legend' => $legend,
-      'back_key' => $back_key,
-    ] = $options;
-
-    $p = static::instance();
-    $snapshot = NULL;
-
-    if (is_string($numbering) && $numbering !== 'total') {
-      throw new \InvalidArgumentException(sprintf('Numbering "%s" for "numbering" is not valid. Use TRUE to number steps, "total" to number them with the total, or FALSE for no numbers.', $numbering));
-    }
-
-    if ($symbols_unicode !== NULL
-      || $symbols_ascii !== NULL
-      || $colors !== NULL
-      || $spacing !== NULL
-      || $labels !== NULL
-      || $unicode !== NULL
-      || $ansi !== NULL
-      || $env_prefix !== NULL
-      || $truthy !== NULL
-      || $falsy !== NULL
-      || $output !== NULL
-      || $interactive !== NULL
-      || $scroll !== NULL
-      || $width !== NULL
-      || $legend !== NULL
-      || $back_key !== NULL) {
-      $snapshot = $p->snapshotConfig();
-      static::configure($symbols_unicode, $symbols_ascii, $colors, $spacing, $labels, $unicode, $ansi, $env_prefix, $truthy, $falsy, $output, $interactive, $scroll, $width, $legend, $back_key);
-    }
-
-    $p->results = [];
-    $p->rows = 0;
-    $p->resetStepBack();
-    static::$isInFlow = TRUE;
-
-    try {
-      $p->assertSteps($steps);
-
-      $options = [
-        'numbering' => $numbering,
-      ];
-
-      if ($p->cfgIsInteractive) {
-        $p->setupTty();
-      }
-
-      if ($p->prevTty !== NULL) {
-        // @codeCoverageIgnoreStart
-        // Restore the terminal on a fatal error, which skips the finally
-        // below. teardownTty() clears prevTty, so this is a no-op once the
-        // finally has run.
-        register_shutdown_function(function () use ($p): void {
-          $p->teardownTty();
-        });
-        // @codeCoverageIgnoreEnd
-      }
-
-      $p->drawFlowMessage('intro', $intro);
-
-      try {
-        // Stepping back restarts the walk, which replays the steps before the
-        // reopened one from their answers without drawing them.
-        do {
-          $p->results = [];
-          $p->open = [];
-          $p->hasDrawn = $intro !== NULL;
-          $outcome = $p->walkFlow($steps, 0, $options, '');
-        } while ($outcome === 'back');
-      }
-      catch (\Throwable $throwable) {
-        // The walk marks a step drawn only once it returns, so the rows a
-        // throwing step printed count too.
-        if ($p->hasDrawn || $p->rows > 0) {
-          $p->hasDrawn = TRUE;
-          $p->drawFlowMessage('failed', $failed ?? $p->label('failed'));
-        }
-
-        throw $throwable;
-      }
-
-      if ($outcome === 'cancelled') {
-        $p->drawFlowMessage('cancelled', $cancelled);
-
-        return NULL;
-      }
-
-      $p->drawFlowMessage('outro', $outro);
-
-      return $p->results;
-    }
-    finally {
-      $p->teardownTty();
-      $p->pending = NULL;
-      $p->hasDrawn = FALSE;
-      $p->rows = 0;
-      $p->resetStepBack();
-      static::$isInFlow = FALSE;
-
-      if ($snapshot !== NULL) {
-        $p->restoreConfig($snapshot);
-      }
-    }
-  }
-
-  /**
-   * Draws a flow's intro, outro, cancelled or failed message.
-   *
-   * @param string $parameter
-   *   The run() parameter the message came from: 'intro', 'outro',
-   *   'cancelled' or 'failed'. 'intro' draws an intro banner, the others an
-   *   outro banner, red for 'failed'.
-   * @param string|callable|null $message
-   *   The message, a callable that receives the answers so far and returns
-   *   the message or NULL, or NULL to draw nothing.
-   *
-   * @throws \UnexpectedValueException
-   *   When the callable returns anything other than a string or NULL.
-   */
-  protected function drawFlowMessage(string $parameter, string|callable|null $message): void {
-    // A string that names a function is callable, so it is checked first.
-    if ($message !== NULL && !is_string($message)) {
-      $resolved = $message($this->results);
-
-      if ($resolved !== NULL && !is_string($resolved)) {
-        throw new \UnexpectedValueException(sprintf('The %s callable of a flow returned %s. It must return the text to draw, or NULL when it draws its own.', $parameter, get_debug_type($resolved)));
-      }
-
-      $message = $resolved;
-    }
-
-    if ($message === NULL) {
-      return;
-    }
-
-    $this->printLines($parameter === 'intro' ? $this->renderIntro($message) : $this->renderOutro($message, !$this->hasDrawn, $parameter === 'failed' ? 'red' : 'green'));
-  }
-
-  /**
-   * Rejects steps that cannot run with the flow's configuration.
-   *
-   * A step is looked up as its key uppercased behind the prefix, and the
-   * prefix is a run option, so the name is checked when the flow starts.
-   *
-   * A parent process can set a name that is not a shell identifier, but a
-   * shell cannot export it and most .env files cannot hold it. Such a step
-   * could never be filled through either.
-   *
-   * @param list<array<string, mixed>> $steps
-   *   Flow steps, as PromptyFlow builds them.
+   * @return list<string>
+   *   The cells in order.
    *
    * @throws \InvalidArgumentException
-   *   When the name a step resolves through is not a valid variable name, or
-   *   a note has a type that is not one of NOTE_TYPES.
+   *   When the row is not an array or a cell is not a string, an integer or
+   *   a float.
    */
-  protected function assertSteps(array $steps): void {
-    foreach ($steps as $step) {
-      if ($this->isSection($step)) {
+  protected function tableCells(mixed $row, string $name): array {
+    if (!is_array($row)) {
+      throw new \InvalidArgumentException(sprintf('Table %s of type "%s" is not valid. Provide a list of cells, or a string for a section row.', $name, get_debug_type($row)));
+    }
+
+    $cells = [];
+
+    foreach ($row as $cell) {
+      if (!is_string($cell) && !is_int($cell) && !is_float($cell)) {
+        throw new \InvalidArgumentException(sprintf('Table %s holds a cell of type "%s". A cell must be a string, an integer or a float.', $name, get_debug_type($cell)));
+      }
+
+      $cells[] = (string) $cell;
+    }
+
+    return $cells;
+  }
+
+  /**
+   * Calculates the content width of each table column.
+   *
+   * A section row wider than the columns widens the last column. While the
+   * table is wider than the terminal, the widest column loses 1 column, the
+   * rightmost of equally wide ones first. No column shrinks below 1.
+   *
+   * @param list<array{cells: list<string>|null, text: string, base: string}> $items
+   *   The cell rows and section rows of the table.
+   *
+   * @return list<int>
+   *   The content width of each column.
+   */
+  protected function tableWidths(array $items): array {
+    $count = max(1, ...array_map(fn(array $item): int => count($item['cells'] ?? []), $items));
+    $widths = array_fill(0, $count, 0);
+    $section = 0;
+
+    foreach ($items as $item) {
+      if ($item['cells'] === NULL) {
+        $section = max($section, $this->blockWidth($item['text'], $item['base']));
+
         continue;
       }
 
-      if ($this->isNote($step)) {
-        // A closure type is checked when the note is drawn.
-        if (is_string($step['__type'])) {
-          $this->assertNoteType($step['__type']);
-        }
-
-        continue;
-      }
-
-      /** @var string $key */
-      $key = $step['__key'];
-      $name = $this->cfgEnvPrefix . strtoupper($key);
-
-      // The name is checked rather than the key, so a prefix that cannot be
-      // exported is caught as well as a key that cannot.
-      if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name) !== 1) {
-        throw new \InvalidArgumentException(sprintf('Step "%s" is looked up as the environment variable "%s", which cannot be exported. A variable name may hold only letters, digits and underscores, and may not start with a digit.', $key, $name));
-      }
-
-      /** @var list<array<string, mixed>> $children */
-      $children = $step['__children'];
-      $this->assertSteps($children);
-    }
-  }
-
-  /**
-   * Extracts the condition callback a flow step was declared with.
-   *
-   * @param array<string, mixed> $step
-   *   A flow step array.
-   *
-   * @return callable|null
-   *   The condition callback, or NULL when the step is unconditional.
-   */
-  protected function stepCondition(array $step): ?callable {
-    $condition = $step['__condition'] ?? NULL;
-
-    return is_callable($condition) ? $condition : NULL;
-  }
-
-  /**
-   * Checks whether a flow step is a section heading.
-   *
-   * @param array<string, mixed> $step
-   *   A flow step array.
-   *
-   * @return bool
-   *   TRUE when the step was declared with PromptyFlow::section().
-   */
-  protected function isSection(array $step): bool {
-    return array_key_exists('__section', $step);
-  }
-
-  /**
-   * Checks whether a flow step is a note.
-   *
-   * @param array<string, mixed> $step
-   *   A flow step array.
-   *
-   * @return bool
-   *   TRUE when the step was declared with PromptyFlow::note().
-   */
-  protected function isNote(array $step): bool {
-    return array_key_exists('__note', $step);
-  }
-
-  /**
-   * Checks whether a flow step takes a number when numbering is on.
-   *
-   * @param array<string, mixed> $step
-   *   A flow step array.
-   *
-   * @return bool
-   *   FALSE when the step was declared with PromptyFlow::unnumbered().
-   */
-  protected function isNumbered(array $step): bool {
-    return ($step['__numbered'] ?? TRUE) !== FALSE;
-  }
-
-  /**
-   * Checks whether any of the given steps would render against the results.
-   *
-   * @param list<array<string, mixed>> $steps
-   *   Flow steps to test.
-   * @param array<string, mixed> $results
-   *   The answers each condition is tested against.
-   *
-   * @return bool
-   *   TRUE when at least 1 step is unconditional or its condition passes.
-   */
-  protected function isAnyStepVisible(array $steps, array $results): bool {
-    foreach ($steps as $step) {
-      $condition = $this->stepCondition($step);
-
-      if ($condition === NULL || $condition($results)) {
-        return TRUE;
+      foreach ($item['cells'] as $column => $cell) {
+        $widths[$column] = max($widths[$column], $this->blockWidth($cell, $item['base']));
       }
     }
 
-    return FALSE;
+    $widths[$count - 1] += max(0, $section - (array_sum($widths) + 3 * ($count - 1)));
+
+    // Each column adds a vertical border and 2 spaces of padding, and the
+    // table adds 1 closing border.
+    $available = $this->columns() - $this->displayWidth($this->boxGutter()) - 3 * $count - 1;
+
+    while (array_sum($widths) > $available && max($widths) > 1) {
+      $widest = array_keys($widths, max($widths), TRUE);
+      $widths[(int) end($widest)]--;
+    }
+
+    return array_values($widths);
   }
 
   /**
-   * Counts the steps that are due against the current results.
+   * Renders the lines of a box.
    *
-   * @param list<array<string, mixed>> $steps
-   *   Flow steps still to come at 1 depth.
+   * @param string $content
+   *   The text in the box.
+   * @param string $title
+   *   The title, or '' for none.
+   *
+   * @return list<string>
+   *   The rendered box lines.
+   */
+  protected function renderBox(string $content, string $title): array {
+    $available = $this->columns() - $this->displayWidth($this->boxGutter()) - 4;
+    $width = max(1, min($available, max($this->blockWidth($content, ''), $this->blockWidth($title, 'bold'))));
+
+    $lines = [$this->boxRule([$width], FALSE, FALSE, 'top')];
+
+    if ($title !== '') {
+      $title_lines = $this->blockLines($title, 'bold', $width);
+      $underline = max(0, ...array_map($this->displayWidth(...), $title_lines));
+
+      $lines = array_merge($lines, $this->boxRows([$title], [$width], 'bold'));
+      $lines[] = $this->boxFrame([$this->color(str_repeat($this->cfgSymbols['box_horizontal'], $underline), 'gray')], [$width]);
+    }
+
+    return [
+      ...$lines,
+      ...$this->boxRows([$content], [$width], ''),
+      $this->boxRule([$width], FALSE, FALSE, 'bottom'),
+      $this->bar(),
+    ];
+  }
+
+  /**
+   * Returns the tree gutter drawn before every line of a table or a box.
+   */
+  protected function boxGutter(): string {
+    return $this->bar() . $this->cfgSpacing['indent'];
+  }
+
+  /**
+   * Renders a horizontal rule of a table or a box.
+   *
+   * @param list<int> $widths
+   *   The content width of each column.
+   * @param bool $has_columns_above
+   *   Whether the row above the rule is divided into columns.
+   * @param bool $has_columns_below
+   *   Whether the row below the rule is divided into columns.
+   * @param string $edge
+   *   Where the rule sits in the frame: 'top', 'bottom' or 'middle'.
+   *
+   * @return string
+   *   The rule, after the gutter.
+   */
+  protected function boxRule(array $widths, bool $has_columns_above, bool $has_columns_below, string $edge): string {
+    $join = match (TRUE) {
+      $has_columns_above && $has_columns_below => 'box_cross',
+      $has_columns_above => 'box_bottom_tee',
+      $has_columns_below => 'box_top_tee',
+      default => 'box_horizontal',
+    };
+
+    [$left, $right] = match ($edge) {
+      'top' => ['box_top_left', 'box_top_right'],
+      'bottom' => ['box_bottom_left', 'box_bottom_right'],
+      default => ['box_left_tee', 'box_right_tee'],
+    };
+
+    $segments = array_map(fn(int $width): string => str_repeat($this->cfgSymbols['box_horizontal'], $width + 2), $widths);
+
+    return $this->boxGutter() . $this->color($this->cfgSymbols[$left] . implode($this->cfgSymbols[$join], $segments) . $this->cfgSymbols[$right], 'gray');
+  }
+
+  /**
+   * Renders 1 row of cells, wrapped to the column widths.
+   *
+   * @param list<string> $cells
+   *   The cell texts. A missing cell is drawn empty.
+   * @param list<int> $widths
+   *   The content width of each column.
+   * @param string $base
+   *   The color the cell texts are drawn in.
+   *
+   * @return list<string>
+   *   The rendered lines, as many as the tallest cell needs.
+   */
+  protected function boxRows(array $cells, array $widths, string $base): array {
+    $columns = [];
+
+    foreach ($widths as $column => $width) {
+      $columns[] = $this->blockLines($cells[$column] ?? '', $base, $width);
+    }
+
+    $height = max(1, ...array_map(count(...), $columns));
+    $lines = [];
+
+    for ($line = 0; $line < $height; $line++) {
+      $lines[] = $this->boxFrame(array_map(fn(array $column_lines): string => $column_lines[$line] ?? '', $columns), $widths);
+    }
+
+    return $lines;
+  }
+
+  /**
+   * Draws 1 line of a table or a box between vertical borders.
+   *
+   * @param list<string> $contents
+   *   The content of each column on this line.
+   * @param list<int> $widths
+   *   The content width of each column.
+   *
+   * @return string
+   *   The line, after the gutter.
+   */
+  protected function boxFrame(array $contents, array $widths): string {
+    $border = $this->color($this->cfgSymbols['box_vertical'], 'gray');
+    $line = $this->boxGutter() . $border;
+
+    foreach ($widths as $column => $width) {
+      $content = $contents[$column] ?? '';
+      $line .= ' ' . $content . str_repeat(' ', max(0, $width - $this->displayWidth($content))) . ' ' . $border;
+    }
+
+    return $line;
+  }
+
+  /**
+   * Splits styled text into lines and wraps each to a width.
+   *
+   * The rows of a wrapped line keep its leading spaces when they leave room
+   * for content. A style the text leaves open is reset at the end of every
+   * row, so it does not reach the padding or the border.
+   *
+   * @param string $text
+   *   The text. A newline starts another line.
+   * @param string $base
+   *   The color the text is drawn in.
+   * @param int $width
+   *   The columns available on each row.
+   *
+   * @return list<string>
+   *   The rows.
+   */
+  protected function blockLines(string $text, string $base, int $width): array {
+    $rows = [];
+
+    foreach (explode("\n", $text) as $text_line) {
+      $indent = str_repeat(' ', strspn($text_line, ' '));
+      $indent = strlen($indent) < $width ? $indent : '';
+
+      foreach ($this->wrapWithin('', $this->styled($text_line, $base), $indent, $width, $width - strlen($indent)) as $row) {
+        preg_match_all('/\033\[[0-9;:]*m/', $row, $matches);
+        $last = end($matches[0]);
+        $rows[] = $last !== FALSE && preg_match('/^\033\[0*m$/', $last) !== 1 ? $row . $this->cfgColors['reset'] : $row;
+      }
+    }
+
+    return $rows;
+  }
+
+  /**
+   * Measures the widest line of styled text.
+   *
+   * @param string $text
+   *   The text. A newline starts another line.
+   * @param string $base
+   *   The color the text is drawn in.
    *
    * @return int
-   *   The number of numbered steps whose condition is absent or passes.
+   *   The width in columns of the widest line.
    */
-  protected function dueStepCount(array $steps): int {
-    $count = 0;
-
-    foreach ($steps as $step) {
-      if ($this->isSection($step) || $this->isNote($step) || !$this->isNumbered($step)) {
-        continue;
-      }
-
-      $condition = $this->stepCondition($step);
-
-      if ($condition === NULL || $this->predictCondition($condition)) {
-        $count++;
-      }
-    }
-
-    return $count;
-  }
-
-  /**
-   * Tests a condition ahead of its step against the current results.
-   *
-   * The condition may read an answer that has not been collected yet, so a
-   * warning or an exception counts as a failed condition. The step's own
-   * evaluation in walkFlow() runs unguarded.
-   *
-   * @param callable $condition
-   *   The step condition.
-   *
-   * @return bool
-   *   TRUE when the condition returns a truthy value without an error.
-   */
-  protected function predictCondition(callable $condition): bool {
-    set_error_handler(static function (int $severity, string $message): never {
-      throw new \ErrorException($message, 0, $severity);
-    });
-
-    try {
-      return (bool) $condition($this->results);
-    }
-    catch (\Throwable) {
-      return FALSE;
-    }
-    finally {
-      restore_error_handler();
-    }
-  }
-
-  /**
-   * Marks whether a depth level still has siblings to come.
-   *
-   * @param int $depth
-   *   The nesting depth to mark. Depth 0 has no connector.
-   * @param bool $is_last
-   *   Whether the step being rendered is the last visible one at that depth.
-   */
-  protected function markOpen(int $depth, bool $is_last): void {
-    if ($depth < 1) {
-      return;
-    }
-
-    if ($is_last) {
-      unset($this->open[$depth]);
-
-      return;
-    }
-
-    $this->open[$depth] = TRUE;
-  }
-
-  /**
-   * Settles the tree connector once the step's answer is known.
-   *
-   * Later siblings' conditions run against the results each will see when
-   * reached, so none reads an answer that has not been collected.
-   *
-   * walkFlow() settles again from the stored value, so the next render gets
-   * the exact state when that value differs from the drawn one. The widget's
-   * own lines keep the state it settled, because they were drawn first.
-   *
-   * @param mixed $value
-   *   The answer the step resolved to.
-   * @param array<int, bool> $open
-   *   The state to return when no flow step is being rendered.
-   *
-   * @return array<int, bool>
-   *   The connector state for the step's own lines.
-   */
-  protected function settleOpen(mixed $value, array $open): array {
-    $pending = $this->pending;
-
-    if ($pending === NULL) {
-      return $open;
-    }
-
-    $results = $this->results;
-    $results[(string) $pending['key']] = $value;
-
-    $this->markOpen($pending['depth'], !$this->isAnyStepVisible($pending['rest'], $results));
-
-    return $this->open;
-  }
-
-  /**
-   * Draws a section heading when its group has a step that will render.
-   *
-   * A group step's condition can only read an answer from the group once an
-   * earlier group step renders, and that step already makes the group
-   * visible. Testing the group against the current results is therefore
-   * exact.
-   *
-   * @param array<string, mixed> $section
-   *   The section step array.
-   * @param list<array<string, mixed>> $rest
-   *   The steps after the section.
-   */
-  protected function drawSection(array $section, array $rest): void {
-    $condition = $this->stepCondition($section);
-
-    if ($condition !== NULL && !$condition($this->results)) {
-      return;
-    }
-
-    $group = [];
-
-    foreach ($rest as $step) {
-      if ($this->isSection($step)) {
-        break;
-      }
-
-      $group[] = $step;
-    }
-
-    if (!$this->isAnyStepVisible($group, $this->results)) {
-      return;
-    }
-
-    /** @var string $title */
-    $title = $section['__section'];
-    /** @var string $description */
-    $description = $section['__description'] ?? '';
-    $this->printLines($this->renderSection($title, $description, !$this->hasDrawn));
-    $this->hasDrawn = TRUE;
-  }
-
-  /**
-   * Draws a flow note at its depth in the tree, unless its condition fails.
-   *
-   * @param array<string, mixed> $note
-   *   The note step array.
-   * @param list<array<string, mixed>> $rest
-   *   The steps after the note at the same depth.
-   * @param int $depth
-   *   The nesting depth of the note.
-   *
-   * @throws \UnexpectedValueException
-   *   When a closure message or type returns anything other than a string.
-   * @throws \InvalidArgumentException
-   *   When a closure type returns a type that is not one of NOTE_TYPES.
-   */
-  protected function drawNote(array $note, array $rest, int $depth): void {
-    $condition = $this->stepCondition($note);
-
-    if ($condition !== NULL && !$condition($this->results)) {
-      return;
-    }
-
-    // The answers so far are known, so the connector settles before drawing.
-    $this->markOpen($depth, !$this->isAnyStepVisible($rest, $this->results));
-
-    // A replayed note is already on screen, so its closures don't run again.
-    if ($this->isReplaying()) {
-      $this->hasDrawn = TRUE;
-
-      return;
-    }
-
-    $message = $this->noteText('message', $note['__note'], 'the text to draw');
-    $type = $this->noteText('type', $note['__type'], sprintf('1 of: %s', implode(', ', static::NOTE_TYPES)));
-    $this->assertNoteType($type);
-
-    $this->printLines($this->renderNote($message, $type, $depth, $this->open));
-    $this->hasDrawn = TRUE;
-  }
-
-  /**
-   * Resolves a flow note's message or type against the answers so far.
-   *
-   * @param string $parameter
-   *   The note() parameter the value came from.
-   * @param mixed $value
-   *   A string, or a closure that receives the answers so far.
-   * @param string $expected
-   *   What the closure must return, for the error message.
-   *
-   * @return string
-   *   The resolved string.
-   *
-   * @throws \UnexpectedValueException
-   *   When the closure returns anything other than a string.
-   */
-  protected function noteText(string $parameter, mixed $value, string $expected): string {
-    if (!$value instanceof \Closure) {
-      /** @var string $value */
-      return $value;
-    }
-
-    $resolved = $value($this->results);
-
-    if (!is_string($resolved)) {
-      throw new \UnexpectedValueException(sprintf('The %s closure of a note returned %s. It must return %s.', $parameter, get_debug_type($resolved), $expected));
-    }
-
-    return $resolved;
-  }
-
-  /**
-   * Answers NULL for skipped steps and for every step under them.
-   *
-   * @param list<array<string, mixed>> $steps
-   *   The skipped steps. Sections and notes among them store nothing.
-   */
-  protected function skipSteps(array $steps): void {
-    foreach ($steps as $step) {
-      if ($this->isSection($step) || $this->isNote($step)) {
-        continue;
-      }
-
-      /** @var string $key */
-      $key = $step['__key'];
-      $this->results[$key] = NULL;
-
-      /** @var list<array<string, mixed>> $children */
-      $children = $step['__children'];
-      $this->skipSteps($children);
-    }
-  }
-
-  /**
-   * Recursively walks flow steps, executing each widget and collecting results.
-   *
-   * @param list<array<string, mixed>> $steps
-   *   Flow steps, as PromptyFlow builds them.
-   * @param int $depth
-   *   The current nesting depth.
-   * @param array<string, mixed> $options
-   *   Flow options; only the 'numbering' key is read.
-   * @param string $number_prefix
-   *   Dot-separated prefix for hierarchical step numbering.
-   *
-   * @return string
-   *   'done' when every step completed, 'cancelled' when the user cancelled,
-   *   or 'back' when the user stepped back and the walk has to restart.
-   */
-  protected function walkFlow(array $steps, int $depth, array $options, string $number_prefix): string {
-    $step_number = 0;
-    $index = 0;
-
-    foreach ($steps as $step) {
-      $index++;
-
-      if ($this->isSection($step)) {
-        $this->drawSection($step, array_slice($steps, $index));
-
-        continue;
-      }
-
-      if ($this->isNote($step)) {
-        $this->drawNote($step, array_slice($steps, $index), $depth);
-
-        continue;
-      }
-
-      /** @var string $key */
-      $key = $step['__key'];
-      /** @var callable(array<string, mixed>): (string|bool|list<string>|null) $call */
-      $call = $step['__call'];
-      /** @var list<array<string, mixed>> $children */
-      $children = $step['__children'];
-
-      $condition = $this->stepCondition($step);
-
-      if ($condition !== NULL && !$condition($this->results)) {
-        $this->skipSteps([$step]);
-
-        continue;
-      }
-
-      $is_numbered = ($options['numbering'] ?? FALSE) && $this->isNumbered($step);
-
-      if ($is_numbered) {
-        $step_number++;
-      }
-
-      $rest = array_slice($steps, $index);
-
-      // A later sibling's condition cannot be decided until this step is
-      // answered, so every remaining step counts as one that may render. The
-      // widget settles the connector from its answer before it draws.
-      $this->markOpen($depth, $rest === []);
-      $this->pending = ['key' => $key, 'depth' => $depth, 'rest' => $rest];
-
-      $number = $number_prefix !== '' ? $number_prefix . '.' . $step_number : (string) $step_number;
-      $total = $is_numbered && $depth === 0 && $options['numbering'] === 'total' ? $step_number + $this->dueStepCount($rest) : NULL;
-      $env_value = getenv($this->cfgEnvPrefix . strtoupper($key));
-
-      $ctx = [
-        'depth' => $depth,
-        'is_last' => $rest === [],
-        'open' => $this->open,
-        'results' => $this->results,
-        'number' => $is_numbered ? $number : NULL,
-        'total' => $total,
-        'discovered' => $env_value !== FALSE ? $env_value : NULL,
-        'truthy' => $this->cfgTruthy,
-        'falsy' => $this->cfgFalsy,
-      ];
-
-      $ctx = $this->openStep($key, $ctx);
-      /** @var string|bool|list<string>|null $value */
-      $value = $ctx['replayed'] ?? $call($ctx);
-
-      if ($value === NULL) {
-        $this->pending = NULL;
-
-        if ($this->reopenStep()) {
-          return 'back';
-        }
-
-        // The widget has drawn its cancelled state.
-        $this->hasDrawn = TRUE;
-
-        return 'cancelled';
-      }
-
-      $this->results[$key] = $value;
-      $this->hasDrawn = TRUE;
-
-      // A widget settles the connector before it draws; this settles a step
-      // whose widget did not, so its children still see the exact state.
-      $this->settleOpen($value, $this->open);
-      $this->pending = NULL;
-
-      if (!$this->isAnyStepVisible($children, $this->results)) {
-        $this->skipSteps($children);
-
-        continue;
-      }
-
-      $child_depth = $depth + 1;
-      $sep = $this->bar() . $this->labelPrefix($child_depth, $this->open) . $this->bar();
-      $this->printLines([$sep]);
-
-      $child_options = $is_numbered ? $options : [...$options, 'numbering' => FALSE];
-      $outcome = $this->walkFlow($children, $child_depth, $child_options, $number);
-
-      if ($outcome !== 'done') {
-        return $outcome;
-      }
-    }
-
-    return 'done';
+  protected function blockWidth(string $text, string $base): int {
+    return max(array_map(fn(string $text_line): int => $this->displayWidth($this->styled($text_line, $base)), explode("\n", $text)));
   }
 
 }
 
 /**
- * Reads and edits what the user types, and checks the answer it makes.
- *
- * Holds key reading, input editing, raw terminal mode, and the transform,
- * required and validate checks every question widget runs on its answer.
+ * Adds the text input step to a flow builder.
  */
-trait PromptyInputTrait {
+trait PromptyTextStepTrait {
 
   /**
-   * Microseconds to wait for each further byte of a key.
+   * Adds a text input step.
    *
-   * A key is an escape sequence or a multibyte character, and a terminal
-   * writes all bytes of a key's sequence at once. The wait covers a
-   * sequence split in transit, such as over SSH, and is the delay before a
-   * lone Escape press registers.
-   */
-  protected const ESCAPE_TIMEOUT = 50000;
-
-  /**
-   * Coerces a discovered value to a boolean using the truthy/falsy lists.
-   *
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   * @param mixed $value
-   *   The discovered value.
-   * @param list<string> $truthy
-   *   Values treated as TRUE.
-   * @param list<string> $falsy
-   *   Values treated as FALSE.
-   *
-   * @return bool
-   *   The coerced boolean.
-   *
-   * @throws \InvalidArgumentException
-   *   When the value appears in neither list.
-   */
-  protected function assertDiscoveredBool(string $label, mixed $value, array $truthy, array $falsy): bool {
-    if (is_bool($value)) {
-      return $value;
-    }
-
-    $display = is_scalar($value) ? trim((string) $value) : get_debug_type($value);
-    $normalize = fn(string $token): string => strtolower(trim($token));
-    $normalized = $normalize($display);
-
-    if (in_array($normalized, array_map($normalize, $truthy), TRUE)) {
-      return TRUE;
-    }
-
-    if (in_array($normalized, array_map($normalize, $falsy), TRUE)) {
-      return FALSE;
-    }
-
-    $accepted = implode(', ', array_merge($truthy, $falsy));
-
-    throw new \InvalidArgumentException($this->printable(sprintf('Discovered value "%s" for "%s" is not a valid answer. Accepted values: %s.', $display, $label, $accepted)));
-  }
-
-  /**
-   * Applies a widget's transform to a string answer.
-   *
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
+   * @param string $key
+   *   The step key the answer is stored under.
+   * @param string|\Closure $label
+   *   The widget label.
+   * @param string|\Closure $default
+   *   Pre-filled value that the first printable key replaces.
+   * @param string|\Closure $placeholder
+   *   Placeholder text shown while the input is empty. It is never the answer.
+   * @param string|\Closure $description
+   *   Optional description rendered below the label.
+   * @param string|\Closure $help
+   *   Optional help rendered below the input.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input.
    * @param callable|null $transform
-   *   The transform, or NULL when the widget has none.
-   * @param string $value
-   *   The answer, as the widget would return it.
-   *
-   * @return string
-   *   The transformed answer, or $value when there is no transform.
-   *
-   * @throws \UnexpectedValueException
-   *   When the transform returns anything other than a string.
-   */
-  protected function transformString(string $label, ?callable $transform, string $value): string {
-    if ($transform === NULL) {
-      return $value;
-    }
-
-    $transformed = $this->runTransform($transform, $value);
-
-    if (!is_string($transformed)) {
-      $this->rejectTransformed($label, get_debug_type($transformed), 'a string');
-    }
-
-    return $transformed;
-  }
-
-  /**
-   * Applies a widget's transform to a list of option keys.
-   *
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   * @param callable|null $transform
-   *   The transform, or NULL when the widget has none.
-   * @param list<string> $value
-   *   The answer, as the widget would return it.
-   *
-   * @return list<string>
-   *   The transformed answer, or $value when there is no transform.
-   *
-   * @throws \UnexpectedValueException
-   *   When the transform returns anything other than a list of strings.
-   */
-  protected function transformKeys(string $label, ?callable $transform, array $value): array {
-    if ($transform === NULL) {
-      return $value;
-    }
-
-    $transformed = $this->runTransform($transform, $value);
-
-    if (!is_array($transformed) || !array_is_list($transformed)) {
-      $this->rejectTransformed($label, get_debug_type($transformed), 'a list of strings');
-    }
-
-    $keys = [];
-
-    foreach ($transformed as $entry) {
-      if (!is_string($entry)) {
-        $this->rejectTransformed($label, 'a list holding ' . get_debug_type($entry), 'a list of strings');
-      }
-
-      $keys[] = $entry;
-    }
-
-    return $keys;
-  }
-
-  /**
-   * Applies a widget's transform to a boolean answer.
-   *
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   * @param callable|null $transform
-   *   The transform, or NULL when the widget has none.
-   * @param bool $value
-   *   The answer, as the widget would return it.
-   *
-   * @return bool
-   *   The transformed answer, or $value when there is no transform.
-   *
-   * @throws \UnexpectedValueException
-   *   When the transform returns anything other than a boolean.
-   */
-  protected function transformBool(string $label, ?callable $transform, bool $value): bool {
-    if ($transform === NULL) {
-      return $value;
-    }
-
-    $transformed = $this->runTransform($transform, $value);
-
-    if (!is_bool($transformed)) {
-      $this->rejectTransformed($label, get_debug_type($transformed), 'a boolean');
-    }
-
-    return $transformed;
-  }
-
-  /**
-   * Calls a widget's transform.
-   *
-   * The transform is caller code that can run while the terminal is in raw
-   * mode, so the terminal is restored before any exception leaves the widget.
-   *
-   * @param callable $transform
-   *   The transform.
-   * @param string|bool|list<string> $value
-   *   The answer, as the widget would return it.
-   *
-   * @return mixed
-   *   Whatever the transform returns.
-   */
-  protected function runTransform(callable $transform, string|bool|array $value): mixed {
-    try {
-      return $transform($value);
-    }
-    catch (\Throwable $throwable) {
-      $this->teardownTty();
-
-      throw $throwable;
-    }
-  }
-
-  /**
-   * Rejects a transformed answer of the wrong type.
-   *
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   * @param string $actual
-   *   A description of what the transform returned.
-   * @param string $expected
-   *   A description of the type the widget answers with.
-   *
-   * @throws \UnexpectedValueException
-   *   Always.
-   */
-  protected function rejectTransformed(string $label, string $actual, string $expected): never {
-    $this->teardownTty();
-
-    throw new \UnexpectedValueException($this->printable(sprintf('Transform for "%s" returned %s. A transform returns %s, the type the widget answers with.', $label, $actual, $expected)));
-  }
-
-  /**
-   * Runs a widget's validator against an answer.
-   *
-   * The validator is caller code that can run while the terminal is in raw
-   * mode, so the terminal is restored before any exception leaves the widget.
-   *
-   * An empty answer to a required widget is rejected before the validator
-   * runs, so the validator only receives answers that are not empty.
-   *
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   * @param bool|string $required
-   *   FALSE, TRUE to reject an empty answer with the 'required' label, or the
-   *   message to reject it with.
+   *   Optional transform of the answer.
+   * @param bool|string|\Closure $required
+   *   TRUE or a message to reject a blank answer.
    * @param callable|null $validate
-   *   The validator, or NULL when the widget has none.
-   * @param string|bool|list<string> $value
-   *   The answer, as the widget would return it.
-   * @param array<string, mixed> $results
-   *   The flow results collected so far.
+   *   Optional validator of the answer.
    *
-   * @return string|null
-   *   The trimmed error message, or NULL when the answer is valid. A message
-   *   with no printable text counts as valid.
+   * @return static
+   *   The flow.
    *
-   * @throws \UnexpectedValueException
-   *   When the validator returns neither NULL nor a string.
+   * @see \AlexSkrypnyk\Prompty\Prompty::text()
    */
-  protected function validateAnswer(string $label, bool|string $required, ?callable $validate, string|bool|array $value, array $results): ?string {
-    $is_empty = is_array($value) ? $value === [] : is_string($value) && trim($value) === '';
+  public function text(
+    string $key,
+    string|\Closure $label,
+    string|\Closure $default = '',
+    string|\Closure $placeholder = '',
+    string|\Closure $description = '',
+    string|\Closure $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string|\Closure $required = FALSE,
+    ?callable $validate = NULL,
+  ): static {
+    $resolved = [
+      'label' => $label,
+      'default' => $default,
+      'placeholder' => $placeholder,
+      'description' => $description,
+      'help' => $help,
+      'discovered' => $discovered,
+      'required' => $required,
+    ];
 
-    if (($required === FALSE || !$is_empty) && $validate === NULL) {
-      return NULL;
-    }
+    $fixed = ['transform' => $transform, 'validate' => $validate];
 
-    try {
-      if ($required !== FALSE && $is_empty) {
-        // A blank message would read as no error, so it takes the label.
-        $error = is_string($required) && trim($this->printable($required)) !== '' ? trim($required) : $this->label('required');
-      }
-      else {
-        /** @var callable $validate */
-        $error = $validate($value, $results);
-
-        if ($error !== NULL && !is_string($error)) {
-          throw new \UnexpectedValueException($this->printable(sprintf('Validator for "%s" returned %s. A validator returns NULL for a valid answer or an error message string.', $label, get_debug_type($error))));
-        }
-
-        $error = $error === NULL || trim($this->printable($error)) === '' ? NULL : trim($error);
-      }
-
-      if ($error !== NULL && static::$onInvalid instanceof \Closure) {
-        (static::$onInvalid)($label, $value, $error);
-      }
-    }
-    catch (\Throwable $throwable) {
-      $this->teardownTty();
-
-      throw $throwable;
-    }
-
-    return $error;
+    return $this->addWidget($key, Prompty::text(...), $resolved, $fixed);
   }
 
+}
+
+/**
+ * Adds the single-select step to a flow builder.
+ */
+trait PromptySelectStepTrait {
+
   /**
-   * Rejects an empty or invalid answer that was resolved without input.
+   * Adds a single-select step.
    *
-   * The rejected answer is drawn with its error message before the exception
-   * is thrown.
-   *
-   * @param string $parameter
-   *   The source of the answer, capitalized, opening the error message:
-   *   'Discovered' or 'Default'.
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   * @param bool|string $required
-   *   FALSE, TRUE to reject an empty answer with the 'required' label, or the
-   *   message to reject it with.
+   * @param string $key
+   *   The step key the answer is stored under.
+   * @param string|\Closure $label
+   *   The widget label.
+   * @param array<int|string, string>|\Closure $options
+   *   Map of option key to display label.
+   * @param string|\Closure $default
+   *   Option key to focus initially.
+   * @param string|\Closure $description
+   *   Optional description rendered below the label.
+   * @param array<int|string, string>|\Closure $hints
+   *   Map of option key to hint text.
+   * @param int|\Closure|null $scroll
+   *   Options drawn at once. NULL uses the configured value.
+   * @param string|\Closure $help
+   *   Optional help rendered below the options.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input.
+   * @param callable|null $transform
+   *   Optional transform of the answer.
+   * @param bool|string|\Closure $required
+   *   TRUE or a message to reject a blank answer.
    * @param callable|null $validate
-   *   The validator, or NULL when the widget has none.
-   * @param string|bool|list<string> $value
-   *   The resolved answer, as the widget would return it.
-   * @param array<string, mixed> $results
-   *   The flow results collected so far.
-   * @param \Closure $render_failed
-   *   Receives the error message and returns the lines that draw the rejected
-   *   answer.
+   *   Optional validator of the answer.
    *
-   * @throws \InvalidArgumentException
-   *   When the answer is required and empty, or the validator returns an
-   *   error message.
+   * @return static
+   *   The flow.
+   *
+   * @see \AlexSkrypnyk\Prompty\Prompty::select()
    */
-  protected function assertResolvedValid(string $parameter, string $label, bool|string $required, ?callable $validate, string|bool|array $value, array $results, \Closure $render_failed): void {
-    $error = $this->validateAnswer($label, $required, $validate, $value, $results);
+  public function select(
+    string $key,
+    string|\Closure $label,
+    array|\Closure $options = [],
+    string|\Closure $default = '',
+    string|\Closure $description = '',
+    array|\Closure $hints = [],
+    int|\Closure|null $scroll = NULL,
+    string|\Closure $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string|\Closure $required = FALSE,
+    ?callable $validate = NULL,
+  ): static {
+    $resolved = [
+      'label' => $label,
+      'options' => $options,
+      'default' => $default,
+      'description' => $description,
+      'hints' => $hints,
+      'scroll' => $scroll,
+      'help' => $help,
+      'discovered' => $discovered,
+      'required' => $required,
+    ];
 
-    if ($error === NULL) {
-      return;
-    }
+    $fixed = ['transform' => $transform, 'validate' => $validate];
 
-    // A list is shown in the comma-separated form a variable supplies it in.
-    $display = match (TRUE) {
-      is_bool($value) => $value ? 'true' : 'false',
-      is_array($value) => implode(',', $value),
-      default => $value,
-    };
-
-    /** @var array<int, string> $lines */
-    $lines = $render_failed($error);
-    $this->printLines($lines);
-
-    $this->throwDrawn(new \InvalidArgumentException($this->printable(sprintf('%s value "%s" for "%s" is not valid. %s', $parameter, $display, $label, $error))));
+    return $this->addWidget($key, Prompty::select(...), $resolved, $fixed);
   }
 
-  /**
-   * Reads a single keypress from the input stream and returns its name.
-   *
-   * A stream that is exhausted or cannot be read yields 'eof', which ends the
-   * widget instead of being retried. Any other control byte from 0x01 to
-   * 0x1A reads as 'ctrl-a' to 'ctrl-z'.
-   *
-   * Reading a key marks the flow step being rendered as one that asked,
-   * unless $is_asking is FALSE.
-   *
-   * @param bool $is_asking
-   *   Whether the key answers a question the step can be reopened for.
-   *
-   * @return string
-   *   The key name.
-   */
-  protected function readKey(bool $is_asking = TRUE): string {
-    if ($is_asking) {
-      $this->recordAsked();
-    }
+}
 
-    $stream = $this->input ?? STDIN;
-    $char = fread($stream, 1);
-
-    if ($char === FALSE || $char === '') {
-      return 'eof';
-    }
-
-    return match (TRUE) {
-      $char === "\x03" => 'ctrl-c',
-      $char === "\n", $char === "\r" => 'enter',
-      $char === "\x7f", $char === "\x08" => 'backspace',
-      $char === "\t" => 'tab',
-      $char === ' ' => 'space',
-      $char === "\x1b" => $this->readEscapeSequence($stream),
-      ord($char) >= 0x01 && ord($char) <= 0x1A => 'ctrl-' . chr(ord($char) + 0x60),
-      default => $char,
-    };
-  }
+/**
+ * Adds the multi-select step to a flow builder.
+ */
+trait PromptyMultiselectStepTrait {
 
   /**
-   * Reads the rest of an escape sequence and returns the key it encodes.
-   *
-   * A terminal sends a cursor key as ESC followed by a CSI ('[') or SS3 ('O')
-   * sequence. Any other ESC reads as the Escape key, including ESC followed
-   * by a plain byte, which a terminal sends for a key pressed with Alt.
-   *
-   * @param resource $stream
-   *   The input stream, positioned after the ESC byte.
-   *
-   * @return string
-   *   'up', 'down', 'right', 'left', 'home' or 'end' for a cursor key,
-   *   'delete' for the Delete key, 'unknown' for any other complete
-   *   sequence, or 'escape'.
-   */
-  protected function readEscapeSequence($stream): string {
-    $introducer = $this->readSequenceByte($stream);
-
-    if ($introducer !== '[' && $introducer !== 'O') {
-      return 'escape';
-    }
-
-    $sequence = '';
-
-    // An SS3 sequence ends after 1 byte. A CSI sequence continues through
-    // bytes in 0x20-0x3F and ends with the first byte outside that range.
-    do {
-      $byte = $this->readSequenceByte($stream);
-
-      if ($byte === '') {
-        return 'escape';
-      }
-
-      $sequence .= $byte;
-    } while ($introducer === '[' && ord($byte) >= 0x20 && ord($byte) <= 0x3F);
-
-    return match ($sequence) {
-      'A' => 'up',
-      'B' => 'down',
-      'C' => 'right',
-      'D' => 'left',
-      // Terminals disagree on Home and End: xterm sends 'H' and 'F', the
-      // Linux console '1~' and '4~', rxvt '7~' and '8~'.
-      'H', '1~', '7~' => 'home',
-      'F', '4~', '8~' => 'end',
-      '3~' => 'delete',
-      default => 'unknown',
-    };
-  }
-
-  /**
-   * Reads the next byte of a key if it arrives in time.
-   *
-   * A key is an escape sequence or a multibyte character.
-   *
-   * @param resource $stream
-   *   The input stream.
-   *
-   * @return string
-   *   The byte, or an empty string when none arrives within ESCAPE_TIMEOUT or
-   *   the stream has ended.
-   */
-  protected function readSequenceByte($stream): string {
-    $read = [$stream];
-    $write = NULL;
-    $except = NULL;
-
-    // Seekable streams such as php://memory are read without a poll: their
-    // bytes are all present, and stream_select() rejects a memory stream. A
-    // failed poll returns FALSE, not 0, and falls through to the read.
-    if (!stream_get_meta_data($stream)['seekable'] && stream_select($read, $write, $except, 0, static::ESCAPE_TIMEOUT) === 0) {
-      return '';
-    }
-
-    return (string) fread($stream, 1);
-  }
-
-  /**
-   * Reads the remaining bytes of a UTF-8 character whose first byte is a key.
-   *
-   * A key is read 1 byte at a time by readKey(), so a multibyte character left
-   * unread would reach the next widget as stray bytes. A byte that cannot
-   * lead a UTF-8 character is read alone.
+   * Adds a multi-select step.
    *
    * @param string $key
-   *   A key returned by readKey().
+   *   The step key the answer is stored under.
+   * @param string|\Closure $label
+   *   The widget label.
+   * @param array<int|string, string>|\Closure $options
+   *   Map of option key to display label.
+   * @param list<int|string>|\Closure $default
+   *   Option keys to pre-check.
+   * @param string|\Closure $description
+   *   Optional description rendered below the label.
+   * @param array<int|string, string>|\Closure $hints
+   *   Map of option key to hint text.
+   * @param int|\Closure|null $scroll
+   *   Options drawn at once. NULL uses the configured value.
+   * @param string|\Closure $order
+   *   The order of the answer's keys, or a comparator.
+   * @param string|\Closure $help
+   *   Optional help rendered below the options.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input.
+   * @param callable|null $transform
+   *   Optional transform of the answer.
+   * @param bool|string|\Closure $required
+   *   TRUE or a message to reject an empty answer.
+   * @param callable|null $validate
+   *   Optional validator of the answer.
+   *
+   * @return static
+   *   The flow.
+   *
+   * @see \AlexSkrypnyk\Prompty\Prompty::multiselect()
    */
-  protected function readCharacterRest(string $key): void {
-    if (strlen($key) !== 1) {
-      return;
-    }
+  public function multiselect(
+    string $key,
+    string|\Closure $label,
+    array|\Closure $options = [],
+    array|\Closure $default = [],
+    string|\Closure $description = '',
+    array|\Closure $hints = [],
+    int|\Closure|null $scroll = NULL,
+    string|\Closure $order = 'options',
+    string|\Closure $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string|\Closure $required = FALSE,
+    ?callable $validate = NULL,
+  ): static {
+    $resolved = [
+      'label' => $label,
+      'options' => $options,
+      'default' => $default,
+      'description' => $description,
+      'hints' => $hints,
+      'scroll' => $scroll,
+      'help' => $help,
+      'discovered' => $discovered,
+      'required' => $required,
+    ];
 
-    $byte = ord($key);
-    $rest = match (TRUE) {
-      $byte >= 0xC2 && $byte <= 0xDF => 1,
-      $byte >= 0xE0 && $byte <= 0xEF => 2,
-      $byte >= 0xF0 && $byte <= 0xF4 => 3,
-      default => 0,
-    };
+    $fixed = ['order' => $order, 'transform' => $transform, 'validate' => $validate];
 
-    $stream = $this->input ?? STDIN;
-
-    // A Latin-1 terminal sends an accented letter as 1 byte that reads as a
-    // lead byte, so a missing byte ends the read instead of blocking.
-    while ($rest > 0 && $this->readSequenceByte($stream) !== '') {
-      $rest--;
-    }
+    return $this->addWidget($key, Prompty::multiselect(...), $resolved, $fixed);
   }
 
+}
+
+/**
+ * Adds the suggest step to a flow builder.
+ */
+trait PromptySuggestStepTrait {
+
   /**
-   * Checks whether a key leaves the widget without an answer.
+   * Adds a text input step that suggests matching options.
    *
    * @param string $key
-   *   A key name returned by readKey().
+   *   The step key the answer is stored under.
+   * @param string|\Closure $label
+   *   The widget label.
+   * @param array<int|string, string>|\Closure $options
+   *   The suggestions, or a closure that receives the typed text and returns
+   *   them. This closure does not receive the answers.
+   * @param string|\Closure $default
+   *   Pre-filled value that the first printable key replaces.
+   * @param string|\Closure $placeholder
+   *   Placeholder text shown while the input is empty. It is never the answer.
+   * @param string|\Closure $description
+   *   Optional description rendered below the label.
+   * @param int|\Closure|null $scroll
+   *   Suggestions drawn at once. NULL uses the configured value.
+   * @param string|\Closure $help
+   *   Optional help rendered below the suggestions.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input.
+   * @param callable|null $transform
+   *   Optional transform of the answer.
+   * @param bool|string|\Closure $required
+   *   TRUE or a message to reject a blank answer.
+   * @param callable|null $validate
+   *   Optional validator of the answer.
    *
-   * @return bool
-   *   TRUE for the 2 cancel keys and for the end of the input stream.
+   * @return static
+   *   The flow.
+   *
+   * @see \AlexSkrypnyk\Prompty\Prompty::suggest()
    */
-  protected function isCancelKey(string $key): bool {
-    return in_array($key, ['ctrl-c', 'escape', 'eof'], TRUE);
+  public function suggest(
+    string $key,
+    string|\Closure $label,
+    array|\Closure $options = [],
+    string|\Closure $default = '',
+    string|\Closure $placeholder = '',
+    string|\Closure $description = '',
+    int|\Closure|null $scroll = NULL,
+    string|\Closure $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string|\Closure $required = FALSE,
+    ?callable $validate = NULL,
+  ): static {
+    $resolved = [
+      'label' => $label,
+      'default' => $default,
+      'placeholder' => $placeholder,
+      'description' => $description,
+      'scroll' => $scroll,
+      'help' => $help,
+      'discovered' => $discovered,
+      'required' => $required,
+    ];
+
+    $fixed = ['options' => $options, 'transform' => $transform, 'validate' => $validate];
+
+    return $this->addWidget($key, Prompty::suggest(...), $resolved, $fixed);
   }
 
+}
+
+/**
+ * Adds the yes/no step to a flow builder.
+ */
+trait PromptyConfirmStepTrait {
+
   /**
-   * Checks whether a key types into an input buffer or moves its cursor.
+   * Adds a yes/no step.
    *
    * @param string $key
-   *   A key name returned by readKey().
+   *   The step key the answer is stored under.
+   * @param string|\Closure $label
+   *   The widget label.
+   * @param bool|\Closure $default
+   *   The answer focused initially.
+   * @param string|\Closure $description
+   *   Optional description rendered below the label.
+   * @param bool|\Closure $cancel_on_no
+   *   Cancel the flow when the answer is no.
+   * @param string|\Closure $help
+   *   Optional help rendered below the answers.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input.
+   * @param callable|null $transform
+   *   Optional transform of the answer.
+   * @param bool|string|\Closure $required
+   *   Accepted so every widget shares 1 signature.
+   * @param callable|null $validate
+   *   Optional validator of the answer.
    *
-   * @return bool
-   *   TRUE for a printable character, the space and the keys editInput()
-   *   moves or deletes with.
+   * @return static
+   *   The flow.
+   *
+   * @see \AlexSkrypnyk\Prompty\Prompty::confirm()
    */
-  protected function isEditKey(string $key): bool {
-    if ($this->typedCharacter($key) !== NULL) {
-      return TRUE;
-    }
+  public function confirm(
+    string $key,
+    string|\Closure $label,
+    bool|\Closure $default = TRUE,
+    string|\Closure $description = '',
+    bool|\Closure $cancel_on_no = FALSE,
+    string|\Closure $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string|\Closure $required = FALSE,
+    ?callable $validate = NULL,
+  ): static {
+    $resolved = [
+      'label' => $label,
+      'default' => $default,
+      'description' => $description,
+      'cancel_on_no' => $cancel_on_no,
+      'help' => $help,
+      'discovered' => $discovered,
+      'required' => $required,
+    ];
 
-    return in_array($key, ['left', 'right', 'home', 'end', 'backspace', 'delete'], TRUE);
+    $fixed = ['transform' => $transform, 'validate' => $validate];
+
+    return $this->addWidget($key, Prompty::confirm(...), $resolved, $fixed);
   }
 
+}
+
+/**
+ * Adds the pause step to a flow builder.
+ */
+trait PromptyPauseStepTrait {
+
   /**
-   * Returns the character a key types into an input buffer.
+   * Adds a step that waits for a key before the flow continues.
    *
    * @param string $key
-   *   A key name returned by readKey().
+   *   The step key the answer is stored under.
+   * @param string|\Closure $label
+   *   The widget label.
+   * @param string|\Closure $description
+   *   Optional description rendered below the label.
+   * @param string|\Closure $help
+   *   Optional help rendered below the label.
+   * @param bool|\Closure $enter_only
+   *   Continue only on Enter.
+   * @param bool|\Closure $erase
+   *   Remove the pause from the screen once it continues.
    *
-   * @return string|null
-   *   ' ' for the space, the byte itself for a printable byte, or NULL for a
-   *   key that types nothing.
+   * @return static
+   *   The flow.
+   *
+   * @see \AlexSkrypnyk\Prompty\Prompty::pause()
    */
-  protected function typedCharacter(string $key): ?string {
-    return match (TRUE) {
-      $key === 'space' => ' ',
-      // Bytes 0x80-0xFF are typed characters, as printable ASCII is, so a
-      // UTF-8 character read 1 byte per readKey() call accumulates in the
-      // buffer.
-      strlen($key) === 1 && ord($key) >= 32 => $key,
-      default => NULL,
-    };
+  public function pause(
+    string $key,
+    string|\Closure $label,
+    string|\Closure $description = '',
+    string|\Closure $help = '',
+    bool|\Closure $enter_only = FALSE,
+    bool|\Closure $erase = FALSE,
+  ): static {
+    $resolved = [
+      'label' => $label,
+      'description' => $description,
+      'help' => $help,
+      'enter_only' => $enter_only,
+      'erase' => $erase,
+    ];
+
+    return $this->addWidget($key, Prompty::pause(...), $resolved);
   }
 
+}
+
+/**
+ * Adds the task step to a flow builder.
+ */
+trait PromptyTasksStepTrait {
+
   /**
-   * Applies a key to an input buffer split at the cursor.
+   * Adds a step that runs an action under a spinner, or with its output drawn.
    *
-   * Moving and deleting step over 1 character, as firstCluster() and
-   * lastCluster() measure it.
+   * The flow stores TRUE when the action succeeded and FALSE when it failed.
    *
    * @param string $key
-   *   A key name returned by readKey().
-   * @param string $before
-   *   The buffer before the cursor.
-   * @param string $after
-   *   The buffer from the cursor on.
-   * @param bool $is_replacing
-   *   TRUE to replace the whole buffer with a typed character instead of
-   *   inserting it at the cursor.
+   *   The step key the outcome is stored under.
+   * @param string|\Closure $label
+   *   The task label.
+   * @param callable $action
+   *   The work to run. Receives the answers collected so far, with NULL for a
+   *   skipped step, and returns FALSE on failure.
+   * @param string|callable $hint
+   *   Optional dim line under the label, or a callable that receives the
+   *   action's return value.
+   * @param string|callable $success
+   *   The result line on success, or a callable that receives the action's
+   *   return value.
+   * @param string|callable $failure
+   *   The result line on failure, or a callable that receives the action's
+   *   return value, or the exception it threw.
+   * @param bool|\Closure $stream
+   *   Draw what the action writes instead of a spinner.
    *
-   * @return array{string, string}
-   *   The buffer before and from the cursor once the key is applied. A key
-   *   that does not edit leaves both unchanged.
+   * @return static
+   *   The flow.
+   *
+   * @see \AlexSkrypnyk\Prompty\Prompty::task()
    */
-  protected function editInput(string $key, string $before, string $after, bool $is_replacing = FALSE): array {
-    $typed = $this->typedCharacter($key);
+  public function task(
+    string $key,
+    string|\Closure $label,
+    callable $action,
+    string|callable $hint = '',
+    string|callable $success = '',
+    string|callable $failure = '',
+    bool|\Closure $stream = FALSE,
+  ): static {
+    // Prompty::task() calls the action with no arguments, so the action is
+    // resolved to a closure bound to the answers.
+    $bind = static fn(array $results): \Closure => static fn(): mixed => $action($results);
+    $resolved = ['label' => $label, 'action' => $bind, 'stream' => $stream];
+    $fixed = ['hint' => $hint, 'success' => $success, 'failure' => $failure];
 
-    if ($typed !== NULL) {
-      return $is_replacing ? [$typed, ''] : [$before . $typed, $after];
-    }
-
-    $last = $this->lastCluster($before);
-    $next = $this->firstCluster($after);
-
-    return match (TRUE) {
-      $key === 'left' => [substr($before, 0, strlen($before) - strlen($last)), $last . $after],
-      $key === 'right' => [$before . $next, substr($after, strlen($next))],
-      $key === 'home' => ['', $before . $after],
-      $key === 'end' => [$before . $after, ''],
-      $key === 'backspace' => [substr($before, 0, strlen($before) - strlen($last)), $after],
-      $key === 'delete' => [$before, substr($after, strlen($next))],
-      default => [$before, $after],
-    };
-  }
-
-  /**
-   * Puts the terminal into raw mode and saves the settings it replaces.
-   *
-   * Leaves prevTty NULL when an input stream is injected or stdin is not a
-   * TTY.
-   */
-  protected function setupTty(): void {
-    $this->prevTty = $this->input === NULL ? (shell_exec('stty -g 2>' . static::NULL_DEVICE) ?: NULL) : NULL;
-
-    if ($this->prevTty !== NULL) {
-      // @codeCoverageIgnoreStart
-      $this->prevTty = trim($this->prevTty);
-      $this->enterRawMode();
-      $this->hideCursor();
-      // @codeCoverageIgnoreEnd
-    }
-  }
-
-  /**
-   * Restores the terminal settings saved by setupTty() and shows the cursor.
-   */
-  protected function teardownTty(): void {
-    if ($this->prevTty !== NULL) {
-      // @codeCoverageIgnoreStart
-      $this->restoreTty($this->prevTty);
-      $this->showCursor();
-      $this->prevTty = NULL;
-      // @codeCoverageIgnoreEnd
-    }
-  }
-
-  /**
-   * Renders the input of a text or suggest widget with its cursor.
-   *
-   * An untouched default draws in 'input_default', any other buffer in
-   * 'white', and an empty buffer shows $placeholder. The cursor is a block
-   * after the buffer, or the character under it drawn in 'input_cursor'. That
-   * style draws nothing with ANSI off, so the block goes before the character.
-   *
-   * @param string $before
-   *   The buffer before the cursor.
-   * @param string $after
-   *   The buffer from the cursor on.
-   * @param bool $is_default_untouched
-   *   TRUE while the buffer holds the seeded default and no key has edited
-   *   it or moved its cursor.
-   * @param string $placeholder
-   *   Text shown while the buffer is empty.
-   *
-   * @return string
-   *   The styled input, without a gutter.
-   */
-  protected function renderInput(string $before, string $after, bool $is_default_untouched, string $placeholder): string {
-    $block = $this->color('█', 'cyan');
-
-    if ($before === '' && $after === '') {
-      return $this->color($placeholder, 'gray') . $block;
-    }
-
-    $style = $is_default_untouched ? 'input_default' : 'white';
-
-    // The buffer holds bytes as typed, and a paste can put a control
-    // character among them.
-    $before = $this->color($this->printable($before), $style);
-    $after = $this->printable($after);
-
-    if ($after === '') {
-      return $before . $block;
-    }
-
-    $next = $this->firstCluster($after);
-    $rest = $this->color(substr($after, strlen($next)), $style);
-
-    if ($this->cfgColors['input_cursor'] === '') {
-      return $before . $block . $next . $rest;
-    }
-
-    return $before . $this->color($next, 'input_cursor') . $rest;
+    // A flow stores the outcome rather than the return value, which can be
+    // NULL, the value a cancelled step answers with.
+    return $this->addWidget($key, Prompty::task(...), $resolved, $fixed, static fn(mixed $value): bool => $value !== FALSE);
   }
 
 }

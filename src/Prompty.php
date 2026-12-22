@@ -71,17 +71,17 @@ namespace AlexSkrypnyk\Prompty;
  */
 class Prompty extends PromptyBase {
 
-  use PromptyTableBoxTrait;
-  use PromptyLegendTrait;
-  use PromptyTasksTrait;
-  use PromptySuggestTrait;
-  use PromptyMultiselectTrait;
-  use PromptySelectTrait;
-  use PromptyConfirmTrait;
-  use PromptyTextTrait;
-  use PromptyPauseTrait;
-  use PromptyStepBackTrait;
-  use PromptyFlowTrait;
   use PromptyInputTrait;
+  use PromptyTextTrait;
+  use PromptySelectTrait;
+  use PromptyMultiselectTrait;
+  use PromptySuggestTrait;
+  use PromptyConfirmTrait;
+  use PromptyPauseTrait;
+  use PromptyLegendTrait;
+  use PromptyFlowTrait;
+  use PromptyStepBackTrait;
+  use PromptyTasksTrait;
+  use PromptyTableBoxTrait;
 
 }

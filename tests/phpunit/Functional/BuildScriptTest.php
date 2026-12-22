@@ -62,7 +62,7 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->assertSame(1, preg_match_all('/^namespace /m', $content));
 
     preg_match_all('/^(?:abstract )?(?:class|interface|trait) (\w+)/m', $content, $declarations);
-    $this->assertSame(['Prompty', 'PromptyStepInterface', 'PromptyFlow', 'PromptyBase'], array_slice($declarations[1], 0, 4));
+    $this->assertSame(['Prompty', 'PromptyStepInterface', 'PromptyFlow', 'PromptyBase', 'PromptyFlowBase'], array_slice($declarations[1], 0, 5));
     $this->assertEqualsCanonicalizing(array_map(static fn(string $path): string => basename($path, '.php'), glob(self::$root . '/src/*.php') ?: []), $declarations[1]);
   }
 

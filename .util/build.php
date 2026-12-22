@@ -35,24 +35,34 @@ define('SOURCES', [
   'PromptyStepInterface.php',
   'PromptyFlow.php',
   'PromptyBase.php',
+  'PromptyFlowBase.php',
 ]);
 
 // The classes the build composes, and the traits each one uses. Each trait
 // sits in a file of its own name.
 define('COMPOSED', [
   'Prompty.php' => [
-    'PromptyTableBoxTrait',
-    'PromptyLegendTrait',
-    'PromptyTasksTrait',
-    'PromptySuggestTrait',
-    'PromptyMultiselectTrait',
-    'PromptySelectTrait',
-    'PromptyConfirmTrait',
-    'PromptyTextTrait',
-    'PromptyPauseTrait',
-    'PromptyStepBackTrait',
-    'PromptyFlowTrait',
     'PromptyInputTrait',
+    'PromptyTextTrait',
+    'PromptySelectTrait',
+    'PromptyMultiselectTrait',
+    'PromptySuggestTrait',
+    'PromptyConfirmTrait',
+    'PromptyPauseTrait',
+    'PromptyLegendTrait',
+    'PromptyFlowTrait',
+    'PromptyStepBackTrait',
+    'PromptyTasksTrait',
+    'PromptyTableBoxTrait',
+  ],
+  'PromptyFlow.php' => [
+    'PromptyTextStepTrait',
+    'PromptySelectStepTrait',
+    'PromptyMultiselectStepTrait',
+    'PromptySuggestStepTrait',
+    'PromptyConfirmStepTrait',
+    'PromptyPauseStepTrait',
+    'PromptyTasksStepTrait',
   ],
 ]);
 
