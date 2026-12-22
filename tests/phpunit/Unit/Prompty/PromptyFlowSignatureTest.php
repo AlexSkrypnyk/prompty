@@ -1,0 +1,209 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
+
+use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyFlow;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+
+/**
+ * Tests that each flow step method takes the parameters of its widget.
+ */
+#[CoversClass(Prompty::class)]
+#[CoversClass(PromptyFlow::class)]
+#[Group('unit')]
+final class PromptyFlowSignatureTest extends PromptyTestCase {
+
+  protected const array WIDGETS = ['text', 'select', 'multiselect', 'suggest', 'confirm', 'pause', 'task'];
+
+  #[DataProvider('dataProviderStepMatchesWidget')]
+  public function testStepMatchesWidget(string $name): void {
+    $this->assertSame([], $this->findMismatches(new \ReflectionMethod(Prompty::class, $name), new \ReflectionMethod(PromptyFlow::class, $name)));
+  }
+
+  public static function dataProviderStepMatchesWidget(): \Iterator {
+    foreach (self::WIDGETS as $name) {
+      yield $name => [$name];
+    }
+  }
+
+  public function testEveryWidgetIsCompared(): void {
+    $widgets = [];
+
+    foreach ((new \ReflectionClass(Prompty::class))->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+      $names = array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), $method->getParameters());
+
+      if ($method->isStatic() && in_array('ctx', $names, TRUE)) {
+        $widgets[] = $method->getName();
+      }
+    }
+
+    $this->assertEqualsCanonicalizing(self::WIDGETS, $widgets);
+  }
+
+  /**
+   * Tests that a step signature that drifts from its widget is reported.
+   *
+   * @param \Closure $step
+   *   The step signature.
+   * @param list<string> $expected
+   *   The expected mismatches.
+   */
+  #[DataProvider('dataProviderMismatchIsFound')]
+  public function testMismatchIsFound(\Closure $step, array $expected): void {
+    $widget = static fn(string $label, string $help = '', ?int $scroll = NULL, ?array $ctx = NULL): null => NULL;
+
+    $this->assertSame($expected, $this->findMismatches(new \ReflectionFunction($widget), new \ReflectionFunction($step)));
+  }
+
+  public static function dataProviderMismatchIsFound(): \Iterator {
+    yield 'same types' => [
+      static fn(string $key, string $label, string $help = '', ?int $scroll = NULL): null => NULL,
+      [],
+    ];
+
+    yield 'types widened with a closure' => [
+      static fn(string $key, string|\Closure $label, string|\Closure $help = '', int|\Closure|null $scroll = NULL): null => NULL,
+      [],
+    ];
+
+    yield 'no key' => [
+      static fn(string $label, string $help = '', ?int $scroll = NULL): null => NULL,
+      ['The first parameter is not a required string $key.', 'Parameters differ: label, help, scroll; help, scroll.'],
+    ];
+
+    yield 'optional key' => [
+      static fn(string $key = '', string $label = '', string $help = '', ?int $scroll = NULL): null => NULL,
+      ['The first parameter is not a required string $key.', 'The default of $label differs.'],
+    ];
+
+    yield 'parameter added' => [
+      static fn(string $key, string $label, string $help = '', ?int $scroll = NULL, bool $erase = FALSE): null => NULL,
+      ['Parameters differ: label, help, scroll; label, help, scroll, erase.'],
+    ];
+
+    yield 'parameter removed' => [
+      static fn(string $key, string $label, string $help = ''): null => NULL,
+      ['Parameters differ: label, help, scroll; label, help.'],
+    ];
+
+    yield 'parameter renamed' => [
+      static fn(string $key, string $label, string $hint = '', ?int $scroll = NULL): null => NULL,
+      ['Parameters differ: label, help, scroll; label, hint, scroll.'],
+    ];
+
+    yield 'parameters reordered' => [
+      static fn(string $key, string $label, ?int $scroll = NULL, string $help = ''): null => NULL,
+      ['Parameters differ: label, help, scroll; label, scroll, help.'],
+    ];
+
+    yield 'ctx kept' => [
+      static fn(string $key, string $label, string $help = '', ?int $scroll = NULL, ?array $ctx = NULL): null => NULL,
+      ['Parameters differ: label, help, scroll; label, help, scroll, ctx.'],
+    ];
+
+    yield 'type widened with another type' => [
+      static fn(string $key, string|int $label, string $help = '', ?int $scroll = NULL): null => NULL,
+      ['The type of $label differs.'],
+    ];
+
+    yield 'type narrowed' => [
+      static fn(string $key, string $label, string $help = '', int|\Closure $scroll = 0): null => NULL,
+      ['The type of $scroll differs.', 'The default of $scroll differs.'],
+    ];
+
+    yield 'default changed' => [
+      static fn(string $key, string $label, string $help = 'Help', ?int $scroll = NULL): null => NULL,
+      ['The default of $help differs.'],
+    ];
+
+    yield 'default removed' => [
+      static fn(string $key, string $label, string $help, ?int $scroll): null => NULL,
+      ['The default of $help differs.', 'The default of $scroll differs.'],
+    ];
+  }
+
+  /**
+   * Compare a step's parameters with its widget's.
+   *
+   * @return list<string>
+   *   What differs, or an empty list when the signatures match.
+   */
+  protected function findMismatches(\ReflectionFunctionAbstract $widget, \ReflectionFunctionAbstract $step): array {
+    $mismatches = [];
+    $step_parameters = $step->getParameters();
+    $key = array_shift($step_parameters);
+
+    if ($key === NULL || $key->getName() !== 'key' || $this->typeNames($key) !== ['string'] || $key->isOptional()) {
+      $mismatches[] = 'The first parameter is not a required string $key.';
+    }
+
+    $widget_parameters = array_values(array_filter($widget->getParameters(), static fn(\ReflectionParameter $parameter): bool => $parameter->getName() !== 'ctx'));
+    $get_name = static fn(\ReflectionParameter $parameter): string => $parameter->getName();
+    $widget_names = array_map($get_name, $widget_parameters);
+    $step_names = array_map($get_name, $step_parameters);
+
+    if ($widget_names !== $step_names) {
+      $mismatches[] = sprintf('Parameters differ: %s; %s.', implode(', ', $widget_names), implode(', ', $step_names));
+
+      return $mismatches;
+    }
+
+    foreach ($widget_parameters as $index => $widget_parameter) {
+      $step_parameter = $step_parameters[$index];
+      $widget_types = $this->typeNames($widget_parameter);
+      $step_types = $this->typeNames($step_parameter);
+
+      if (array_diff($widget_types, $step_types) !== [] || array_diff($step_types, $widget_types, [\Closure::class]) !== []) {
+        $mismatches[] = sprintf('The type of $%s differs.', $widget_parameter->getName());
+      }
+
+      if ($this->defaultValue($widget_parameter) !== $this->defaultValue($step_parameter)) {
+        $mismatches[] = sprintf('The default of $%s differs.', $widget_parameter->getName());
+      }
+    }
+
+    return $mismatches;
+  }
+
+  /**
+   * List the types a parameter accepts, with NULL as its own type.
+   *
+   * @return list<string>
+   *   The type names.
+   */
+  protected function typeNames(\ReflectionParameter $parameter): array {
+    $type = $parameter->getType();
+
+    if ($type instanceof \ReflectionUnionType) {
+      return array_values(array_map(strval(...), $type->getTypes()));
+    }
+
+    if (!$type instanceof \ReflectionNamedType) {
+      return [(string) $type];
+    }
+
+    $names = [$type->getName()];
+
+    if ($type->allowsNull() && !in_array($type->getName(), ['mixed', 'null'], TRUE)) {
+      $names[] = 'null';
+    }
+
+    return $names;
+  }
+
+  /**
+   * Wrap a parameter's default value, so no default differs from NULL.
+   *
+   * @return list<mixed>
+   *   The default value, or an empty list for a required parameter.
+   */
+  protected function defaultValue(\ReflectionParameter $parameter): array {
+    return $parameter->isDefaultValueAvailable() ? [$parameter->getDefaultValue()] : [];
+  }
+
+}

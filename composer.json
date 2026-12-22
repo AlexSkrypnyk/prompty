@@ -35,7 +35,7 @@
     "prefer-stable": true,
     "autoload": {
         "classmap": [
-            "Prompty.php",
+            "src",
             "PromptyTestTrait.php"
         ]
     },
@@ -65,10 +65,12 @@
         "sort-packages": true
     },
     "scripts": {
+        "build": "php .util/build.php",
         "lint": [
             "phpcs",
             "phpstan",
             "rector --dry-run",
+            "php .util/build.php --check",
             "php .util/check-embed.php"
         ],
         "lint-fix": [

@@ -2,7 +2,7 @@
 <!-- threat-model-format: 1 -->
 
 ## System
-Prompty is a zero-dependency, single-file PHP library for interactive CLI prompts (`Prompty.php`). Applications copy it, install it with Composer or embed a minified copy into their own script with `embed.php`. It runs inside the consuming application's CLI process. It reads keystrokes from a stream, writes ANSI escape sequences to the terminal and runs `stty`. It makes no network requests and writes no files. The release workflow builds, signs and attests the assets. The library ships without `tests/`, `playground/` and `.util/`: `.util/` is export-ignored and `playground/` holds example code.
+Prompty is a zero-dependency, single-file PHP library for interactive CLI prompts. The source lives in `src/`, and `.util/build.php` assembles it into `Prompty.php`. Applications copy `Prompty.php`, autoload `src/` through Composer or embed a minified copy into their own script with `embed.php`. The library runs inside the consuming application's CLI process. It reads keystrokes from a stream, writes ANSI escape sequences to the terminal and runs `stty`. It makes no network requests and writes no files. The release workflow builds, signs and attests the assets. The library ships without `tests/`, `playground/` and `.util/`: `.util/` is export-ignored and `playground/` holds example code.
 
 ## Principals
 - P1 Remote party: whoever controls data that an application passes to the public API. Controls: widget labels, options and option labels, hints, descriptions, defaults, placeholders, `discovered` values, note and box text, table cells and the output of a streamed task. Trusted for: nothing.
@@ -32,17 +32,18 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
 
 ## Surfaces
 ### S1 Library public API
-- paths: `Prompty.php`
+- paths: `src/`, `Prompty.php`
 - reached by: P1, P4, P5
 - input: widget arguments, flow steps, notes, tables, boxes and task output from P1; keystrokes from P4; configuration and callbacks from P5.
 - invariants:
-  - I1 Caller text reaches the terminal only through `printable()` or `styled()`. `styled()` keeps whole SGR sequences and runs the rest through `printable()`. `output()` prints the caller's lines as given. Enforced: `Prompty.php` `printable`, `styled`, `numberLabel`.
-  - I2 `printable()` removes CSI sequences, control strings, C0 bytes, DEL and UTF-8 encoded C1 pairs. In text that isn't valid UTF-8, it also removes each single byte 0x80-0x9F outside a UTF-8 sequence. Enforced: `Prompty.php` `printable`, `ESCAPE_PATTERN`, `LONE_C1_PATTERN`.
-  - I3 An exception message that holds a label, value or discovered answer passes through `printable()`. Enforced: `Prompty.php` `assertOptionKey`, `assertDiscoveredBool`, `assertResolvedValid`, `assertDeclaredOptions`, `assertScroll`, `assertOrder`, `orderKeys`, `rejectTransformed`, `validateAnswer`, `taskText`.
-  - I4 A discovered or environment answer, and a default answered without input, goes through the transform, required and validate checks before the widget draws. In an interactive widget, those checks run on the default or typed answer when the user accepts it. Enforced: `Prompty.php` `assertResolvedValid`.
-  - I5 `stty` runs only with constant arguments or the value read from `stty -g`. Enforced: `Prompty.php` `setupTty`, `restoreTty`.
-  - I6 The suggest filter builds its pattern with `preg_quote()`. Enforced: `Prompty.php` `suggest`.
-  - I7 An environment variable name built from `env_prefix` and a step key holds only letters, digits and underscores. Enforced: `Prompty.php` `assertSteps`.
+  - I1 Caller text reaches the terminal only through `printable()` or `styled()`. `styled()` keeps whole SGR sequences and runs the rest through `printable()`. `output()` prints the caller's lines as given. Enforced: `src/Prompty.php` `printable`, `styled`, `numberLabel`.
+  - I2 `printable()` removes CSI sequences, control strings, C0 bytes, DEL and UTF-8 encoded C1 pairs. In text that isn't valid UTF-8, it also removes each single byte 0x80-0x9F outside a UTF-8 sequence. Enforced: `src/Prompty.php` `printable`, `ESCAPE_PATTERN`, `LONE_C1_PATTERN`.
+  - I3 An exception message that holds a label, value or discovered answer passes through `printable()`. Enforced: `src/Prompty.php` `assertOptionKey`, `assertDiscoveredBool`, `assertResolvedValid`, `assertDeclaredOptions`, `assertScroll`, `assertOrder`, `orderKeys`, `rejectTransformed`, `validateAnswer`, `taskText`.
+  - I4 A discovered or environment answer, and a default answered without input, goes through the transform, required and validate checks before the widget draws. In an interactive widget, those checks run on the default or typed answer when the user accepts it. Enforced: `src/Prompty.php` `assertResolvedValid`.
+  - I5 `stty` runs only with constant arguments or the value read from `stty -g`. Enforced: `src/Prompty.php` `setupTty`, `restoreTty`.
+  - I6 The suggest filter builds its pattern with `preg_quote()`. Enforced: `src/Prompty.php` `suggest`.
+  - I7 An environment variable name built from `env_prefix` and a step key holds only letters, digits and underscores. Enforced: `src/Prompty.php` `assertSteps`.
+  - I15 The root `Prompty.php` matches a build of `src/`, so Composer consumers and consumers of the single file run the same code. Enforced: `.util/build.php --check`, which `composer lint` runs in the `lint` job of `.github/workflows/test-php.yml`.
 - sinks: `write()` to the terminal, `shell_exec('stty ...')` and exception messages that the application prints.
 
 ### S2 Embedder and embed check
@@ -56,7 +57,7 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
 - sinks: `exec()`, `passthru()` and `proc_open()` of `php` and `git`; the workflow snippets that consumers copy.
 
 ### S3 Release and dependency pipeline
-- paths: `.github/workflows/*.yml`, `.util/check-embed-release.php`, `renovate.json`
+- paths: `.github/workflows/*.yml`, `.util/build.php`, `.util/check-embed-release.php`, `renovate.json`
 - reached by: P2, P3, P6
 - input: pull request code and titles; new action tags and image digests; release tags.
 - invariants:
@@ -64,7 +65,8 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
   - I12 The publish job runs in the `release` environment. It signs only after the key that keys.openpgp.org confirms for the release address matches the signing key. Enforced: `.github/workflows/release.yml` `Sign checksums`.
   - I13 The workflow checks the uploaded assets with `gpgv`, `sha256sum` and the attestation before it publishes the release. Enforced: `.github/workflows/release.yml` `Verify uploaded assets`.
   - I14 A maintainer merges every GitHub Actions update. Updates to Docker digests in workflows and to the action versions that `embed.php` prints still merge automatically. Enforced: `renovate.json` `packageRules`.
+  - I16 The release packages the committed root `Prompty.php`. `release.yml` doesn't check it against `src/`, so a release relies on the `lint` and `test-php` jobs passing before the merge. Enforced: `.github/workflows/test-php.yml` `lint`, and `test-php` through `BuildScriptTest`.
 - sinks: the signing key, `SHA256SUMS.asc`, the attestation and the published release.
 
 ## Global invariants
-- G1 The library makes no network requests, writes no files and runs no input as code. Enforced: `Prompty.php`.
+- G1 The library makes no network requests, writes no files and runs no input as code. Enforced: `src/`.

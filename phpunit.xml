@@ -22,7 +22,7 @@
             restrictWarnings="true"
             ignoreIndirectDeprecations="true">
         <include>
-            <file>Prompty.php</file>
+            <directory>src</directory>
         </include>
         <exclude>
             <directory>tests</directory>

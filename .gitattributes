@@ -4,6 +4,9 @@
 # Keep payloads byte-exact on every checkout, so their hashes hold.
 *.payload -text
 
+# Collapse the file 'composer build' assembles in diffs.
+/Prompty.php linguist-generated=true
+
 # Ignore files for distribution archives.
 
 /.claude         export-ignore

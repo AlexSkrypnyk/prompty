@@ -3,9 +3,10 @@
 ## Project Overview
 
 Prompty is a zero-dependency, single-file PHP CLI prompt library.
-Namespace: `AlexSkrypnyk\Prompty`. Key files: `Prompty.php` (library: the
-`Prompty` class, the `PromptyStepInterface` interface and the `PromptyFlow`
-builder), `PromptyTestTrait.php` (test helper).
+Namespace: `AlexSkrypnyk\Prompty`. Key files: `src/` (library source, 1
+declaration per file: the `Prompty` class, the `PromptyStepInterface` interface
+and the `PromptyFlow` builder), `Prompty.php` (the single file consumers
+download, assembled from `src/`), `PromptyTestTrait.php` (test helper).
 
 ## Architecture
 
@@ -83,6 +84,18 @@ builder), `PromptyTestTrait.php` (test helper).
   matters to the signature, not to call sites. Each `PromptyFlow` widget
   method takes `key` first, then the same parameters without `ctx`.
 
+### Assembled `Prompty.php`
+
+Edit `src/`, never the root `Prompty.php`. After a change, run `composer build`
+and commit both. `.util/build.php` joins the files its `SOURCES` constant lists,
+in that order, so add a new source file there. `composer lint` fails when
+`Prompty.php` is stale.
+
+Composer autoloads `src/`, and unit tests, coverage and linting use it.
+`embed.php`, `starter.php`, the playground, the functional fixtures and the
+release use the root `Prompty.php`. The classmap leaves that file out, because
+it declares the same classes.
+
 ### Playground
 
 `playground/` holds runnable demos named `NN-topic-name.php`, numbered in
@@ -95,7 +108,7 @@ it shows. `CONTRIBUTING.md` lists what each one shows and which accept
 
 ### Method order
 
-`Prompty.php` groups its methods by concern: lifecycle, then the public API
+`src/Prompty.php` groups its methods by concern: lifecycle, then the public API
 (configuration, flows, widgets, output, text helpers), then protected helpers
 (config validation, options, answers, key input, step back, terminal, tasks,
 writing, styling, wrapping, chrome, renderers, flow walking). Add a method to
@@ -112,7 +125,8 @@ if a demo needs a concept it does not cover, add it there first.
 ## Commands
 
 ```bash
-composer lint          # PHPCS + PHPStan + Rector dry-run + embed check
+composer build         # Assemble Prompty.php from src/
+composer lint          # PHPCS + PHPStan + Rector dry-run + build and embed checks
 composer lint-fix      # Rector + PHPCBF
 composer test          # PHPUnit (no coverage)
 composer test-coverage # PHPUnit with coverage
@@ -138,7 +152,7 @@ composer reset         # rm vendor/, composer.lock
 - Base class: `PromptyTestCase` (uses `PromptyTestTrait`)
 - PHPUnit 12: `#[CoversClass()]`, `#[DataProvider()]`
 - Unit tests in `tests/phpunit/Unit/Prompty/`
-- Functional tests in `tests/phpunit/Functional/` - these run `embed.php`, `starter.php` and the scripts in `tests/phpunit/Fixtures/` in real subprocesses, the fixtures in a pseudo-terminal
+- Functional tests in `tests/phpunit/Functional/` - these run `.util/build.php`, `embed.php`, `starter.php` and the scripts in `tests/phpunit/Fixtures/` in real subprocesses, the fixtures in a pseudo-terminal
 - Autoload: classmap (no PSR-4)
 
 ## Releasing
