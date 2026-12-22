@@ -81,5 +81,7 @@ class Prompty extends PromptyBase {
   use PromptyTextTrait;
   use PromptyPauseTrait;
   use PromptyStepBackTrait;
+  use PromptyFlowTrait;
+  use PromptyInputTrait;
 
 }
