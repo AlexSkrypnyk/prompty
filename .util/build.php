@@ -95,7 +95,11 @@ function main(array $argv): void {
     throw new \RuntimeException(sprintf('Could not create %s.', $output_dir));
   }
 
-  if (file_put_contents($output_path, $content) === FALSE) {
+  // Renamed into place, so a script that loads the file during a build never
+  // reads part of it.
+  $partial_path = sprintf('%s.%d', $output_path, getmypid());
+
+  if (file_put_contents($partial_path, $content) === FALSE || !rename($partial_path, $output_path)) {
     throw new \RuntimeException(sprintf('Could not write %s.', $output_path));
   }
 

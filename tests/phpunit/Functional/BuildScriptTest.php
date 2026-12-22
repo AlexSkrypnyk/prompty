@@ -56,12 +56,21 @@ final class BuildScriptTest extends FunctionalTestCase {
   public function testBuildWithoutPathsReplacesStaleRootFile(): void {
     $this->runBuild($this->sourceDir, $this->output);
     $this->assertProcessSuccessful();
-    file_put_contents(self::$root . '/Prompty.php', "<?php\n// Stale.\n");
 
-    $this->runBuild();
+    // The script builds into the project that holds it, so a copy of the
+    // project keeps the stale file away from the other tests.
+    $project_dir = self::$tmp . '/project';
+    mkdir($project_dir . '/.util', 0755, TRUE);
+    copy(self::$root . '/.util/build.php', $project_dir . '/.util/build.php');
+    copy(self::$root . '/embed.php', $project_dir . '/embed.php');
+    rename($this->sourceDir, $project_dir . '/src');
+    file_put_contents($project_dir . '/Prompty.php', "<?php\n// Stale.\n");
+
+    $this->processRun('php', [$project_dir . '/.util/build.php']);
 
     $this->assertProcessSuccessful();
-    $this->assertFileEquals($this->output, self::$root . '/Prompty.php');
+    $this->assertFileEquals($this->output, $project_dir . '/Prompty.php');
+    $this->assertSame([], glob($project_dir . '/Prompty.php.*'));
   }
 
   public function testBuildJoinsDeclarationsUnderOnePreamble(): void {

@@ -112,7 +112,7 @@ Every release ships a `SHA256SUMS` file signed with the maintainer's GPG key, an
 composer require alexskrypnyk/prompty
 ```
 
-Composer autoloads the classes from `src/`, including `PromptyTestTrait`. To embed Prompty in a script, download `Prompty.php` and `embed.php` from a [release](#download-from-releases).
+Composer autoloads the library's classes and `PromptyTestTrait`. To embed Prompty in a script, download `Prompty.php` and `embed.php` from a [release](#download-from-releases).
 
 </details>
 
@@ -2158,7 +2158,7 @@ Sizes:
 
 To silence coding-standard warnings on the minified code, wrap the markers in `// phpcs:disable` and `// phpcs:enable`.
 
-[`starter.php`](starter.php) has the markers in place. [`playground/05-flows-embed.php`](playground/05-flows-embed.php) is the demo the embedder is tested against, and [`CONTRIBUTING.md`](CONTRIBUTING.md#the-embedded-demo) shows how to build and compare its embedded copy.
+[`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) has the markers in place. [`playground/05-flows-embed.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/playground/05-flows-embed.php) is the demo the embedder is tested against, and [`CONTRIBUTING.md`](CONTRIBUTING.md#the-embedded-demo) shows how to build and compare its embedded copy.
 
 </details>
 
@@ -2173,7 +2173,7 @@ Prompty is made of modules, and a first embed takes all of them. To make the emb
 | `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 93 KB   | 60 KB            |
 | `output` | `base`, `tasks`, `table-box`                                            | 54 KB   | 36 KB            |
 
-For example, [`starter.php`](starter.php) runs on `slim`:
+For example, [`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) runs on `slim`:
 
 ```bash
 php embed.php --edition=slim my-script.php
@@ -2282,7 +2282,7 @@ if (!getenv('SHOULD_PROCEED')) {
 }
 ```
 
-The added block sits before your prompts, so the script asks nothing and does nothing unless `SHOULD_PROCEED` is set. For tests that answer the prompts and stop before the real work, write the kill switch yourself after the flow, as [`starter.php`](starter.php) does.
+The added block sits before your prompts, so the script asks nothing and does nothing unless `SHOULD_PROCEED` is set. For tests that answer the prompts and stop before the real work, write the kill switch yourself after the flow, as [`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) does.
 
 To skip adding the block on the first embed, pass `--no-killswitch`:
 
@@ -2560,7 +2560,7 @@ php embed.php --source /path/to/new/Prompty.php my-script.php
 
 ### Starter script
 
-[`starter.php`](starter.php) is a template for your own scripts. It follows the *kill switch* pattern, which keeps a script testable. The script does 3 things in order:
+[`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) is a template for your own scripts. It follows the *kill switch* pattern, which keeps a script testable. The script does 3 things in order:
 
 1. Runs the flow.
 2. Returns if the flow returns `null`.
