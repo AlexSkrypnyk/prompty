@@ -179,7 +179,7 @@ final class PromptyModulesTest extends PromptyTestCase {
     $class = Prompty::has($module) ? $this->createBase()::class : Prompty::class;
 
     $this->expectException(\BadMethodCallException::class);
-    $this->expectExceptionMessage(sprintf('Prompty::%s() is in the "%s" module, which this build leaves out. To add it, run "php embed.php --with=%2$s <script>", or use a Prompty.php that holds it.', $method, $module));
+    $this->expectExceptionMessage(sprintf('Prompty::%s() is in the "%s" module, which this build leaves out. To add it, embed again with --with=%2$s and any module it needs, or use the full Prompty.php.', $method, $module));
 
     $this->callStatic($class, $method);
   }
@@ -203,7 +203,7 @@ final class PromptyModulesTest extends PromptyTestCase {
     $flow = Prompty::has($module) ? new class($runner) extends PromptyFlowBase {} : new PromptyFlow($runner);
 
     $this->expectException(\BadMethodCallException::class);
-    $this->expectExceptionMessage(sprintf('PromptyFlow::%s() is in the "%s" module, which this build leaves out. To add it, run "php embed.php --with=%2$s <script>", or use a Prompty.php that holds it.', $method, $module));
+    $this->expectExceptionMessage(sprintf('PromptyFlow::%s() is in the "%s" module, which this build leaves out. To add it, embed again with --with=%2$s and any module it needs, or use the full Prompty.php.', $method, $module));
 
     $this->callInstance($flow, $method, 'dish', label: 'Dish name');
   }

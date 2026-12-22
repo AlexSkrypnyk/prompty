@@ -2209,7 +2209,7 @@ The following table lists the modules:
 A call to a method the build leaves out throws a `BadMethodCallException` that names the module:
 
 ```text
-Prompty::task() is in the "tasks" module, which this build leaves out. To add it, run "php embed.php --with=tasks <script>", or use a Prompty.php that holds it.
+Prompty::task() is in the "tasks" module, which this build leaves out. To add it, embed again with --with=tasks and any module it needs, or use the full Prompty.php.
 ```
 
 To check for a module first, call `Prompty::has('tasks')`. `Prompty::MODULES` lists every module in the build.

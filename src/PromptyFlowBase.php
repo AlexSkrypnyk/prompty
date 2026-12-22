@@ -435,7 +435,7 @@ abstract class PromptyFlowBase {
       throw new \Error(sprintf('Call to undefined method PromptyFlow::%s().', $name));
     }
 
-    throw new \BadMethodCallException(sprintf('PromptyFlow::%s() is in the "%s" module, which this build leaves out. To add it, run "php embed.php --with=%2$s <script>", or use a Prompty.php that holds it.', $name, $module));
+    throw new \BadMethodCallException(sprintf('PromptyFlow::%s() is in the "%s" module, which this build leaves out. To add it, embed again with --with=%2$s and any module it needs, or use the full Prompty.php.', $name, $module));
   }
 
   /**

@@ -350,13 +350,13 @@ final class EmbedModulesTest extends EmbedTestCase {
   }
 
   public static function dataProviderLeftOutFeature(): \Iterator {
-    $hint = ' module, which this build leaves out. To add it, run "php embed.php --with=';
+    $hint = ' module, which this build leaves out. To add it, embed again with --with=';
 
-    yield 'method' => ["Prompty::task('Ring the bell', fn(): bool => TRUE);", 'Prompty::task() is in the "tasks"' . $hint . 'tasks <script>"'];
+    yield 'method' => ["Prompty::task('Ring the bell', fn(): bool => TRUE);", 'Prompty::task() is in the "tasks"' . $hint . 'tasks and any module it needs'];
 
-    yield 'method with another module name' => ["Prompty::box('Soup');", 'Prompty::box() is in the "table-box"' . $hint . 'table-box <script>"'];
+    yield 'method with another module name' => ["Prompty::box('Soup');", 'Prompty::box() is in the "table-box"' . $hint . 'table-box and any module it needs'];
 
-    yield 'step' => ["Prompty::flow()->suggest('dish', 'Dish name', options: ['pear tart']);", 'PromptyFlow::suggest() is in the "suggest"' . $hint . 'suggest <script>"'];
+    yield 'step' => ["Prompty::flow()->suggest('dish', 'Dish name', options: ['pear tart']);", 'PromptyFlow::suggest() is in the "suggest"' . $hint . 'suggest and any module it needs'];
 
     yield 'step provider' => [<<<'PHP'
       Prompty::flow()->add(new class() implements PromptyStepInterface {
@@ -365,7 +365,7 @@ final class EmbedModulesTest extends EmbedTestCase {
         public function arguments(array $results): array { return ['label' => 'Dish name', 'options' => ['pear tart']]; }
         public function condition(array $results): bool { return TRUE; }
       })->run();
-      PHP, 'Prompty::suggest() is in the "suggest"' . $hint . 'suggest <script>"'];
+      PHP, 'Prompty::suggest() is in the "suggest"' . $hint . 'suggest and any module it needs'];
 
     yield 'has()' => ["echo json_encode([Prompty::has('text'), Prompty::has('tasks'), Prompty::has('soup')]);", '[true,false,false]'];
 
