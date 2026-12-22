@@ -8,6 +8,9 @@ namespace AlexSkrypnyk\Prompty;
  * Asks for 1 option.
  *
  * Holds the option checks and the scrolling every option list draws with.
+ *
+ * @prompty-module select
+ * @prompty-requires input
  */
 trait PromptySelectTrait {
 

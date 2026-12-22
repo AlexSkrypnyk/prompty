@@ -6,6 +6,8 @@ namespace AlexSkrypnyk\Prompty;
 
 /**
  * Adds the text input step to a flow builder.
+ *
+ * @prompty-module text
  */
 trait PromptyTextStepTrait {
 

@@ -6,6 +6,8 @@ namespace AlexSkrypnyk\Prompty;
 
 /**
  * Runs actions, and draws a spinner or their output while they run.
+ *
+ * @prompty-module tasks
  */
 trait PromptyTasksTrait {
 

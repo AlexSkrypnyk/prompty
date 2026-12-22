@@ -6,6 +6,8 @@ namespace AlexSkrypnyk\Prompty;
 
 /**
  * Draws tables and boxes.
+ *
+ * @prompty-module table-box
  */
 trait PromptyTableBoxTrait {
 

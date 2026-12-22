@@ -16,6 +16,8 @@ namespace AlexSkrypnyk\Prompty;
  * that take a callable on the widget itself keep their meaning: transform,
  * validate, order, a suggest's options and a task's action, hint, success
  * and failure.
+ *
+ * @prompty-module flow
  */
 class PromptyFlow extends PromptyFlowBase {
 

@@ -6,6 +6,8 @@ namespace AlexSkrypnyk\Prompty;
 
 /**
  * Adds the single-select step to a flow builder.
+ *
+ * @prompty-module select
  */
 trait PromptySelectStepTrait {
 

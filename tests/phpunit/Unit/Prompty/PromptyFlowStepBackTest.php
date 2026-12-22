@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyFlowStepBackTest extends PromptyTestCase {
 
   protected const array COURSES = ['starter' => 'Starter', 'main' => 'Main', 'dessert' => 'Dessert'];
@@ -96,6 +97,12 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderStepBack')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
+  #[Group('module:pause')]
+  #[Group('module:step-back')]
+  #[Group('module:tasks')]
   public function testStepBack(\Closure $build, string $keystrokes, string $straight_through, ?array $expected): void {
     $r = $this->runFlow($build, $keystrokes);
     $direct = $this->runFlow($build, $straight_through);
@@ -305,6 +312,11 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderWidgetReopensWithItsAnswer')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
+  #[Group('module:step-back')]
   public function testWidgetReopensWithItsAnswer(\Closure $widget, string $answer, mixed $expected): void {
     $build = static fn(PromptyFlow $flow): PromptyFlow => $widget($flow)->text('note', 'Note for the kitchen');
 
@@ -331,6 +343,11 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderWidgetStepsBack')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
+  #[Group('module:step-back')]
   public function testWidgetStepsBack(\Closure $widget, string $answer, mixed $expected): void {
     $build = static fn(PromptyFlow $flow): PromptyFlow => $widget($flow->text('guest', 'Guest name'));
 
@@ -348,6 +365,10 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderPreviousAnswerThatNoLongerFits')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
+  #[Group('module:step-back')]
   public function testPreviousAnswerThatNoLongerFits(\Closure $widget, mixed $expected): void {
     // The provider is asked for its widget each time the step is reached, so
     // the second build can change the options or the widget itself.
@@ -413,6 +434,8 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
+  #[Group('module:step-back')]
   public function testLaterStepWithTransformKeepsItsInput(): void {
     $build = static fn(PromptyFlow $flow): PromptyFlow => $flow
       ->text('guest', 'Guest name')
@@ -424,6 +447,8 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     $this->assertSame(['guest' => 'Anne', 'table' => 'Table 4', 'note' => 'Hot'], $r['result']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:step-back')]
   public function testReplayEndsAtStepWithoutPreviousAnswer(): void {
     $should_show = FALSE;
     $build = static function (PromptyFlow $flow) use (&$should_show): PromptyFlow {
@@ -449,6 +474,9 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     $this->assertSame('', $r['unread']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:select')]
+  #[Group('module:step-back')]
   public function testSkippedStepShownAgainKeepsItsFirstAnswer(): void {
     $build = static fn(PromptyFlow $flow): PromptyFlow => $flow
       ->select('course', 'Course', options: self::COURSES)
@@ -468,6 +496,9 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     $this->assertSame('', $r['unread']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:step-back')]
+  #[Group('module:tasks')]
   public function testTaskAfterReopenedStepRunsAgain(): void {
     $runs = [];
     $build = static function (PromptyFlow $flow) use (&$runs): PromptyFlow {
@@ -488,6 +519,9 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     $this->assertSame(['Ann', 'Anne'], $runs);
   }
 
+  #[Group('module:text')]
+  #[Group('module:step-back')]
+  #[Group('module:tasks')]
   public function testTaskBeforeReopenedStepIsNotRunAgain(): void {
     $runs = 0;
     $build = static function (PromptyFlow $flow) use (&$runs): PromptyFlow {
@@ -507,6 +541,8 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     $this->assertSame(1, $runs);
   }
 
+  #[Group('module:text')]
+  #[Group('module:step-back')]
   public function testEraseMovesUpTheRowsDrawnSinceTheReopenedStep(): void {
     $r = $this->runFlow(self::textSteps(), 'Ann' . self::KEY_ENTER . self::KEY_CTRL_U . self::KEY_ENTER . '4' . self::KEY_ENTER . 'Hot' . self::KEY_ENTER);
 
@@ -515,6 +551,9 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderLegendListsTheBackKey')]
+  #[Group('module:text')]
+  #[Group('module:legend')]
+  #[Group('module:step-back')]
   public function testLegendListsTheBackKey(array $config, ?string $expected): void {
     $stream = $this->installKeystrokes('Ann' . self::KEY_ENTER . 'Hot' . self::KEY_ENTER, FALSE);
     $raw = '';
@@ -551,6 +590,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     yield 'label blank' => [['labels' => ['legend_back' => '']], NULL];
   }
 
+  #[Group('module:text')]
   public function testStandaloneWidgetIgnoresTheKey(): void {
     $stream = $this->installKeystrokes(self::KEY_CTRL_U . 'Ann' . self::KEY_ENTER, FALSE);
 
@@ -564,6 +604,9 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     $this->assertSame('Ann', $value);
   }
 
+  #[Group('module:text')]
+  #[Group('module:confirm')]
+  #[Group('module:step-back')]
   public function testNoteClosureResolvedAgainAfterBack(): void {
     $calls = [];
     $message = static function (array $r) use (&$calls): string {
@@ -580,6 +623,9 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     $this->assertStringNotContainsString('Plate the pear.', $r['screen']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
   public function testNoteClosureNotCalledWhenReplayed(): void {
     $calls = [];
     $message = static function (array $r) use (&$calls): string {
@@ -596,6 +642,8 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderBackKeySetting')]
+  #[Group('module:text')]
+  #[Group('module:step-back')]
   public function testBackKeySetting(?string $back_key, string $keystrokes, array $expected): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow->text('guest', 'Guest name')->text('table', 'Table'), $keystrokes, $back_key);
 
@@ -611,6 +659,8 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     yield 'turned off' => ['', 'Ann' . $enter . self::KEY_CTRL_U . '4' . $enter, ['guest' => 'Ann', 'table' => '4']];
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testBackKeyInFlowIsScopedToThatFlow(): void {
     $during = NULL;
 
@@ -673,6 +723,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderReadKeyNamesControlBytes')]
+  #[Group('module:input')]
   public function testReadKeyNamesControlBytes(string $byte, string $expected): void {
     $stream = $this->installKeystrokes($byte);
     $p = $this->getStaticProperty('instance');
@@ -696,6 +747,40 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     yield 'nul stays a byte' => ["\x00", "\x00"];
     yield 'file separator stays a byte' => ["\x1c", "\x1c"];
     yield 'printable letter' => ['u', 'u'];
+  }
+
+  /**
+   * Tests stepping back without a widget, so the module runs on its own.
+   */
+  #[Group('module:step-back')]
+  public function testStepsBackWithoutWidget(): void {
+    $this->installKeystrokes('a' . self::KEY_CTRL_U . 'bc', FALSE);
+    $p = $this->getStaticProperty('instance');
+    $this->assertInstanceOf(Prompty::class, $p);
+
+    $ask = function () use ($p): ?string {
+      $this->callProtected($p, 'recordAsked');
+      $key = $this->callProtected($p, 'readKey');
+      $this->assertIsString($key);
+
+      if ($this->callProtected($p, 'requestBack', $key) === TRUE) {
+        return NULL;
+      }
+
+      $this->callProtected($p, 'recordInput', $key);
+
+      return $key;
+    };
+
+    $flow = Prompty::flow();
+    $this->callProtected($flow, 'addStep', 'dish', $ask);
+    $this->callProtected($flow, 'addStep', 'course', $ask);
+
+    $this->captureOutput(static function () use ($flow, &$results): void {
+      $results = $flow->run();
+    });
+
+    $this->assertSame(['dish' => 'b', 'course' => 'c'], $results);
   }
 
 }

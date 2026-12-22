@@ -7,6 +7,7 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyBase;
 use AlexSkrypnyk\Prompty\PromptyFlow;
+use AlexSkrypnyk\Prompty\PromptyFlowBase;
 use AlexSkrypnyk\Prompty\PromptyFlowTrait;
 use AlexSkrypnyk\Prompty\PromptyLegendTrait;
 use AlexSkrypnyk\Prompty\PromptyStepBackTrait;
@@ -21,6 +22,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyFlow::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyModulesTest extends PromptyTestCase {
 
   /**
@@ -56,7 +58,7 @@ final class PromptyModulesTest extends PromptyTestCase {
     }
 
     ksort($overrides);
-    $expected = self::SEAMS;
+    $expected = array_intersect(self::SEAMS, class_uses(Prompty::class));
     ksort($expected);
 
     $this->assertSame($expected, $overrides);
@@ -130,6 +132,193 @@ final class PromptyModulesTest extends PromptyTestCase {
 
     $this->assertSame("soup\nsalad\n\r", $output);
     $this->assertSame(0, $this->getProperty($base, 'rows'));
+  }
+
+  #[DataProvider('dataProviderHas')]
+  public function testHas(string $module, bool $expected): void {
+    $this->assertSame($expected, Prompty::has($module));
+  }
+
+  public static function dataProviderHas(): \Iterator {
+    foreach (Prompty::MODULES as $module) {
+      yield $module => [$module, TRUE];
+    }
+
+    yield 'unknown name' => ['soup', FALSE];
+
+    yield 'empty name' => ['', FALSE];
+
+    yield 'other case' => ['Base', FALSE];
+  }
+
+  public function testModulesNameTheTraits(): void {
+    $modules = ['base'];
+
+    foreach (class_uses(Prompty::class) as $trait) {
+      $modules[] = $this->moduleOf($trait);
+    }
+
+    $this->assertSame(Prompty::MODULES, $modules);
+  }
+
+  /**
+   * Tests that the missing-method messages name the module of every method.
+   */
+  public function testEveryModuleMethodIsMapped(): void {
+    $this->assertMethodsAreMapped(Prompty::class, 'METHOD_MODULES');
+  }
+
+  #[Group('module:flow')]
+  public function testEveryModuleStepIsMapped(): void {
+    $this->assertMethodsAreMapped(PromptyFlow::class, 'STEP_MODULES');
+  }
+
+  #[DataProvider('dataProviderMissingMethod')]
+  public function testMissingMethod(string $method, string $module): void {
+    // A build that leaves the module out answers through Prompty itself.
+    $class = Prompty::has($module) ? $this->createBase()::class : Prompty::class;
+
+    $this->expectException(\BadMethodCallException::class);
+    $this->expectExceptionMessage(sprintf('Prompty::%s() is in the "%s" module, which this build leaves out. To add it, run "php embed.php --with=%2$s <script>", or use a Prompty.php that holds it.', $method, $module));
+
+    $this->callStatic($class, $method);
+  }
+
+  public static function dataProviderMissingMethod(): \Iterator {
+    yield from self::widgetModules();
+
+    yield 'flow' => ['flow', 'flow'];
+
+    yield 'table' => ['table', 'table-box'];
+
+    yield 'box' => ['box', 'table-box'];
+  }
+
+  #[DataProvider('dataProviderMissingStep')]
+  #[Group('module:flow')]
+  public function testMissingStep(string $method, string $module): void {
+    $runner = static fn(array $steps, array $options): ?array => NULL;
+    $flow = Prompty::has($module) ? new class($runner) extends PromptyFlowBase {} : new PromptyFlow($runner);
+
+    $this->expectException(\BadMethodCallException::class);
+    $this->expectExceptionMessage(sprintf('PromptyFlow::%s() is in the "%s" module, which this build leaves out. To add it, run "php embed.php --with=%2$s <script>", or use a Prompty.php that holds it.', $method, $module));
+
+    $this->callInstance($flow, $method, 'dish', label: 'Dish name');
+  }
+
+  public static function dataProviderMissingStep(): \Iterator {
+    yield from self::widgetModules();
+  }
+
+  public function testUndefinedMethod(): void {
+    $this->expectException(\Error::class);
+    $this->expectExceptionMessage('Call to undefined method Prompty::soup().');
+
+    $this->callStatic(Prompty::class, 'soup');
+  }
+
+  #[Group('module:flow')]
+  public function testUndefinedStep(): void {
+    $this->expectException(\Error::class);
+    $this->expectExceptionMessage('Call to undefined method PromptyFlow::soup().');
+
+    $this->callInstance(Prompty::flow(), 'soup');
+  }
+
+  public function testOptionsOfEveryModuleAreAccepted(): void {
+    $this->createAndSetInstance();
+
+    Prompty::configure(scroll: 3, legend: TRUE, back_key: 'ctrl-b');
+
+    $config = Prompty::config();
+    $this->assertSame('ctrl-b', $config['back_key']);
+    $this->assertTrue($config['legend']);
+    $this->assertSame(3, $config['scroll']);
+  }
+
+  /**
+   * Tests that a test class belongs to a module.
+   *
+   * A build excludes the tests of the modules it leaves out by group, so a
+   * class without one would run against every build.
+   */
+  public function testEveryUnitTestClassHasModule(): void {
+    foreach (glob(__DIR__ . '/*Test.php') ?: [] as $path) {
+      $this->assertMatchesRegularExpression('/^#\[Group\(\'module:[a-z-]+\'\)\]$/m', (string) file_get_contents($path), basename($path) . ' has no module group.');
+    }
+  }
+
+  /**
+   * The methods and steps that widget modules add, as data provider rows.
+   */
+  protected static function widgetModules(): \Iterator {
+    foreach (['text', 'select', 'multiselect', 'suggest', 'confirm', 'pause'] as $name) {
+      yield $name => [$name, $name];
+    }
+
+    yield 'task' => ['task', 'tasks'];
+  }
+
+  /**
+   * Call a static method by name, which static analysis cannot resolve.
+   */
+  protected function callStatic(string $class, string $method): mixed {
+    /** @var callable $callable */
+    $callable = [$class, $method];
+
+    return $callable();
+  }
+
+  /**
+   * Call a method by name, which static analysis cannot resolve.
+   */
+  protected function callInstance(object $instance, string $method, mixed ...$arguments): mixed {
+    /** @var callable $callable */
+    $callable = [$instance, $method];
+
+    return $callable(...$arguments);
+  }
+
+  /**
+   * Read the module a trait names in its docblock.
+   *
+   * @param class-string $trait
+   *   The trait.
+   *
+   * @return string
+   *   The module name.
+   */
+  protected function moduleOf(string $trait): string {
+    if (preg_match('/@prompty-module (\S+)/', (string) (new \ReflectionClass($trait))->getDocComment(), $match) !== 1) {
+      $this->fail(sprintf('%s names no module.', $trait));
+    }
+
+    return $match[1];
+  }
+
+  /**
+   * Assert that a constant maps each public method a module adds to a class.
+   *
+   * @param class-string $class
+   *   The composed class.
+   * @param string $constant
+   *   The constant that maps method names to modules.
+   */
+  protected function assertMethodsAreMapped(string $class, string $constant): void {
+    $map = (new \ReflectionClassConstant($class, $constant))->getValue();
+    $this->assertIsArray($map);
+    $map = array_filter($map, static fn(mixed $module): bool => is_string($module) && Prompty::has($module));
+    $methods = [];
+
+    foreach (class_uses($class) ?: [] as $trait) {
+      foreach ((new \ReflectionClass($trait))->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+        $methods[$method->getName()] = $this->moduleOf($trait);
+      }
+    }
+
+    ksort($map);
+    ksort($methods);
+    $this->assertSame($methods, $map);
   }
 
   /**

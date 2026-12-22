@@ -7,6 +7,9 @@ namespace AlexSkrypnyk\Prompty;
 /**
  * Runs the steps a flow builder declares, and draws them as a tree.
  *
+ * @prompty-module flow
+ * @prompty-requires input
+ *
  * @phpstan-import-type PromptyAnswers from Prompty
  * @phpstan-import-type PromptyFlowOptions from Prompty
  */

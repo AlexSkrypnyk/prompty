@@ -6,6 +6,9 @@ namespace AlexSkrypnyk\Prompty;
 
 /**
  * Asks for text, and suggests the options that match it.
+ *
+ * @prompty-module suggest
+ * @prompty-requires input select
  */
 trait PromptySuggestTrait {
 

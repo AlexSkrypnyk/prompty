@@ -88,6 +88,22 @@ abstract class PromptyBase {
   public const VERSION = '__PROMPTY_VERSION__';
 
   /**
+   * The module of each public method that a module adds.
+   */
+  protected const array METHOD_MODULES = [
+    'text' => 'text',
+    'select' => 'select',
+    'multiselect' => 'multiselect',
+    'suggest' => 'suggest',
+    'confirm' => 'confirm',
+    'pause' => 'pause',
+    'flow' => 'flow',
+    'task' => 'tasks',
+    'table' => 'table-box',
+    'box' => 'table-box',
+  ];
+
+  /**
    * Singleton instance.
    *
    * @var static|null
@@ -763,6 +779,43 @@ abstract class PromptyBase {
    */
   public static function version(): string {
     return str_starts_with(static::VERSION, '__') ? 'development' : static::VERSION;
+  }
+
+  /**
+   * Checks whether this build holds a module.
+   *
+   * @param string $module
+   *   The module name, such as 'tasks'.
+   *
+   * @return bool
+   *   TRUE when the build holds the module, FALSE when it leaves it out or no
+   *   module has that name.
+   */
+  public static function has(string $module): bool {
+    return in_array($module, Prompty::MODULES, TRUE);
+  }
+
+  /**
+   * Rejects a call to a method this build does not hold.
+   *
+   * @param string $name
+   *   The method name.
+   * @param array<int|string, mixed> $arguments
+   *   The arguments.
+   *
+   * @throws \BadMethodCallException
+   *   When the method is in a module the build leaves out.
+   * @throws \Error
+   *   When no module has the method.
+   */
+  public static function __callStatic(string $name, array $arguments): never {
+    $module = static::METHOD_MODULES[$name] ?? NULL;
+
+    if ($module === NULL) {
+      throw new \Error(sprintf('Call to undefined method Prompty::%s().', $name));
+    }
+
+    throw new \BadMethodCallException(sprintf('Prompty::%s() is in the "%s" module, which this build leaves out. To add it, run "php embed.php --with=%2$s <script>", or use a Prompty.php that holds it.', $name, $module));
   }
 
   /**

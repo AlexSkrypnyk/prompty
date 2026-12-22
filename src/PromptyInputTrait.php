@@ -9,6 +9,8 @@ namespace AlexSkrypnyk\Prompty;
  *
  * Holds key reading, input editing, raw terminal mode, and the transform,
  * required and validate checks every question widget runs on its answer.
+ *
+ * @prompty-module input
  */
 trait PromptyInputTrait {
 

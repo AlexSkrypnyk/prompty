@@ -10,10 +10,25 @@ namespace AlexSkrypnyk\Prompty;
  * That is the intro, sections, notes, step providers, conditions, scopes and
  * the run. Each widget module adds its step method with a trait.
  *
+ * @prompty-module flow
+ *
  * @phpstan-import-type PromptyAnswers from Prompty
  * @phpstan-import-type PromptyFlowOptions from Prompty
  */
 abstract class PromptyFlowBase {
+
+  /**
+   * The module of each step method that a module adds.
+   */
+  protected const array STEP_MODULES = [
+    'text' => 'text',
+    'select' => 'select',
+    'multiselect' => 'multiselect',
+    'suggest' => 'suggest',
+    'confirm' => 'confirm',
+    'pause' => 'pause',
+    'task' => 'tasks',
+  ];
 
   /**
    * Open scopes, outermost first, each holding the steps added to it.
@@ -397,6 +412,29 @@ abstract class PromptyFlowBase {
     ];
 
     return ($this->runner)($this->scopes[0], $options);
+  }
+
+  /**
+   * Rejects a call to a step method this build does not hold.
+   *
+   * @param string $name
+   *   The method name.
+   * @param array<int|string, mixed> $arguments
+   *   The arguments.
+   *
+   * @throws \BadMethodCallException
+   *   When the method is in a module the build leaves out.
+   * @throws \Error
+   *   When no module has the method.
+   */
+  public function __call(string $name, array $arguments): never {
+    $module = static::STEP_MODULES[$name] ?? NULL;
+
+    if ($module === NULL) {
+      throw new \Error(sprintf('Call to undefined method PromptyFlow::%s().', $name));
+    }
+
+    throw new \BadMethodCallException(sprintf('PromptyFlow::%s() is in the "%s" module, which this build leaves out. To add it, run "php embed.php --with=%2$s <script>", or use a Prompty.php that holds it.', $name, $module));
   }
 
   /**

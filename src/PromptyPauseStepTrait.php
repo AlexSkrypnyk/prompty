@@ -6,6 +6,8 @@ namespace AlexSkrypnyk\Prompty;
 
 /**
  * Adds the pause step to a flow builder.
+ *
+ * @prompty-module pause
  */
 trait PromptyPauseStepTrait {
 

@@ -6,6 +6,9 @@ namespace AlexSkrypnyk\Prompty;
 
 /**
  * Reopens an earlier step of a flow, and replays the steps before it.
+ *
+ * @prompty-module step-back
+ * @prompty-requires flow
  */
 trait PromptyStepBackTrait {
 
