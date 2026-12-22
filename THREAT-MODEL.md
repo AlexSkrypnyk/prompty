@@ -43,6 +43,7 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
   - I5 `stty` runs only with constant arguments or the value read from `stty -g`. Enforced: `src/Prompty.php` `setupTty`, `restoreTty`.
   - I6 The suggest filter builds its pattern with `preg_quote()`. Enforced: `src/Prompty.php` `suggest`.
   - I7 An environment variable name built from `env_prefix` and a step key holds only letters, digits and underscores. Enforced: `src/Prompty.php` `assertSteps`.
+  - I15 The root `Prompty.php` matches a build of `src/`, so Composer consumers and consumers of the single file run the same code. Enforced: `.util/build.php --check`, which `composer lint` runs in the `lint` job of `.github/workflows/test-php.yml`.
 - sinks: `write()` to the terminal, `shell_exec('stty ...')` and exception messages that the application prints.
 
 ### S2 Embedder and embed check
@@ -56,7 +57,7 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
 - sinks: `exec()`, `passthru()` and `proc_open()` of `php` and `git`; the workflow snippets that consumers copy.
 
 ### S3 Release and dependency pipeline
-- paths: `.github/workflows/*.yml`, `.util/check-embed-release.php`, `renovate.json`
+- paths: `.github/workflows/*.yml`, `.util/build.php`, `.util/check-embed-release.php`, `renovate.json`
 - reached by: P2, P3, P6
 - input: pull request code and titles; new action tags and image digests; release tags.
 - invariants:
@@ -64,6 +65,7 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
   - I12 The publish job runs in the `release` environment. It signs only after the key that keys.openpgp.org confirms for the release address matches the signing key. Enforced: `.github/workflows/release.yml` `Sign checksums`.
   - I13 The workflow checks the uploaded assets with `gpgv`, `sha256sum` and the attestation before it publishes the release. Enforced: `.github/workflows/release.yml` `Verify uploaded assets`.
   - I14 A maintainer merges every GitHub Actions update. Updates to Docker digests in workflows and to the action versions that `embed.php` prints still merge automatically. Enforced: `renovate.json` `packageRules`.
+  - I16 The release packages the committed root `Prompty.php`. `release.yml` doesn't check it against `src/`, so a release relies on the `lint` job passing before the merge. Enforced: `.github/workflows/test-php.yml` `lint`.
 - sinks: the signing key, `SHA256SUMS.asc`, the attestation and the published release.
 
 ## Global invariants
