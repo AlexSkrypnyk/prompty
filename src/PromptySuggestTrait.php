@@ -141,36 +141,23 @@ trait PromptySuggestTrait {
 
     $render_active = function (string $before, string $after, bool $is_default_untouched, array $matches, ?int $focused, int $first, int $visible, ?string $error) use ($p, $label, $placeholder, $description, $help, $depth, $open): array {
       $display = $p->renderInput($before, $after, $is_default_untouched, $placeholder);
-      $body_prefix = $depth > 0 ? $p->bodyPrefix($depth, $open) : '';
+      $prefix = $p->bar() . ($depth > 0 ? $p->bodyPrefix($depth, $open) : '');
+      $gutter = $p->bar() . $p->bodyPrefix($depth, $open);
       $rows = [];
 
       foreach (array_slice($matches, $first, $visible, TRUE) as $index => $match) {
         $is_focused = $index === $focused;
-        $gutter = $p->bar() . $body_prefix . $p->pointer($is_focused);
-        $rows = array_merge($rows, $p->wrap($gutter, $is_focused ? $match : $p->color($match, 'dim'), $p->bar() . $body_prefix . $p->pad($p->pointer(FALSE))));
-      }
-
-      if ($depth === 0) {
-        $lines = $p->renderLabel($label, 'active', 'cyan');
-        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
-        $lines = array_merge($lines, $p->wrap($p->bar() . $p->cfgSpacing['indent'], $display, $p->bar() . $p->cfgSpacing['indent']));
-        $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($matches)));
-        $lines = array_merge($lines, $p->renderError($error));
-        $lines = array_merge($lines, $p->renderHelp($help));
-        $lines = array_merge($lines, $p->renderLegend('suggest'));
-        $lines[] = $p->bar();
-
-        return $lines;
+        $rows = array_merge($rows, $p->wrap($prefix . $p->pointer($is_focused), $is_focused ? $match : $p->color($match, 'dim'), $prefix . $p->pad($p->pointer(FALSE))));
       }
 
       $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
-      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
-      $lines = array_merge($lines, $p->wrap($p->bar() . $body_prefix, $display, $p->bar() . $body_prefix));
+      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$prefix]);
+      $lines = array_merge($lines, $p->wrap($gutter, $display, $gutter));
       $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($matches), $depth, $open));
       $lines = array_merge($lines, $p->renderError($error, $depth, $open));
       $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
       $lines = array_merge($lines, $p->renderLegend('suggest', $depth, $open));
-      $lines[] = $p->bar() . $body_prefix;
+      $lines[] = $prefix;
 
       return $lines;
     };
