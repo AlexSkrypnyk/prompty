@@ -132,27 +132,15 @@ trait PromptyConfirmTrait {
         : $p->color($p->cfgSymbols['radio_off'], 'dim') . ' ' . $p->color($p->label('yes'), 'dim') . ' ' . $p->color($p->label('separator'), 'dim')
           . ' ' . $p->color($p->cfgSymbols['radio_on'], 'green') . ' ' . $p->label('no');
 
-      if ($depth === 0) {
-        $lines = $p->renderLabel($label, 'active', 'cyan');
-        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
-        $lines = array_merge($lines, $p->wrap($p->bar() . $p->cfgSpacing['indent'], $options_display, $p->bar() . $p->cfgSpacing['indent']));
-        $lines = array_merge($lines, $p->renderError($error));
-        $lines = array_merge($lines, $p->renderHelp($help));
-        $lines = array_merge($lines, $p->renderLegend('confirm'));
-        $lines[] = $p->bar();
-
-        return $lines;
-      }
-
-      $body_prefix = $p->bodyPrefix($depth, $open);
-
+      $prefix = $p->bar() . ($depth > 0 ? $p->bodyPrefix($depth, $open) : '');
+      $gutter = $p->bar() . $p->bodyPrefix($depth, $open);
       $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
-      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
-      $lines = array_merge($lines, $p->wrap($p->bar() . $body_prefix, $options_display, $p->bar() . $body_prefix));
+      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$prefix]);
+      $lines = array_merge($lines, $p->wrap($gutter, $options_display, $gutter));
       $lines = array_merge($lines, $p->renderError($error, $depth, $open));
       $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
       $lines = array_merge($lines, $p->renderLegend('confirm', $depth, $open));
-      $lines[] = $p->bar() . $body_prefix;
+      $lines[] = $prefix;
 
       return $lines;
     };

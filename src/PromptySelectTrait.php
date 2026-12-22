@@ -138,42 +138,16 @@ trait PromptySelectTrait {
       $window = array_slice($option_labels, $first, $visible, TRUE);
       $rows = [];
 
-      if ($depth === 0) {
-        $lines = $p->renderLabel($label, 'active', 'cyan');
-        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
-
-        foreach ($window as $index => $option) {
-          $is_focused = $index === $focused;
-          $radio = $p->color($p->cfgSymbols[$is_focused ? 'radio_on' : 'radio_off'], $is_focused ? 'green' : 'dim');
-          $text = $is_focused ? $option : $p->color($option, 'dim');
-
-          $rows = array_merge($rows, $p->wrap($p->bar() . $p->pointer($is_focused) . $radio . ' ', $text, $p->bar() . $p->pad($p->pointer(FALSE) . $radio . ' ')));
-
-          if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
-            $rows = array_merge($rows, $p->renderHint($ordered_hints[$index]));
-          }
-        }
-
-        $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($option_labels)));
-        $lines = array_merge($lines, $p->renderError($error));
-        $lines = array_merge($lines, $p->renderHelp($help));
-        $lines = array_merge($lines, $p->renderLegend('select'));
-        $lines[] = $p->bar();
-
-        return $lines;
-      }
-
-      $body_prefix = $p->bodyPrefix($depth, $open);
-
+      $prefix = $p->bar() . ($depth > 0 ? $p->bodyPrefix($depth, $open) : '');
       $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
-      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
+      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$prefix]);
 
       foreach ($window as $index => $option) {
         $is_focused = $index === $focused;
         $radio = $p->color($p->cfgSymbols[$is_focused ? 'radio_on' : 'radio_off'], $is_focused ? 'green' : 'dim');
         $text = $is_focused ? $option : $p->color($option, 'dim');
 
-        $rows = array_merge($rows, $p->wrap($p->bar() . $body_prefix . $p->pointer($is_focused) . $radio . ' ', $text, $p->bar() . $body_prefix . $p->pad($p->pointer(FALSE) . $radio . ' ')));
+        $rows = array_merge($rows, $p->wrap($prefix . $p->pointer($is_focused) . $radio . ' ', $text, $prefix . $p->pad($p->pointer(FALSE) . $radio . ' ')));
 
         if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
           $rows = array_merge($rows, $p->renderHint($ordered_hints[$index], $depth, $open));
@@ -184,7 +158,7 @@ trait PromptySelectTrait {
       $lines = array_merge($lines, $p->renderError($error, $depth, $open));
       $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
       $lines = array_merge($lines, $p->renderLegend('select', $depth, $open));
-      $lines[] = $p->bar() . $body_prefix;
+      $lines[] = $prefix;
 
       return $lines;
     };

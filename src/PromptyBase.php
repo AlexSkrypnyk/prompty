@@ -1905,13 +1905,7 @@ abstract class PromptyBase {
    *   The label prefix string.
    */
   protected function labelPrefix(int $depth, array $open): string {
-    $result = '  ';
-
-    for ($level = 1; $level < $depth; $level++) {
-      $result .= ($open[$level] ?? FALSE) ? $this->color($this->cfgSymbols['bar'], 'gray') . '  ' : '   ';
-    }
-
-    return $result;
+    return $this->bodyPrefix($depth - 1, $open);
   }
 
   /**
@@ -1926,10 +1920,10 @@ abstract class PromptyBase {
    *   The body prefix string.
    */
   protected function bodyPrefix(int $depth, array $open): string {
-    $result = '  ';
+    $result = $this->cfgSpacing['indent'];
 
     for ($level = 1; $level <= $depth; $level++) {
-      $result .= ($open[$level] ?? FALSE) ? $this->color($this->cfgSymbols['bar'], 'gray') . '  ' : '   ';
+      $result .= (($open[$level] ?? FALSE) ? $this->bar() : ' ') . $this->cfgSpacing['indent'];
     }
 
     return $result;
@@ -2051,7 +2045,7 @@ abstract class PromptyBase {
   protected function renderMarkedLabel(string $label, string $marker, int $depth = 0, array $open = []): array {
     $gutter = ($depth > 0 ? $this->bar() . $this->labelPrefix($depth, $open) : '') . $marker . $this->cfgSpacing['indent'];
 
-    return $this->wrapIndented($gutter, $label, $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->cfgSpacing['indent']));
+    return $this->wrapIndented($gutter, $label, $this->bar() . $this->bodyPrefix($depth, $open));
   }
 
   /**
