@@ -153,7 +153,7 @@ final class PromptyModulesTest extends PromptyTestCase {
 
     yield 'assertEntry' => ['assertEntry', [['__note' => 'Soup is off', '__type' => 'soup']], NULL];
 
-    yield 'drawEntry' => ['drawEntry', [['__section' => 'Soup'], [], 0], FALSE];
+    yield 'drawEntry' => ['drawEntry', [['__section' => 'Soup'], [], 0], NULL];
 
     yield 'placeStep' => ['placeStep', [['__key' => 'dish'], [], 0, ['numbering' => 'total'], '1', 2], ['number' => NULL, 'total' => NULL]];
 

@@ -16,15 +16,6 @@ namespace AlexSkrypnyk\Prompty;
 trait PromptyFlowTrait {
 
   /**
-   * Whether each depth level of the tree has siblings to come.
-   *
-   * The walk hands it to every widget. The flow-tree module fills it.
-   *
-   * @var array<int, bool>
-   */
-  protected array $open = [];
-
-  /**
    * Starts a flow, returning the builder that declares and runs its steps.
    *
    * @return \AlexSkrypnyk\Prompty\PromptyFlow
@@ -288,9 +279,10 @@ trait PromptyFlowTrait {
 
     foreach ($steps as $step) {
       $index++;
-      $rest = array_slice($steps, $index);
 
-      if ($this->drawEntry($step, $rest, $depth)) {
+      if (!isset($step['__key'])) {
+        $this->drawEntry($step, array_slice($steps, $index), $depth);
+
         continue;
       }
 
@@ -310,6 +302,7 @@ trait PromptyFlowTrait {
         continue;
       }
 
+      $rest = array_slice($steps, $index);
       $this->pending = ['key' => $key, 'depth' => $depth, 'rest' => $rest];
       $place = $this->placeStep($step, $rest, $depth, $options, $number_prefix, $numbered);
       $numbered += $place['number'] === NULL ? 0 : 1;

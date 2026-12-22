@@ -148,6 +148,15 @@ abstract class PromptyBase {
   protected ?array $pending = NULL;
 
   /**
+   * Whether each depth level of the tree has siblings to come.
+   *
+   * The walk hands it to every widget. The flow-tree module fills it.
+   *
+   * @var array<int, bool>
+   */
+  protected array $open = [];
+
+  /**
    * Whether the running flow has drawn its intro, a step or a section.
    */
   protected bool $hasDrawn = FALSE;
@@ -2447,17 +2456,13 @@ abstract class PromptyBase {
    * The flow-tree module overrides it.
    *
    * @param array<string, mixed> $entry
-   *   A flow step array.
+   *   The entry.
    * @param list<array<string, mixed>> $rest
    *   The steps after it at the same depth.
    * @param int $depth
    *   The nesting depth of the entry.
-   *
-   * @return bool
-   *   FALSE, since every entry is a step.
    */
-  protected function drawEntry(array $entry, array $rest, int $depth): bool {
-    return FALSE;
+  protected function drawEntry(array $entry, array $rest, int $depth): void {
   }
 
   /**

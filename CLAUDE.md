@@ -16,8 +16,8 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   `text`, `select`, `multiselect`, `suggest`, `confirm`, `pause`, `legend`,
   `flow`, `flow-tree`, `step-back`, `tasks` and `table-box`, in
   `Prompty<Module>Trait`. `PromptyFlow` is `PromptyFlowBase` plus 1
-  `Prompty<Module>StepTrait` for `flow-tree` and for each widget module. State that more than 1 module reads, such as `$pending`
-  and `$rows`, and every config default stay in `PromptyBase`.
+  `Prompty<Module>StepTrait` for `flow-tree` and for each widget module. State that more than 1 module reads, such as `$pending`,
+  `$open` and `$rows`, and every config default stay in `PromptyBase`.
 - **Module manifest** - each trait's docblock names its module with
   `@prompty-module` and the modules it calls with `@prompty-requires`.
   `PromptyFlow` and `PromptyFlowBase` belong to `flow`, and

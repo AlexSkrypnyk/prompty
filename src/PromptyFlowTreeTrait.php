@@ -308,30 +308,20 @@ trait PromptyFlowTreeTrait {
    * Draws a section or a note.
    *
    * @param array<string, mixed> $entry
-   *   A flow step array.
+   *   A section or note step array.
    * @param list<array<string, mixed>> $rest
    *   The steps after it at the same depth.
    * @param int $depth
    *   The nesting depth of the entry.
-   *
-   * @return bool
-   *   TRUE when the entry is a section or a note, drawn or not, so it is not
-   *   walked as a step.
    */
-  protected function drawEntry(array $entry, array $rest, int $depth): bool {
+  protected function drawEntry(array $entry, array $rest, int $depth): void {
     if ($this->isSection($entry)) {
       $this->drawSection($entry, $rest);
 
-      return TRUE;
+      return;
     }
 
-    if ($this->isNote($entry)) {
-      $this->drawNote($entry, $rest, $depth);
-
-      return TRUE;
-    }
-
-    return FALSE;
+    $this->drawNote($entry, $rest, $depth);
   }
 
   /**
