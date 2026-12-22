@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:flow')]
 final class PromptyWalkFlowTest extends PromptyTestCase {
 
   protected function setUp(): void {
@@ -44,6 +45,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderRejectsKey')]
+  #[Group('module:text')]
   public function testRejectsKey(string $key): void {
     $output = $this->captureOutputThrows(\InvalidArgumentException::class, $this->rejection($key), function () use ($key): void {
       Prompty::flow()->text($key, 'Dish name', discovered: 'plum compote')->run(unicode: FALSE);
@@ -59,12 +61,15 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     yield 'bracket' => ['dish[name]'];
   }
 
+  #[Group('module:text')]
   public function testRejectsEmptyKey(): void {
     $this->captureOutputThrows(\InvalidArgumentException::class, 'A step must have a key: it names the answer in the results and the variable the answer can come from.', function (): void {
       Prompty::flow()->text('', 'Dish name', discovered: 'plum compote')->run(unicode: FALSE);
     });
   }
 
+  #[Group('module:text')]
+  #[Group('module:confirm')]
   public function testRejectsChildKey(): void {
     $this->captureOutputThrows(\InvalidArgumentException::class, $this->rejection('with-dash'), function (): void {
       Prompty::flow()
@@ -77,6 +82,8 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderRejectsDuplicateKey')]
+  #[Group('module:text')]
+  #[Group('module:confirm')]
   public function testRejectsDuplicateKey(string $key, \Closure $build): void {
     $message = sprintf('Step "%s" appears more than once in the flow. Each answer is stored under its step key, so a later step would overwrite the earlier answer in the results.', $key);
 
@@ -114,6 +121,8 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
+  #[Group('module:confirm')]
   public function testAcceptsDistinctKeysAcrossNesting(): void {
     $result = NULL;
     $this->captureOutput(function () use (&$result): void {
@@ -130,6 +139,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderAcceptsKey')]
+  #[Group('module:text')]
   public function testAcceptsKey(string $key): void {
     $this->setEnvVars([$key => 'plum compote']);
 
@@ -150,6 +160,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderRejectsKeyUnderPrefix')]
+  #[Group('module:text')]
   public function testRejectsKeyUnderPrefix(string $key, string $prefix): void {
     $this->captureOutputThrows(\InvalidArgumentException::class, $this->rejection($key, $prefix), function () use ($key, $prefix): void {
       Prompty::flow()->text($key, 'Dish name', discovered: 'plum compote')->run(unicode: FALSE, env_prefix: $prefix);
@@ -194,6 +205,8 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
       ->run(unicode: FALSE);
   }
 
+  #[Group('module:text')]
+  #[Group('module:confirm')]
   public function testConditionNeverSeesMissingEarlierAnswer(): void {
     $this->setEnvVars(['course' => 'yes', 'childa' => 'x', 'childb' => 'y']);
 
@@ -213,6 +226,8 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     }
   }
 
+  #[Group('module:text')]
+  #[Group('module:confirm')]
   public function testFlowCompletesWhenWarningsBecomeExceptions(): void {
     $this->setEnvVars(['course' => 'yes', 'childa' => 'x', 'childb' => 'y']);
 
@@ -235,6 +250,8 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTreeReflectsConditionalSiblingVisibility')]
+  #[Group('module:text')]
+  #[Group('module:confirm')]
   public function testTreeReflectsConditionalSiblingVisibility(string $childa, ?string $childb, array $contains, array $not_contains): void {
     $env = ['course' => 'yes', 'childa' => $childa];
     $expected = ['course' => TRUE, 'childa' => $childa, 'childb' => $childb];
@@ -268,6 +285,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     yield 'sibling hidden and the tree closes' => ['z', NULL, ['|     z'], ['|  |  z']];
   }
 
+  #[Group('module:text')]
   public function testStoredResultSettlesTheConnector(): void {
     $p = $this->createAndSetInstance(['unicode' => FALSE], TRUE);
     $this->setEnvVars(['childa' => 'x', 'grandchild' => 'g']);
@@ -320,6 +338,8 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     $this->assertStringContainsString('|  |  +  Garnish', $output);
   }
 
+  #[Group('module:text')]
+  #[Group('module:confirm')]
   public function testChildConditionReadingHiddenStepIsTheCallersToGuard(): void {
     $this->setEnvVars(['course' => 'yes', 'childa' => 'z', 'childc' => 'c']);
 

@@ -79,6 +79,7 @@
         ],
         "reset": "rm -Rf vendor composer.lock",
         "test": "phpunit --no-coverage",
+        "test-builds": "php .util/test-builds.php",
         "test-coverage": "phpunit"
     }
 }

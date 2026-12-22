@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:multiselect')]
 final class PromptyMultiselectOrderTest extends PromptyTestCase {
 
   protected const array EXTRAS = ['bread' => 'Bread', 'olives' => 'Olives', 'herbs' => 'Herbs', 'butter' => 'Butter'];
@@ -180,6 +181,7 @@ final class PromptyMultiselectOrderTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderEnvValue')]
+  #[Group('module:flow')]
   public function testEnvValue(string $order, array $expected): void {
     $this->setEnvVars(['extras' => 'butter,bread,herbs']);
 
@@ -272,6 +274,7 @@ final class PromptyMultiselectOrderTest extends PromptyTestCase {
     yield 'wrong case' => ['Default'];
   }
 
+  #[Group('module:flow')]
   public function testInvalidOrderInFlow(): void {
     $this->createAndSetInstance();
 

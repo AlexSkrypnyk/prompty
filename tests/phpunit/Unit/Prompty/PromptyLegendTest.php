@@ -14,6 +14,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyLegendTest extends PromptyTestCase {
 
   protected const array COURSES = ['starter' => 'Starter', 'main' => 'Main', 'dessert' => 'Dessert'];
@@ -28,6 +29,7 @@ final class PromptyLegendTest extends PromptyTestCase {
   protected const array CTX_AT_DEPTH = ['depth' => 1, 'is_last' => FALSE, 'open' => [1 => TRUE]];
 
   #[DataProvider('dataProviderRenderLegend')]
+  #[Group('module:legend')]
   public function testRenderLegend(string $widget, bool $unicode, array $configure, int $depth, array $open, array $expected): void {
     $p = $this->createAndSetInstance(['unicode' => $unicode, 'ansi' => FALSE, 'legend' => TRUE]);
 
@@ -64,6 +66,7 @@ final class PromptyLegendTest extends PromptyTestCase {
     yield 'wraps to the width' => ['multiselect', FALSE, ['width' => 24], 0, [], ['|', '|  up/down move - space', '|  toggle - enter', '|  confirm']];
   }
 
+  #[Group('module:legend')]
   public function testRenderLegendIsDim(): void {
     $p = $this->createAndSetInstance(['unicode' => FALSE, 'ansi' => TRUE, 'legend' => TRUE]);
 
@@ -74,6 +77,12 @@ final class PromptyLegendTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderWidgetDrawsLegend')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
+  #[Group('module:pause')]
+  #[Group('module:legend')]
   public function testWidgetDrawsLegend(\Closure $widget, array $ctx_overrides, string $expected): void {
     $r = $this->promptyRun(fn(): mixed => $widget($this->ctx($ctx_overrides)), self::KEY_ESCAPE, ['legend' => TRUE]);
 
@@ -106,6 +115,11 @@ final class PromptyLegendTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderWidgetDrawsNoLegendByDefault')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
+  #[Group('module:pause')]
   public function testWidgetDrawsNoLegendByDefault(\Closure $widget): void {
     $r = $this->promptyRun(fn(): mixed => $widget($this->ctx()), self::KEY_ESCAPE);
 
@@ -122,18 +136,23 @@ final class PromptyLegendTest extends PromptyTestCase {
     yield 'pause' => [static fn(array $ctx): mixed => Prompty::pause('Press any key to start the order...', ctx: $ctx)];
   }
 
+  #[Group('module:select')]
+  #[Group('module:legend')]
   public function testLegendSitsAfterHelp(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::select('Course', options: self::COURSES, help: 'Where the dish sits in the meal.', ctx: $this->ctx()), self::KEY_ESCAPE, ['legend' => TRUE]);
 
     $this->assertStringContainsString("|  ( ) Dessert\n|\n|  Where the dish sits in the meal.\n|\n|  up/down move - enter confirm\n|\n", $r['output']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:legend')]
   public function testLegendSitsAfterError(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', required: TRUE, ctx: $this->ctx()), self::KEY_ENTER . self::KEY_ESCAPE, ['legend' => TRUE]);
 
     $this->assertStringContainsString("|  █\n|  ! Required.\n|\n|  enter confirm\n|\n", $r['output']);
   }
 
+  #[Group('module:text')]
   public function testCompletedLineDrawsNoLegend(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', ctx: $this->ctx()), 'pear tart' . self::KEY_ENTER, ['legend' => TRUE]);
 
@@ -143,6 +162,7 @@ final class PromptyLegendTest extends PromptyTestCase {
     $this->assertSame("+  Dish name\n|  pear tart\n|\n", substr($r['output'], $completed_at));
   }
 
+  #[Group('module:text')]
   public function testCancelledLineDrawsNoLegend(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', ctx: $this->ctx()), 'pear' . self::KEY_ESCAPE, ['legend' => TRUE]);
 
@@ -152,6 +172,7 @@ final class PromptyLegendTest extends PromptyTestCase {
     $this->assertStringNotContainsString('enter confirm', substr($r['output'], $cancelled_at));
   }
 
+  #[Group('module:text')]
   public function testDiscoveredAnswerDrawsNoLegend(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', discovered: 'pear tart', ctx: $this->ctx()), '', ['legend' => TRUE]);
 
@@ -159,6 +180,8 @@ final class PromptyLegendTest extends PromptyTestCase {
     $this->assertStringNotContainsString('enter confirm', $r['output']);
   }
 
+  #[Group('module:confirm')]
+  #[Group('module:legend')]
   public function testConfigureTurnsLegendOn(): void {
     Prompty::configure(unicode: FALSE, legend: TRUE);
     $this->promptyInput(self::KEY_ESCAPE);
@@ -170,6 +193,9 @@ final class PromptyLegendTest extends PromptyTestCase {
     $this->assertStringContainsString('left/right toggle - y/n choose - enter confirm', $output);
   }
 
+  #[Group('module:text')]
+  #[Group('module:legend')]
+  #[Group('module:flow')]
   public function testFlowTurnsLegendOnForItsSteps(): void {
     $this->createAndSetInstance(['unicode' => FALSE]);
     $this->promptyInput('pear tart' . self::KEY_ENTER . self::KEY_ESCAPE);

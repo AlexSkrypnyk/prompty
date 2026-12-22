@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyWidgetScrollTest extends PromptyTestCase {
 
   protected const array MENU = [
@@ -122,6 +123,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderSelectWindow')]
+  #[Group('module:select')]
   public function testSelectWindow(string $keystrokes, string $default, array $hints, string $expected, array $expected_frame): void {
     $r = $this->runSelect($keystrokes . self::KEY_ENTER, default: $default, hints: $hints);
 
@@ -204,6 +206,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
    *   The lines of the last active frame.
    */
   #[DataProvider('dataProviderMultiselectWindow')]
+  #[Group('module:multiselect')]
   public function testMultiselectWindow(string $keystrokes, int $scroll, array $default, array $expected, array $expected_frame): void {
     $r = $this->runMultiselect($keystrokes . self::KEY_ENTER, $scroll, $default);
 
@@ -269,6 +272,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderFullListHasNoIndicators')]
+  #[Group('module:select')]
   public function testFullListHasNoIndicators(\Closure $run): void {
     $r = $run($this);
     $this->assertIsArray($r);
@@ -289,12 +293,14 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
     yield 'widget scroll 0 overrides the configured size' => [static fn(self $test): array => $test->runSelect(self::KEY_ENTER, 0, config: ['scroll' => 3])];
   }
 
+  #[Group('module:select')]
   public function testConfiguredScrollApplies(): void {
     $r = $this->runSelect(self::KEY_ENTER, NULL, config: ['scroll' => 2]);
 
     $this->assertSame(['o  Menu', '|', '|', '|> (*) Pear Tart', '|  ( ) Apple Crumble', '|  v 6 more', '|'], $this->lastActiveFrame($r['output']));
   }
 
+  #[Group('module:select')]
   public function testWidgetScrollOverridesConfiguredScroll(): void {
     $r = $this->runSelect(self::KEY_ENTER, 4, config: ['scroll' => 2]);
 
@@ -302,6 +308,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderWindowKeepsItsHeight')]
+  #[Group('module:multiselect')]
   public function testWindowKeepsItsHeight(\Closure $run): void {
     $r = $run($this);
     $this->assertIsArray($r);
@@ -321,6 +328,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderCompletedAndCancelled')]
+  #[Group('module:multiselect')]
   public function testCompletedAndCancelled(\Closure $run, mixed $expected, array $expected_frame): void {
     $r = $run($this);
     $this->assertIsArray($r);
@@ -346,6 +354,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderWindowAtDepth')]
+  #[Group('module:multiselect')]
   public function testWindowAtDepth(\Closure $run, array $expected_frame): void {
     $r = $run($this);
     $this->assertIsArray($r);
@@ -372,6 +381,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderIndicatorDisplay')]
+  #[Group('module:select')]
   public function testIndicatorDisplay(array $config, string $expected_up, string $expected_down): void {
     $r = $this->runSelect(str_repeat(self::KEY_DOWN, 3) . self::KEY_ENTER, config: $config);
 
@@ -387,6 +397,8 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
     yield 'custom label' => [['labels' => ['more' => 'hidden'] + self::labels()], '|  ^ 1 hidden', '|  v 4 hidden'];
   }
 
+  #[Group('module:select')]
+  #[Group('module:flow')]
   public function testFlowScrollAppliesToItsWidgets(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::flow()
       ->select('menu', 'Menu', options: self::MENU)
@@ -397,6 +409,8 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderScrollThreadsThroughFlowStep')]
+  #[Group('module:multiselect')]
+  #[Group('module:flow')]
   public function testScrollThreadsThroughFlowStep(\Closure $build, string $keystrokes, array $expected, string $expected_output): void {
     $r = $this->promptyRun(fn(): mixed => $build(Prompty::flow())->run(), $keystrokes);
 
@@ -426,6 +440,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderScrollWindow')]
+  #[Group('module:select')]
   public function testScrollWindow(int $first, int $focused, int $visible, int $expected): void {
     $p = $this->createInstance();
 

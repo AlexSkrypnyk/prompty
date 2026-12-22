@@ -15,6 +15,8 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:text')]
+#[Group('module:flow')]
 final class PromptyFlowConfigScopeTest extends PromptyTestCase {
 
   protected function setUp(): void {

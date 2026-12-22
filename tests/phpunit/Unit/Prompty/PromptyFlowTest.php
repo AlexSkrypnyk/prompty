@@ -24,9 +24,13 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyFlow::class)]
 #[Group('unit')]
+#[Group('module:flow')]
 final class PromptyFlowTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderFlowResolvesFromEnv')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
   public function testFlowResolvesFromEnv(array $env, string $prefix, \Closure $run, array $expected): void {
     $this->setEnvVars($env, $prefix);
 
@@ -115,6 +119,8 @@ final class PromptyFlowTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
+  #[Group('module:select')]
   public function testFlowLinearRenderedOutput(): void {
     $this->setEnvVars(['name' => 'my-app', 'framework' => 'react']);
 
@@ -137,6 +143,7 @@ final class PromptyFlowTest extends PromptyTestCase {
     $this->assertSame($expected . "\n", $output);
   }
 
+  #[Group('module:text')]
   public function testFlowIntroOutroStrings(): void {
     $this->setEnvVars(['name' => 'test']);
 
@@ -158,6 +165,7 @@ final class PromptyFlowTest extends PromptyTestCase {
     $this->assertSame($expected . "\n", $output);
   }
 
+  #[Group('module:text')]
   public function testFlowIntroOutroCallable(): void {
     $this->setEnvVars(['name' => 'test']);
 
@@ -194,6 +202,9 @@ final class PromptyFlowTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderFlowOutroDrawsOneBar')]
+  #[Group('module:text')]
+  #[Group('module:confirm')]
+  #[Group('module:tasks')]
   public function testFlowOutroDrawsOneBar(\Closure $run, string $expected): void {
     $output = $this->captureOutput($run);
 
@@ -317,6 +328,7 @@ final class PromptyFlowTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
   public function testFlowCancelledDrawsOneBar(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::flow()->text('dish', 'Dish name')->run(cancelled: 'Order cancelled.', unicode: FALSE), self::KEY_ESCAPE);
 
@@ -324,6 +336,7 @@ final class PromptyFlowTest extends PromptyTestCase {
     $this->assertStringContainsString("(cancelled)\n|\n#  Order cancelled.\n", $r['output']);
   }
 
+  #[Group('module:text')]
   public function testFlowCancelledCallableReturningMessage(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::flow()->text('dish', 'Dish name')->run(cancelled: fn(array $r): string => 'Order cancelled after ' . count($r) . ' answers.', unicode: FALSE), self::KEY_ESCAPE);
 
@@ -332,6 +345,9 @@ final class PromptyFlowTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderFlowFailed')]
+  #[Group('module:text')]
+  #[Group('module:confirm')]
+  #[Group('module:tasks')]
   public function testFlowFailed(\Closure $build, array $options, string $expected, bool $is_drawn): void {
     $flow = $build(Prompty::flow());
     $this->assertInstanceOf(PromptyFlow::class, $flow);
@@ -464,6 +480,7 @@ final class PromptyFlowTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:tasks')]
   public function testFlowFailedCallableReturnsNonString(): void {
     $flow = Prompty::flow()->task('oven', 'Preheating the oven', action: static function (): never {
       throw new \RuntimeException('The oven door is open.');
@@ -473,6 +490,7 @@ final class PromptyFlowTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderFlowMessageCallableReturnsNonString')]
+  #[Group('module:text')]
   public function testFlowMessageCallableReturnsNonString(\Closure $run, string $keystrokes, string $message): void {
     $this->expectException(\UnexpectedValueException::class);
     $this->expectExceptionMessage($message);
@@ -500,6 +518,8 @@ final class PromptyFlowTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
+  #[Group('module:confirm')]
   public function testResultsReturnsLastFlowAnswers(): void {
     $this->setEnvVars(['name' => 'test', 'send' => 'yes']);
 
@@ -513,6 +533,8 @@ final class PromptyFlowTest extends PromptyTestCase {
     $this->assertSame(['name' => 'test', 'send' => TRUE], Prompty::results());
   }
 
+  #[Group('module:text')]
+  #[Group('module:select')]
   public function testFlowNumbering(): void {
     $this->setEnvVars(['name' => 'test', 'framework' => 'react']);
 
@@ -535,6 +557,8 @@ final class PromptyFlowTest extends PromptyTestCase {
     $this->assertSame($expected . "\n", $output);
   }
 
+  #[Group('module:text')]
+  #[Group('module:select')]
   public function testFlowNumberingNested(): void {
     $this->setEnvVars(['type' => 'app', 'child' => 'val']);
 
@@ -554,6 +578,7 @@ final class PromptyFlowTest extends PromptyTestCase {
     $this->assertSame($expected, $output);
   }
 
+  #[Group('module:confirm')]
   public function testFlowConfigLabels(): void {
     $this->setEnvVars(['install' => 'yes']);
 
@@ -570,6 +595,7 @@ final class PromptyFlowTest extends PromptyTestCase {
     $this->assertSame($expected . "\n", $output);
   }
 
+  #[Group('module:text')]
   public function testFlowConfigSymbolsAscii(): void {
     $this->setEnvVars(['name' => 'test']);
 
@@ -587,6 +613,8 @@ final class PromptyFlowTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderFlowRejectsOutOfDomainEnv')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
   public function testFlowRejectsOutOfDomainEnv(array $env, \Closure $run, string $message): void {
     $this->setEnvVars($env);
 
@@ -627,6 +655,7 @@ final class PromptyFlowTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderFlowCancelled')]
+  #[Group('module:text')]
   public function testFlowCancelled(\Closure $run, ?string $expected_output): void {
     $r = $this->promptyRun($run, self::KEY_ESCAPE);
 
@@ -646,6 +675,7 @@ final class PromptyFlowTest extends PromptyTestCase {
     yield 'null default' => [fn(): mixed => Prompty::flow()->text('name', 'Name')->run(unicode: FALSE), NULL];
   }
 
+  #[Group('module:text')]
   public function testFlowCancelledWithCallable(): void {
     $was_called = FALSE;
 
@@ -664,6 +694,7 @@ final class PromptyFlowTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderFlowResetsStateWhenCallbackThrows')]
+  #[Group('module:text')]
   public function testFlowResetsStateWhenCallbackThrows(\Closure $run): void {
     $this->setEnvVars(['dish' => 'pear tart']);
 
@@ -703,6 +734,7 @@ final class PromptyFlowTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
   public function testFlowThrowLeavesWidgetsInStandaloneMode(): void {
     $stream = $this->installKeystrokes('pear tart' . self::KEY_ENTER, FALSE);
 

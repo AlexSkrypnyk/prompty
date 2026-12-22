@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyFlowTotalTest extends PromptyTestCase {
 
   /**
@@ -30,6 +31,10 @@ final class PromptyFlowTotalTest extends PromptyTestCase {
    *   The completed labels, in the order they are drawn.
    */
   #[DataProvider('dataProviderTotal')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
   public function testTotal(\Closure $build, array $env, ?array $labels, array $expected): void {
     $this->setEnvVars($env);
 
@@ -129,6 +134,11 @@ final class PromptyFlowTotalTest extends PromptyTestCase {
    *   The completed step and task labels, in the order they are drawn.
    */
   #[DataProvider('dataProviderUnnumbered')]
+  #[Group('module:text')]
+  #[Group('module:select')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
   public function testUnnumbered(\Closure $build, bool|string $numbering, array $expected): void {
     $output = $this->captureOutput(fn(): ?array => $build(Prompty::flow())->run(numbering: $numbering, unicode: FALSE, interactive: FALSE));
 
@@ -200,6 +210,8 @@ final class PromptyFlowTotalTest extends PromptyTestCase {
     yield 'total: unnumbered conditional step' => [$conditional, 'total', ['Course (1/2)', 'Dust with sugar?', 'Send order? (2/2)']];
   }
 
+  #[Group('module:multiselect')]
+  #[Group('module:flow')]
   public function testTotalKeepsTheErrorHandler(): void {
     $notices = [];
     set_error_handler(function (int $severity, string $message) use (&$notices): bool {
@@ -224,12 +236,16 @@ final class PromptyFlowTotalTest extends PromptyTestCase {
     $this->assertSame(['Oven ready'], $notices);
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testNumberingTrueHasNoTotal(): void {
     $output = $this->captureOutput(fn(): ?array => Prompty::flow()->text('dish', 'Dish name', default: 'pear tart')->run(numbering: TRUE, unicode: FALSE, interactive: FALSE));
 
     $this->assertStringContainsString('+  Dish name (1)', $output);
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testNumberingInvalid(): void {
     $output = $this->captureOutputThrows(\InvalidArgumentException::class, 'Numbering "totals" for "numbering" is not valid. Use TRUE to number steps, "total" to number them with the total, or FALSE for no numbers.', fn(): ?array => Prompty::flow()->text('dish', 'Dish name', default: 'pear tart')->run(numbering: 'totals', labels: ['step_total' => '[%d of %d]'], interactive: FALSE));
 
@@ -260,6 +276,8 @@ final class PromptyFlowTotalTest extends PromptyTestCase {
     yield 'unknown conversion' => ['(%d of %y)', 'Unknown format specifier "y"'];
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testStepTotalFormatWithoutPlaceholders(): void {
     $output = $this->captureOutput(fn(): ?array => Prompty::flow()->text('dish', 'Dish name', default: 'pear tart')->run(numbering: 'total', labels: ['step_total' => '(next)'], unicode: FALSE, interactive: FALSE));
 

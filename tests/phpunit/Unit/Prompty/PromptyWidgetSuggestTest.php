@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:suggest')]
 final class PromptyWidgetSuggestTest extends PromptyTestCase {
 
   protected const array DISHES = ['Pear Tart', 'Apple Crumble', 'Onion Soup', 'Lentil Stew', 'Herb Omelette', 'Barley Salad', 'Plum Compote', 'Walnut Loaf'];
@@ -308,6 +309,8 @@ final class PromptyWidgetSuggestTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderInFlow')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
   public function testInFlow(\Closure $build, string $keystrokes, array $expected): void {
     $r = $this->promptyRun(fn(): mixed => $build(Prompty::flow())->run(numbering: TRUE), $keystrokes);
 

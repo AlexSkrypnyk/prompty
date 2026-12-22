@@ -14,6 +14,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyDefaultTest extends PromptyTestCase {
 
   protected const array COURSES = ['starter' => 'Starter', 'main' => 'Main', 'dessert' => 'Dessert'];
@@ -23,6 +24,10 @@ final class PromptyDefaultTest extends PromptyTestCase {
   protected const array DISHES = ['Pear Tart', 'Plum Compote', 'Onion Soup'];
 
   #[DataProvider('dataProviderDefaultIsTheSameAnswerInBothModes')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
   public function testDefaultIsTheSameAnswerInBothModes(\Closure $widget, mixed $expected): void {
     $interactive = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), self::KEY_ENTER);
     $non_interactive = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), '', ['interactive' => FALSE]);
@@ -45,6 +50,8 @@ final class PromptyDefaultTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderBlankDiscoveredTakesTheDefault')]
+  #[Group('module:text')]
+  #[Group('module:suggest')]
   public function testBlankDiscoveredTakesTheDefault(\Closure $widget, bool $is_interactive, string $expected): void {
     $r = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), '', ['interactive' => $is_interactive]);
 
@@ -64,6 +71,8 @@ final class PromptyDefaultTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderPlaceholderIsDrawnAndNeverAnswers')]
+  #[Group('module:text')]
+  #[Group('module:suggest')]
   public function testPlaceholderIsDrawnAndNeverAnswers(\Closure $widget, string $keystrokes, string $expected): void {
     $r = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), $keystrokes . self::KEY_ENTER);
 
@@ -82,6 +91,8 @@ final class PromptyDefaultTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderFirstKeyOnTheDefault')]
+  #[Group('module:text')]
+  #[Group('module:suggest')]
   public function testFirstKeyOnTheDefault(string $keystrokes, string $expected): void {
     $text = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', default: 'pear tart', ctx: $this->defaultCtx()), $keystrokes . self::KEY_ENTER);
     $suggest = $this->promptyRun(fn(): mixed => Prompty::suggest('Dish', options: self::DISHES, default: 'pear tart', ctx: $this->defaultCtx()), $keystrokes . self::KEY_ENTER);
@@ -105,18 +116,21 @@ final class PromptyDefaultTest extends PromptyTestCase {
     yield 'typing after an edit inserts' => [self::KEY_BACKSPACE . 'ts', 'pear tarts'];
   }
 
+  #[Group('module:text')]
   public function testTextUpLeavesTheDefaultUntouched(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', default: 'pear tart', ctx: $this->defaultCtx()), self::KEY_UP . 'plum' . self::KEY_ENTER);
 
     $this->assertSame('plum', $r['result']);
   }
 
+  #[Group('module:suggest')]
   public function testSuggestBrowsingLeavesTheDefaultUntouched(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::suggest('Dish', options: self::DISHES, default: 'Pear Tart', ctx: $this->defaultCtx()), self::KEY_DOWN . self::KEY_UP . 'Plum' . self::KEY_ENTER);
 
     $this->assertSame('Plum', $r['result']);
   }
 
+  #[Group('module:suggest')]
   public function testSuggestTypingTheDefaultClearsTheFocus(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::suggest('Dish', options: self::DISHES, default: 'p', ctx: $this->defaultCtx()), self::KEY_DOWN . 'p' . self::KEY_ENTER);
 
@@ -124,6 +138,8 @@ final class PromptyDefaultTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderSteppingBackEditsTheEarlierAnswer')]
+  #[Group('module:text')]
+  #[Group('module:step-back')]
   public function testSteppingBackEditsTheEarlierAnswer(string $keystrokes, string $expected): void {
     $result = NULL;
     $this->promptyRunScript(function () use (&$result): void {
@@ -142,6 +158,8 @@ final class PromptyDefaultTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderFlowClosureDefault')]
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testFlowClosureDefault(bool $is_interactive, string $keystrokes, array $expected): void {
     $result = NULL;
     $this->promptyRunScript(function () use (&$result, $is_interactive): void {

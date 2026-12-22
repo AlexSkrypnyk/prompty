@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyWidgetTransformTest extends PromptyTestCase {
 
   protected const array COURSES = ['starter' => 'Starter', 'main' => 'Main', 'dessert' => 'Dessert'];
@@ -41,6 +42,10 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
    *   Text the completed line shows.
    */
   #[DataProvider('dataProviderTransformedAnswer')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
   public function testTransformedAnswer(\Closure $widget, string $keystrokes, mixed $discovered, mixed $expected, string $completed): void {
     $interactive = $this->promptyRun(fn(): mixed => $widget(NULL), $keystrokes);
     $this->assertSame($expected, $interactive['result']);
@@ -144,6 +149,8 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTransformOutputIsMadePrintable')]
+  #[Group('module:text')]
+  #[Group('module:suggest')]
   public function testTransformOutputIsMadePrintable(\Closure $widget, mixed $discovered): void {
     $r = $this->promptyRun(fn(): mixed => $widget(fn(string $value): string => $value . "\033[31m\ttart", $discovered), 'pear' . self::KEY_ENTER);
 
@@ -174,6 +181,10 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
    *   The answer passed to the transform.
    */
   #[DataProvider('dataProviderTransformReceivesAnswerOnly')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
   public function testTransformReceivesAnswerOnly(\Closure $widget, string $keystrokes, mixed $answer): void {
     $calls = [];
     $transform = function (mixed ...$arguments) use (&$calls): mixed {
@@ -200,6 +211,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
     yield 'confirm' => [fn(\Closure $transform): mixed => Prompty::confirm('Order', transform: $transform, ctx: self::context()), self::KEY_ENTER, TRUE];
   }
 
+  #[Group('module:text')]
   public function testBuiltInFunctionAsTransform(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::text('Order', transform: trim(...), ctx: self::context()), '  pear  ' . self::KEY_ENTER);
 
@@ -207,6 +219,9 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderEnvironmentValueIsTransformed')]
+  #[Group('module:text')]
+  #[Group('module:suggest')]
+  #[Group('module:flow')]
   public function testEnvironmentValueIsTransformed(\Closure $build): void {
     $this->createAndSetInstance(['unicode' => FALSE]);
     $this->setEnvVars(['dish' => '  ONION SOUP  ']);
@@ -238,6 +253,10 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
    *   Text the completed line shows.
    */
   #[DataProvider('dataProviderNonInteractiveDefaultIsTransformed')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
   public function testNonInteractiveDefaultIsTransformed(\Closure $widget, mixed $expected, string $completed): void {
     $this->createAndSetInstance(['unicode' => FALSE]);
     Prompty::configure(interactive: FALSE);
@@ -263,6 +282,8 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
     yield 'confirm' => [fn(): mixed => Prompty::confirm('Order', default: TRUE, transform: fn(bool $is_yes): bool => !$is_yes), FALSE, 'No'];
   }
 
+  #[Group('module:select')]
+  #[Group('module:flow')]
   public function testSiblingConditionSeesTransformedAnswer(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::flow()
       ->select('course', 'Course', options: self::COURSES, transform: fn(string $key): string => $key === 'starter' ? 'dessert' : $key)
@@ -280,6 +301,10 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
    *   The widget call, given the transform to attach.
    */
   #[DataProvider('dataProviderCancelSkipsTransform')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
   public function testCancelSkipsTransform(\Closure $widget): void {
     $was_called = FALSE;
     $transform = function (mixed $value) use (&$was_called): mixed {
@@ -319,6 +344,10 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
    *   The expected exception message.
    */
   #[DataProvider('dataProviderRejectsWrongType')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
   public function testRejectsWrongType(\Closure $widget, string $keystrokes, mixed $discovered, string $message): void {
     $stream = $this->installKeystrokes($keystrokes);
     $this->captureOutputThrows(\UnexpectedValueException::class, $message, fn(): mixed => $widget(NULL));
@@ -391,6 +420,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
   public function testTransformExceptionPropagates(): void {
     $stream = $this->installKeystrokes('pear' . self::KEY_ENTER);
 
@@ -401,6 +431,8 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
     fclose($stream);
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testNumberedLabelIsNotUsedInMessage(): void {
     $this->createAndSetInstance(['unicode' => FALSE]);
     $this->setEnvVars(['dish' => 'pear']);

@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyNonInteractiveTest extends PromptyTestCase {
 
   protected const array COURSES = ['starter' => 'Starter', 'main' => 'Main', 'dessert' => 'Dessert'];
@@ -58,6 +59,10 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderWidgetAnswersWithDefault')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
   public function testWidgetAnswersWithDefault(\Closure $widget, mixed $expected, string $expected_display): void {
     $r = $this->runNonInteractive($widget);
 
@@ -84,6 +89,10 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderDiscoveredWinsOverDefault')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
   public function testDiscoveredWinsOverDefault(\Closure $widget, mixed $expected): void {
     $r = $this->runNonInteractive($widget);
 
@@ -103,6 +112,9 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderInvalidValueThrows')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
   public function testInvalidValueThrows(\Closure $widget, string $message): void {
     $stream = $this->installKeystrokes(self::KEYSTROKES, FALSE);
     Prompty::configure(interactive: FALSE);
@@ -134,6 +146,9 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
    *   The expected exception message.
    */
   #[DataProvider('dataProviderLabelEscapesAreRemovedFromMessages')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:tasks')]
   public function testLabelEscapesAreRemovedFromMessages(string $exception, \Closure $widget, string $message): void {
     Prompty::configure(interactive: FALSE);
 
@@ -153,6 +168,10 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderHelpIsNotDrawn')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
   public function testHelpIsNotDrawn(\Closure $widget): void {
     $r = $this->runNonInteractive($widget);
 
@@ -167,6 +186,10 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
     yield 'confirm' => [fn(): mixed => Prompty::confirm('Send order?', help: 'Leave blank for takeaway.')];
   }
 
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
   public function testFlowAnswersEveryStep(): void {
     $r = $this->runNonInteractive(fn(): mixed => Prompty::flow()
       ->text('dish', 'Dish name', placeholder: 'pear tart')
@@ -181,6 +204,10 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
     $this->assertStringNotContainsString('Order cancelled.', $r['output']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:select')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
   public function testFlowEnvironmentWinsOverDefault(): void {
     $this->setEnvVars(['dish' => 'onion soup', 'course' => 'dessert', 'send' => 'no']);
 
@@ -193,6 +220,8 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
     $this->assertSame(['dish' => 'onion soup', 'course' => 'dessert', 'send' => TRUE], $r['result']);
   }
 
+  #[Group('module:multiselect')]
+  #[Group('module:flow')]
   public function testNestedFlowFollowsConditions(): void {
     $r = $this->runNonInteractive(fn(): mixed => Prompty::flow()
       ->select('course', 'Course', options: ['main' => 'Main', 'dessert' => 'Dessert'])
@@ -210,6 +239,8 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderFlowArgument')]
+  #[Group('module:select')]
+  #[Group('module:flow')]
   public function testFlowArgument(bool $is_global_interactive, bool|string|null $is_flow_interactive, string $keystrokes, ?array $expected, bool $is_global_interactive_after): void {
     $stream = $this->installKeystrokes($keystrokes, FALSE);
     Prompty::configure(interactive: $is_global_interactive);
@@ -232,6 +263,7 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
     yield 'flow auto reads the injected keystrokes' => [FALSE, 'auto', "\x1b[B\n", ['course' => 'main'], FALSE];
   }
 
+  #[Group('module:select')]
   public function testConfigureAutoReadsInjectedKeystrokes(): void {
     $stream = $this->installKeystrokes("\x1b[B\n", FALSE);
     Prompty::configure(interactive: FALSE);
@@ -247,6 +279,8 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
     fclose($stream);
   }
 
+  #[Group('module:select')]
+  #[Group('module:flow')]
   public function testFlowRejectsUnknownInteractive(): void {
     $stream = $this->installKeystrokes("\x1b[B\n", FALSE);
     Prompty::configure(interactive: FALSE);
@@ -259,6 +293,9 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
     fclose($stream);
   }
 
+  #[Group('module:text')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
   public function testStandaloneWidgetsBetweenFlowsFollowTheGlobalSetting(): void {
     $r = $this->runNonInteractive(function (): array {
       $first = Prompty::flow()->text('dish', 'Dish name', default: 'pear tart')->run();

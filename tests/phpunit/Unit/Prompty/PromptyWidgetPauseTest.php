@@ -14,9 +14,11 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyWidgetPauseTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderPauseContinues')]
+  #[Group('module:pause')]
   public function testPauseContinues(string $keystrokes, bool $enter_only): void {
     $stream = $this->installKeystrokes($keystrokes);
 
@@ -43,6 +45,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
     yield 'enter only, other keys first' => ['xy' . self::KEY_DOWN . self::KEY_SPACE . self::KEY_ENTER, TRUE];
   }
 
+  #[Group('module:pause')]
   public function testPauseLeavesLaterKeys(): void {
     $stream = $this->installKeystrokes('éx');
 
@@ -54,6 +57,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderPauseCancels')]
+  #[Group('module:pause')]
   public function testPauseCancels(string $keystrokes, bool $enter_only): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::pause('Press any key to start the order...', enter_only: $enter_only, ctx: $this->defaultCtx()), $keystrokes);
 
@@ -70,6 +74,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderPauseRenders')]
+  #[Group('module:pause')]
   public function testPauseRenders(array $arguments, string $expected): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::pause('Press any key to start the order...', ...$arguments, ctx: $this->defaultCtx()), 'x');
 
@@ -103,6 +108,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:pause')]
   public function testPauseErasesRows(): void {
     $this->installKeystrokes('x');
 
@@ -113,6 +119,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
     $this->assertStringEndsWith("\033[3A\r\033[J", $output);
   }
 
+  #[Group('module:pause')]
   public function testPauseColors(): void {
     $p = $this->createInstance(['ansi' => TRUE]);
     $this->setStaticProperty('instance', $p);
@@ -134,6 +141,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderPauseNonInteractive')]
+  #[Group('module:pause')]
   public function testPauseNonInteractive(bool $erase, string $expected): void {
     $stream = $this->installKeystrokes('x', FALSE);
     $p = $this->getStaticProperty('instance');
@@ -157,6 +165,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
     yield 'erased' => [TRUE, ''];
   }
 
+  #[Group('module:pause')]
   public function testPauseStandalone(): void {
     $this->installKeystrokes(self::KEY_ENTER, FALSE);
 
@@ -169,6 +178,9 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
     $this->assertSame("o  Press Enter to send the order\n|\n\r+  Press Enter to send the order\n|\n", $output);
   }
 
+  #[Group('module:text')]
+  #[Group('module:pause')]
+  #[Group('module:flow')]
   public function testPauseInFlow(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::flow()
       ->pause('welcome', 'Press any key to start the order...')
@@ -180,6 +192,9 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
     $this->assertStringContainsString("+  Press any key to start the order...\n|\n", $r['output']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:pause')]
+  #[Group('module:flow')]
   public function testPauseInFlowCancels(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::flow()
       ->pause('welcome', 'Press any key to start the order...')
@@ -190,6 +205,10 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
     $this->assertStringEndsWith("#  Order cancelled.\n\n", $r['output']);
   }
 
+  #[Group('module:select')]
+  #[Group('module:confirm')]
+  #[Group('module:pause')]
+  #[Group('module:flow')]
   public function testPauseInFlowNestedAndNumbered(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::flow()
       ->select('course', 'Course', options: ['main' => 'Main', 'dessert' => 'Dessert'])
@@ -204,6 +223,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderReadCharacterRest')]
+  #[Group('module:input')]
   public function testReadCharacterRest(string $key, int $expected): void {
     $stream = $this->installKeystrokes('abcd');
     $p = $this->getStaticProperty('instance');
@@ -243,6 +263,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
    *   The bytes left unread.
    */
   #[DataProvider('dataProviderReadCharacterRestFromLiveStream')]
+  #[Group('module:input')]
   public function testReadCharacterRestFromLiveStream(string $key, string $sent, string $expected): void {
     // Windows has no Unix domain sockets, and PHP pairs loopback sockets there.
     $sockets = stream_socket_pair(PHP_OS_FAMILY === 'Windows' ? STREAM_PF_INET : STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);

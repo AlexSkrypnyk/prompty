@@ -25,6 +25,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   protected const array COURSES = ['starter' => 'Starter', 'main' => 'Main'];
@@ -102,6 +103,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTextResolved')]
+  #[Group('module:text')]
   public function testTextResolved(?string $discovered, ?string $ctx_discovered, string $expected): void {
     $r = $this->runWidget(fn(): mixed => Prompty::text('Project name', discovered: $discovered, ctx: $this->ctx(['discovered' => $ctx_discovered])));
 
@@ -117,6 +119,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTextDefaultPrecedence')]
+  #[Group('module:text')]
   public function testTextDefaultPrecedence(?string $discovered, ?string $ctx_discovered, string $expected): void {
     $r = $this->runWidget(fn(): mixed => Prompty::text('Name', default: 'seed', discovered: $discovered, ctx: $this->ctx(['discovered' => $ctx_discovered])));
 
@@ -129,6 +132,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderSelectResolved')]
+  #[Group('module:select')]
   public function testSelectResolved(?string $discovered, ?string $ctx_discovered, array $options, string $expected): void {
     $r = $this->runWidget(fn(): mixed => Prompty::select('Framework',
       options: $options,
@@ -149,6 +153,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderSelectRendersResolvedValue')]
+  #[Group('module:select')]
   public function testSelectRendersResolvedValue(string $label, array $options, string $discovered, string $expected, array $expected_output): void {
     $r = $this->runWidget(fn(): mixed => Prompty::select($label, options: $options, discovered: $discovered, ctx: $this->ctx()));
 
@@ -166,6 +171,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderSelectDefaultPrecedence')]
+  #[Group('module:select')]
   public function testSelectDefaultPrecedence(?string $discovered, ?string $ctx_discovered, string $expected): void {
     $r = $this->runWidget(fn(): mixed => Prompty::select('Framework',
       options: ['react' => 'React', 'vue' => 'Vue'],
@@ -182,6 +188,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     yield 'env wins over default' => [NULL, 'react', 'react'];
   }
 
+  #[Group('module:select')]
   public function testSelectTrimsDiscoveredValue(): void {
     $r = $this->runWidget(fn(): mixed => Prompty::select('Pick', options: ['a' => 'Alpha'], ctx: $this->ctx(['discovered' => '  a  '])));
 
@@ -189,6 +196,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderSelectOutOfDomainThrows')]
+  #[Group('module:select')]
   public function testSelectOutOfDomainThrows(?string $discovered, ?string $ctx_discovered, array $options, string $message): void {
     $this->assertWidgetRejects(fn(): mixed => Prompty::select('Pick',
       options: $options,
@@ -208,6 +216,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderMultiselectResolved')]
+  #[Group('module:multiselect')]
   public function testMultiselectResolved(string $ctx_discovered, array $expected): void {
     $r = $this->runWidget(fn(): mixed => Prompty::multiselect('Features',
       options: ['ts' => 'TypeScript', 'eslint' => 'ESLint', 'prettier' => 'Prettier'],
@@ -225,6 +234,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderMultiselectDefaultPrecedence')]
+  #[Group('module:multiselect')]
   public function testMultiselectDefaultPrecedence(?array $discovered, ?string $ctx_discovered, array $expected): void {
     $r = $this->runWidget(fn(): mixed => Prompty::multiselect('Features',
       options: ['ts' => 'TypeScript', 'eslint' => 'ESLint'],
@@ -242,6 +252,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderMultiselectNormalizesDiscovered')]
+  #[Group('module:multiselect')]
   public function testMultiselectNormalizesDiscovered(mixed $discovered, ?string $ctx_discovered, array $expected): void {
     $r = $this->runWidget(fn(): mixed => Prompty::multiselect('Pick',
       options: ['a' => 'Alpha', 'b' => 'Beta', 'c' => 'Gamma'],
@@ -265,6 +276,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     yield 'empty argument list' => [[], NULL, []];
   }
 
+  #[Group('module:multiselect')]
   public function testMultiselectEmptyRendersNone(): void {
     $r = $this->runWidget(fn(): mixed => Prompty::multiselect('Features', options: ['ts' => 'TypeScript'], discovered: [], ctx: $this->ctx()));
 
@@ -273,6 +285,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderMultiselectOutOfDomainThrows')]
+  #[Group('module:multiselect')]
   public function testMultiselectOutOfDomainThrows(?array $discovered, ?string $ctx_discovered, string $message): void {
     $this->assertWidgetRejects(fn(): mixed => Prompty::multiselect('Pick',
       options: ['a' => 'Alpha', 'b' => 'Beta'],
@@ -290,6 +303,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderConfirmResolved')]
+  #[Group('module:confirm')]
   public function testConfirmResolved(string $ctx_discovered, bool $expected): void {
     $r = $this->runWidget(fn(): mixed => Prompty::confirm('Install?', ctx: $this->ctx(['discovered' => $ctx_discovered])));
 
@@ -308,6 +322,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderConfirmCoercesDiscoveredArgument')]
+  #[Group('module:confirm')]
   public function testConfirmCoercesDiscoveredArgument(mixed $discovered, bool $expected): void {
     $r = $this->runWidget(fn(): mixed => Prompty::confirm('Install?', discovered: $discovered, ctx: $this->ctx()));
 
@@ -327,6 +342,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     yield 'int 0' => [0, FALSE];
   }
 
+  #[Group('module:confirm')]
   public function testConfirmRendersYesNo(): void {
     $yes = $this->runWidget(fn(): mixed => Prompty::confirm('Install?', discovered: TRUE, ctx: $this->ctx()));
     $no = $this->runWidget(fn(): mixed => Prompty::confirm('Install?', discovered: FALSE, ctx: $this->ctx()));
@@ -336,6 +352,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderConfirmOutOfDomainThrows')]
+  #[Group('module:confirm')]
   public function testConfirmOutOfDomainThrows(mixed $discovered, ?string $ctx_discovered, string $message): void {
     $this->assertWidgetRejects(fn(): mixed => Prompty::confirm('Install?', discovered: $discovered, ctx: $this->ctx(['discovered' => $ctx_discovered])), $message);
   }
@@ -351,6 +368,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderConfirmHonorsCustomTruthyFalsy')]
+  #[Group('module:confirm')]
   public function testConfirmHonorsCustomTruthyFalsy(?string $discovered, ?string $ctx_discovered, bool $expected): void {
     $ctx = $this->ctx(['truthy' => ['on'], 'falsy' => ['off'], 'discovered' => $ctx_discovered]);
 
@@ -367,6 +385,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderConfirmMatchesListsCaseInsensitively')]
+  #[Group('module:confirm')]
   public function testConfirmMatchesListsCaseInsensitively(string $discovered, bool $expected): void {
     $ctx = $this->ctx(['truthy' => ['YES', ' On '], 'falsy' => ['NO', ' Off ']]);
 
@@ -383,12 +402,14 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     yield 'value against padded falsy token' => ['off', FALSE];
   }
 
+  #[Group('module:confirm')]
   public function testConfirmRejectsDefaultListValueWhenListsAreCustom(): void {
     $ctx = $this->ctx(['truthy' => ['on'], 'falsy' => ['off']]);
 
     $this->assertWidgetRejects(fn(): mixed => Prompty::confirm('Install?', discovered: 'yes', ctx: $ctx), 'Discovered value "yes" for "Install?" is not a valid answer. Accepted values: on, off.');
   }
 
+  #[Group('module:confirm')]
   public function testConfirmStandaloneUsesConfiguredTruthyFalsy(): void {
     $this->setStaticProperty('isInFlow', FALSE);
     $this->createAndSetInstance(['truthy' => ['on'], 'falsy' => ['off']]);
@@ -398,6 +419,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     $this->assertFalse($r['result']);
   }
 
+  #[Group('module:confirm')]
   public function testConfirmStandaloneRejectsValueOutsideConfiguredLists(): void {
     $this->setStaticProperty('isInFlow', FALSE);
     $this->createAndSetInstance(['truthy' => ['on'], 'falsy' => ['off']]);
@@ -412,6 +434,9 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderWidgetResolvedAtDepth')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
   public function testWidgetResolvedAtDepth(\Closure $call, mixed $expected, array $expected_output): void {
     $r = $this->runWidget(fn(): mixed => $call($this));
 
@@ -456,6 +481,9 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderWidgetStandaloneWithDiscovered')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
   public function testWidgetStandaloneWithDiscovered(\Closure $call, mixed $expected, string $expected_output): void {
     $this->setStaticProperty('isInFlow', FALSE);
     $this->createAndSetInstance();
@@ -478,6 +506,9 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderWidgetWithDescription')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
   public function testWidgetWithDescription(\Closure $call, mixed $expected, string $expected_output): void {
     $r = $this->runWidget(fn(): mixed => $call($this));
 
@@ -519,6 +550,9 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderWidgetWithHelpDrawsNoHelp')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
   public function testWidgetWithHelpDrawsNoHelp(\Closure $call, mixed $expected, string $expected_output): void {
     $r = $this->runWidget(fn(): mixed => $call($this));
 
@@ -550,6 +584,8 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testWidgetsWithNumbering(): void {
     $r = $this->runWidget(fn(): mixed => Prompty::text('Name', discovered: 'val', ctx: $this->ctx(['number' => '2.1'])));
 
@@ -557,6 +593,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTextBlankTakesFallback')]
+  #[Group('module:text')]
   public function testTextBlankTakesFallback(string $discovered, string $default, string $placeholder, string $expected): void {
     $r = $this->runTextWidget($discovered, $default, $placeholder);
 
@@ -575,6 +612,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTextDiscoveredValueIsTrimmed')]
+  #[Group('module:text')]
   public function testTextDiscoveredValueIsTrimmed(string $discovered, string $expected): void {
     $r = $this->runTextWidget($discovered, '', 'pear tart');
 
@@ -589,6 +627,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     yield 'trailing newline' => ["onion soup\n", 'onion soup'];
   }
 
+  #[Group('module:text')]
   public function testTextTrimmedValueIsRendered(): void {
     $r = $this->runTextWidget('  onion soup  ', '', 'pear tart');
 
@@ -596,6 +635,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     $this->assertStringNotContainsString('  onion soup  ', $r['output']);
   }
 
+  #[Group('module:text')]
   public function testTextEmptyDiscoveredRendersTheDefault(): void {
     $r = $this->runTextWidget('', 'pear tart', 'e.g. onion soup');
 
@@ -603,6 +643,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTextBothPathsAgreeOnEmptyAnswer')]
+  #[Group('module:text')]
   public function testTextBothPathsAgreeOnEmptyAnswer(string $default, string $placeholder): void {
     $interactive = $this->promptyRun(fn(): mixed => Prompty::text('Dish name',
       default: $default,
@@ -622,18 +663,21 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     yield 'neither' => ['', ''];
   }
 
+  #[Group('module:text')]
   public function testTextEmptyEnvValueTakesTheDefault(): void {
     $r = $this->runTextWidget(NULL, 'pear tart', 'e.g. onion soup', '');
 
     $this->assertSame('pear tart', $r['result']);
   }
 
+  #[Group('module:text')]
   public function testTextEnvValueIsTrimmed(): void {
     $r = $this->runTextWidget(NULL, '', 'pear tart', '  walnut loaf  ');
 
     $this->assertSame('walnut loaf', $r['result']);
   }
 
+  #[Group('module:text')]
   public function testTextNonStringDiscoveredValueSurvives(): void {
     $r = $this->runTextWidget(42, '', 'pear tart');
 
@@ -641,6 +685,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderMultiselectBlankSelectsNothing')]
+  #[Group('module:multiselect')]
   public function testMultiselectBlankSelectsNothing(mixed $discovered): void {
     $r = $this->runMultiselectWidget($discovered, NULL, self::EXTRAS_PAIR);
 
@@ -655,6 +700,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderSelectRejectsBlank')]
+  #[Group('module:select')]
   public function testSelectRejectsBlank(string $discovered): void {
     $this->captureOutputThrows(
       \InvalidArgumentException::class,
@@ -671,6 +717,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderConfirmRejectsBlank')]
+  #[Group('module:confirm')]
   public function testConfirmRejectsBlank(string $discovered): void {
     $this->captureOutputThrows(
       \InvalidArgumentException::class,
@@ -687,6 +734,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     yield 'tab and newline' => ["\t\n"];
   }
 
+  #[Group('module:confirm')]
   public function testConfirmReportsTheTrimmedValue(): void {
     $this->captureOutputThrows(
       \InvalidArgumentException::class,
@@ -697,6 +745,9 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     );
   }
 
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:flow')]
   public function testBlankEnvValueTakesTheSameFallback(): void {
     $this->setEnvVars(['dish' => '', 'extras' => '']);
 
@@ -711,6 +762,8 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     $this->assertSame(['dish' => 'pear tart', 'extras' => []], $result);
   }
 
+  #[Group('module:select')]
+  #[Group('module:flow')]
   public function testBlankEnvValueIsRejectedWhereNothingMeansNoAnswer(): void {
     $this->setEnvVars(['course' => '']);
 
@@ -723,6 +776,8 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     );
   }
 
+  #[Group('module:select')]
+  #[Group('module:flow')]
   public function testUnsetEnvValueIsNotAnAnswerAtAll(): void {
     $this->clearEnvVars(['course']);
 
@@ -734,6 +789,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderMultiselectDiscoveredArgumentAcceptsCommaSeparatedKeys')]
+  #[Group('module:multiselect')]
   public function testMultiselectDiscoveredArgumentAcceptsCommaSeparatedKeys(string $discovered, array $expected): void {
     $r = $this->runMultiselectWidget($discovered);
 
@@ -753,6 +809,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderMultiselectBothSourcesAgree')]
+  #[Group('module:multiselect')]
   public function testMultiselectBothSourcesAgree(string $value): void {
     $argument = $this->runMultiselectWidget($value);
     $env = $this->runMultiselectWidget(NULL, $value);
@@ -768,6 +825,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     yield 'empty value' => [''];
   }
 
+  #[Group('module:multiselect')]
   public function testMultiselectDiscoveredArgumentRejectsUnknownKeyInList(): void {
     $this->assertWidgetRejects(fn(): mixed => Prompty::multiselect('Extras',
       options: self::EXTRAS_TRIO,
@@ -776,18 +834,21 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     ), 'Discovered value "pickles" for "Extras" is not a valid option. Available options: bread, olives, herbs.');
   }
 
+  #[Group('module:multiselect')]
   public function testMultiselectListArgumentStillTakesEntriesLiterally(): void {
     $r = $this->runMultiselectWidget(['bread', 'herbs']);
 
     $this->assertSame(['bread', 'herbs'], $r['result']);
   }
 
+  #[Group('module:multiselect')]
   public function testMultiselectListArgumentReachesOptionKeyHoldingComma(): void {
     $r = $this->runMultiselectWidget(['salt,pepper'], NULL, ['salt,pepper' => 'Salt and pepper', 'herbs' => 'Herbs']);
 
     $this->assertSame(['salt,pepper'], $r['result']);
   }
 
+  #[Group('module:multiselect')]
   public function testMultiselectCommaFormCannotReachOptionKeyHoldingComma(): void {
     $this->assertWidgetRejects(fn(): mixed => Prompty::multiselect('Extras',
       options: ['salt,pepper' => 'Salt and pepper', 'herbs' => 'Herbs'],
@@ -796,6 +857,8 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     ), 'Discovered value "salt" for "Extras" is not a valid option. Available options: salt,pepper, herbs.');
   }
 
+  #[Group('module:multiselect')]
+  #[Group('module:flow')]
   public function testMultiselectFlowEnvValueStillSplits(): void {
     $this->setEnvVars(['extras' => 'bread,herbs']);
     $result = NULL;

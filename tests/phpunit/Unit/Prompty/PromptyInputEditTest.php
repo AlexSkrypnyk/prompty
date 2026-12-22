@@ -14,9 +14,11 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyInputEditTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderEditInput')]
+  #[Group('module:input')]
   public function testEditInput(string $key, string $before, string $after, array $expected): void {
     $p = $this->createInstance();
 
@@ -24,6 +26,7 @@ final class PromptyInputEditTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderEditInputReplacing')]
+  #[Group('module:input')]
   public function testEditInputReplacing(string $key, array $expected): void {
     $p = $this->createInstance();
 
@@ -40,6 +43,7 @@ final class PromptyInputEditTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTypedCharacter')]
+  #[Group('module:input')]
   public function testTypedCharacter(string $key, ?string $expected): void {
     $p = $this->createInstance();
 
@@ -55,6 +59,7 @@ final class PromptyInputEditTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderIsEditKey')]
+  #[Group('module:input')]
   public function testIsEditKey(string $key, bool $expected): void {
     $p = $this->createInstance();
 
@@ -104,6 +109,7 @@ final class PromptyInputEditTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderRenderInput')]
+  #[Group('module:input')]
   public function testRenderInput(bool $is_ansi, string $before, string $after, bool $is_default_untouched, string $placeholder, string $expected): void {
     $p = $this->createInstance(['ansi' => $is_ansi]);
 
@@ -124,6 +130,7 @@ final class PromptyInputEditTest extends PromptyTestCase {
     yield 'no ansi empty shows the placeholder' => [FALSE, '', '', FALSE, 'tart', 'tart█'];
   }
 
+  #[Group('module:input')]
   public function testRenderInputDrawsTheBlockWhenTheCursorStyleIsEmpty(): void {
     $p = $this->createInstance(['ansi' => TRUE]);
     /** @var array<string, string> $colors */
@@ -134,6 +141,7 @@ final class PromptyInputEditTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTextEdit')]
+  #[Group('module:text')]
   public function testTextEdit(string $keystrokes, string $default, string $expected): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', default: $default, ctx: $this->defaultCtx()), $keystrokes . self::KEY_ENTER);
 
@@ -153,6 +161,7 @@ final class PromptyInputEditTest extends PromptyTestCase {
     yield 'replace a word in the default' => [str_repeat(self::KEY_LEFT, 5) . str_repeat(self::KEY_BACKSPACE, 4) . 'plum', 'pear tart', 'plum tart'];
   }
 
+  #[Group('module:text')]
   public function testTextMovesTheCursorWithoutClearingTheError(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', required: TRUE, ctx: $this->defaultCtx()), self::KEY_ENTER . self::KEY_LEFT . 'x' . self::KEY_ENTER);
     $output = $this->stripAnsi($r['output']);
@@ -162,6 +171,7 @@ final class PromptyInputEditTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderSuggestEdit')]
+  #[Group('module:suggest')]
   public function testSuggestEdit(string $keystrokes, string $default, string $expected): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::suggest('Dessert', options: ['Pear Tart', 'Plum Compote'], default: $default, ctx: $this->defaultCtx()), $keystrokes . self::KEY_ENTER);
 

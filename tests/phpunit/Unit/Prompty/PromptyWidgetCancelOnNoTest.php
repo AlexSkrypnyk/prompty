@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyFlow::class)]
 #[Group('unit')]
+#[Group('module:confirm')]
 final class PromptyWidgetCancelOnNoTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderWidgetAnswer')]
@@ -47,6 +48,8 @@ final class PromptyWidgetCancelOnNoTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderLaterConditionsNotRun')]
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testLaterConditionsNotRun(array $env, string $keystrokes): void {
     $this->setEnvVars($env);
     $calls = new \ArrayObject();
@@ -84,6 +87,8 @@ final class PromptyWidgetCancelOnNoTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderFlow')]
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testFlow(\Closure $build, array $env, string $keystrokes, ?array $expected, string $expected_output): void {
     $this->setEnvVars($env);
 

@@ -17,6 +17,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyOutputTest extends PromptyTestCase {
 
   public function testDefaultTargetIsEcho(): void {
@@ -37,6 +38,9 @@ final class PromptyOutputTest extends PromptyTestCase {
    *   Text the output must contain once ANSI codes are stripped.
    */
   #[DataProvider('dataProviderStreamTarget')]
+  #[Group('module:text')]
+  #[Group('module:select')]
+  #[Group('module:flow')]
   public function testStreamTarget(\Closure $call, string $keystrokes, string $expected): void {
     $echoed = $this->render($call, $keystrokes);
 
@@ -65,6 +69,9 @@ final class PromptyOutputTest extends PromptyTestCase {
    *   Text the output must contain once ANSI codes are stripped.
    */
   #[DataProvider('dataProviderCallableTarget')]
+  #[Group('module:text')]
+  #[Group('module:select')]
+  #[Group('module:flow')]
   public function testCallableTarget(\Closure $call, string $keystrokes, string $expected): void {
     $echoed = $this->render($call, $keystrokes);
 
@@ -123,6 +130,7 @@ final class PromptyOutputTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
   public function testRedrawSequenceReachesTarget(): void {
     $chunks = [];
     $this->render(fn(): mixed => Prompty::text('Dish name'), 'P' . self::KEY_ENTER, function (string $chunk) use (&$chunks): void {
@@ -325,6 +333,8 @@ final class PromptyOutputTest extends PromptyTestCase {
     $this->assertNull($after['output']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testFlowTargetIsScoped(): void {
     $this->createAndSetInstance();
     $this->setEnvVars(['dish' => 'Plum Compote']);
@@ -342,6 +352,8 @@ final class PromptyOutputTest extends PromptyTestCase {
     $this->assertStringContainsString('Kitchen order', $this->captureOutput(fn() => Prompty::intro('Kitchen order')));
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testFlowTargetMergesOverGlobalTarget(): void {
     $this->createAndSetInstance();
     $this->setEnvVars(['dish' => 'Plum Compote']);
@@ -362,6 +374,8 @@ final class PromptyOutputTest extends PromptyTestCase {
     $this->assertStringContainsString('Order sent to the kitchen!', $global);
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testFlowTargetIsRestoredAfterThrow(): void {
     $this->createAndSetInstance();
 
@@ -386,6 +400,8 @@ final class PromptyOutputTest extends PromptyTestCase {
     $this->assertNull(Prompty::config()['output']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testFlowRejectsInvalidTarget(): void {
     $this->createAndSetInstance();
 
