@@ -43,7 +43,7 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
   - I5 `stty` runs only with constant arguments or the value read from `stty -g`. Enforced: `src/PromptyInputTrait.php` `setupTty`; `src/PromptyBase.php` `restoreTty`.
   - I6 The suggest filter builds its pattern with `preg_quote()`. Enforced: `src/PromptySuggestTrait.php` `suggestMatches`.
   - I7 An environment variable name built from `env_prefix` and a step key holds only letters, digits and underscores. Enforced: `src/PromptyFlowTrait.php` `assertSteps`.
-  - I15 The root `Prompty.php` matches a build of `src/`, so Composer consumers and consumers of the single file run the same code. Enforced: `.util/build.php --check`, which `composer lint` runs in the `lint` job of `.github/workflows/test-php.yml`.
+  - I15 The root `Prompty.php` matches a build of `src/`, so Composer consumers and consumers of the single file run the same code. The build fails when `src/Prompty.php` or `src/PromptyFlow.php` doesn't use exactly the traits that `COMPOSED` lists. Enforced: `.util/build.php --check`, which `composer lint` runs in the `lint` job of `.github/workflows/test-php.yml`.
 - sinks: `write()` to the terminal, `shell_exec('stty ...')` and exception messages that the application prints.
 
 ### S2 Embedder and embed check
