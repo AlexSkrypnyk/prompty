@@ -62,7 +62,8 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->assertSame(1, preg_match_all('/^namespace /m', $content));
 
     preg_match_all('/^(?:abstract )?(?:class|interface|trait) (\w+)/m', $content, $declarations);
-    $this->assertSame(['Prompty', 'PromptyStepInterface', 'PromptyFlow', 'PromptyBase'], $declarations[1]);
+    $this->assertSame(['Prompty', 'PromptyStepInterface', 'PromptyFlow', 'PromptyBase'], array_slice($declarations[1], 0, 4));
+    $this->assertEqualsCanonicalizing(array_map(static fn(string $path): string => basename($path, '.php'), glob(self::$root . '/src/*.php') ?: []), $declarations[1]);
   }
 
   public function testBuildReadsDirectoryNamedLikeGlobPattern(): void {
@@ -138,6 +139,10 @@ final class BuildScriptTest extends FunctionalTestCase {
 
   public static function dataProviderBuildRejectsSources(): \Iterator {
     yield 'missing file' => ['PromptyFlow.php', NULL, 'has no PromptyFlow.php'];
+
+    yield 'missing trait' => ['PromptyTableBoxTrait.php', NULL, 'has no PromptyTableBoxTrait.php'];
+
+    yield 'composed class without its traits' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase {\n\n  use PromptyExtraTrait;\n\n}\n", 'Prompty.php does not use exactly the traits'];
 
     yield 'unlisted file' => ['PromptyExtra.php', "<?php\n", 'holds PromptyExtra.php'];
 
