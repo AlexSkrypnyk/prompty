@@ -72,5 +72,6 @@ namespace AlexSkrypnyk\Prompty;
 class Prompty extends PromptyBase {
 
   use PromptyTableBoxTrait;
+  use PromptyLegendTrait;
 
 }

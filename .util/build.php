@@ -10,9 +10,9 @@
  * then the declaration of each file in the order SOURCES lists them, then the
  * traits COMPOSED lists.
  *
- * A class in COMPOSED holds nothing but a use statement, which the build writes
- * from the traits listed for it. The build fails when the statement in src/
- * lists other traits, because the unit tests run src/.
+ * A class in COMPOSED holds nothing but use statements, which the build
+ * writes from the traits listed for it. The build fails when the statements in
+ * src/ differ, because the unit tests run src/.
  *
  * With --check, nothing is written. The check fails when the output file
  * differs from a fresh build.
@@ -42,6 +42,7 @@ define('SOURCES', [
 define('COMPOSED', [
   'Prompty.php' => [
     'PromptyTableBoxTrait',
+    'PromptyLegendTrait',
   ],
 ]);
 
@@ -143,18 +144,18 @@ function assemble(string $source_dir): string {
 }
 
 /**
- * Write the use statement of a composed class.
+ * Write the use statements of a composed class.
  *
  * @param string $content
- *   The source of a class whose body is a use statement.
+ *   The source of a class whose body is use statements.
  * @param array<int, string> $traits
  *   The names of the traits the class uses.
  *
  * @return string
- *   The source with its use statement listing the traits.
+ *   The source with 1 use statement for each trait.
  */
 function compose(string $content, array $traits): string {
-  return (string) preg_replace('/^  use [^;]+;$/m', '  use ' . implode(",\n    ", $traits) . ';', $content, 1);
+  return (string) preg_replace('/^(?:  use \w+;\n)+/m', implode('', array_map(static fn(string $trait): string => '  use ' . $trait . ";\n", $traits)), $content, 1);
 }
 
 /**
