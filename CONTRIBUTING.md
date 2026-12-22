@@ -58,9 +58,30 @@ Consumers get the library as 1 file with no dependencies, by design. A change th
 
 ## Library source
 
-The source lives in `src/`, with 1 class or interface per file. `composer build` assembles it into the root `Prompty.php`, the file consumers download. To change the library:
+The source lives in `src/`, with 1 class, interface or trait per file. `composer build` assembles it into the root `Prompty.php`, the file consumers download.
 
-1. Edit the files in `src/`. If you add a file, list it in the `SOURCES` constant of [`.util/build.php`](.util/build.php), which sets the order of the declarations.
+`Prompty` is composed: `PromptyBase` holds what every build needs, and each module adds its feature with a trait. `PromptyFlow` is composed the same way, from `PromptyFlowBase` and 1 step trait per widget module:
+
+| Module        | Trait in `Prompty`        | Trait in `PromptyFlow`        |
+|---------------|---------------------------|-------------------------------|
+| `input`       | `PromptyInputTrait`       | None                          |
+| `text`        | `PromptyTextTrait`        | `PromptyTextStepTrait`        |
+| `select`      | `PromptySelectTrait`      | `PromptySelectStepTrait`      |
+| `multiselect` | `PromptyMultiselectTrait` | `PromptyMultiselectStepTrait` |
+| `suggest`     | `PromptySuggestTrait`     | `PromptySuggestStepTrait`     |
+| `confirm`     | `PromptyConfirmTrait`     | `PromptyConfirmStepTrait`     |
+| `pause`       | `PromptyPauseTrait`       | `PromptyPauseStepTrait`       |
+| `legend`      | `PromptyLegendTrait`      | None                          |
+| `flow`        | `PromptyFlowTrait`        | None                          |
+| `step-back`   | `PromptyStepBackTrait`    | None                          |
+| `tasks`       | `PromptyTasksTrait`       | `PromptyTasksStepTrait`       |
+| `table-box`   | `PromptyTableBoxTrait`    | None                          |
+
+`PromptyBase` calls no module directly. Where it needs one, it calls a seam: a method whose docblock starts with "Seam:", which has a neutral result in the base and which 1 module overrides.
+
+To change the library:
+
+1. Edit the files in `src/`. If you add a trait, list it in the `COMPOSED` constant of [`.util/build.php`](.util/build.php) and in the class that uses it. List any other new file in `SOURCES`, which sets the order of the declarations.
 2. Assemble `Prompty.php`:
 
    ```bash

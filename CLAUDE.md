@@ -4,12 +4,28 @@
 
 Prompty is a zero-dependency, single-file PHP CLI prompt library.
 Namespace: `AlexSkrypnyk\Prompty`. Key files: `src/` (library source, 1
-declaration per file: the `Prompty` class, the `PromptyStepInterface` interface
-and the `PromptyFlow` builder), `Prompty.php` (the single file consumers
-download, assembled from `src/`), `PromptyTestTrait.php` (test helper).
+declaration per file: `PromptyBase` and the module traits that make up the
+`Prompty` class, the `PromptyStepInterface` interface, and `PromptyFlowBase` and
+the step traits that make up the `PromptyFlow` builder), `Prompty.php` (the
+single file consumers download, assembled from `src/`), `PromptyTestTrait.php`
+(test helper).
 
 ## Architecture
 
+- **Modules** - `Prompty` is `PromptyBase` plus 1 trait per module: `input`,
+  `text`, `select`, `multiselect`, `suggest`, `confirm`, `pause`, `legend`,
+  `flow`, `step-back`, `tasks` and `table-box`, in `Prompty<Module>Trait`.
+  `PromptyFlow` is `PromptyFlowBase` plus 1 `Prompty<Module>StepTrait` for each
+  widget module. State that more than 1 module reads, such as `$pending`
+  and `$rows`, and every config default stay in `PromptyBase`.
+- **Seams** - `PromptyBase` never calls a module method; PHPStan fails when it
+  does. It calls a seam instead: a base method with a neutral result, its
+  docblock opening with "Seam:", that exactly 1 module overrides. Tasks
+  override `outputTarget()`, `captureWrite()` and `isCapturedByStream()`;
+  the legend `renderLegend()`; the flow `numberLabel()` and `settleOpen()`;
+  step back `previousAnswer()`, `requestBack()`, `recordAsked()`,
+  `recordInput()`, `isReplaying()`, `backTarget()`, `openStep()`,
+  `reopenStep()` and `resetStepBack()`. `PromptyModulesTest` lists them.
 - **Singleton** - `static::$instance`, never `new Prompty()`.
 - **Widgets** - `text`, `select`, `multiselect`, `suggest`, `confirm`,
   `pause` and `task` always run and return their answer. A flow passes them
@@ -20,8 +36,9 @@ download, assembled from `src/`), `PromptyTestTrait.php` (test helper).
   stream, print the label first. A flow calls a task's action with the answers and
   stores its outcome as a bool. An action's exception draws the failure line,
   then is rethrown. The spinner runs in a `pcntl_fork()` child. `stream: TRUE` captures output with
-  `ob_start()` at chunk size 1; a buffer handler can't echo, so `write()`
-  collects drawn output in `$streamBuffer` for the handler to return.
+  `ob_start()` at chunk size 1; a buffer handler can't echo, so
+  `captureWrite()` collects drawn output in `$streamBuffer` for the handler to
+  return.
 - **Typed config properties** - `cfgUseUnicode`, `cfgSymbols`, `cfgColors`,
   `cfgSpacing`, `cfgLabels`, `cfgEnvPrefix`, `cfgTruthy`, `cfgFalsy`, etc.
   Configured via `Prompty::configure(...)` named arguments.
@@ -88,8 +105,11 @@ download, assembled from `src/`), `PromptyTestTrait.php` (test helper).
 
 Edit `src/`, never the root `Prompty.php`. After a change, run `composer build`
 and commit both. `.util/build.php` joins the files its `SOURCES` constant lists,
-in that order, so add a new source file there. `composer lint` fails when
-`Prompty.php` is stale.
+in that order, then the traits its `COMPOSED` constant lists for `Prompty` and
+`PromptyFlow`. It writes the `use` statements of those 2 classes from `COMPOSED`
+and fails when `src/` has others, so add a new trait to both. `Prompty` comes
+first, because `embed.php` takes the license header from the first class.
+`composer lint` fails when `Prompty.php` is stale.
 
 Composer autoloads `src/`, and unit tests, coverage and linting use it.
 `embed.php`, `starter.php`, the playground, the functional fixtures and the
@@ -108,11 +128,11 @@ it shows. `CONTRIBUTING.md` lists what each one shows and which accept
 
 ### Method order
 
-`src/Prompty.php` groups its methods by concern: lifecycle, then the public API
-(configuration, flows, widgets, output, text helpers), then protected helpers
-(config validation, options, answers, key input, step back, terminal, tasks,
-writing, styling, wrapping, chrome, renderers, flow walking). Add a method to
-its group. A boolean method about state is named `is*`.
+`PromptyBase` groups its methods by concern: lifecycle, then the public API
+(configuration, output, text helpers), then protected helpers (config
+validation, terminal, writing, styling, wrapping, chrome, renderers), then the
+seams. A trait holds its public methods first, then its helpers. Add a method
+to its group. A boolean method about state is named `is*`.
 
 ## Demo content
 
