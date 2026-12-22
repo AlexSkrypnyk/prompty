@@ -10,7 +10,7 @@ namespace AlexSkrypnyk\Prompty;
  * PromptyFlow::add() asks widget() with arguments() when the flow reaches the
  * step, and skips the step when condition() returns FALSE.
  *
- * @prompty-module flow
+ * @prompty-module flow-tree
  */
 interface PromptyStepInterface {
 

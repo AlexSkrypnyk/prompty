@@ -80,6 +80,7 @@ class Prompty extends PromptyBase {
   use PromptyPauseTrait;
   use PromptyLegendTrait;
   use PromptyFlowTrait;
+  use PromptyFlowTreeTrait;
   use PromptyStepBackTrait;
   use PromptyTasksTrait;
   use PromptyTableBoxTrait;
@@ -98,6 +99,7 @@ class Prompty extends PromptyBase {
     'pause',
     'legend',
     'flow',
+    'flow-tree',
     'step-back',
     'tasks',
     'table-box',

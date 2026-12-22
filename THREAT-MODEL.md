@@ -49,12 +49,12 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
 ### S2 Embedder and embed check
 - paths: `embed.php`
 - reached by: P2, through a consumer's embedded script, and P5
-- input: the script that `--check` reads, including the mode and the modules in its marker; its `SHA256SUMS` and class file; the class file and target script that the embedder reads.
+- input: the script that `--check` reads, including the mode and the modules in its marker; its `SHA256SUMS` and class file; the class file and target script that the embedder reads, including the code an earlier embed left between the markers.
 - invariants:
   - I8 `--check` reads the script, `SHA256SUMS`, the class file and `embed.php` itself as text, and runs none of them. Enforced: `embed.php` `embed_check`, `embed_check_rebuild`.
   - I9 `--check` hashes only the region between the markers. It rejects a marker line that differs from the line `embed_marker_build()` writes. Enforced: `embed.php` `embed_check`.
   - I17 `--check --sums` passes only when the embedded code equals a rebuild, byte for byte. It rebuilds from the class file only after `embed.php` and the class file match `SHA256SUMS`, and skips the rebuild and fails otherwise. The class, version, mode and modules come from the marker. The check fails when the class file has another class or version, or when the modules aren't the list `embed.php` writes. `embed.php` hashes itself, so the check means nothing when `embed.php` wasn't verified first. Enforced: `embed.php` `embed_check`, `embed_check_rebuild`.
-  - I18 A set of modules that doesn't resolve stops the embedder before it writes any file. Enforced: `embed.php` `embed_source_select`, `embed_modules_resolve`.
+  - I18 A set of modules that doesn't resolve stops the embedder before it writes any file. So does a re-embed that would drop a method held by a module the marker doesn't list, unless `--edition`, `--with` or `--without` decides it. The embedder reads the embedded code as text to find such a module. Enforced: `embed.php` `embed_source_select`, `embed_modules_resolve`, `embed_modules_dropped`.
   - I10 The embedder runs the target only when the target's source contains `if (!getenv('SHOULD_PROCEED'))`, the kill-switch check it writes. Every path it passes to a command goes through `escapeshellarg()`. Enforced: `embed.php` `embed_git` and the `php -l` and verification runs.
 - sinks: `exec()`, `passthru()` and `proc_open()` of `php` and `git`; the workflow snippets that consumers copy.
 

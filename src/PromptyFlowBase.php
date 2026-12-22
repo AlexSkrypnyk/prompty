@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty;
 
 /**
- * Holds what a flow builder needs, whatever widgets the build has.
+ * Holds what a flow builder needs, whatever modules the build has.
  *
- * That is the intro, sections, notes, step providers, conditions, scopes and
- * the run. Each widget module adds its step method with a trait.
+ * That is the intro, conditions and the run. Each widget module adds its step
+ * method with a trait, and the flow-tree module adds the methods that shape
+ * the tree.
+ *
+ * A method that a module extends is a seam: here it does nothing beyond what a
+ * build without that module needs, and exactly 1 module overrides it.
  *
  * @prompty-module flow
  *
@@ -28,6 +32,12 @@ abstract class PromptyFlowBase {
     'confirm' => 'confirm',
     'pause' => 'pause',
     'task' => 'tasks',
+    'section' => 'flow-tree',
+    'note' => 'flow-tree',
+    'add' => 'flow-tree',
+    'unnumbered' => 'flow-tree',
+    'children' => 'flow-tree',
+    'end' => 'flow-tree',
   ];
 
   /**
@@ -38,23 +48,11 @@ abstract class PromptyFlowBase {
   protected array $scopes = [[]];
 
   /**
-   * Keys of the steps whose child scopes are open, outermost first.
-   *
-   * @var list<string>
-   */
-  protected array $parents = [];
-
-  /**
    * Every step key added, so a reused key is rejected where it is added.
    *
    * @var array<string, true>
    */
   protected array $keys = [];
-
-  /**
-   * The key of the step added last, or NULL before the first step.
-   */
-  protected ?string $last = NULL;
 
   /**
    * The intro message or callable set with intro().
@@ -98,100 +96,6 @@ abstract class PromptyFlowBase {
   }
 
   /**
-   * Adds a heading over the top-level steps that follow it.
-   *
-   * The heading is drawn only when a step before the next section renders.
-   *
-   * @param string $title
-   *   The heading text, drawn bold. A newline starts another heading line.
-   * @param string $description
-   *   Optional description drawn dim below the title.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @throws \LogicException
-   *   When a child scope is open.
-   * @throws \InvalidArgumentException
-   *   When the title is blank.
-   */
-  public function section(string $title, string $description = ''): static {
-    if ($this->parents !== []) {
-      throw new \LogicException(sprintf('Section "%s" is among the children of step "%s". A section heads top-level steps, so close the children with end() first.', $title, $this->parents[count($this->parents) - 1]));
-    }
-
-    if (trim($title) === '') {
-      throw new \InvalidArgumentException('A section must have a title: it is the heading drawn above its steps.');
-    }
-
-    return $this->addEntry(['__section' => $title, '__description' => $description, '__condition' => NULL]);
-  }
-
-  /**
-   * Adds a note drawn in the tree where it sits.
-   *
-   * A closure given for the message or the type receives the answers so far
-   * and runs when the note is reached.
-   *
-   * @param string|\Closure $message
-   *   The message. A newline starts another line, and SGR styling is kept.
-   * @param string|\Closure $type
-   *   One of 'info', 'success', 'warning' or 'error'. run() rejects any other
-   *   string, and a closure's return value is checked when the note is drawn.
-   *
-   * @return static
-   *   The flow.
-   */
-  public function note(string|\Closure $message, string|\Closure $type = 'info'): static {
-    return $this->addEntry(['__note' => $message, '__type' => $type, '__condition' => NULL]);
-  }
-
-  /**
-   * Adds a step an application describes as an object.
-   *
-   * @param \AlexSkrypnyk\Prompty\PromptyStepInterface $step
-   *   The step. A when() after it replaces its condition().
-   *
-   * @return static
-   *   The flow.
-   */
-  public function add(PromptyStepInterface $step): static {
-    $key = $step->key();
-
-    $call = static function (array $ctx) use ($step, $key): mixed {
-      $widgets = [
-        'text' => Prompty::text(...),
-        'select' => Prompty::select(...),
-        'multiselect' => Prompty::multiselect(...),
-        'suggest' => Prompty::suggest(...),
-        'confirm' => Prompty::confirm(...),
-      ];
-
-      $widget = $step->widget();
-
-      if (!isset($widgets[$widget])) {
-        throw new \UnexpectedValueException(sprintf('Step "%s" names the widget "%s". A step provider names 1 of: %s.', $key, $widget, implode(', ', array_keys($widgets))));
-      }
-
-      /** @var array<string, mixed> $results */
-      $results = $ctx['results'];
-      $arguments = $step->arguments($results);
-
-      if (array_key_exists('ctx', $arguments)) {
-        throw new \UnexpectedValueException(sprintf('The arguments of step "%s" include "ctx". The flow passes the context to the widget itself.', $key));
-      }
-
-      if (!is_string($arguments['label'] ?? NULL)) {
-        throw new \UnexpectedValueException(sprintf('The arguments of step "%s" have no string "label". A step provider returns named arguments, such as [\'label\' => \'Dessert\'].', $key));
-      }
-
-      return static::callWidget($widgets[$widget], $arguments, $ctx);
-    };
-
-    return $this->addStep($key, $call, $step->condition(...));
-  }
-
-  /**
    * Sets the condition of the step, section or note added last.
    *
    * @param callable $condition
@@ -213,77 +117,6 @@ abstract class PromptyFlowBase {
     }
 
     $this->scopes[$scope][$entry]['__condition'] = $condition;
-
-    return $this;
-  }
-
-  /**
-   * Leaves the step added last out of the step numbering.
-   *
-   * The step draws no number and is not counted in the 'total' numbering.
-   * Its children draw no numbers either.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @throws \LogicException
-   *   When the entry added last is not a step.
-   */
-  public function unnumbered(): static {
-    $entry = $this->lastStep('unnumbered()', 'leaves out the number of the step added before it', 'Only a step has a number.');
-    $this->scopes[count($this->scopes) - 1][$entry]['__numbered'] = FALSE;
-
-    return $this;
-  }
-
-  /**
-   * Opens a scope for the children of the step added last.
-   *
-   * Steps added until the matching end() run after the step, nested under it.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @throws \LogicException
-   *   When the entry added last is not a step.
-   */
-  public function children(): static {
-    $entry = $this->lastStep('children()', 'opens a scope under the step added before it', 'Only a step takes children.');
-    $step = $this->scopes[count($this->scopes) - 1][$entry];
-
-    /** @var string $key */
-    $key = $step['__key'];
-    /** @var list<array<string, mixed>> $children */
-    $children = $step['__children'];
-    $this->parents[] = $key;
-    $this->scopes[] = $children;
-
-    return $this;
-  }
-
-  /**
-   * Closes the scope the last children() opened.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @throws \LogicException
-   *   When no scope is open.
-   */
-  public function end(): static {
-    if ($this->parents === []) {
-      throw new \LogicException($this->last === NULL ? 'end() closes a scope opened with children(), and none is open.' : sprintf('end() after step "%s" closes a scope opened with children(), and none is open.', $this->last));
-    }
-
-    $children = array_pop($this->scopes);
-    array_pop($this->parents);
-
-    $scope = count($this->scopes) - 1;
-    $entry = array_key_last($this->scopes[$scope]);
-
-    if ($entry !== NULL) {
-      $this->scopes[$scope][$entry]['__children'] = $children;
-    }
 
     return $this;
   }
@@ -383,9 +216,7 @@ abstract class PromptyFlowBase {
     ?bool $legend = NULL,
     ?string $back_key = NULL,
   ): ?array {
-    if ($this->parents !== []) {
-      throw new \LogicException(sprintf('The children of step "%s" are still open. Close them with end() before run().', $this->parents[count($this->parents) - 1]));
-    }
+    $this->assertClosed();
 
     $options = [
       'intro' => $intro ?? $this->intro,
@@ -514,7 +345,6 @@ abstract class PromptyFlowBase {
     }
 
     $this->keys[$key] = TRUE;
-    $this->last = $key;
 
     return $this->addEntry([
       '__key' => $key,
@@ -541,58 +371,24 @@ abstract class PromptyFlowBase {
   }
 
   /**
-   * Finds the step added last to the current scope.
+   * Seam: builds the message for a call that needs an entry in an empty scope.
    *
-   * @param string $method
-   *   The calling method's name, such as 'children()'.
-   * @param string $action
-   *   What the method does, for the message when the scope is empty.
-   * @param string $rule
-   *   Why the entry must be a step, for the message when it is not.
-   *
-   * @return int
-   *   The step's index in the current scope.
-   *
-   * @throws \LogicException
-   *   When the current scope is empty, or its last entry is a section or a
-   *   note.
-   */
-  protected function lastStep(string $method, string $action, string $rule): int {
-    $scope = $this->scopes[count($this->scopes) - 1];
-    $entry = array_key_last($scope);
-
-    if ($entry === NULL) {
-      throw new \LogicException($this->emptyScopeMessage($method . ' ' . $action));
-    }
-
-    $step = $scope[$entry];
-
-    if (!isset($step['__key'])) {
-      $kind = isset($step['__section']) ? 'section' : 'note';
-      $text = $step['__section'] ?? $step['__note'];
-
-      // A closure message has no text until the note is reached.
-      throw new \LogicException(is_string($text) ? sprintf('%s follows the %s "%s". %s', $method, $kind, $text, $rule) : sprintf('%s follows a note. %s', $method, $rule));
-    }
-
-    return $entry;
-  }
-
-  /**
-   * Builds the message for a call that needs an entry in an empty scope.
+   * The flow-tree module extends it with the open step.
    *
    * @param string $action
    *   What the call does, starting with its name.
    *
    * @return string
-   *   The message, naming the step whose children are empty.
+   *   The message.
    */
   protected function emptyScopeMessage(string $action): string {
-    if ($this->parents === []) {
-      return $action . ', and the flow has no step yet.';
-    }
+    return $action . ', and the flow has no step yet.';
+  }
 
-    return sprintf('%s, and the children of step "%s" have no step yet.', $action, $this->parents[count($this->parents) - 1]);
+  /**
+   * Seam: rejects a flow with an open scope. The flow-tree module overrides it.
+   */
+  protected function assertClosed(): void {
   }
 
 }

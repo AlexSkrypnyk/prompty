@@ -99,7 +99,7 @@ final class ReleaseAssetsTest extends EmbedTestCase {
   }
 
   public static function dataProviderClassFile(): \Iterator {
-    yield 'full' => ['', 'base,input,text,select,multiselect,suggest,confirm,pause,legend,flow,step-back,tasks,table-box'];
+    yield 'full' => ['', 'base,input,text,select,multiselect,suggest,confirm,pause,legend,flow,flow-tree,step-back,tasks,table-box'];
 
     yield 'slim' => ['.slim', 'base,input,text,select,multiselect,confirm,flow'];
 

@@ -839,34 +839,36 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
       'Discovered value "" for "Extras" is not valid. Pick at least 1 extra.',
       "\n#  Kitchen order\n|\n+  Dish name\n|  pear tart\n|\no  Extras\n|  None\n|  ! Pick at least 1 extra.\n|\n#  Order not sent.\n\n",
     ];
-    yield 'numbered step' => [
-      $flow,
-      ['dish' => 'Pear-Tart'],
-      ['numbering' => 'total'],
-      'Discovered value "Pear-Tart" for "Dish name" is not valid. Use lowercase letters and spaces.',
-      "o  Dish name (1/2)\n|  Pear-Tart\n|  ! Use lowercase letters and spaces.\n|\n#  Failed\n\n",
-    ];
-    yield 'nested step with a later sibling' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow
-        ->confirm('send', 'Send order?')
-        ->children()
-          ->text('dish', 'Dish name', validate: $dish)
-          ->text('note', 'Note for the kitchen')
-        ->end(),
-      ['send' => 'yes', 'dish' => 'Pear-Tart', 'note' => 'no salt'],
-      [],
-      'Discovered value "Pear-Tart" for "Dish name" is not valid. Use lowercase letters and spaces.',
-      "+  Send order?\n|  Yes\n|\n|  |\n|  o  Dish name\n|  |  Pear-Tart\n|  |  ! Use lowercase letters and spaces.\n|  |  \n#  Failed\n\n",
-    ];
-    yield 'unnumbered step' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow
-        ->text('dish', 'Dish name', validate: $dish)->unnumbered()
-        ->text('note', 'Note for the kitchen'),
-      ['dish' => 'Pear-Tart'],
-      ['numbering' => TRUE],
-      'Discovered value "Pear-Tart" for "Dish name" is not valid. Use lowercase letters and spaces.',
-      "o  Dish name\n|  Pear-Tart\n|  ! Use lowercase letters and spaces.\n|\n#  Failed\n\n",
-    ];
+    if (Prompty::has('flow-tree')) {
+      yield 'numbered step' => [
+        $flow,
+        ['dish' => 'Pear-Tart'],
+        ['numbering' => 'total'],
+        'Discovered value "Pear-Tart" for "Dish name" is not valid. Use lowercase letters and spaces.',
+        "o  Dish name (1/2)\n|  Pear-Tart\n|  ! Use lowercase letters and spaces.\n|\n#  Failed\n\n",
+      ];
+      yield 'nested step with a later sibling' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow
+          ->confirm('send', 'Send order?')
+          ->children()
+            ->text('dish', 'Dish name', validate: $dish)
+            ->text('note', 'Note for the kitchen')
+          ->end(),
+        ['send' => 'yes', 'dish' => 'Pear-Tart', 'note' => 'no salt'],
+        [],
+        'Discovered value "Pear-Tart" for "Dish name" is not valid. Use lowercase letters and spaces.',
+        "+  Send order?\n|  Yes\n|\n|  |\n|  o  Dish name\n|  |  Pear-Tart\n|  |  ! Use lowercase letters and spaces.\n|  |  \n#  Failed\n\n",
+      ];
+      yield 'unnumbered step' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow
+          ->text('dish', 'Dish name', validate: $dish)->unnumbered()
+          ->text('note', 'Note for the kitchen'),
+        ['dish' => 'Pear-Tart'],
+        ['numbering' => TRUE],
+        'Discovered value "Pear-Tart" for "Dish name" is not valid. Use lowercase letters and spaces.',
+        "o  Dish name\n|  Pear-Tart\n|  ! Use lowercase letters and spaces.\n|\n#  Failed\n\n",
+      ];
+    }
   }
 
 }

@@ -55,21 +55,23 @@ final class PromptyFlowTest extends PromptyTestCase {
       ['name' => 'my-app', 'framework' => 'vue', 'install' => TRUE],
     ];
 
-    yield 'nested children with conditions' => [
-      ['type' => 'app', 'app_framework' => 'next', 'api_routes' => 'yes'],
-      'PROMPTY_',
-      fn(): mixed => Prompty::flow()
-        ->select('type', 'Type', options: ['app' => 'App', 'lib' => 'Library'])
-          ->children()
-            ->select('app_framework', 'App framework', options: ['next' => 'Next.js', 'nuxt' => 'Nuxt'])
-              ->when(fn($r): bool => ($r['type'] ?? '') === 'app')
-            ->select('lib_format', 'Format', options: ['esm' => 'ESM', 'cjs' => 'CJS'])
-              ->when(fn($r): bool => ($r['type'] ?? '') === 'lib')
-          ->end()
-        ->confirm('api_routes', 'API routes?')
-        ->run(unicode: FALSE),
-      ['type' => 'app', 'app_framework' => 'next', 'lib_format' => NULL, 'api_routes' => TRUE],
-    ];
+    if (Prompty::has('flow-tree')) {
+      yield 'nested children with conditions' => [
+        ['type' => 'app', 'app_framework' => 'next', 'api_routes' => 'yes'],
+        'PROMPTY_',
+        fn(): mixed => Prompty::flow()
+          ->select('type', 'Type', options: ['app' => 'App', 'lib' => 'Library'])
+            ->children()
+              ->select('app_framework', 'App framework', options: ['next' => 'Next.js', 'nuxt' => 'Nuxt'])
+                ->when(fn($r): bool => ($r['type'] ?? '') === 'app')
+              ->select('lib_format', 'Format', options: ['esm' => 'ESM', 'cjs' => 'CJS'])
+                ->when(fn($r): bool => ($r['type'] ?? '') === 'lib')
+            ->end()
+          ->confirm('api_routes', 'API routes?')
+          ->run(unicode: FALSE),
+        ['type' => 'app', 'app_framework' => 'next', 'lib_format' => NULL, 'api_routes' => TRUE],
+      ];
+    }
 
     yield 'custom env prefix' => [
       ['name' => 'configured'],
@@ -221,13 +223,15 @@ final class PromptyFlowTest extends PromptyTestCase {
       "\n#  Kitchen order\n|\n+  Dish name\n|  pear tart\n|\n+  Send order?\n|  Yes\n|\n#  Order sent!\n\n",
     ];
 
-    yield 'after a note' => [
-      static fn(): mixed => Prompty::flow()
-        ->text('dish', 'Dish name', discovered: 'pear tart')
-        ->note("Next steps:\n  plate the tart")
-        ->run(intro: 'Kitchen order', outro: 'Order sent!', unicode: FALSE, interactive: FALSE),
-      "\n#  Kitchen order\n|\n+  Dish name\n|  pear tart\n|\n*  Next steps:\n|    plate the tart\n|\n#  Order sent!\n\n",
-    ];
+    if (Prompty::has('flow-tree')) {
+      yield 'after a note' => [
+        static fn(): mixed => Prompty::flow()
+          ->text('dish', 'Dish name', discovered: 'pear tart')
+          ->note("Next steps:\n  plate the tart")
+          ->run(intro: 'Kitchen order', outro: 'Order sent!', unicode: FALSE, interactive: FALSE),
+        "\n#  Kitchen order\n|\n+  Dish name\n|  pear tart\n|\n*  Next steps:\n|    plate the tart\n|\n#  Order sent!\n\n",
+      ];
+    }
 
     yield 'after a task' => [
       static fn(): mixed => Prompty::flow()
@@ -236,15 +240,17 @@ final class PromptyFlowTest extends PromptyTestCase {
       "\n#  Kitchen order\n|\n+  Firing the order\n|  + Done\n|\n#  Order sent!\n\n",
     ];
 
-    yield 'after a nested child' => [
-      static fn(): mixed => Prompty::flow()
-        ->confirm('extras', 'Extras', discovered: 'yes')
-          ->children()
-            ->text('note', 'Note', discovered: 'no nuts')
-          ->end()
-        ->run(intro: 'Kitchen order', outro: 'Order sent!', unicode: FALSE, interactive: FALSE),
-      "\n#  Kitchen order\n|\n+  Extras\n|  Yes\n|\n|  |\n|  +  Note\n|     no nuts\n|     \n#  Order sent!\n\n",
-    ];
+    if (Prompty::has('flow-tree')) {
+      yield 'after a nested child' => [
+        static fn(): mixed => Prompty::flow()
+          ->confirm('extras', 'Extras', discovered: 'yes')
+            ->children()
+              ->text('note', 'Note', discovered: 'no nuts')
+            ->end()
+          ->run(intro: 'Kitchen order', outro: 'Order sent!', unicode: FALSE, interactive: FALSE),
+        "\n#  Kitchen order\n|\n+  Extras\n|  Yes\n|\n|  |\n|  +  Note\n|     no nuts\n|     \n#  Order sent!\n\n",
+      ];
+    }
 
     yield 'after the intro, every step skipped' => [
       static fn(): mixed => Prompty::flow()
@@ -410,18 +416,20 @@ final class PromptyFlowTest extends PromptyTestCase {
       TRUE,
     ];
 
-    yield 'nested task' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow
-        ->text('dish', 'Dish name', discovered: 'pear tart')
-          ->children()
-            ->task('oven', 'Preheating the oven', action: $throw)
-            ->confirm('rest', 'Rest before serving?')
-          ->end()
-        ->confirm('send', 'Send order?'),
-      [],
-      "◆  Dish name\n│  pear tart\n│\n│  │\n│  ◇  Preheating the oven\n│  │  ▲ The oven door is open.\n│  │  \n└  Failed\n\n",
-      TRUE,
-    ];
+    if (Prompty::has('flow-tree')) {
+      yield 'nested task' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow
+          ->text('dish', 'Dish name', discovered: 'pear tart')
+            ->children()
+              ->task('oven', 'Preheating the oven', action: $throw)
+              ->confirm('rest', 'Rest before serving?')
+            ->end()
+          ->confirm('send', 'Send order?'),
+        [],
+        "◆  Dish name\n│  pear tart\n│\n│  │\n│  ◇  Preheating the oven\n│  │  ▲ The oven door is open.\n│  │  \n└  Failed\n\n",
+        TRUE,
+      ];
+    }
 
     yield 'exception outside a task' => [
       static fn(PromptyFlow $flow): PromptyFlow => $flow
@@ -432,39 +440,41 @@ final class PromptyFlowTest extends PromptyTestCase {
       FALSE,
     ];
 
-    yield 'exception in a condition' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow
-        ->text('dish', 'Dish name', discovered: 'pear tart')
-          ->children()
-            ->confirm('send', 'Send order?')
-              ->when($throw)
-          ->end(),
-      [],
-      "◆  Dish name\n│  pear tart\n│\n└  Failed\n\n",
-      FALSE,
-    ];
+    if (Prompty::has('flow-tree')) {
+      yield 'exception in a condition' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow
+          ->text('dish', 'Dish name', discovered: 'pear tart')
+            ->children()
+              ->confirm('send', 'Send order?')
+                ->when($throw)
+            ->end(),
+        [],
+        "◆  Dish name\n│  pear tart\n│\n└  Failed\n\n",
+        FALSE,
+      ];
 
-    yield 'task exception skips the conditions of later siblings' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow
-        ->text('dish', 'Dish name', discovered: 'pear tart')
-          ->children()
-            ->task('oven', 'Preheating the oven', action: $throw)
-            ->confirm('rest', 'Rest before serving?')
-              ->when(static function (): never {
-                throw new \LogicException('The condition ran.');
-              })
-          ->end(),
-      [],
-      "◆  Dish name\n│  pear tart\n│\n│  │\n│  ◇  Preheating the oven\n│  │  ▲ The oven door is open.\n│  │  \n└  Failed\n\n",
-      TRUE,
-    ];
+      yield 'task exception skips the conditions of later siblings' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow
+          ->text('dish', 'Dish name', discovered: 'pear tart')
+            ->children()
+              ->task('oven', 'Preheating the oven', action: $throw)
+              ->confirm('rest', 'Rest before serving?')
+                ->when(static function (): never {
+                  throw new \LogicException('The condition ran.');
+                })
+            ->end(),
+        [],
+        "◆  Dish name\n│  pear tart\n│\n│  │\n│  ◇  Preheating the oven\n│  │  ▲ The oven door is open.\n│  │  \n└  Failed\n\n",
+        TRUE,
+      ];
 
-    yield 'exception in the first note draws no banner' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->note($throw)->text('dish', 'Dish name', discovered: 'pear tart'),
-      [],
-      '',
-      FALSE,
-    ];
+      yield 'exception in the first note draws no banner' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->note($throw)->text('dish', 'Dish name', discovered: 'pear tart'),
+        [],
+        '',
+        FALSE,
+      ];
+    }
 
     yield 'exception before anything is drawn draws no banner' => [
       static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', $throw),
@@ -536,6 +546,7 @@ final class PromptyFlowTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:select')]
+  #[Group('module:flow-tree')]
   public function testFlowNumbering(): void {
     $this->setEnvVars(['name' => 'test', 'framework' => 'react']);
 
@@ -560,6 +571,7 @@ final class PromptyFlowTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:select')]
+  #[Group('module:flow-tree')]
   public function testFlowNumberingNested(): void {
     $this->setEnvVars(['type' => 'app', 'child' => 'val']);
 
@@ -644,16 +656,18 @@ final class PromptyFlowTest extends PromptyTestCase {
       'Discovered value "maybe" for "Install?" is not a valid answer. Accepted values: 1, true, yes, 0, false, no.',
     ];
 
-    yield 'nested child step' => [
-      ['type' => 'app', 'app_framework' => 'svelte'],
-      fn(): mixed => Prompty::flow()
-        ->select('type', 'Type', options: ['app' => 'App'])
-          ->children()
-            ->select('app_framework', 'App framework', options: ['next' => 'Next.js', 'nuxt' => 'Nuxt'])
-          ->end()
-        ->run(unicode: FALSE),
-      'Discovered value "svelte" for "App framework" is not a valid option. Available options: next, nuxt.',
-    ];
+    if (Prompty::has('flow-tree')) {
+      yield 'nested child step' => [
+        ['type' => 'app', 'app_framework' => 'svelte'],
+        fn(): mixed => Prompty::flow()
+          ->select('type', 'Type', options: ['app' => 'App'])
+            ->children()
+              ->select('app_framework', 'App framework', options: ['next' => 'Next.js', 'nuxt' => 'Nuxt'])
+            ->end()
+          ->run(unicode: FALSE),
+        'Discovered value "svelte" for "App framework" is not a valid option. Available options: next, nuxt.',
+      ];
+    }
   }
 
   #[DataProvider('dataProviderFlowCancelled')]
@@ -726,14 +740,16 @@ final class PromptyFlowTest extends PromptyTestCase {
     ];
 
     // Throws from the recursive walkFlow() call, 1 level below the parent.
-    yield 'nested child argument closure' => [
-      fn(): mixed => Prompty::flow()
-        ->text('dish', 'Dish name')
-          ->children()
-            ->text('method', fn(array $r): never => throw new \RuntimeException('boom'))
-          ->end()
-        ->run(unicode: FALSE),
-    ];
+    if (Prompty::has('flow-tree')) {
+      yield 'nested child argument closure' => [
+        fn(): mixed => Prompty::flow()
+          ->text('dish', 'Dish name')
+            ->children()
+              ->text('method', fn(array $r): never => throw new \RuntimeException('boom'))
+            ->end()
+          ->run(unicode: FALSE),
+      ];
+    }
   }
 
   #[Group('module:text')]

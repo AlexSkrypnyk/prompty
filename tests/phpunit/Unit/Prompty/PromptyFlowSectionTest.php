@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
 #[Group('module:flow')]
+#[Group('module:flow-tree')]
 final class PromptyFlowSectionTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderSectionBlankTitleThrows')]

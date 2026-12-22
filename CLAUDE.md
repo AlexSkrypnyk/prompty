@@ -14,14 +14,14 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 
 - **Modules** - `Prompty` is `PromptyBase` plus 1 trait per module: `input`,
   `text`, `select`, `multiselect`, `suggest`, `confirm`, `pause`, `legend`,
-  `flow`, `step-back`, `tasks` and `table-box`, in `Prompty<Module>Trait`.
-  `PromptyFlow` is `PromptyFlowBase` plus 1 `Prompty<Module>StepTrait` for each
-  widget module. State that more than 1 module reads, such as `$pending`
-  and `$rows`, and every config default stay in `PromptyBase`.
+  `flow`, `flow-tree`, `step-back`, `tasks` and `table-box`, in
+  `Prompty<Module>Trait`. `PromptyFlow` is `PromptyFlowBase` plus 1
+  `Prompty<Module>StepTrait` for `flow-tree` and for each widget module. State that more than 1 module reads, such as `$pending`,
+  `$open` and `$rows`, and every config default stay in `PromptyBase`.
 - **Module manifest** - each trait's docblock names its module with
   `@prompty-module` and the modules it calls with `@prompty-requires`.
-  `PromptyFlow`, `PromptyFlowBase` and `PromptyStepInterface` belong to `flow`;
-  a declaration with no tag is in every build. `Prompty::MODULES` lists the
+  `PromptyFlow` and `PromptyFlowBase` belong to `flow`, and
+  `PromptyStepInterface` to `flow-tree`; a declaration with no tag is in every build. `Prompty::MODULES` lists the
   modules of the build in order, `base` first. Minifying strips the tags.
 - **Left-out modules** - `Prompty::has()` reads `MODULES`.
   `PromptyBase::__callStatic()` and `PromptyFlowBase::__call()` throw a
@@ -32,8 +32,8 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   does. It calls a seam instead: a base method with a neutral result, its
   docblock opening with "Seam:", that exactly 1 module overrides. Tasks
   override `outputTarget()`, `captureWrite()` and `isCapturedByStream()`;
-  the legend `renderLegend()`; the flow `numberLabel()` and `settleOpen()`;
-  step back `previousAnswer()`, `requestBack()`, `recordAsked()`,
+  the legend `renderLegend()`; the flow tree `numberLabel()`, `settleOpen()`
+  and the seams under "Flow tree"; step back `previousAnswer()`, `requestBack()`, `recordAsked()`,
   `recordInput()`, `isReplaying()`, `backTarget()`, `openStep()`,
   `reopenStep()` and `resetStepBack()`. `PromptyModulesTest` lists them.
 - **Singleton** - `static::$instance`, never `new Prompty()`.
@@ -55,12 +55,20 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 - **Flow builder** - `Prompty::flow()` returns a `PromptyFlow`. Its widget
   methods take the step key first, then the static widget's arguments; a
   `\Closure` given for a value argument runs with the answers when the step
-  is reached. `when()`, `children()` and `end()` shape the tree, and `run()`
-  takes the per-flow options. The builder can't reach `Prompty`'s protected
-  members, so `flow()` hands it a closure that calls `runFlow()`.
+  is reached. `when()` sets a condition, and `run()` takes the per-flow
+  options. The builder can't reach `Prompty`'s protected members, so `flow()`
+  hands it a closure that calls `runFlow()`.
 - **Step arrays** - the builder compiles to lists of step arrays:
   `__key`/`__call`/`__children`/`__condition`/`__numbered` for a step,
   `__section` and `__note` for the keyless kinds. `walkFlow()` walks them.
+- **Flow tree** - the `flow` module walks 1 level of steps. The `flow-tree`
+  module adds `children()`, `end()`, `unnumbered()`, `section()`, `note()` and
+  `add()` to the builder, and nesting, connectors and numbering to the walk.
+  `flow` calls it only through seams: `placeStep()`, `drawEntry()`,
+  `assertEntry()`, `skipSteps()` and `walkChildren()` in `PromptyBase`,
+  `assertClosed()` and `emptyScopeMessage()` in `PromptyFlowBase`. The `slim`
+  edition leaves it out. `bodyPrefix()` stays in the base, because notes and
+  tasks draw at a depth without a flow.
 - **Unnumbered steps** - `PromptyFlow::unnumbered()` sets `__numbered` to
   `FALSE`. The step takes no number, `dueStepCount()` leaves it out of the
   total, and its children walk with numbering off.
@@ -135,6 +143,11 @@ Composer drops an option before it. `embed.php` holds the 1 resolver
 (`embed_source_reduce()`) and the editions (`EMBED_EDITIONS`). `.util/build.php`
 and `.util/test-builds.php` define `EMBED_LIBRARY` and load it, which gives them
 the functions without running the embedder. Never copy that logic.
+
+A re-embed keeps the modules the marker lists. When the script has a method that
+is now in a module the marker does not list, `embed_modules_dropped()` finds it
+and `embed.php` stops until `--with` or `--without` names that module. Moving
+code into a new module therefore needs no change to `embed.php`.
 
 `embed.php --check --sums` compares `embed.php` and `Prompty.php` with
 `SHA256SUMS`, then rebuilds the payload from the marker's mode and modules and
@@ -216,7 +229,7 @@ composer reset         # rm vendor/, composer.lock
 - Base class: `PromptyTestCase` (uses `PromptyTestTrait`)
 - PHPUnit 12: `#[CoversClass()]`, `#[DataProvider()]`
 - Unit tests in `tests/phpunit/Unit/Prompty/`
-- Tag each unit test class with the modules it calls, `#[Group('module:<name>')]`, and a method that needs more than its class. `module:base` marks a test that calls no module, `source` one that reads `src/`. `composer test-builds` skips the groups a build leaves out, through `tests/phpunit/bootstrap-build.php`
+- Tag each unit test class with the modules it calls, `#[Group('module:<name>')]`, and a method that needs more than its class. `module:base` marks a test that calls no module, `source` one that reads `src/`. `composer test-builds` skips the groups a build leaves out, through `tests/phpunit/bootstrap-build.php`. A data row that needs 1 more module than its test goes inside `if (Prompty::has('<name>'))` in the provider
 - Functional tests in `tests/phpunit/Functional/` - these run `.util/build.php`, `embed.php`, `starter.php` and the scripts in `tests/phpunit/Fixtures/` in real subprocesses, the fixtures in a pseudo-terminal
 - Autoload: classmap (no PSR-4)
 

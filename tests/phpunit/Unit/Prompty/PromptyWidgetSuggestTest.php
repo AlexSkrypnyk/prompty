@@ -311,6 +311,7 @@ final class PromptyWidgetSuggestTest extends PromptyTestCase {
   #[DataProvider('dataProviderInFlow')]
   #[Group('module:confirm')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testInFlow(\Closure $build, string $keystrokes, array $expected): void {
     $r = $this->promptyRun(fn(): mixed => $build(Prompty::flow())->run(numbering: TRUE), $keystrokes);
 

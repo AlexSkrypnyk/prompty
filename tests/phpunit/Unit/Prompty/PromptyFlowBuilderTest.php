@@ -227,6 +227,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   #[Group('module:select')]
   #[Group('module:confirm')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testNesting(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow
       ->select('course', 'Course', options: self::COURSES)
@@ -245,6 +246,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testChildrenReopenedContinueTheScope(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow
       ->text('dish', 'Dish', default: 'tart')
@@ -261,6 +263,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testEmptyChildrenScope(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish', default: 'tart')->children()->end(), self::KEY_ENTER);
 
@@ -299,24 +302,26 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
       [],
       ['Method'],
     ];
-    yield 'section hidden' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->select('course', 'Course', options: self::COURSES)->section('Pudding')->when($is_dessert)->text('table', 'Table', default: '1'),
-      ['course' => 'main', 'table' => '1'],
-      ['Table'],
-      ['Pudding'],
-    ];
-    yield 'note hidden' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->select('course', 'Course', options: self::COURSES)->note('Served cold.')->when($is_dessert),
-      ['course' => 'main'],
-      [],
-      ['Served cold.'],
-    ];
-    yield 'note shown' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->select('course', 'Course', options: self::COURSES)->note('Served hot.', 'warning')->when($is_main),
-      ['course' => 'main'],
-      ['Served hot.'],
-      [],
-    ];
+    if (Prompty::has('flow-tree')) {
+      yield 'section hidden' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->select('course', 'Course', options: self::COURSES)->section('Pudding')->when($is_dessert)->text('table', 'Table', default: '1'),
+        ['course' => 'main', 'table' => '1'],
+        ['Table'],
+        ['Pudding'],
+      ];
+      yield 'note hidden' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->select('course', 'Course', options: self::COURSES)->note('Served cold.')->when($is_dessert),
+        ['course' => 'main'],
+        [],
+        ['Served cold.'],
+      ];
+      yield 'note shown' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->select('course', 'Course', options: self::COURSES)->note('Served hot.', 'warning')->when($is_main),
+        ['course' => 'main'],
+        ['Served hot.'],
+        [],
+      ];
+    }
     yield 'later when replaces the earlier one' => [
       static fn(PromptyFlow $flow): PromptyFlow => $flow->select('course', 'Course', options: self::COURSES)->text('method', 'Method', default: 'baked')->when($is_dessert)->when($is_main),
       ['course' => 'main', 'method' => 'baked'],
@@ -329,6 +334,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   #[Group('module:select')]
   #[Group('module:confirm')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testSkippedStepsAnswerNull(): void {
     $seen = [];
     $is_table_due = static function (array $r) use (&$seen): bool {
@@ -375,6 +381,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testRunOptionsReachTheFlow(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish', default: 'tart'), '', static fn(PromptyFlow $flow): ?array => $flow->run(outro: 'Order sent!', numbering: 'total', interactive: FALSE));
 
@@ -434,96 +441,100 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
       \InvalidArgumentException::class,
       'Step "dish" appears more than once in the flow. Each answer is stored under its step key, so a later step would overwrite the earlier answer in the results.',
     ];
-    yield 'key reused in a child scope' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish')->children()->text('dish', 'Dish again'),
-      \InvalidArgumentException::class,
-      'Step "dish" appears more than once in the flow.',
-    ];
-    yield 'key reused by a provider' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dessert', 'Dessert')->add(new PromptyFlowBuilderTestStep()),
-      \InvalidArgumentException::class,
-      'Step "dessert" appears more than once in the flow.',
-    ];
-    yield 'blank section title' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->section('  '),
-      \InvalidArgumentException::class,
-      'A section must have a title: it is the heading drawn above its steps.',
-    ];
-    yield 'section in a child scope' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish')->children()->section('Service'),
-      \LogicException::class,
-      'Section "Service" is among the children of step "dish". A section heads top-level steps, so close the children with end() first.',
-    ];
+    if (Prompty::has('flow-tree')) {
+      yield 'key reused in a child scope' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish')->children()->text('dish', 'Dish again'),
+        \InvalidArgumentException::class,
+        'Step "dish" appears more than once in the flow.',
+      ];
+      yield 'key reused by a provider' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dessert', 'Dessert')->add(new PromptyFlowBuilderTestStep()),
+        \InvalidArgumentException::class,
+        'Step "dessert" appears more than once in the flow.',
+      ];
+      yield 'blank section title' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->section('  '),
+        \InvalidArgumentException::class,
+        'A section must have a title: it is the heading drawn above its steps.',
+      ];
+      yield 'section in a child scope' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish')->children()->section('Service'),
+        \LogicException::class,
+        'Section "Service" is among the children of step "dish". A section heads top-level steps, so close the children with end() first.',
+      ];
+    }
     yield 'when with no step' => [
       static fn(PromptyFlow $flow): PromptyFlow => $flow->when(static fn(): bool => TRUE),
       \LogicException::class,
       'when() sets the condition of the step added before it, and the flow has no step yet.',
     ];
-    yield 'when in an empty child scope' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish')->children()->when(static fn(): bool => TRUE),
-      \LogicException::class,
-      'when() sets the condition of the step added before it, and the children of step "dish" have no step yet.',
-    ];
-    yield 'children with no step' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->children(),
-      \LogicException::class,
-      'children() opens a scope under the step added before it, and the flow has no step yet.',
-    ];
-    yield 'children in an empty child scope' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish')->children()->children(),
-      \LogicException::class,
-      'children() opens a scope under the step added before it, and the children of step "dish" have no step yet.',
-    ];
-    yield 'children after a section' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->section('Service')->children(),
-      \LogicException::class,
-      'children() follows the section "Service". Only a step takes children.',
-    ];
-    yield 'children after a note' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->note('Served cold.')->children(),
-      \LogicException::class,
-      'children() follows the note "Served cold.". Only a step takes children.',
-    ];
-    yield 'children after a closure note' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->note(static fn(array $r): string => 'Served cold.')->children(),
-      \LogicException::class,
-      'children() follows a note. Only a step takes children.',
-    ];
-    yield 'unnumbered with no step' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->unnumbered(),
-      \LogicException::class,
-      'unnumbered() leaves out the number of the step added before it, and the flow has no step yet.',
-    ];
-    yield 'unnumbered in an empty child scope' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish')->children()->unnumbered(),
-      \LogicException::class,
-      'unnumbered() leaves out the number of the step added before it, and the children of step "dish" have no step yet.',
-    ];
-    yield 'unnumbered after a section' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->section('Service')->unnumbered(),
-      \LogicException::class,
-      'unnumbered() follows the section "Service". Only a step has a number.',
-    ];
-    yield 'unnumbered after a note' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->note('Served cold.')->unnumbered(),
-      \LogicException::class,
-      'unnumbered() follows the note "Served cold.". Only a step has a number.',
-    ];
-    yield 'unnumbered after a closure note' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->note(static fn(array $r): string => 'Served cold.')->unnumbered(),
-      \LogicException::class,
-      'unnumbered() follows a note. Only a step has a number.',
-    ];
-    yield 'end with no step' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->end(),
-      \LogicException::class,
-      'end() closes a scope opened with children(), and none is open.',
-    ];
-    yield 'end after a step' => [
-      static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish')->children()->text('sauce', 'Sauce')->end()->end(),
-      \LogicException::class,
-      'end() after step "sauce" closes a scope opened with children(), and none is open.',
-    ];
+    if (Prompty::has('flow-tree')) {
+      yield 'when in an empty child scope' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish')->children()->when(static fn(): bool => TRUE),
+        \LogicException::class,
+        'when() sets the condition of the step added before it, and the children of step "dish" have no step yet.',
+      ];
+      yield 'children with no step' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->children(),
+        \LogicException::class,
+        'children() opens a scope under the step added before it, and the flow has no step yet.',
+      ];
+      yield 'children in an empty child scope' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish')->children()->children(),
+        \LogicException::class,
+        'children() opens a scope under the step added before it, and the children of step "dish" have no step yet.',
+      ];
+      yield 'children after a section' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->section('Service')->children(),
+        \LogicException::class,
+        'children() follows the section "Service". Only a step takes children.',
+      ];
+      yield 'children after a note' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->note('Served cold.')->children(),
+        \LogicException::class,
+        'children() follows the note "Served cold.". Only a step takes children.',
+      ];
+      yield 'children after a closure note' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->note(static fn(array $r): string => 'Served cold.')->children(),
+        \LogicException::class,
+        'children() follows a note. Only a step takes children.',
+      ];
+      yield 'unnumbered with no step' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->unnumbered(),
+        \LogicException::class,
+        'unnumbered() leaves out the number of the step added before it, and the flow has no step yet.',
+      ];
+      yield 'unnumbered in an empty child scope' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish')->children()->unnumbered(),
+        \LogicException::class,
+        'unnumbered() leaves out the number of the step added before it, and the children of step "dish" have no step yet.',
+      ];
+      yield 'unnumbered after a section' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->section('Service')->unnumbered(),
+        \LogicException::class,
+        'unnumbered() follows the section "Service". Only a step has a number.',
+      ];
+      yield 'unnumbered after a note' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->note('Served cold.')->unnumbered(),
+        \LogicException::class,
+        'unnumbered() follows the note "Served cold.". Only a step has a number.',
+      ];
+      yield 'unnumbered after a closure note' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->note(static fn(array $r): string => 'Served cold.')->unnumbered(),
+        \LogicException::class,
+        'unnumbered() follows a note. Only a step has a number.',
+      ];
+      yield 'end with no step' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->end(),
+        \LogicException::class,
+        'end() closes a scope opened with children(), and none is open.',
+      ];
+      yield 'end after a step' => [
+        static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish')->children()->text('sauce', 'Sauce')->end()->end(),
+        \LogicException::class,
+        'end() after step "sauce" closes a scope opened with children(), and none is open.',
+      ];
+    }
   }
 
   /**
@@ -539,6 +550,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   #[DataProvider('dataProviderRunErrors')]
   #[Group('module:text')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testRunErrors(\Closure $build, string $exception, string $message): void {
     $this->expectException($exception);
     $this->expectExceptionMessage($message);
@@ -566,6 +578,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testRunErrorDrawsNothing(): void {
     $this->installKeystrokes('');
 
@@ -591,6 +604,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   #[Group('module:select')]
   #[Group('module:confirm')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testProvider(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow
       ->text('dish', 'Dish name', default: 'pear tart')
@@ -607,6 +621,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   #[Group('module:select')]
   #[Group('module:confirm')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testUnnumberedProvider(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow
       ->text('dish', 'Dish name', default: 'pear tart')
@@ -622,6 +637,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:confirm')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testProviderConditionSkipsItsChildren(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow
       ->text('dish', 'Dish name')
@@ -636,6 +652,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:select')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testWhenReplacesTheProviderCondition(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow
       ->text('dish', 'Dish name')
@@ -648,6 +665,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:select')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testProviderIsAskedWhenReached(): void {
     $step = new PromptyFlowBuilderTestStep();
 
@@ -664,6 +682,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   #[DataProvider('dataProviderProviderErrors')]
   #[Group('module:text')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testProviderErrors(string $widget, array $arguments, string $message): void {
     $step = new PromptyFlowBuilderTestStep($widget, $arguments);
     $this->expectException(\UnexpectedValueException::class);
@@ -687,6 +706,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   #[Group('module:confirm')]
   #[Group('module:flow')]
   #[Group('module:select')]
+  #[Group('module:flow-tree')]
   public function testProviderWidgets(string $widget, array $arguments, string $keystrokes, mixed $expected): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish', default: 'tart')->add(new PromptyFlowBuilderTestStep($widget, $arguments)), self::KEY_ENTER . $keystrokes);
 
@@ -705,6 +725,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:confirm')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testProviderConfirmCancelsOnNo(): void {
     $step = new PromptyFlowBuilderTestStep('confirm', ['label' => 'Dessert?', 'default' => FALSE, 'cancel_on_no' => TRUE]);
 

@@ -82,11 +82,11 @@ Prompty is a single PHP file with no dependencies. It requires PHP 8.3 or later.
 
 Each release has 3 editions of the class. Pick the smallest one that has everything your script calls, and download its file from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) assets:
 
-| Edition  | File to download     | What it contains                                                                 |
-|----------|----------------------|----------------------------------------------------------------------------------|
-| `full`   | `Prompty.php`        | Everything in this README                                                        |
-| `slim`   | `Prompty.slim.php`   | The `text`, `select`, `multiselect` and `confirm` widgets, plus flows and notes  |
-| `output` | `Prompty.output.php` | Tasks, tables, boxes and notes, for a script that asks nothing                   |
+| Edition  | File to download     | What it contains                                                                        |
+|----------|----------------------|-----------------------------------------------------------------------------------------|
+| `full`   | `Prompty.php`        | Everything in this README                                                               |
+| `slim`   | `Prompty.slim.php`   | Notes, flows with 1 level and the `text`, `select`, `multiselect` and `confirm` widgets |
+| `output` | `Prompty.output.php` | Tasks, tables, boxes and notes, for a script that asks nothing                          |
 
 Every edition has the configuration and the [text methods](#other-methods). [Modules](#modules) lists exactly what each edition holds. The files are built for each release, so the repository doesn't have a copy.
 
@@ -1815,7 +1815,7 @@ The following table lists every option:
 | `spacing`         | `array<string, string>` | Indentation strings.                                                          |
 | `output`          | `resource\|callable`    | Where Prompty writes: a writable stream or a callable. Default `echo`.        |
 
-A build can [leave out modules](#modules). It still accepts the options of the modules it leaves out, and they have no effect: `legend` without the `legend` module, `back_key` without `step-back` and `scroll` without `select`.
+A build can [leave out modules](#modules). It still accepts the options of the modules it leaves out, and they have no effect: `legend` without the `legend` module, `back_key` without `step-back` and `scroll` without `select`. The `numbering` option of a flow's `->run()` has no effect without `flow-tree`.
 
 These options each have a section of their own: [`interactive`](#non-interactive-mode), [`scroll`](#long-option-lists), [`width`](#long-lines), [`legend`](#key-legend), [`back_key`](#step-back-to-an-earlier-step) and [`output`](#output-target).
 
@@ -2187,14 +2187,20 @@ Prompty is made of modules, and a first embed takes all of them. To make the emb
 
 | Edition  | Modules                                                                 | Size    | With `--compact` |
 |----------|-------------------------------------------------------------------------|---------|------------------|
-| `full`   | Every module                                                            | 122 KB  | 78 KB            |
-| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 90 KB   | 58 KB            |
-| `output` | `base`, `tasks`, `table-box`                                            | 54 KB   | 35 KB            |
+| `full`   | Every module                                                            | 124 KB  | 79 KB            |
+| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 81 KB   | 52 KB            |
+| `output` | `base`, `tasks`, `table-box`                                            | 54 KB   | 36 KB            |
 
 For example, [`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) runs on `slim`:
 
 ```bash
 php embed.php --edition=slim my-script.php
+```
+
+A flow in `slim` runs its steps in 1 level. To nest or number steps, or to add sections, notes or step providers to a flow, add the `flow-tree` module:
+
+```bash
+php embed.php --edition=slim --with=flow-tree my-script.php
 ```
 
 Add modules to the set with `--with`, and leave modules out of it with `--without`. Both take a list separated by commas:
@@ -2218,6 +2224,7 @@ The following table lists the modules:
 | `pause`       | [`pause`](#pause)                                             | `input`           |
 | `legend`      | The [key legend](#key-legend)                                 | None              |
 | `flow`        | [`flow`](#flows), and the step method of each widget in the build | `input`       |
+| `flow-tree`   | [Nested steps](#nested-flows-with-conditions), [numbering, sections](#numbering-and-sections), notes and [step providers](#step-providers) in a flow | `flow` |
 | `step-back`   | [Stepping back](#step-back-to-an-earlier-step) in a flow      | `flow`            |
 | `tasks`       | [`task`](#tasks)                                              | None              |
 | `table-box`   | [`table` and `box`](#tables-and-boxes)                        | None              |
@@ -2278,6 +2285,8 @@ php embed.php my-script.php
 ```
 
 Re-embedding keeps the modules that the start marker lists. To change them, pass `--edition`, `--with` or `--without` again. A marker with no list, as older versions of `embed.php` wrote it, counts as `full`.
+
+A new release can move code from 1 module into a new one that your marker doesn't list. `embed.php` then names the new module and writes nothing. Pass `--with=<module>` to keep the code, or `--without=<module>` to leave it out.
 
 If the new `Prompty.php` is in another directory, point `--source` at it:
 

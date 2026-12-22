@@ -590,6 +590,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testWidgetsWithNumbering(): void {
     $r = $this->runWidget(fn(): mixed => Prompty::text('Name', discovered: 'val', ctx: $this->ctx(['number' => '2.1'])));
 

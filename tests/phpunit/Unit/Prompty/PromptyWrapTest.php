@@ -206,7 +206,9 @@ final class PromptyWrapTest extends PromptyTestCase {
 
     yield 'hint' => ['renderHint', [$text], ['|    --> Dishes:', '|        1. Plum compote', '|        with cream']];
 
-    yield 'section description' => ['renderSection', ['Order', $text, FALSE], ['#  Order', '|  Dishes:', '|    1. Plum compote', '|    with cream', '|']];
+    if (Prompty::has('flow-tree')) {
+      yield 'section description' => ['renderSection', ['Order', $text, FALSE], ['#  Order', '|  Dishes:', '|    1. Plum compote', '|    with cream', '|']];
+    }
 
     yield 'task line' => ['renderTaskLine', ['  1. Plum compote with cream'], ['|      1. Plum compote', '|      with cream']];
 
@@ -243,6 +245,7 @@ final class PromptyWrapTest extends PromptyTestCase {
   }
 
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testSectionWraps(): void {
     $p = $this->createInstance(['ansi' => FALSE, 'width' => 30]);
 
@@ -657,6 +660,7 @@ EXPECTED,
   #[Group('module:text')]
   #[Group('module:confirm')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testNestedFlowWraps(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::flow()
       ->confirm('extras', 'Extras')
