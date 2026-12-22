@@ -78,21 +78,39 @@ Prompty asks questions in the terminal for PHP command-line scripts, from a sing
 Prompty is a single PHP file with no dependencies. It requires PHP 8.3 or later.
 
 <details>
-<summary><a name="download-from-releases"></a><strong>Download from releases:</strong> the 3 class variants and the payload files</summary>
+<summary><a name="download-from-releases"></a><strong>Download from releases:</strong> the editions, their minified copies and the payload files</summary>
 
-Download `Prompty.php` from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) assets. The file is built for each release, so the repository doesn't have a copy.
+Each release has 3 editions of the class. Pick the smallest one that has everything your script calls, and download its file from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) assets:
 
-The release has 3 variants of the class:
+| Edition  | File to download     | What it contains                                                                 |
+|----------|----------------------|----------------------------------------------------------------------------------|
+| `full`   | `Prompty.php`        | Everything in this README                                                        |
+| `slim`   | `Prompty.slim.php`   | The `text`, `select`, `multiselect` and `confirm` widgets, plus flows and notes  |
+| `output` | `Prompty.output.php` | Tasks, tables, boxes and notes, for a script that asks nothing                   |
 
-| Asset                 | Description                                                             |
-|-----------------------|-------------------------------------------------------------------------|
-| `Prompty.php`         | Full source with version imprinted                                      |
-| `Prompty.min.php`     | Minified - comments except the license header and blank lines stripped, class body on 1 line |
-| `Prompty.compact.php` | Minified with no optional whitespace, plus shortened internal names, variables and parameters |
+Every edition has the configuration and the [text methods](#other-methods). [Modules](#modules) lists exactly what each edition holds. The files are built for each release, so the repository doesn't have a copy.
+
+Each edition also comes in 2 smaller copies that run the same way:
+
+| Edition  | Minified                | Compact                     |
+|----------|-------------------------|-----------------------------|
+| `full`   | `Prompty.min.php`       | `Prompty.compact.php`       |
+| `slim`   | `Prompty.slim.min.php`  | `Prompty.slim.compact.php`  |
+| `output` | `Prompty.output.min.php` | `Prompty.output.compact.php` |
+
+A minified copy has no blank lines and no comments except the license header, and its class body is on 1 line. A compact copy also has no optional whitespace, and its internal names, variables and parameters are shortened.
 
 For testing, also download `PromptyTestTrait.php` from the same release.
 
-Each release also ships `Prompty.min.payload` and `Prompty.compact.payload`. Each holds the exact code `embed.php` writes between the markers in that mode when a script embeds every module. To check an embedded script against a release, see [Verify an embedded script](#verify-an-embedded-script).
+To check what an embedded script carries, compare it with the payload files. Each one holds the exact code `embed.php` writes between the markers for 1 edition and mode:
+
+| Edition  | Minified                     | Compact                          |
+|----------|------------------------------|----------------------------------|
+| `full`   | `Prompty.min.payload`        | `Prompty.compact.payload`        |
+| `slim`   | `Prompty.slim.min.payload`   | `Prompty.slim.compact.payload`   |
+| `output` | `Prompty.output.min.payload` | `Prompty.output.compact.payload` |
+
+[Verify an embedded script](#verify-an-embedded-script) shows how to check a script against a release.
 
 To embed the class in your script, see [Embedding](#embedding).
 
@@ -2144,7 +2162,7 @@ To write the result to a separate file and leave your script unchanged, add an o
 php embed.php my-script.php dist/my-script.php
 ```
 
-Before it embeds, `embed.php` writes the code it inserts between the markers to `Prompty.min.payload` beside the output script. With `--compact`, the file is `Prompty.compact.payload`. Open the file to read the code your script will carry. Each release ships a file of the same name for a script that embeds every module, so you can compare the 2 hashes. To skip writing the file, pass `--no-payload-file`.
+Before it embeds, `embed.php` writes the code it inserts between the markers to `Prompty.min.payload` beside the output script. With `--compact`, the file is `Prompty.compact.payload`. Open the file to read the code your script will carry. Each release ships the [payload of every edition](#download-from-releases), so you can compare the 2 hashes. The release's filenames include the edition, as in `Prompty.slim.min.payload`. To skip writing the file, pass `--no-payload-file`.
 
 After embedding, `embed.php` prints the embedded modules and the size of each file involved:
 
@@ -2158,7 +2176,7 @@ Sizes:
 
 To silence coding-standard warnings on the minified code, wrap the markers in `// phpcs:disable` and `// phpcs:enable`.
 
-[`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) has the markers in place. [`playground/05-flows-embed.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/playground/05-flows-embed.php) is the demo the embedder is tested against, and [`CONTRIBUTING.md`](CONTRIBUTING.md#the-embedded-demo) shows how to build and compare its embedded copy.
+[`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) has the markers in place. [`playground/05-flows-embed.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/playground/05-flows-embed.php) is a demo the embedder is tested against, and [`CONTRIBUTING.md`](CONTRIBUTING.md#the-embedded-demos) shows how to build and compare its embedded copy.
 
 </details>
 
@@ -2244,7 +2262,7 @@ php embed.php --source /path/to/Prompty.php my-script.php
 php embed.php --stdout Prompty.min.php
 ```
 
-With `--stdout` or `--payload`, `embed.php` takes an output file path in place of a target script. The release workflow uses `--stdout` to build `Prompty.min.php` and `Prompty.compact.php`, and `--payload` to build the 2 `.payload` assets.
+With `--stdout` or `--payload`, `embed.php` takes an output file path in place of a target script. The release workflow uses `--stdout` to build the minified and compact copies of each edition, and `--payload` to build the `.payload` assets.
 
 Pass at most 1 of `--stdout`, `--payload` and `--check`. `--sums` works only with `--check`, and `--no-payload-file` only when embedding into a script. `--edition`, `--with` and `--without` work with every mode except `--check`, which reads the modules from the marker. `embed.php` exits with an error when the options break 1 of these rules, or when it can't write an output file.
 

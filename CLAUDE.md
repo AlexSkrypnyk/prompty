@@ -140,6 +140,17 @@ the functions without running the embedder. Never copy that logic.
 `SHA256SUMS`, then rebuilds the payload from the marker's mode and modules and
 compares the bytes. Read `THREAT-MODEL.md` S2 before changing it.
 
+### Release assets
+
+`.util/release.php` is the only list of the assets. `.util/build-release.php`
+builds them and `SHA256SUMS`, `.util/check-embed-release.php` rejects a missing
+or extra one, and `release.yml` reads the names from `SHA256SUMS`. Never write
+asset names into the workflow. The `Check embed release` job in `test-php.yml`
+runs the same steps up to the attestation, so change both together.
+
+`PayloadSizeTest::CEILINGS` holds the exact size of each edition's payloads. A
+change that alters a size updates it in the same pull request, up or down.
+
 Composer autoloads `src/`, and unit tests, coverage and linting use it.
 `embed.php`, `starter.php`, the playground, the functional fixtures and the
 release use the root `Prompty.php`. The classmap leaves that file out, because

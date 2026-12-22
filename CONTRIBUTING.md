@@ -26,7 +26,7 @@ The project's commands run through Composer:
 | Command                     | What it does                                          |
 |-----------------------------|-------------------------------------------------------|
 | `composer build`            | Assembles `Prompty.php` from `src/`.                   |
-| `composer lint`             | Builds `Prompty.php`, then runs PHPCS, PHPStan, Rector in dry-run mode and the embedded playground demo check. |
+| `composer lint`             | Builds `Prompty.php`, then runs PHPCS, PHPStan, Rector in dry-run mode and the embedded playground demos check. |
 | `composer lint-fix`         | Rector, then PHPCBF. Fixes what can be fixed.          |
 | `composer test`             | PHPUnit without coverage.                              |
 | `composer test-builds`      | The unit tests against each edition, and each module.  |
@@ -42,7 +42,7 @@ The project's commands run through Composer:
 - **PHPCS** - the Drupal standard plus DrevOps rules, with `strict_types` required in every file. Config in [`phpcs.xml`](phpcs.xml).
 - **PHPStan** - level 9. Config in [`phpstan.neon`](phpstan.neon).
 - **Rector** - PHP 8.3 modernization plus the dead-code, code-quality, coding-style, type-declaration, naming, instanceof, early-return and PHPUnit code-quality sets. Linting runs it in dry-run mode. Config in [`rector.php`](rector.php).
-- **Embedded demo check** - embeds `playground/05-flows-embed.php` and fails if the copy prints anything different from the original. See [The embedded demo](#the-embedded-demo).
+- **Embedded demos check** - embeds a demo with each edition and fails if the copy prints anything different from the original. See [The embedded demos](#the-embedded-demos).
 
 CI fails when coverage drops below a threshold: 80% by default, or the value of the `CI_CODE_COVERAGE_THRESHOLD` repository variable. New code needs tests.
 
@@ -129,6 +129,15 @@ php embed.php --compact --source tests/phpunit/Fixtures/EmbedSource.php --payloa
 
 `EmbedIntegrityTest` also runs `tests/phpunit/Fixtures/embed-source-calls.php` against the fixture and both minified copies, and fails if their results differ. When you add a construct to `EmbedSource.php`, call it from that script.
 
+`PayloadSizeTest` sets a ceiling, in bytes, for the payload of each edition in each mode, and fails when a payload is 1 byte over. The ceilings are in its `CEILINGS` constant, and each one is the exact size of the payload, with no headroom. When a change needs more bytes, raise the ceiling in the same pull request. When a change saves bytes, lower it to the new size, so a later change can't use them up unnoticed. To see the sizes, build a release into an empty directory:
+
+```bash
+composer build
+php .util/build-release.php .artifacts/release
+```
+
+The sizes count the `__PROMPTY_VERSION__` token, which a release replaces with its version, so a released payload is a few bytes smaller than its ceiling.
+
 `composer test-builds` runs the unit tests against `full`, `slim` and `output`, then against each module on top of only the modules it needs. A module that calls another one without `@prompty-requires` fails its own run. To test some of them, pass their names after `--`, as in `composer test-builds -- slim tasks`.
 
 Tag every unit test class with the modules it calls, as in `#[Group('module:text')]`. When 1 method needs more modules than the rest of its class, tag the method too. A build skips the tests of the modules it leaves out, so a missing tag fails `composer test-builds`. Tag a test that calls no module with `module:base`, and a test that reads the files in `src/` with `source` as well. PHPUnit runs the data providers of skipped tests, so build the library's objects in the test.
@@ -156,6 +165,7 @@ The [`playground/`](playground) directory holds runnable demos. Each filename st
 | `02-widgets-confirm.php`       | Confirm widget variants.                                                                   |
 | `02-widgets-pause.php`         | Pauses that wait for any key or for Enter only, or erase the message.                      |
 | `03-output.php`                | Notes of each type, standalone and in a nested flow, then summary tables and titled boxes. |
+| `03-output-embed.php`          | Tasks, a table and a box with no questions. The embedder is tested against it.             |
 | `04-tasks.php`                 | Tasks behind a spinner, and tasks streaming a child process's output.                      |
 | `04-tasks-nested.php`          | Streamed tasks nested 1, 2 and 3 levels deep, then a nested failure.                       |
 | `05-flows.php`                 | A linear flow with descriptions, hints and help, ending on a No that cancels it.           |
@@ -188,9 +198,9 @@ php playground/05-flows.php --no-unicode --no-ansi
 
 CI runs every demo on each PHP version it tests, with 10 <kbd>Enter</kbd> presses as input. Each <kbd>Enter</kbd> accepts a default, and the end of the input cancels any widget still waiting. A demo fails the run when it exits with an error or writes to stderr.
 
-### The embedded demo
+### The embedded demos
 
-Consumer scripts run an embedded copy of Prompty, so that copy has to keep working. `05-flows-embed.php` is the demo that tests it. Embedding writes `05-flows-embed.dist.php`, which carries the class inline and runs from any directory. To build the copy and run both versions:
+Consumer scripts run an embedded copy of Prompty, so that copy has to keep working. `05-flows-embed.php` is the demo that tests it for the `full` and `slim` editions. `03-output-embed.php` asks nothing, so it tests the `output` edition. Embedding `05-flows-embed.php` writes `05-flows-embed.dist.php`, which carries the class inline and runs from any directory. To build the copy and run both versions:
 
 ```bash
 composer build
@@ -205,7 +215,7 @@ Both versions render the same flow, so any difference between them is an embedde
 
 2 things catch a difference between the pair:
 
-- `composer lint` runs [`.util/check-embed.php`](.util/check-embed.php). It embeds the demo into a temporary path in both modes, `min` and `compact`. It runs each copy and the original with every answer set through the environment and fails if their output differs. The failure prints both outputs.
+- `composer lint` runs [`.util/check-embed.php`](.util/check-embed.php). For each edition, it embeds the demo into a temporary path in both modes, `min` and `compact`. It runs each copy and the original with every answer set through the environment and fails if their output differs. The failure prints both outputs.
 - The asset recorder captures the embedded copy answering its prompts in `.util/assets/flow-embed.svg`. The README doesn't show that SVG. A change in what the embedded script draws shows up as a diff in its frames, and a text comparison can't catch that kind of change.
 
 ## Demo content

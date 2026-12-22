@@ -2116,7 +2116,7 @@ Options:
   --stdout          Output the processed class as a standalone PHP file instead
                     of embedding into a target script.
   --payload         Output exactly the code that embedding inserts between the
-                    markers. Releases publish it as <Class>.<mode>.payload.
+                    markers. Releases publish it for each edition.
   --check           Check an embedded script: its code against the hash in its
                     start marker and, with --sums, against a release.
   --sums <path>     With --check, the SHA256SUMS of the release named in the
@@ -2144,9 +2144,9 @@ Modules:
 Embedding:
   Before embedding, embed.php writes the code it inserts between the markers to
   <Class>.<mode>.payload beside the output script, so it can be inspected and
-  compared with the release asset of the same name. After embedding, it prints
-  the sizes of the target script before and after, the source class and the
-  embedded code.
+  compared with the payload of the same edition and mode in a release. After
+  embedding, it prints the sizes of the target script before and after, the
+  source class and the embedded code.
 
 Re-embedding:
   Running embed.php on a previously embedded script replaces the embedded region
@@ -2315,8 +2315,7 @@ $attributes = [
 ];
 
 // Written before the target is read, so the payload can be inspected even
-// when embedding fails. The name matches the release asset, so its hash can
-// be compared with the release's SHA256SUMS.
+// when embedding fails.
 $payload_file = NULL;
 
 if (!$is_payload_file_skipped) {
