@@ -12,25 +12,7 @@ namespace AlexSkrypnyk\Prompty;
 trait PromptyPauseStepTrait {
 
   /**
-   * Adds a step that waits for a key before the flow continues.
-   *
-   * @param string $key
-   *   The step key the answer is stored under.
-   * @param string|\Closure $label
-   *   The widget label.
-   * @param string|\Closure $description
-   *   Optional description rendered below the label.
-   * @param string|\Closure $help
-   *   Optional help rendered below the label.
-   * @param bool|\Closure $enter_only
-   *   Continue only on Enter.
-   * @param bool|\Closure $erase
-   *   Remove the pause from the screen once it continues.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @see \AlexSkrypnyk\Prompty\Prompty::pause()
+   * {@inheritdoc}
    */
   public function pause(
     string $key,

@@ -11,6 +11,7 @@ use AlexSkrypnyk\Prompty\PromptyFlowBase;
 use AlexSkrypnyk\Prompty\PromptyFlowTreeStepTrait;
 use AlexSkrypnyk\Prompty\PromptyFlowTreeTrait;
 use AlexSkrypnyk\Prompty\PromptyLegendTrait;
+use AlexSkrypnyk\Prompty\PromptySeams;
 use AlexSkrypnyk\Prompty\PromptyStepBackTrait;
 use AlexSkrypnyk\Prompty\PromptyTasksTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -67,6 +68,55 @@ final class PromptyModulesTest extends PromptyTestCase {
   #[Group('module:flow')]
   public function testOnlyFlowSeamsAreOverridden(): void {
     $this->assertOnlySeamsAreOverridden(PromptyFlowBase::class, PromptyFlow::class, self::FLOW_SEAMS);
+  }
+
+  public function testEverySeamIsDeclaredInOneClass(): void {
+    $this->assertEqualsCanonicalizing(array_keys(self::SEAMS), $this->declaredMethods(PromptySeams::class));
+  }
+
+  /**
+   * Tests that the contract of a module declares what the module adds.
+   */
+  public function testEveryPublicMethodHasContract(): void {
+    $this->assertMethodsHaveContracts(Prompty::class, 'METHOD_MODULES');
+  }
+
+  #[Group('module:flow')]
+  public function testEveryPublicStepHasContract(): void {
+    $this->assertMethodsHaveContracts(PromptyFlow::class, 'STEP_MODULES');
+  }
+
+  /**
+   * Assert that exactly 1 interface declares each public method of a class.
+   *
+   * PHP does not compare parameter names, and callers pass arguments by name,
+   * so the names are compared here.
+   *
+   * @param class-string $class
+   *   The composed class.
+   * @param string $constant
+   *   The constant that maps method names to modules.
+   */
+  protected function assertMethodsHaveContracts(string $class, string $constant): void {
+    $reflection = new \ReflectionClass($class);
+    $modules = (array) $reflection->getConstant($constant);
+    $names = static fn(\ReflectionMethod $method): array => array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), $method->getParameters());
+
+    foreach ($reflection->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+      $name = $method->getName();
+
+      if (str_starts_with($name, '__')) {
+        continue;
+      }
+
+      $contracts = array_values(array_filter($reflection->getInterfaces(), static fn(\ReflectionClass $interface): bool => $interface->hasMethod($name)));
+      $this->assertCount(1, $contracts, sprintf('%s::%s() is not declared by exactly 1 interface.', $class, $name));
+      $this->assertSame($names($method), $names($contracts[0]->getMethod($name)), sprintf('%s::%s() and its interface name the parameters differently.', $class, $name));
+
+      if (isset($modules[$name])) {
+        $this->assertSame($modules[$name], $this->moduleOf($contracts[0]->getName()));
+      }
+    }
   }
 
   /**
@@ -332,10 +382,10 @@ final class PromptyModulesTest extends PromptyTestCase {
   }
 
   /**
-   * Read the module a trait names in its docblock.
+   * Read the module a trait or an interface names in its docblock.
    *
    * @param class-string $trait
-   *   The trait.
+   *   The trait or the interface.
    *
    * @return string
    *   The module name.

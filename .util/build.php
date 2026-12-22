@@ -8,7 +8,7 @@
  * Each file in src/ and its folders opens with the same preamble: the strict
  * types declaration and the namespace. The assembled file holds the preamble
  * once, then the declaration of each file: SOURCES first, in its order, then
- * the traits in the order the classes use them.
+ * the interfaces and the traits in the order the classes name them.
  *
  * Prompty.php is in src/ itself. Every other file is in the folder of its
  * module, such as src/FlowTree/ for 'flow-tree', and a file that names no
@@ -39,13 +39,16 @@ define('EMBED_LIBRARY', TRUE);
 require_once dirname(__DIR__) . '/embed.php';
 
 // embed.php reads the license header, the class name and the version from the
-// first class, so Prompty.php comes first.
+// first class, so Prompty.php comes first. PHP has to declare its parent before
+// it runs the file. It does so only for a class that has no trait and no
+// interface and that follows its own parent. The other classes follow theirs.
 define('SOURCES', [
   'Prompty.php',
-  'PromptyStepInterface.php',
-  'PromptyFlow.php',
+  'PromptySeams.php',
   'PromptyBase.php',
   'PromptyFlowBase.php',
+  'PromptyFlow.php',
+  'PromptyStepInterface.php',
 ]);
 
 define('PREAMBLE', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n");
@@ -120,9 +123,9 @@ function main(array $argv): void {
  *   The assembled content, with every module.
  *
  * @throws \RuntimeException
- *   When a source file is missing, 2 files have the same name, a trait is not
- *   used by any class, a file does not open with the preamble, a file is not
- *   in the folder of its module, or MODULES does not list the modules the
+ *   When a source file is missing, 2 files have the same name, no class names
+ *   an interface or a trait, a file does not open with the preamble, a file is
+ *   not in the folder of its module, or MODULES does not list the modules the
  *   docblocks name.
  */
 function assemble(string $source_dir): string {
@@ -147,13 +150,17 @@ function assemble(string $source_dir): string {
   }
 
   $files = array_keys($contents);
-  $sources = SOURCES;
+  $interfaces = [];
+  $traits = [];
 
   foreach (array_intersect(SOURCES, $files) as $file) {
     foreach (embed_declarations($contents[$file]) as $declaration) {
-      array_push($sources, ...array_map(static fn(string $trait): string => $trait . '.php', embed_used_traits($declaration)));
+      array_push($interfaces, ...embed_implemented_interfaces($declaration));
+      array_push($traits, ...embed_used_traits($declaration));
     }
   }
+
+  $sources = [...SOURCES, ...array_map(static fn(string $name): string => $name . '.php', [...$interfaces, ...$traits])];
 
   $missing = array_diff($sources, $files);
   $unlisted = array_diff($files, $sources);
@@ -163,7 +170,7 @@ function assemble(string $source_dir): string {
   }
 
   if ($unlisted !== []) {
-    throw new \RuntimeException(sprintf('%s holds %s, which no class uses and .util/build.php does not list.', $source_dir, implode(', ', $unlisted)));
+    throw new \RuntimeException(sprintf('%s holds %s, which no class names and .util/build.php does not list.', $source_dir, implode(', ', $unlisted)));
   }
 
   $assembled = PREAMBLE . implode("\n", array_map(static fn(string $file): string => $code[$file], $sources));

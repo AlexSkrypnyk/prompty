@@ -23,6 +23,7 @@ trait PromptyFlowTreeTrait {
    * @return string
    *   The label with an optional step number suffix.
    */
+  #[\Override]
   protected function numberLabel(string $label, array $ctx): string {
     $label = parent::numberLabel($label, $ctx);
 
@@ -82,6 +83,7 @@ trait PromptyFlowTreeTrait {
    * @throws \InvalidArgumentException
    *   When the entry is a note with an unknown type.
    */
+  #[\Override]
   protected function assertEntry(array $entry): void {
     $type = $entry['__type'] ?? NULL;
 
@@ -229,6 +231,7 @@ trait PromptyFlowTreeTrait {
    *   The step's number, or NULL when it takes none, and the number of steps
    *   due at the top level, or NULL when it is not drawn.
    */
+  #[\Override]
   protected function placeStep(array $step, array $rest, int $depth, array $options, string $number_prefix, int $numbered): array {
     // A later sibling's condition cannot be decided until this step is
     // answered, so every remaining step counts as one that may render. The
@@ -289,6 +292,7 @@ trait PromptyFlowTreeTrait {
    * @return array<int, bool>
    *   The connector state for the step's own lines.
    */
+  #[\Override]
   protected function settleOpen(mixed $value, array $open): array {
     $pending = $this->pending;
 
@@ -314,6 +318,7 @@ trait PromptyFlowTreeTrait {
    * @param int $depth
    *   The nesting depth of the entry.
    */
+  #[\Override]
   protected function drawEntry(array $entry, array $rest, int $depth): void {
     if ($this->isSection($entry)) {
       $this->drawSection($entry, $rest);
@@ -443,6 +448,7 @@ trait PromptyFlowTreeTrait {
    * @param list<array<string, mixed>> $steps
    *   The skipped steps. Sections and notes among them store nothing.
    */
+  #[\Override]
   protected function skipSteps(array $steps): void {
     foreach ($steps as $step) {
       if ($this->isSection($step) || $this->isNote($step)) {
@@ -472,6 +478,7 @@ trait PromptyFlowTreeTrait {
    * @return string
    *   What walkFlow() returns for the children, or 'done' when none renders.
    */
+  #[\Override]
   protected function walkChildren(array $children, array $ctx, array $options): string {
     if (!$this->isAnyStepVisible($children, $this->results)) {
       $this->skipSteps($children);

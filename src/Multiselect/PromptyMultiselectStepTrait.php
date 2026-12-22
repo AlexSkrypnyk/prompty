@@ -12,39 +12,7 @@ namespace AlexSkrypnyk\Prompty;
 trait PromptyMultiselectStepTrait {
 
   /**
-   * Adds a multi-select step.
-   *
-   * @param string $key
-   *   The step key the answer is stored under.
-   * @param string|\Closure $label
-   *   The widget label.
-   * @param array<int|string, string>|\Closure $options
-   *   Map of option key to display label.
-   * @param list<int|string>|\Closure $default
-   *   Option keys to pre-check.
-   * @param string|\Closure $description
-   *   Optional description rendered below the label.
-   * @param array<int|string, string>|\Closure $hints
-   *   Map of option key to hint text.
-   * @param int|\Closure|null $scroll
-   *   Options drawn at once. NULL uses the configured value.
-   * @param string|\Closure $order
-   *   The order of the answer's keys, or a comparator.
-   * @param string|\Closure $help
-   *   Optional help rendered below the options.
-   * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input.
-   * @param callable|null $transform
-   *   Optional transform of the answer.
-   * @param bool|string|\Closure $required
-   *   TRUE or a message to reject an empty answer.
-   * @param callable|null $validate
-   *   Optional validator of the answer.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @see \AlexSkrypnyk\Prompty\Prompty::multiselect()
+   * {@inheritdoc}
    */
   public function multiselect(
     string $key,

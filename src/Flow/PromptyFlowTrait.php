@@ -16,10 +16,7 @@ namespace AlexSkrypnyk\Prompty;
 trait PromptyFlowTrait {
 
   /**
-   * Starts a flow, returning the builder that declares and runs its steps.
-   *
-   * @return \AlexSkrypnyk\Prompty\PromptyFlow
-   *   An empty flow.
+   * {@inheritdoc}
    */
   public static function flow(): PromptyFlow {
     return new PromptyFlow(static::runFlow(...));

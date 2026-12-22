@@ -62,6 +62,7 @@ trait PromptyStepBackTrait {
    * @return bool
    *   TRUE when the widget ends so the flow can reopen an earlier step.
    */
+  #[\Override]
   protected function requestBack(string $key): bool {
     if ($this->cfgBackKey === '' || $key !== $this->cfgBackKey || $this->pending === NULL) {
       return FALSE;
@@ -82,6 +83,7 @@ trait PromptyStepBackTrait {
    * @return int|null
    *   The index of the entry in the journal, or NULL when there is none.
    */
+  #[\Override]
   protected function backTarget(): ?int {
     $earlier = $this->journal;
     $current = array_pop($earlier);
@@ -117,6 +119,7 @@ trait PromptyStepBackTrait {
    *   The context, with 'previous' set to the input an answered step was
    *   accepted with, and 'replayed' to the answer of a step to replay.
    */
+  #[\Override]
   protected function openStep(string $key, array $ctx): array {
     if (array_key_exists($key, $this->inputs)) {
       $ctx['previous'] = $this->inputs[$key];
@@ -145,6 +148,7 @@ trait PromptyStepBackTrait {
    * @return bool
    *   TRUE until the walk reaches the reopened step.
    */
+  #[\Override]
   protected function isReplaying(): bool {
     return $this->replay !== NULL;
   }
@@ -158,6 +162,7 @@ trait PromptyStepBackTrait {
    * @return bool
    *   TRUE when requestBack() chose a step to reopen.
    */
+  #[\Override]
   protected function reopenStep(): bool {
     if ($this->stepBack === NULL) {
       return FALSE;
@@ -179,6 +184,7 @@ trait PromptyStepBackTrait {
   /**
    * Clears the state stepping back keeps for the running flow.
    */
+  #[\Override]
   protected function resetStepBack(): void {
     $this->journal = [];
     $this->previous = [];
@@ -190,6 +196,7 @@ trait PromptyStepBackTrait {
   /**
    * Marks the running flow step as one that read a key.
    */
+  #[\Override]
   protected function recordAsked(): void {
     $last = array_key_last($this->journal);
 
@@ -205,6 +212,7 @@ trait PromptyStepBackTrait {
    *   The input before the widget's transform: the typed text, the focused
    *   option key, the checked option keys or the focused answer.
    */
+  #[\Override]
   protected function recordInput(mixed $input): void {
     if ($this->pending !== NULL) {
       $this->inputs[(string) $this->pending['key']] = $input;
@@ -227,6 +235,7 @@ trait PromptyStepBackTrait {
    *   The previous input, or $default when there is none or it does not
    *   suit the widget.
    */
+  #[\Override]
   protected function previousAnswer(array $ctx, mixed $default, \Closure $accepts): mixed {
     if (!array_key_exists('previous', $ctx) || !$accepts($ctx['previous'])) {
       return $default;

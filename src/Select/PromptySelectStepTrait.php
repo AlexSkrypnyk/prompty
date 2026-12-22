@@ -12,37 +12,7 @@ namespace AlexSkrypnyk\Prompty;
 trait PromptySelectStepTrait {
 
   /**
-   * Adds a single-select step.
-   *
-   * @param string $key
-   *   The step key the answer is stored under.
-   * @param string|\Closure $label
-   *   The widget label.
-   * @param array<int|string, string>|\Closure $options
-   *   Map of option key to display label.
-   * @param string|\Closure $default
-   *   Option key to focus initially.
-   * @param string|\Closure $description
-   *   Optional description rendered below the label.
-   * @param array<int|string, string>|\Closure $hints
-   *   Map of option key to hint text.
-   * @param int|\Closure|null $scroll
-   *   Options drawn at once. NULL uses the configured value.
-   * @param string|\Closure $help
-   *   Optional help rendered below the options.
-   * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input.
-   * @param callable|null $transform
-   *   Optional transform of the answer.
-   * @param bool|string|\Closure $required
-   *   TRUE or a message to reject a blank answer.
-   * @param callable|null $validate
-   *   Optional validator of the answer.
-   *
-   * @return static
-   *   The flow.
-   *
-   * @see \AlexSkrypnyk\Prompty\Prompty::select()
+   * {@inheritdoc}
    */
   public function select(
     string $key,

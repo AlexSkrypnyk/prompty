@@ -89,7 +89,7 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->assertSame(1, preg_match_all('/^namespace /m', $content));
 
     preg_match_all('/^(?:abstract )?(?:class|interface|trait) (\w+)/m', $content, $declarations);
-    $this->assertSame(['Prompty', 'PromptyStepInterface', 'PromptyFlow', 'PromptyBase', 'PromptyFlowBase'], array_slice($declarations[1], 0, 5));
+    $this->assertSame(['Prompty', 'PromptySeams', 'PromptyBase', 'PromptyFlowBase', 'PromptyFlow', 'PromptyStepInterface'], array_slice($declarations[1], 0, 6));
     $this->assertEqualsCanonicalizing(array_map(static fn(string $path): string => basename($path, '.php'), $this->listSources()), $declarations[1]);
   }
 
@@ -139,7 +139,9 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     yield 'class that uses an unknown trait' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase {\n\n  use PromptyExtraTrait;\n\n}\n", 'has no PromptyExtraTrait.php'];
 
-    yield 'class that uses no trait' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase {\n\n}\n", 'which no class uses and .util/build.php does not list'];
+    yield 'class that implements an unknown interface' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase implements PromptyExtraInterface {\n\n}\n", 'has no PromptyExtraInterface.php'];
+
+    yield 'class that uses no trait' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase {\n\n}\n", 'which no class names and .util/build.php does not list'];
 
     yield 'unlisted file' => ['Base/PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyExtra {}\n", 'holds PromptyExtra.php'];
 
@@ -249,32 +251,53 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->assertSame($expected, $this->processGet()->getOutput());
 
     // Every trait is used by a class of the build, and every class uses only
-    // traits the build has.
+    // traits the build has. The same goes for the interfaces, except the one an
+    // application implements.
     preg_match_all('/^trait (\w+)/m', $content, $traits);
     preg_match_all('/^  use (\w+);/m', $content, $used);
     $this->assertSame($used[1], $traits[1]);
+
+    preg_match_all('/^interface (\w+)/m', $content, $interfaces);
+    preg_match_all('/^(?:abstract )?class .+ implements\s+([^{]+?)\s*\{/m', $content, $implemented);
+    $this->assertEqualsCanonicalizing(preg_split('/,\s*/', implode(', ', $implemented[1])), array_values(array_diff($interfaces[1], ['PromptyStepInterface'])));
     $this->assertDoesNotMatchRegularExpression('/\n\n\n/', $content);
   }
 
   public static function dataProviderBuildModules(): \Iterator {
-    $flow = ['Prompty', 'PromptyFlow', 'PromptyBase', 'PromptyFlowBase'];
-    $tree = ['Prompty', 'PromptyStepInterface', 'PromptyFlow', 'PromptyBase', 'PromptyFlowBase'];
+    $core = ['Prompty', 'PromptySeams', 'PromptyBase'];
+    $flow = [...$core, 'PromptyFlowBase', 'PromptyFlow'];
+    $tree = [...$flow, 'PromptyStepInterface'];
+    $base = ['PromptyInterface', 'PromptyManifestInterface'];
+    $all = [
+      ...$tree,
+      ...$base,
+      ...self::interfaces('Text', 'Select', 'Multiselect', 'Suggest', 'Confirm', 'Pause', 'Flow', 'Tasks', 'TableBox'),
+      'PromptyFlowBuilderInterface',
+      ...self::interfaces('TextStep', 'SelectStep', 'MultiselectStep', 'SuggestStep', 'ConfirmStep', 'PauseStep', 'TasksStep', 'FlowTreeStep'),
+    ];
+    $slim = [
+      ...$flow,
+      ...$base,
+      ...self::interfaces('Text', 'Select', 'Multiselect', 'Confirm', 'Flow'),
+      'PromptyFlowBuilderInterface',
+      ...self::interfaces('TextStep', 'SelectStep', 'MultiselectStep', 'ConfirmStep'),
+    ];
 
-    yield 'no flag' => [[], self::ALL_MODULES, $tree];
+    yield 'no flag' => [[], self::ALL_MODULES, $all];
 
-    yield 'full' => [['--edition=full'], self::ALL_MODULES, $tree];
+    yield 'full' => [['--edition=full'], self::ALL_MODULES, $all];
 
-    yield 'slim' => [['--edition=slim'], 'base,input,text,select,multiselect,confirm,flow', $flow];
+    yield 'slim' => [['--edition=slim'], 'base,input,text,select,multiselect,confirm,flow', $slim];
 
-    yield 'output' => [['--edition=output'], 'base,tasks,table-box', ['Prompty', 'PromptyBase']];
+    yield 'output' => [['--edition=output'], 'base,tasks,table-box', [...$core, ...$base, ...self::interfaces('Tasks', 'TableBox')]];
 
-    yield 'base alone' => [['--modules=base'], 'base', ['Prompty', 'PromptyBase']];
+    yield 'base alone' => [['--modules=base'], 'base', [...$core, ...$base]];
 
-    yield 'base added, other order' => [['--modules=text,input'], 'base,input,text', ['Prompty', 'PromptyBase']];
+    yield 'base added, other order' => [['--modules=text,input'], 'base,input,text', [...$core, ...$base, 'PromptyTextInterface']];
 
-    yield 'flow without a widget' => [['--modules=flow,input'], 'base,input,flow', $flow];
+    yield 'flow without a widget' => [['--modules=flow,input'], 'base,input,flow', [...$flow, ...$base, 'PromptyFlowInterface', 'PromptyFlowBuilderInterface']];
 
-    yield 'flow-tree' => [['--modules=flow-tree,flow,input'], 'base,input,flow,flow-tree', $tree];
+    yield 'flow-tree' => [['--modules=flow-tree,flow,input'], 'base,input,flow,flow-tree', [...$tree, ...$base, 'PromptyFlowInterface', 'PromptyFlowBuilderInterface', 'PromptyFlowTreeStepInterface']];
   }
 
   /**
@@ -350,6 +373,19 @@ final class BuildScriptTest extends FunctionalTestCase {
     yield 'edition without a name' => [['--edition=']];
 
     yield 'modules without a list' => [['--modules']];
+  }
+
+  /**
+   * Name the interfaces of some modules.
+   *
+   * @param string ...$names
+   *   What each name holds between 'Prompty' and 'Interface'.
+   *
+   * @return list<string>
+   *   The interface names.
+   */
+  protected static function interfaces(string ...$names): array {
+    return array_map(static fn(string $name): string => 'Prompty' . $name . 'Interface', array_values($names));
   }
 
   /**
