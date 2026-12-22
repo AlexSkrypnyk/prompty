@@ -252,7 +252,7 @@ final class EmbedIntegrityTest extends EmbedTestCase {
     $zeros = str_repeat('0', 64);
 
     $script_content = match ($mutation) {
-      'changed code' => str_replace('class Prompty {', 'class Prompty  {', $script_content),
+      'changed code' => str_replace('class Prompty extends', 'class Prompty  extends', $script_content),
       'changed marker hash' => (string) preg_replace('/ sha256=[0-9a-f]{64}/', ' sha256=' . $zeros, $script_content),
       'changed marker embedder' => (string) preg_replace('/ embedder=[0-9a-f]{64}/', ' embedder=' . $zeros, $script_content),
       'changed marker mode' => str_replace(' mode=min ', ' mode=compact ', $script_content),

@@ -29,6 +29,7 @@ define('SOURCES', [
   'Prompty.php',
   'PromptyStepInterface.php',
   'PromptyFlow.php',
+  'PromptyBase.php',
 ]);
 
 define('PREAMBLE', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n");

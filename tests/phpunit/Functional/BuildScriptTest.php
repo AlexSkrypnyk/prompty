@@ -61,8 +61,8 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->assertSame(1, substr_count($content, 'declare(strict_types=1);'));
     $this->assertSame(1, preg_match_all('/^namespace /m', $content));
 
-    preg_match_all('/^(?:class|interface) (\w+)/m', $content, $declarations);
-    $this->assertSame(['Prompty', 'PromptyStepInterface', 'PromptyFlow'], $declarations[1]);
+    preg_match_all('/^(?:abstract )?(?:class|interface|trait) (\w+)/m', $content, $declarations);
+    $this->assertSame(['Prompty', 'PromptyStepInterface', 'PromptyFlow', 'PromptyBase'], $declarations[1]);
   }
 
   public function testBuildReadsDirectoryNamedLikeGlobPattern(): void {
