@@ -28,6 +28,7 @@ The project's commands run through Composer:
 | `composer lint`             | PHPCS, PHPStan, Rector in dry-run mode, then the `Prompty.php` build check and the embedded playground demo check. |
 | `composer lint-fix`         | Rector, then PHPCBF. Fixes what can be fixed.          |
 | `composer test`             | PHPUnit without coverage.                              |
+| `composer test-builds`      | The unit tests against each edition, and each module.  |
 | `composer test-coverage`    | PHPUnit with coverage, written to `.logs/`.            |
 | `composer reset`            | Removes `vendor/` and `composer.lock`.                 |
 
@@ -79,9 +80,11 @@ The source lives in `src/`, with 1 class, interface or trait per file. `composer
 
 `PromptyBase` calls no module directly. Where it needs one, it calls a seam: a method whose docblock starts with "Seam:", which has a neutral result in the base and which 1 module overrides.
 
+Each trait names its module in its docblock with `@prompty-module`. A module that calls another one lists it with `@prompty-requires`. A step trait needs no `@prompty-requires`, because a build leaves out a trait that no class uses. `Prompty::MODULES` lists every module in order.
+
 To change the library:
 
-1. Edit the files in `src/`. If you add a trait, list it in the `COMPOSED` constant of [`.util/build.php`](.util/build.php) and in the class that uses it. List any other new file in `SOURCES`, which sets the order of the declarations.
+1. Edit the files in `src/`. If you add a trait, tag it and add it to the class that uses it. If you add a module, also add it to `Prompty::MODULES`, and add its public methods to `METHOD_MODULES` in `PromptyBase` and `STEP_MODULES` in `PromptyFlowBase`. List any other new file in the `SOURCES` constant of [`.util/build.php`](.util/build.php), which sets the order of the declarations.
 2. Assemble `Prompty.php`:
 
    ```bash
@@ -89,6 +92,19 @@ To change the library:
    ```
 
 3. Commit `Prompty.php` with your change to `src/`.
+
+### Editions and other builds
+
+A build can hold some of the modules. To build a named edition or a set of your own, pass `--edition` or `--modules` after `--`:
+
+```bash
+composer build -- --edition=slim
+composer build -- --modules=input,text,legend
+```
+
+Composer drops an option that comes before `--` without a message, and `composer build` then builds every module. These builds go to `.artifacts/build/slim/Prompty.php` and `.artifacts/build/custom/Prompty.php`, which are git-ignored. To write elsewhere, add the source directory and an output path.
+
+The functions that resolve modules are in `embed.php`, because it ships as 1 file. `.util/build.php` loads them from there, so a build and an embed of the same modules hold the same code. The editions are in the `EMBED_EDITIONS` constant of `embed.php`.
 
 Unit tests load `src/`. The functional tests, `embed.php`, `starter.php` and the playground load `Prompty.php`, so build it before you run them.
 
@@ -112,6 +128,10 @@ php embed.php --compact --source tests/phpunit/Fixtures/EmbedSource.php --payloa
 ```
 
 `EmbedIntegrityTest` also runs `tests/phpunit/Fixtures/embed-source-calls.php` against the fixture and both minified copies, and fails if their results differ. When you add a construct to `EmbedSource.php`, call it from that script.
+
+`composer test-builds` runs the unit tests against `full`, `slim` and `output`, then against each module on top of only the modules it needs. A module that calls another one without `@prompty-requires` fails its own run. To test some of them, pass their names after `--`, as in `composer test-builds -- slim tasks`.
+
+Tag every unit test class with the modules it calls, as in `#[Group('module:text')]`. When 1 method needs more modules than the rest of its class, tag the method too. A build skips the tests of the modules it leaves out, so a missing tag fails `composer test-builds`. Tag a test that calls no module with `module:base`, and a test that reads the files in `src/` with `source` as well. PHPUnit runs the data providers of skipped tests, so build the library's objects in the test.
 
 Use data providers where you can. Name the provider `dataProvider<Something>` and put it *after* the test method it feeds.
 
@@ -247,7 +267,7 @@ To submit a change, open a pull request against `main`. A pull request merges af
 - `composer test` passes, and coverage stays at or above the threshold in [Code quality](#code-quality).
 - New behavior and every bug fix come with a test.
 
-The `main` ruleset requires every **PHP** test job in [`test-php.yml`](.github/workflows/test-php.yml), plus the **Lint, ubuntu-latest** and **Check embed release, ubuntu-latest** checks. It also requires the **Audit** and **Security** checks from [`audit.yml`](.github/workflows/audit.yml). **Security** runs CodeQL on the workflows and Semgrep on the PHP code, and a new high or critical alert from either blocks the merge. **Audit** runs OpenSSF Scorecard on pushes to `main` and every week, and skips pull requests.
+The `main` ruleset requires every **PHP** test job in [`test-php.yml`](.github/workflows/test-php.yml), plus the **Lint, ubuntu-latest** and **Check embed release, ubuntu-latest** checks. **Test editions and modules, ubuntu-latest** runs `composer test-builds` in the same workflow. It also requires the **Audit** and **Security** checks from [`audit.yml`](.github/workflows/audit.yml). **Security** runs CodeQL on the workflows and Semgrep on the PHP code, and a new high or critical alert from either blocks the merge. **Audit** runs OpenSSF Scorecard on pushes to `main` and every week, and skips pull requests.
 
 ## Releases
 

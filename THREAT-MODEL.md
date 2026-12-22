@@ -43,21 +43,23 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
   - I5 `stty` runs only with constant arguments or the value read from `stty -g`. Enforced: `src/PromptyInputTrait.php` `setupTty`; `src/PromptyBase.php` `restoreTty`.
   - I6 The suggest filter builds its pattern with `preg_quote()`. Enforced: `src/PromptySuggestTrait.php` `suggestMatches`.
   - I7 An environment variable name built from `env_prefix` and a step key holds only letters, digits and underscores. Enforced: `src/PromptyFlowTrait.php` `assertSteps`.
-  - I15 The root `Prompty.php` matches a build of `src/`, so Composer consumers and consumers of the single file run the same code. The build fails when `src/Prompty.php` or `src/PromptyFlow.php` doesn't use exactly the traits that `COMPOSED` lists. Enforced: `.util/build.php --check`, which `composer lint` runs in the `lint` job of `.github/workflows/test-php.yml`.
+  - I15 The root `Prompty.php` matches a build of `src/`, so Composer consumers and consumers of the single file run the same code. The build fails when `src/` holds a file that no class uses and `SOURCES` doesn't list, or when `Prompty::MODULES` and the `@prompty-module` tags name different modules. Enforced: `.util/build.php --check`, which `composer lint` runs in the `lint` job of `.github/workflows/test-php.yml`.
 - sinks: `write()` to the terminal, `shell_exec('stty ...')` and exception messages that the application prints.
 
 ### S2 Embedder and embed check
 - paths: `embed.php`
 - reached by: P2, through a consumer's embedded script, and P5
-- input: the script that `--check` reads and its `SHA256SUMS`; the class file and target script that the embedder reads.
+- input: the script that `--check` reads, including the mode and the modules in its marker; its `SHA256SUMS` and class file; the class file and target script that the embedder reads.
 - invariants:
-  - I8 `--check` reads the script and `SHA256SUMS` and runs neither. Enforced: `embed.php` `embed_check`.
+  - I8 `--check` reads the script, `SHA256SUMS`, the class file and `embed.php` itself as text, and runs none of them. Enforced: `embed.php` `embed_check`, `embed_check_rebuild`.
   - I9 `--check` hashes only the region between the markers. It rejects a marker line that differs from the line `embed_marker_build()` writes. Enforced: `embed.php` `embed_check`.
+  - I17 `--check --sums` passes only when the embedded code equals a rebuild, byte for byte. It rebuilds from the class file only after `embed.php` and the class file match `SHA256SUMS`, and skips the rebuild and fails otherwise. The class, version, mode and modules come from the marker. The check fails when the class file has another class or version, or when the modules aren't the list `embed.php` writes. `embed.php` hashes itself, so the check means nothing when `embed.php` wasn't verified first. Enforced: `embed.php` `embed_check`, `embed_check_rebuild`.
+  - I18 A set of modules that doesn't resolve stops the embedder before it writes any file. Enforced: `embed.php` `embed_source_select`, `embed_modules_resolve`.
   - I10 The embedder runs the target only when the target's source contains `if (!getenv('SHOULD_PROCEED'))`, the kill-switch check it writes. Every path it passes to a command goes through `escapeshellarg()`. Enforced: `embed.php` `embed_git` and the `php -l` and verification runs.
 - sinks: `exec()`, `passthru()` and `proc_open()` of `php` and `git`; the workflow snippets that consumers copy.
 
 ### S3 Release and dependency pipeline
-- paths: `.github/workflows/*.yml`, `.util/build.php`, `.util/check-embed-release.php`, `renovate.json`
+- paths: `.github/workflows/*.yml`, `.util/build.php`, `.util/check-embed-release.php`, `embed.php`, which `.util/build.php` loads for its module functions, `renovate.json`
 - reached by: P2, P3, P6
 - input: pull request code and titles; new action tags and image digests; release tags.
 - invariants:
