@@ -172,6 +172,7 @@ final class PromptyIndentTest extends PromptyTestCase {
    */
   #[Group('module:flow')]
   #[Group('module:confirm')]
+  #[Group('module:flow-tree')]
   public function testNestedFlow(): void {
     $this->assertNestedOutput([
       '+    Extras',

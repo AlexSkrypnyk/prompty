@@ -20,7 +20,7 @@ template: |
   | File | Description |
   |------|-------------|
   | `Prompty.php` | `full` edition: every module, with comments |
-  | `Prompty.slim.php` | `slim` edition: the text, select, multiselect and confirm widgets, and flows |
+  | `Prompty.slim.php` | `slim` edition: the text, select, multiselect and confirm widgets, and flows with 1 level of steps |
   | `Prompty.output.php` | `output` edition: tasks, tables and boxes, with no input |
   | `Prompty.min.php`, `Prompty.slim.min.php`, `Prompty.output.min.php` | Minified - comments stripped, class body on 1 line |
   | `Prompty.compact.php`, `Prompty.slim.compact.php`, `Prompty.output.compact.php` | Compacted - minified + shortened internals |

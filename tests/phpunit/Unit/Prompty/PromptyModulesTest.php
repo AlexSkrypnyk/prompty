@@ -8,7 +8,8 @@ use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyBase;
 use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyFlowBase;
-use AlexSkrypnyk\Prompty\PromptyFlowTrait;
+use AlexSkrypnyk\Prompty\PromptyFlowTreeStepTrait;
+use AlexSkrypnyk\Prompty\PromptyFlowTreeTrait;
 use AlexSkrypnyk\Prompty\PromptyLegendTrait;
 use AlexSkrypnyk\Prompty\PromptyStepBackTrait;
 use AlexSkrypnyk\Prompty\PromptyTasksTrait;
@@ -42,15 +43,48 @@ final class PromptyModulesTest extends PromptyTestCase {
     'reopenStep' => PromptyStepBackTrait::class,
     'resetStepBack' => PromptyStepBackTrait::class,
     'renderLegend' => PromptyLegendTrait::class,
-    'numberLabel' => PromptyFlowTrait::class,
-    'settleOpen' => PromptyFlowTrait::class,
+    'numberLabel' => PromptyFlowTreeTrait::class,
+    'settleOpen' => PromptyFlowTreeTrait::class,
+    'assertEntry' => PromptyFlowTreeTrait::class,
+    'drawEntry' => PromptyFlowTreeTrait::class,
+    'placeStep' => PromptyFlowTreeTrait::class,
+    'skipSteps' => PromptyFlowTreeTrait::class,
+    'walkChildren' => PromptyFlowTreeTrait::class,
+  ];
+
+  /**
+   * The builder methods a module overrides, with the trait that overrides each.
+   */
+  protected const array FLOW_SEAMS = [
+    'assertClosed' => PromptyFlowTreeStepTrait::class,
+    'emptyScopeMessage' => PromptyFlowTreeStepTrait::class,
   ];
 
   public function testOnlySeamsAreOverridden(): void {
-    $base_methods = $this->declaredMethods(PromptyBase::class);
+    $this->assertOnlySeamsAreOverridden(PromptyBase::class, Prompty::class, self::SEAMS);
+  }
+
+  #[Group('module:flow')]
+  public function testOnlyFlowSeamsAreOverridden(): void {
+    $this->assertOnlySeamsAreOverridden(PromptyFlowBase::class, PromptyFlow::class, self::FLOW_SEAMS);
+  }
+
+  /**
+   * Assert that each seam has 1 module that overrides it, and nothing else has.
+   *
+   * @param class-string $base
+   *   The base class.
+   * @param class-string $class
+   *   The composed class.
+   * @param array<string, class-string> $seams
+   *   The seams, with the trait that overrides each.
+   */
+  protected function assertOnlySeamsAreOverridden(string $base, string $class, array $seams): void {
+    $base_methods = $this->declaredMethods($base);
+    $traits = class_uses($class) ?: [];
     $overrides = [];
 
-    foreach (class_uses(Prompty::class) as $trait) {
+    foreach ($traits as $trait) {
       foreach (array_intersect($this->declaredMethods($trait), $base_methods) as $method) {
         $this->assertArrayNotHasKey($method, $overrides, sprintf('More than 1 module overrides %s().', $method));
         $overrides[$method] = $trait;
@@ -58,7 +92,7 @@ final class PromptyModulesTest extends PromptyTestCase {
     }
 
     ksort($overrides);
-    $expected = array_intersect(self::SEAMS, class_uses(Prompty::class));
+    $expected = array_intersect($seams, $traits);
     ksort($expected);
 
     $this->assertSame($expected, $overrides);
@@ -116,6 +150,16 @@ final class PromptyModulesTest extends PromptyTestCase {
     yield 'numberLabel' => ['numberLabel', ["Di\x07sh", ['number' => '2']], 'Dish'];
 
     yield 'settleOpen' => ['settleOpen', ['soup', [1 => TRUE]], [1 => TRUE]];
+
+    yield 'assertEntry' => ['assertEntry', [['__note' => 'Soup is off', '__type' => 'soup']], NULL];
+
+    yield 'drawEntry' => ['drawEntry', [['__section' => 'Soup'], [], 0], FALSE];
+
+    yield 'placeStep' => ['placeStep', [['__key' => 'dish'], [], 0, ['numbering' => 'total'], '1', 2], ['number' => NULL, 'total' => NULL]];
+
+    yield 'skipSteps' => ['skipSteps', [[['__key' => 'dish']]], NULL];
+
+    yield 'walkChildren' => ['walkChildren', [[['__key' => 'dish']], ['depth' => 0, 'number' => '1'], []], 'done'];
   }
 
   public function testEverySeamIsTestedInBase(): void {
@@ -210,6 +254,10 @@ final class PromptyModulesTest extends PromptyTestCase {
 
   public static function dataProviderMissingStep(): \Iterator {
     yield from self::widgetModules();
+
+    foreach (['section', 'note', 'add', 'unnumbered', 'children', 'end'] as $name) {
+      yield $name => [$name, 'flow-tree'];
+    }
 
     yield 'other case' => ['TASK', 'tasks'];
   }

@@ -1358,6 +1358,31 @@ function embed_source_select(string $source, ?string $edition = NULL, array $wit
 }
 
 /**
+ * Finds the modules that embedding again would remove without being asked to.
+ *
+ * A release can move code from 1 module into a new one. A marker written
+ * before that lists only the first one, so its list alone would drop the code.
+ *
+ * @param string $region
+ *   The code embedded now.
+ * @param string $source
+ *   The content of the class file.
+ * @param list<string> $modules
+ *   The modules the new code will have.
+ *
+ * @return list<string>
+ *   The modules left out that hold a method the script has now.
+ */
+function embed_modules_dropped(string $region, string $source, array $modules): array {
+  $list_methods = fn(array $declarations): array => array_merge(...array_column($declarations, 'methods'));
+  $declarations = embed_declarations($source);
+  $lost = array_diff($list_methods(embed_declarations("<?php\n" . $region)), $list_methods(embed_declarations_kept($declarations, $modules)));
+  $holders = array_filter($declarations, fn(array $declaration): bool => array_intersect($declaration['methods'], $lost) !== []);
+
+  return array_values(array_unique(array_filter(array_column($holders, 'module'))));
+}
+
+/**
  * Minifies a class file into the code that goes between the markers.
  *
  * @param string $source
@@ -2156,7 +2181,9 @@ Re-embedding:
 
   The start marker records the embedded modules, and embedding again keeps them.
   Pass --edition=full to go back to every module. A marker without a list, as
-  older versions wrote it, stands for every module.
+  older versions wrote it, stands for every module. When a release moves code
+  from an embedded module into a new one, embed.php names the new module and
+  writes nothing until --with or --without says what to do with it.
 
 Verifying:
   After embedding, embed.php prints a README section and 2 GitHub Actions
@@ -2199,6 +2226,7 @@ $stdout_path = $positional[0];
 $input_path = $positional[0];
 $target_path = $positional[1] ?? $input_path;
 $recorded_modules = NULL;
+$recorded_region = '';
 
 // --stdout and --payload take an output file, not a target script.
 if (!$to_stdout && !$is_payload_only) {
@@ -2212,6 +2240,7 @@ if (!$to_stdout && !$is_payload_only) {
   if (count($input_regions) === 1) {
     $recorded_list = embed_marker_parse($input_regions[0]['attributes'])['modules'] ?? NULL;
     $recorded_modules = $recorded_list === NULL ? NULL : explode(',', $recorded_list);
+    $recorded_region = $input_regions[0]['region'];
   }
 }
 
@@ -2232,6 +2261,16 @@ $identity = embed_source_identity(token_get_all($source));
 // Nothing is written until the modules resolve and the class is minified.
 try {
   $selected = embed_source_select($source, $edition, $module_lists['--with'], $module_lists['--without'], $recorded_modules);
+
+  // --edition replaces the recorded set, so nothing is kept from it.
+  if ($edition === NULL && $recorded_modules !== NULL && $selected['modules'] !== NULL) {
+    $dropped = array_diff(embed_modules_dropped($recorded_region, $source, $selected['modules']), $module_lists['--without']);
+
+    if ($dropped !== []) {
+      throw new \RuntimeException(sprintf('Module "%s" holds code that the script has, and the start marker does not list it. Pass --with=%s to keep the code, or --without=%2$s to leave it out.', implode('", "', $dropped), implode(',', $dropped)));
+    }
+  }
+
   $payload = embed_payload($selected['source'], $is_compact);
 }
 catch (\RuntimeException $runtime_exception) {

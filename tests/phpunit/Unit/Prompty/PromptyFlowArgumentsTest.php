@@ -165,6 +165,7 @@ final class PromptyFlowArgumentsTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
   #[Group('module:select')]
+  #[Group('module:flow-tree')]
   public function testConditionSkipsWithoutBuilding(): void {
     $this->setEnvVars(['course' => 'main', 'send' => 'yes']);
 
@@ -216,6 +217,7 @@ final class PromptyFlowArgumentsTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
   #[Group('module:select')]
+  #[Group('module:flow-tree')]
   public function testBuiltStepsRenderAsStaticSteps(array $env, bool $numbering, \Closure $static_build, \Closure $built_build, array $expected): void {
     $this->setEnvVars($env);
 
@@ -305,6 +307,7 @@ final class PromptyFlowArgumentsTest extends PromptyTestCase {
   #[DataProvider('dataProviderBuiltStepKeysAreChecked')]
   #[Group('module:text')]
   #[Group('module:confirm')]
+  #[Group('module:flow-tree')]
   public function testBuiltStepKeysAreChecked(\Closure $build, string $message): void {
     $output = $this->captureOutputThrows(\InvalidArgumentException::class, $message, function () use ($build): void {
       $build(Prompty::flow())->run(unicode: FALSE);

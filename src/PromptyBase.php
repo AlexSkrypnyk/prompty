@@ -2399,7 +2399,9 @@ abstract class PromptyBase {
   }
 
   /**
-   * Seam: returns a widget's label. The flow module extends it with a number.
+   * Seam: returns a widget's label.
+   *
+   * The flow-tree module extends it with the step number.
    *
    * @param string $label
    *   The original label text.
@@ -2414,7 +2416,7 @@ abstract class PromptyBase {
   }
 
   /**
-   * Seam: settles the tree connector. The flow module overrides it.
+   * Seam: settles the tree connector. The flow-tree module overrides it.
    *
    * @param mixed $value
    *   The answer the step resolved to.
@@ -2426,6 +2428,85 @@ abstract class PromptyBase {
    */
   protected function settleOpen(mixed $value, array $open): array {
     return $open;
+  }
+
+  /**
+   * Seam: checks a flow entry that is not a step.
+   *
+   * The flow-tree module overrides it.
+   *
+   * @param array<string, mixed> $entry
+   *   The entry.
+   */
+  protected function assertEntry(array $entry): void {
+  }
+
+  /**
+   * Seam: draws a flow entry that is not a step.
+   *
+   * The flow-tree module overrides it.
+   *
+   * @param array<string, mixed> $entry
+   *   A flow step array.
+   * @param list<array<string, mixed>> $rest
+   *   The steps after it at the same depth.
+   * @param int $depth
+   *   The nesting depth of the entry.
+   *
+   * @return bool
+   *   FALSE, since every entry is a step.
+   */
+  protected function drawEntry(array $entry, array $rest, int $depth): bool {
+    return FALSE;
+  }
+
+  /**
+   * Seam: places a step in the tree. The flow-tree module overrides it.
+   *
+   * @param array<string, mixed> $step
+   *   The step array.
+   * @param list<array<string, mixed>> $rest
+   *   The steps after it at the same depth.
+   * @param int $depth
+   *   The nesting depth of the step.
+   * @param array<string, mixed> $options
+   *   Flow options.
+   * @param string $number_prefix
+   *   The number of the step's parent.
+   * @param int $numbered
+   *   The numbered steps before it at the same depth.
+   *
+   * @return array{number: string|null, total: int|null}
+   *   NULL for both, since no step is numbered.
+   */
+  protected function placeStep(array $step, array $rest, int $depth, array $options, string $number_prefix, int $numbered): array {
+    return ['number' => NULL, 'total' => NULL];
+  }
+
+  /**
+   * Seam: answers skipped children. The flow-tree module overrides it.
+   *
+   * @param list<array<string, mixed>> $steps
+   *   The skipped steps.
+   */
+  protected function skipSteps(array $steps): void {
+  }
+
+  /**
+   * Seam: walks the children of a step. The flow-tree module overrides it.
+   *
+   * @param list<array<string, mixed>> $children
+   *   The step's children.
+   * @param array<string, mixed> $ctx
+   *   The flow context of the step.
+   * @param array<string, mixed> $options
+   *   Flow options.
+   *
+   * @return string
+   *   'done', since no step has children.
+   */
+  protected function walkChildren(array $children, array $ctx, array $options): string {
+    return 'done';
   }
 
 }

@@ -61,7 +61,7 @@ Consumers get the library as 1 file with no dependencies, by design. A change th
 
 The source lives in `src/`, with 1 class, interface or trait per file. `composer build` assembles it into the root `Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from `src/` at the tag.
 
-`Prompty` is composed: `PromptyBase` holds what every build needs, and each module adds its feature with a trait. `PromptyFlow` is composed the same way, from `PromptyFlowBase` and 1 step trait per widget module:
+`Prompty` is composed: `PromptyBase` holds what every build needs, and each module adds its feature with a trait. `PromptyFlow` is composed the same way, from `PromptyFlowBase`, 1 step trait per widget module and the step trait of `flow-tree`:
 
 | Module        | Trait in `Prompty`        | Trait in `PromptyFlow`        |
 |---------------|---------------------------|-------------------------------|
@@ -74,11 +74,12 @@ The source lives in `src/`, with 1 class, interface or trait per file. `composer
 | `pause`       | `PromptyPauseTrait`       | `PromptyPauseStepTrait`       |
 | `legend`      | `PromptyLegendTrait`      | None                          |
 | `flow`        | `PromptyFlowTrait`        | None                          |
+| `flow-tree`   | `PromptyFlowTreeTrait`    | `PromptyFlowTreeStepTrait`    |
 | `step-back`   | `PromptyStepBackTrait`    | None                          |
 | `tasks`       | `PromptyTasksTrait`       | `PromptyTasksStepTrait`       |
 | `table-box`   | `PromptyTableBoxTrait`    | None                          |
 
-`PromptyBase` calls no module directly. Where it needs one, it calls a seam: a method whose docblock starts with "Seam:", which has a neutral result in the base and which 1 module overrides.
+`PromptyBase` calls no module directly. Where it needs one, it calls a seam: a method whose docblock starts with "Seam:", which has a neutral result in the base and which 1 module overrides. `PromptyFlowBase` and the `flow` module reach `flow-tree` through seams too.
 
 Each trait names its module in its docblock with `@prompty-module`. A module that calls another one lists it with `@prompty-requires`. A step trait needs no `@prompty-requires`, because a build leaves out a trait that no class uses. `Prompty::MODULES` lists every module in order.
 
@@ -200,7 +201,7 @@ CI runs every demo on each PHP version it tests, with 10 <kbd>Enter</kbd> presse
 
 ### The embedded demos
 
-Consumer scripts run an embedded copy of Prompty, so that copy has to keep working. `05-flows-embed.php` is the demo that tests it for the `full` and `slim` editions. `03-output-embed.php` asks nothing, so it tests the `output` edition. Embedding `05-flows-embed.php` writes `05-flows-embed.dist.php`, which carries the class inline and runs from any directory. To build the copy and run both versions:
+Consumer scripts run an embedded copy of Prompty, so that copy has to keep working. `05-flows-embed.php` is the demo that tests it for the `full` edition. It numbers its steps, which `slim` leaves out, so `starter.php` tests `slim`. `03-output-embed.php` asks nothing, so it tests the `output` edition. Embedding `05-flows-embed.php` writes `05-flows-embed.dist.php`, which carries the class inline and runs from any directory. To build the copy and run both versions:
 
 ```bash
 composer build
@@ -215,7 +216,7 @@ Both versions render the same flow, so any difference between them is an embedde
 
 2 things catch a difference between the pair:
 
-- `composer lint` runs [`.util/check-embed.php`](.util/check-embed.php). For each edition, it embeds the demo into a temporary path in both modes, `min` and `compact`. It runs each copy and the original with every answer set through the environment and fails if their output differs. The failure prints both outputs.
+- `composer lint` runs [`.util/check-embed.php`](.util/check-embed.php). For each edition, it embeds the script into a temporary path in both modes, `min` and `compact`. It runs each copy and the original with every answer set through the environment and fails if their output differs. The failure prints both outputs.
 - The asset recorder captures the embedded copy answering its prompts in `.util/assets/flow-embed.svg`. The README doesn't show that SVG. A change in what the embedded script draws shows up as a diff in its frames, and a text comparison can't catch that kind of change.
 
 ## Demo content

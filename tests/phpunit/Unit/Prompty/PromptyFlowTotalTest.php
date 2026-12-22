@@ -36,6 +36,7 @@ final class PromptyFlowTotalTest extends PromptyTestCase {
   #[Group('module:confirm')]
   #[Group('module:flow')]
   #[Group('module:select')]
+  #[Group('module:flow-tree')]
   public function testTotal(\Closure $build, array $env, ?array $labels, array $expected): void {
     $this->setEnvVars($env);
 
@@ -140,6 +141,7 @@ final class PromptyFlowTotalTest extends PromptyTestCase {
   #[Group('module:confirm')]
   #[Group('module:flow')]
   #[Group('module:tasks')]
+  #[Group('module:flow-tree')]
   public function testUnnumbered(\Closure $build, bool|string $numbering, array $expected): void {
     $output = $this->captureOutput(fn(): ?array => $build(Prompty::flow())->run(numbering: $numbering, unicode: FALSE, interactive: FALSE));
 
@@ -240,6 +242,7 @@ final class PromptyFlowTotalTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testNumberingTrueHasNoTotal(): void {
     $output = $this->captureOutput(fn(): ?array => Prompty::flow()->text('dish', 'Dish name', default: 'pear tart')->run(numbering: TRUE, unicode: FALSE, interactive: FALSE));
 
@@ -280,6 +283,7 @@ final class PromptyFlowTotalTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testStepTotalFormatWithoutPlaceholders(): void {
     $output = $this->captureOutput(fn(): ?array => Prompty::flow()->text('dish', 'Dish name', default: 'pear tart')->run(numbering: 'total', labels: ['step_total' => '(next)'], unicode: FALSE, interactive: FALSE));
 

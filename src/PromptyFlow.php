@@ -28,5 +28,6 @@ class PromptyFlow extends PromptyFlowBase {
   use PromptyConfirmStepTrait;
   use PromptyPauseStepTrait;
   use PromptyTasksStepTrait;
+  use PromptyFlowTreeStepTrait;
 
 }

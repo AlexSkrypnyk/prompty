@@ -16,7 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('functional')]
 final class BuildScriptTest extends FunctionalTestCase {
 
-  protected const string ALL_MODULES = 'base,input,text,select,multiselect,suggest,confirm,pause,legend,flow,step-back,tasks,table-box';
+  protected const string ALL_MODULES = 'base,input,text,select,multiselect,suggest,confirm,pause,legend,flow,flow-tree,step-back,tasks,table-box';
 
   /**
    * Path to a copy of src/ that a test can change.
@@ -206,11 +206,12 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   public static function dataProviderBuildModules(): \Iterator {
-    $flow = ['Prompty', 'PromptyStepInterface', 'PromptyFlow', 'PromptyBase', 'PromptyFlowBase'];
+    $flow = ['Prompty', 'PromptyFlow', 'PromptyBase', 'PromptyFlowBase'];
+    $tree = ['Prompty', 'PromptyStepInterface', 'PromptyFlow', 'PromptyBase', 'PromptyFlowBase'];
 
-    yield 'no flag' => [[], self::ALL_MODULES, $flow];
+    yield 'no flag' => [[], self::ALL_MODULES, $tree];
 
-    yield 'full' => [['--edition=full'], self::ALL_MODULES, $flow];
+    yield 'full' => [['--edition=full'], self::ALL_MODULES, $tree];
 
     yield 'slim' => [['--edition=slim'], 'base,input,text,select,multiselect,confirm,flow', $flow];
 
@@ -221,6 +222,8 @@ final class BuildScriptTest extends FunctionalTestCase {
     yield 'base added, other order' => [['--modules=text,input'], 'base,input,text', ['Prompty', 'PromptyBase']];
 
     yield 'flow without a widget' => [['--modules=flow,input'], 'base,input,flow', $flow];
+
+    yield 'flow-tree' => [['--modules=flow-tree,flow,input'], 'base,input,flow,flow-tree', $tree];
   }
 
   /**
@@ -241,7 +244,7 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   public static function dataProviderBuildRejectsModules(): \Iterator {
-    yield 'unknown module' => [['--modules=text,soup'], 'Unknown module "soup". The modules in the class file are: base, input, text, select, multiselect, suggest, confirm, pause, legend, flow, step-back, tasks, table-box.'];
+    yield 'unknown module' => [['--modules=text,soup'], 'Unknown module "soup". The modules in the class file are: base, input, text, select, multiselect, suggest, confirm, pause, legend, flow, flow-tree, step-back, tasks, table-box.'];
 
     yield 'unknown edition' => [['--edition=soup'], 'Unknown edition "soup". The editions are: full, slim, output.'];
 

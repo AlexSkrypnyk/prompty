@@ -90,6 +90,7 @@ final class PromptyNoteTest extends PromptyTestCase {
   }
 
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testNoteCustomSymbolAndColor(): void {
     $output = $this->captureRaw(function (): void {
       Prompty::flow()
@@ -136,6 +137,7 @@ final class PromptyNoteTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testNoteInFlowInvalidTypeThrowsOnRun(): void {
     $flow = Prompty::flow()
       ->text('dish', 'Dish name', default: 'pear tart')
@@ -154,6 +156,7 @@ final class PromptyNoteTest extends PromptyTestCase {
   #[Group('module:confirm')]
   #[Group('module:flow')]
   #[Group('module:select')]
+  #[Group('module:flow-tree')]
   public function testNoteInFlow(\Closure $build, string $expected, array $expected_results): void {
     $result = NULL;
     $output = $this->captureOutput(function () use ($build, &$result): void {
@@ -261,6 +264,7 @@ final class PromptyNoteTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testNoteInFlowClosuresSkippedByCondition(): void {
     $called = FALSE;
     $closure = static function () use (&$called): string {
@@ -296,6 +300,7 @@ final class PromptyNoteTest extends PromptyTestCase {
   #[DataProvider('dataProviderNoteInFlowClosureErrors')]
   #[Group('module:text')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testNoteInFlowClosureErrors(\Closure $message, \Closure|string $type, string $exception, string $error): void {
     $flow = Prompty::flow()
       ->text('dish', 'Dish name', default: 'pear tart')
@@ -340,6 +345,7 @@ final class PromptyNoteTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:confirm')]
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testNotesLeaveTheStepTotal(): void {
     $output = $this->captureOutput(function (): void {
       Prompty::flow()
@@ -373,6 +379,7 @@ final class PromptyNoteTest extends PromptyTestCase {
   }
 
   #[Group('module:flow')]
+  #[Group('module:flow-tree')]
   public function testNoteInFlowKeepsLeadingSpacesOfWrappedLine(): void {
     $output = $this->captureOutput(function (): void {
       Prompty::flow()
