@@ -427,9 +427,9 @@ final class EmbedModulesTest extends EmbedTestCase {
 
     yield 'flow note' => ["Prompty::flow()->note('Soup is off')->run();", 'PromptyFlow::note() is in the "flow-tree"' . $hint . 'flow-tree and any module it needs'];
 
-    yield 'numbering' => ["Prompty::configure(unicode: FALSE, ansi: FALSE); Prompty::flow()->text('dish', 'Dish name', default: 'soup')->run(numbering: TRUE, interactive: FALSE);", "+  Dish name\n"];
+    yield 'numbering' => ["Prompty::configure(unicode: FALSE, ansi: FALSE); Prompty::flow()->text('dish', 'Dish name', default: 'soup')->run(numbering: TRUE, interactive: FALSE);", '+  Dish name' . PHP_EOL];
 
-    yield 'numbering with flow-tree' => ["Prompty::configure(unicode: FALSE, ansi: FALSE); Prompty::flow()->text('dish', 'Dish name', default: 'soup')->run(numbering: TRUE, interactive: FALSE);", "+  Dish name (1)\n", ['--with=flow-tree']];
+    yield 'numbering with flow-tree' => ["Prompty::configure(unicode: FALSE, ansi: FALSE); Prompty::flow()->text('dish', 'Dish name', default: 'soup')->run(numbering: TRUE, interactive: FALSE);", '+  Dish name (1)' . PHP_EOL, ['--with=flow-tree']];
 
     yield 'has()' => ["echo json_encode([Prompty::has('text'), Prompty::has('tasks'), Prompty::has('soup')]);", '[true,false,false]'];
 
