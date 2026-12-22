@@ -23,6 +23,34 @@ abstract class FunctionalTestCase extends TestCase {
   use ProcessTrait;
   use TuiTrait;
 
+  /**
+   * Whether this process has built the root Prompty.php.
+   */
+  protected static bool $isBuilt = FALSE;
+
+  /**
+   * Build the root Prompty.php from src/, once per process.
+   *
+   * Git ignores the file, so a copy left by an earlier build can be stale.
+   */
+  public static function setUpBeforeClass(): void {
+    parent::setUpBeforeClass();
+
+    if (self::$isBuilt) {
+      return;
+    }
+
+    $output = [];
+    $exit = 0;
+    exec('php ' . escapeshellarg(dirname(__DIR__, 3) . '/.util/build.php') . ' 2>&1', $output, $exit);
+
+    if ($exit !== 0) {
+      throw new \RuntimeException('Could not build Prompty.php: ' . implode(PHP_EOL, $output));
+    }
+
+    self::$isBuilt = TRUE;
+  }
+
   protected function setUp(): void {
     parent::setUp();
     $this->locationsInit();

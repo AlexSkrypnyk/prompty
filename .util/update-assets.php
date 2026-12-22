@@ -188,8 +188,9 @@ function main(): void {
 
   checkDependencies();
   installNodeDependencies($script_dir);
+  buildLibrary($script_dir);
 
-  $jobs = getJobs($project_dir);
+  $jobs =getJobs($project_dir);
   $tmp_dir = $project_dir . '/.artifacts/tmp/asciinema';
 
   if (!is_dir($tmp_dir)) {
@@ -319,6 +320,28 @@ function processOne(string $name): void {
   recordSession($expect_script, $cast_file, $rows, $cols);
   postProcessCast($cast_file, $at !== NULL ? FRAME_DELAY : 0.0);
   convertToSvg($cast_file, $svg_file, $script_dir, $at);
+}
+
+/**
+ * Build the Prompty.php that the playground scripts load.
+ *
+ * Workers run at the same time and read the file, so only the orchestrator
+ * builds it.
+ *
+ * @param string $script_dir
+ *   Path to the .util directory containing build.php.
+ *
+ * @throws \RuntimeException
+ *   When the build fails.
+ */
+function buildLibrary(string $script_dir): void {
+  $output = [];
+  $exit = 0;
+  exec(sprintf('php %s 2>&1', escapeshellarg($script_dir . '/build.php')), $output, $exit);
+
+  if ($exit !== 0) {
+    throw new \RuntimeException('Could not build Prompty.php: ' . implode(PHP_EOL, $output));
+  }
 }
 
 /**

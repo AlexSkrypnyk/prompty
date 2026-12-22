@@ -52,6 +52,9 @@ jobs:
         with:
           php-version: '8.3'
 
+      - name: Build Prompty.php from src/
+        run: php .util/build.php
+
       - name: Imprint version
         env:
           TAG: ${{ github.ref_name }}

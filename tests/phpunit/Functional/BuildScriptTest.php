@@ -51,7 +51,17 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     $this->assertIsString($first);
     $this->assertStringEqualsFile($this->output, $first);
-    $this->assertFileEquals(self::$root . '/Prompty.php', $this->output);
+  }
+
+  public function testBuildWithoutPathsReplacesStaleRootFile(): void {
+    $this->runBuild($this->sourceDir, $this->output);
+    $this->assertProcessSuccessful();
+    file_put_contents(self::$root . '/Prompty.php', "<?php\n// Stale.\n");
+
+    $this->runBuild();
+
+    $this->assertProcessSuccessful();
+    $this->assertFileEquals($this->output, self::$root . '/Prompty.php');
   }
 
   public function testBuildJoinsDeclarationsUnderOnePreamble(): void {
@@ -78,38 +88,6 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     $this->assertProcessSuccessful();
     $this->assertFileEquals(self::$root . '/Prompty.php', $this->output);
-  }
-
-  public function testCheckPassesFreshBuildAndFailsStaleOne(): void {
-    $this->runBuild($this->sourceDir, $this->output);
-    $this->runBuild('--check', $this->sourceDir, $this->output);
-    $this->assertProcessSuccessful();
-
-    $built = (string) file_get_contents($this->output);
-    file_put_contents($this->sourceDir . '/PromptyFlow.php', "// Changed.\n", FILE_APPEND);
-
-    $this->runBuild('--check', $this->sourceDir, $this->output);
-    $this->assertProcessFailed();
-    $this->assertProcessErrorOutputContains('does not match a fresh build');
-    $this->assertStringEqualsFile($this->output, $built);
-
-    $this->runBuild($this->sourceDir, $this->output);
-    $this->runBuild('--check', $this->sourceDir, $this->output);
-    $this->assertProcessSuccessful();
-  }
-
-  public function testCheckFailsWithoutOutputFile(): void {
-    $this->runBuild('--check', $this->sourceDir, $this->output);
-
-    $this->assertProcessFailed();
-    $this->assertProcessErrorOutputContains('does not match a fresh build');
-    $this->assertFileDoesNotExist($this->output);
-  }
-
-  public function testCheckPassesCommittedFile(): void {
-    $this->runBuild('--check');
-
-    $this->assertProcessSuccessful();
   }
 
   /**

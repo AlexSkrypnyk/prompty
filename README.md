@@ -80,7 +80,7 @@ Prompty is a single PHP file with no dependencies. It requires PHP 8.3 or later.
 <details>
 <summary><a name="download-from-releases"></a><strong>Download from releases:</strong> the 3 class variants and the payload files</summary>
 
-Download `Prompty.php` from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) assets.
+Download `Prompty.php` from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) assets. The file is built for each release, so the repository doesn't have a copy.
 
 The release has 3 variants of the class:
 
@@ -112,7 +112,7 @@ Every release ships a `SHA256SUMS` file signed with the maintainer's GPG key, an
 composer require alexskrypnyk/prompty
 ```
 
-`PromptyTestTrait` is included in the package.
+Composer autoloads the classes from `src/`, including `PromptyTestTrait`. To embed Prompty in a script, download `Prompty.php` and `embed.php` from a [release](#download-from-releases).
 
 </details>
 
@@ -2589,7 +2589,7 @@ if (!getenv('SHOULD_PROCEED')) {
 echo 'Dish: ' . $results['dish'] . "\n";
 ```
 
-To start a script, copy `starter.php` under a new name and replace its steps with your own.
+To start a script, download `starter.php` and `Prompty.php` from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) into 1 directory. Rename `starter.php` and replace its steps with your own.
 
 </details>
 

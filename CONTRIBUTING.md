@@ -10,12 +10,13 @@ You need PHP 8.3 or later and Composer. CI runs the suite on Ubuntu with PHP 8.3
 
 ## Setup
 
-Clone the repository and install its dependencies:
+Clone the repository, install its dependencies and build `Prompty.php`:
 
 ```bash
 git clone https://github.com/AlexSkrypnyk/prompty.git
 cd prompty
 composer install
+composer build
 ```
 
 ## Commands
@@ -25,7 +26,7 @@ The project's commands run through Composer:
 | Command                     | What it does                                          |
 |-----------------------------|-------------------------------------------------------|
 | `composer build`            | Assembles `Prompty.php` from `src/`.                   |
-| `composer lint`             | PHPCS, PHPStan, Rector in dry-run mode, then the `Prompty.php` build check and the embedded playground demo check. |
+| `composer lint`             | Builds `Prompty.php`, then runs PHPCS, PHPStan, Rector in dry-run mode and the embedded playground demo check. |
 | `composer lint-fix`         | Rector, then PHPCBF. Fixes what can be fixed.          |
 | `composer test`             | PHPUnit without coverage.                              |
 | `composer test-builds`      | The unit tests against each edition, and each module.  |
@@ -36,12 +37,11 @@ The project's commands run through Composer:
 
 ## Code quality
 
-`composer lint` runs 5 checks, and CI runs it on every change:
+`composer lint` builds `Prompty.php` and runs 4 checks, and CI runs it on every change:
 
 - **PHPCS** - the Drupal standard plus DrevOps rules, with `strict_types` required in every file. Config in [`phpcs.xml`](phpcs.xml).
 - **PHPStan** - level 9. Config in [`phpstan.neon`](phpstan.neon).
 - **Rector** - PHP 8.3 modernization plus the dead-code, code-quality, coding-style, type-declaration, naming, instanceof, early-return and PHPUnit code-quality sets. Linting runs it in dry-run mode. Config in [`rector.php`](rector.php).
-- **Build check** - runs `.util/build.php --check` and fails if `Prompty.php` doesn't match a fresh build of `src/`. See [Library source](#library-source).
 - **Embedded demo check** - embeds `playground/05-flows-embed.php` and fails if the copy prints anything different from the original. See [The embedded demo](#the-embedded-demo).
 
 CI fails when coverage drops below a threshold: 80% by default, or the value of the `CI_CODE_COVERAGE_THRESHOLD` repository variable. New code needs tests.
@@ -59,7 +59,7 @@ Consumers get the library as 1 file with no dependencies, by design. A change th
 
 ## Library source
 
-The source lives in `src/`, with 1 class, interface or trait per file. `composer build` assembles it into the root `Prompty.php`, the file consumers download.
+The source lives in `src/`, with 1 class, interface or trait per file. `composer build` assembles it into the root `Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from `src/` at the tag.
 
 `Prompty` is composed: `PromptyBase` holds what every build needs, and each module adds its feature with a trait. `PromptyFlow` is composed the same way, from `PromptyFlowBase` and 1 step trait per widget module:
 
@@ -91,7 +91,7 @@ To change the library:
    composer build
    ```
 
-3. Commit `Prompty.php` with your change to `src/`.
+3. Commit your change to `src/`.
 
 ### Editions and other builds
 
@@ -106,7 +106,7 @@ Composer drops an option that comes before `--` without a message, and `composer
 
 The functions that resolve modules are in `embed.php`, because it ships as 1 file. `.util/build.php` loads them from there, so a build and an embed of the same modules hold the same code. The editions are in the `EMBED_EDITIONS` constant of `embed.php`.
 
-Unit tests load `src/`. The functional tests, `embed.php`, `starter.php` and the playground load `Prompty.php`, so build it before you run them.
+Unit tests load `src/`. The functional tests, `embed.php`, `starter.php` and the playground load the root `Prompty.php`. `composer lint` and the functional tests build it again on each run, so they never use an old copy. Before you run `embed.php`, `starter.php` or a playground script yourself, run `composer build`.
 
 ## Tests
 
@@ -171,9 +171,10 @@ The [`playground/`](playground) directory holds runnable demos. Each filename st
 | `07-display.php`               | Long lists shown a few options at a time, then the key legend under each widget.           |
 | `08-config.php`                | What `configure()` accepts, how a flow adds to it, what it turns down.                     |
 
-To run a demo:
+To run a demo on the current `src/`:
 
 ```bash
+composer build
 php playground/05-flows-nested.php
 ```
 
@@ -192,6 +193,7 @@ CI runs every demo on each PHP version it tests, with 10 <kbd>Enter</kbd> presse
 Consumer scripts run an embedded copy of Prompty, so that copy has to keep working. `05-flows-embed.php` is the demo that tests it. Embedding writes `05-flows-embed.dist.php`, which carries the class inline and runs from any directory. To build the copy and run both versions:
 
 ```bash
+composer build
 php embed.php --no-verify \
   playground/05-flows-embed.php playground/05-flows-embed.dist.php
 php playground/05-flows-embed.php
@@ -241,9 +243,10 @@ The SVGs under `.util/assets/` are recorded from the playground scripts. Regener
 php .util/update-assets.php
 ```
 
-The command records 11 scripts in 4 flag variants each, plus the embedded copy of the flow. It runs a few recordings at a time. To record 1 asset again, pass its filename without `.svg`:
+The command builds `Prompty.php`, then records 11 scripts in 4 flag variants each, plus the embedded copy of the flow. It runs a few recordings at a time. To record 1 asset again, build `Prompty.php` and pass the asset's filename without `.svg`:
 
 ```bash
+composer build
 php .util/update-assets.php --record widgets
 ```
 

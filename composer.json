@@ -67,10 +67,10 @@
     "scripts": {
         "build": "php .util/build.php",
         "lint": [
+            "@build",
             "phpcs",
             "phpstan",
             "rector --dry-run",
-            "php .util/build.php --check",
             "php .util/check-embed.php"
         ],
         "lint-fix": [

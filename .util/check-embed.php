@@ -14,6 +14,8 @@
  * the source with the same answers supplied through the environment, and
  * compares the output.
  *
+ * Both read the root Prompty.php, so build it first with .util/build.php.
+ *
  * Environment variables:
  * - SCRIPT_QUIET: Set to '1' to suppress informational messages.
  *
