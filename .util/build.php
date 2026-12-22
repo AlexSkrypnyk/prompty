@@ -8,8 +8,11 @@
  * Each file in src/ and its folders opens with the same preamble: the strict
  * types declaration and the namespace. The assembled file holds the preamble
  * once, then the declaration of each file: SOURCES first, in its order, then
- * the traits in the order the classes use them. The folders do not change the
- * order.
+ * the traits in the order the classes use them.
+ *
+ * Prompty.php is in src/ itself. Every other file is in the folder of its
+ * module, such as src/FlowTree/ for 'flow-tree', and a file that names no
+ * module is in src/Base/.
  *
  * A build holds every module, or the ones --edition or --modules names. A
  * trait names its module and the modules it needs in its docblock. The
@@ -118,14 +121,16 @@ function main(array $argv): void {
  *
  * @throws \RuntimeException
  *   When a source file is missing, 2 files have the same name, a trait is not
- *   used by any class, a file does not open with the preamble, or MODULES does
- *   not list the modules the docblocks name.
+ *   used by any class, a file does not open with the preamble, a file is not
+ *   in the folder of its module, or MODULES does not list the modules the
+ *   docblocks name.
  */
 function assemble(string $source_dir): string {
+  $paths = list_files($source_dir);
   $contents = [];
   $code = [];
 
-  foreach (list_files($source_dir) as $path) {
+  foreach ($paths as $path) {
     $file = basename($path);
     $content = (string) file_get_contents($source_dir . '/' . $path);
 
@@ -163,6 +168,10 @@ function assemble(string $source_dir): string {
 
   $assembled = PREAMBLE . implode("\n", array_map(static fn(string $file): string => $code[$file], $sources));
   assert_modules($assembled);
+
+  foreach ($paths as $path) {
+    assert_folder($path, $contents[basename($path)]);
+  }
 
   return $assembled;
 }
@@ -213,6 +222,30 @@ function assert_modules(string $assembled): void {
 
   if ($differing !== []) {
     throw new \RuntimeException(sprintf('Prompty::MODULES and the @prompty-module tags do not both name %s.', implode(', ', $differing)));
+  }
+}
+
+/**
+ * Check that a source file is in the folder of its module.
+ *
+ * @param string $path
+ *   The path of the file, relative to the source directory.
+ * @param string $content
+ *   The content of the file.
+ *
+ * @throws \RuntimeException
+ *   When the file is in another folder.
+ */
+function assert_folder(string $path, string $content): void {
+  if ($path === SOURCES[0]) {
+    return;
+  }
+
+  $module = embed_declarations($content)[0]['module'] ?? EMBED_BASE_MODULE;
+  $folder = str_replace('-', '', ucwords($module, '-'));
+
+  if (dirname($path) !== $folder) {
+    throw new \RuntimeException(sprintf('%s is in the "%s" module, so it belongs in %s/.', $path, $module, $folder));
   }
 }
 
