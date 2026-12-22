@@ -192,6 +192,8 @@ final class PromptyModulesTest extends PromptyTestCase {
     yield 'table' => ['table', 'table-box'];
 
     yield 'box' => ['box', 'table-box'];
+
+    yield 'other case' => ['TASK', 'tasks'];
   }
 
   #[DataProvider('dataProviderMissingStep')]
@@ -208,6 +210,8 @@ final class PromptyModulesTest extends PromptyTestCase {
 
   public static function dataProviderMissingStep(): \Iterator {
     yield from self::widgetModules();
+
+    yield 'other case' => ['TASK', 'tasks'];
   }
 
   public function testUndefinedMethod(): void {

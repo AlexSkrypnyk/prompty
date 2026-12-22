@@ -987,7 +987,8 @@ abstract class PromptyBase {
    *   When no module has the method.
    */
   public static function __callStatic(string $name, array $arguments): never {
-    $module = static::METHOD_MODULES[$name] ?? NULL;
+    // PHP matches method names without case.
+    $module = static::METHOD_MODULES[strtolower($name)] ?? NULL;
 
     if ($module === NULL) {
       throw new \Error(sprintf('Call to undefined method Prompty::%s().', $name));
@@ -3037,7 +3038,8 @@ abstract class PromptyFlowBase {
    *   When no module has the method.
    */
   public function __call(string $name, array $arguments): never {
-    $module = static::STEP_MODULES[$name] ?? NULL;
+    // PHP matches method names without case.
+    $module = static::STEP_MODULES[strtolower($name)] ?? NULL;
 
     if ($module === NULL) {
       throw new \Error(sprintf('Call to undefined method PromptyFlow::%s().', $name));
