@@ -14,10 +14,11 @@
  *
  * Usage:
  * @code
- * php .util/build-release.php <directory> [<class file>]
+ * php .util/build-release.php [<directory> [<class file>]]
  * @endcode
  *
- * The directory must be empty or not exist. The class file defaults to the
+ * The directory defaults to build/ in the project, which is emptied first. Any
+ * other directory must be empty or not exist. The class file defaults to the
  * root Prompty.php.
  */
 
@@ -36,12 +37,16 @@ require_once __DIR__ . '/release.php';
  *   cannot be built.
  */
 function main(array $argv): void {
-  if (!in_array(count($argv), [2, 3], TRUE)) {
-    throw new \RuntimeException('Usage: php .util/build-release.php <directory> [<class file>]');
+  if (!in_array(count($argv), [1, 2, 3], TRUE)) {
+    throw new \RuntimeException('Usage: php .util/build-release.php [<directory> [<class file>]]');
   }
 
   $project_dir = dirname(__DIR__);
-  $dir = $argv[1];
+  $dir = $argv[1] ?? $project_dir . '/' . RELEASE_DIR;
+
+  if (!isset($argv[1])) {
+    empty_directory($dir);
+  }
 
   if (!is_dir($dir) && !mkdir($dir, 0755, TRUE) && !is_dir($dir)) {
     throw new \RuntimeException(sprintf('Could not create %s.', $dir));
@@ -75,6 +80,27 @@ function main(array $argv): void {
   }
 
   file_put_contents($dir . '/' . RELEASE_SUMS, $sums);
+}
+
+/**
+ * Remove the files in a directory.
+ *
+ * @param string $dir
+ *   Path to the directory. It does not have to exist.
+ *
+ * @throws \RuntimeException
+ *   When the directory holds another directory.
+ */
+function empty_directory(string $dir): void {
+  $paths = is_dir($dir) ? array_map(static fn(string $name): string => $dir . '/' . $name, array_diff(scandir($dir) ?: [], ['.', '..'])) : [];
+
+  foreach ($paths as $path) {
+    if (is_dir($path)) {
+      throw new \RuntimeException(sprintf('%s is a directory, which no build writes. Remove it first.', $path));
+    }
+  }
+
+  array_map(unlink(...), $paths);
 }
 
 /**

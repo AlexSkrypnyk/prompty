@@ -42,7 +42,9 @@ abstract class FunctionalTestCase extends TestCase {
 
     $output = [];
     $exit = 0;
-    exec('php ' . escapeshellarg(dirname(__DIR__, 3) . '/.util/build.php') . ' 2>&1', $output, $exit);
+    $root = dirname(__DIR__, 3);
+    // The paths leave out build/, which these tests do not read.
+    exec(sprintf('php %s %s %s 2>&1', escapeshellarg($root . '/.util/build.php'), escapeshellarg($root . '/src'), escapeshellarg($root . '/Prompty.php')), $output, $exit);
 
     if ($exit !== 0) {
       throw new \RuntimeException('Could not build Prompty.php: ' . implode(PHP_EOL, $output));

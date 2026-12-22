@@ -170,6 +170,17 @@ first class. `PromptySeams` comes before `PromptyBase`, because PHP declares a
 class early only after its parent. Run `composer dump-autoload` after you add or
 move a file.
 
+`composer build` also writes every release file to the git-ignored `build/`,
+through `.util/build-release.php`, which empties the directory first. The release
+workflow publishes from there. A call of `.util/build.php` with paths, or with
+`--edition` or `--modules`, leaves `build/` alone, so the tests and the recorder
+pass paths. `--version` is the only way to imprint a version.
+
+Each class file and payload has a `// Bundle:` line with its version, edition,
+modules and rebuild command. `embed_bundle_line()` in `embed.php` is the only
+code that writes it, from the class file, the modules and the mode alone, so
+`embed.php --check` can rebuild it. A class file without the line gets none.
+
 A local root file can be stale, so whatever loads it rebuilds it first:
 `composer lint`, `FunctionalTestCase::setUpBeforeClass()` and
 `.util/update-assets.php`. Run `composer build` yourself before `embed.php`,
@@ -217,10 +228,10 @@ it declares the same classes. The Composer package has no root file, so
 `playground/` holds runnable demos named `NN-topic-name.php`, numbered in
 README order: `01`-`02` widgets, `03` notes, tables and boxes, `04` tasks,
 `05` flows, `06` answer sources, validation and transforms, `07` long lists
-and the legend, `08` configuration. Related demos share 1 script whose
-sections run top to bottom; a script never branches on a flag to pick what
-it shows. `CONTRIBUTING.md` lists what each one shows and which accept
-`--no-unicode` / `--no-ansi`.
+and the legend, `08` configuration, `09` the bundles in `build/`. Related demos
+share 1 script whose sections run top to bottom; a script never branches on a
+flag to pick what it shows. `CONTRIBUTING.md` lists what each one shows and
+which accept `--no-unicode` / `--no-ansi`.
 
 ### Method order
 
@@ -251,7 +262,7 @@ if a demo needs a concept it does not cover, add it there first.
 ## Commands
 
 ```bash
-composer build         # Assemble Prompty.php from src/
+composer build         # Assemble Prompty.php from src/, and the release files in build/
 composer lint          # Build + PHPCS + PHPStan + Rector dry-run + embed check
 composer lint-fix      # Rector + PHPCBF
 composer test          # PHPUnit (no coverage)

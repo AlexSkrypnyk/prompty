@@ -73,11 +73,8 @@ jobs:
 
       # These steps run what the release workflow runs up to the attestation, so
       # change both together.
-      - name: Build Prompty.php from src/
-        run: php .util/build.php
-
-      - name: Imprint version
-        run: sed -i "s/__PROMPTY_VERSION__/0.0.0-ci/g" Prompty.php
+      - name: Build the release assets and their checksums from src/
+        run: php .util/build.php --version=0.0.0-ci
 
       - name: Verify starter script
         run: |
@@ -87,15 +84,12 @@ jobs:
       - name: Check embedding each edition
         run: php .util/check-embed.php
 
-      - name: Build release assets and their checksums
-        run: php .util/build-release.php .release
-
       - name: Verify checksums
-        working-directory: .release
+        working-directory: build
         run: sha256sum --check SHA256SUMS
 
       - name: Check embedding from the built assets
-        run: php .util/check-embed-release.php .release
+        run: php .util/check-embed-release.php build
 
   # Which modules a build holds doesn't depend on the PHP version or the OS, so
   # 1 of each is enough.
@@ -177,7 +171,7 @@ jobs:
         run: composer test-coverage
         continue-on-error: ${{ vars.CI_TEST_IGNORE_FAILURE == '1' }}
 
-      - name: Build the Prompty.php the playground loads
+      - name: Build the class files the playground loads
         run: composer build
 
       # Each Enter accepts a widget's default, and the end of the input cancels

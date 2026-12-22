@@ -67,7 +67,11 @@ final class BuildScriptTest extends FunctionalTestCase {
     $project_dir = self::$tmp . '/project';
     mkdir($project_dir . '/.util', 0755, TRUE);
     copy(self::$root . '/.util/build.php', $project_dir . '/.util/build.php');
-    copy(self::$root . '/embed.php', $project_dir . '/embed.php');
+
+    foreach (['.util/release.php', '.util/build-release.php', 'embed.php', 'starter.php', 'PromptyTestTrait.php'] as $file) {
+      copy(self::$root . '/' . $file, $project_dir . '/' . $file);
+    }
+
     rename($this->sourceDir, $project_dir . '/src');
     file_put_contents($project_dir . '/Prompty.php', "<?php\n// Stale.\n");
 
@@ -83,7 +87,8 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->assertProcessSuccessful();
 
     $content = (string) file_get_contents($this->output);
-    $this->assertStringStartsWith("<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n/**\n * 🧙Prompty - ", $content);
+    $this->assertStringStartsWith("<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n// Bundle: Prompty development, full edition, ", $content);
+    $this->assertMatchesRegularExpression('/^\/\/ Bundle: .+\n\n\/\*\*\n \* 🧙Prompty - /m', $content);
     $this->assertStringEndsWith("\n}\n", $content);
     $this->assertSame(1, substr_count($content, 'declare(strict_types=1);'));
     $this->assertSame(1, preg_match_all('/^namespace /m', $content));
@@ -373,6 +378,12 @@ final class BuildScriptTest extends FunctionalTestCase {
     yield 'edition without a name' => [['--edition=']];
 
     yield 'modules without a list' => [['--modules']];
+
+    yield 'version without a value' => [['--version=']];
+
+    yield 'version with a quote' => [["--version=1.2.3'"]];
+
+    yield 'version with a line break' => [["--version=1.2.3\n"]];
   }
 
   /**

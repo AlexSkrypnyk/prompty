@@ -98,7 +98,15 @@ Each edition also comes in 2 smaller copies that run the same way:
 | `slim`   | `Prompty.slim.min.php`  | `Prompty.slim.compact.php`  |
 | `output` | `Prompty.output.min.php` | `Prompty.output.compact.php` |
 
-A minified copy has no blank lines, no comments except the license header and no interfaces except `PromptyStepInterface`. Its class body is on 1 line. A compact copy also has no optional whitespace, and its internal names, variables and parameters are shortened.
+A minified copy has no blank lines, no comments except the bundle line and the license header, and no interfaces except `PromptyStepInterface`. Its class body is on 1 line. A compact copy also has no optional whitespace, and its internal names, variables and parameters are shortened. Both copies keep the [Unicode symbols](#unicode-and-ascii), so save them as UTF-8.
+
+<a name="bundle-line"></a>Every edition, copy and payload file has a `// Bundle:` line near the top. The line names the version, the edition, the modules and the command that builds the file again:
+
+```text
+// Bundle: Prompty 2.0.0, slim edition, min. Modules: base,input,text,select,multiselect,confirm,flow. Rebuild: php embed.php --edition=slim --stdout Prompty.slim.min.php
+```
+
+To run a command that starts with `php embed.php`, put `embed.php` and `Prompty.php` of the same release in 1 directory. For a payload file, replace `--stdout` with `--payload`. Run a command that starts with `php .util/build.php` in a clone of the repository, at the tag of the version. It writes to the `.artifacts/build/` directory.
 
 For testing, also download `PromptyTestTrait.php` from the same release.
 
@@ -2119,7 +2127,7 @@ Prompty comes with 3 tools for the script that uses it:
 
 ### Embedding
 
-[`embed.php`](embed.php) minifies `Prompty.php` and writes it into your script, so the script ships as 1 file with no `require_once`. Minifying strips every comment except the license header, drops the static analysis tags from that header, drops blank lines and puts the class body on 1 line. It also drops the interfaces that describe Prompty's own classes, such as `PromptyTextInterface`, so use `Prompty` and `PromptyFlow` as types in a script that embeds the class. `PromptyStepInterface` stays, because your steps implement it. A script that calls only some of Prompty's features can embed only the [modules](#modules) it needs.
+[`embed.php`](embed.php) minifies `Prompty.php` and writes it into your script, so the script ships as 1 file with no `require_once`. Minifying strips every comment except the [bundle line](#bundle-line) and the license header, drops the static analysis tags from that header, drops blank lines and puts the class body on 1 line. It also drops the interfaces that describe Prompty's own classes, such as `PromptyTextInterface`, so use `Prompty` and `PromptyFlow` as types in a script that embeds the class. `PromptyStepInterface` stays, because your steps implement it. A script that calls only some of Prompty's features can embed only the [modules](#modules) it needs.
 
 Download `embed.php` with `Prompty.php` from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) assets.
 
@@ -2187,7 +2195,7 @@ Prompty is made of modules, and a first embed takes all of them. To make the emb
 
 | Edition  | Modules                                                                 | Size    | With `--compact` |
 |----------|-------------------------------------------------------------------------|---------|------------------|
-| `full`   | Every module                                                            | 124 KB  | 80 KB            |
+| `full`   | Every module                                                            | 125 KB  | 80 KB            |
 | `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 81 KB   | 52 KB            |
 | `output` | `base`, `tasks`, `table-box`                                            | 55 KB   | 36 KB            |
 

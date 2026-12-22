@@ -25,8 +25,8 @@ The project's commands run through Composer:
 
 | Command                     | What it does                                          |
 |-----------------------------|-------------------------------------------------------|
-| `composer build`            | Assembles `Prompty.php` from `src/`.                   |
-| `composer lint`             | Builds `Prompty.php`, then runs PHPCS, PHPStan, Rector in dry-run mode and the embedded playground demos check. |
+| `composer build`            | Assembles `Prompty.php` from `src/`, and writes every release file to `build/`. |
+| `composer lint`             | Runs `composer build`, then runs PHPCS, PHPStan, Rector in dry-run mode and the embedded playground demos check. |
 | `composer lint-fix`         | Rector, then PHPCBF. Fixes what can be fixed.          |
 | `composer test`             | PHPUnit without coverage.                              |
 | `composer test-builds`      | The unit tests against each edition, and each module.  |
@@ -37,7 +37,7 @@ The project's commands run through Composer:
 
 ## Code quality
 
-`composer lint` builds `Prompty.php` and runs 4 checks, and CI runs it on every change:
+`composer lint` runs `composer build` and 4 checks, and CI runs it on every change:
 
 - **PHPCS** - the Drupal standard plus DrevOps rules, with `strict_types` required in every file. Config in [`phpcs.xml`](phpcs.xml).
 - **PHPStan** - level 9. Config in [`phpstan.neon`](phpstan.neon).
@@ -102,6 +102,18 @@ To change the library:
 
 4. Commit your change to `src/`.
 
+### The release files
+
+`composer build` also writes the files of a release to `build/`, which is git-ignored: each edition with its minified copies and payloads, `embed.php`, `starter.php`, `PromptyTestTrait.php` and `SHA256SUMS`. The release workflow runs the same script and publishes the files from `build/`. Each build empties the directory first.
+
+A local build reports the version `development`. To build the files of a version, check out its tag and pass the version:
+
+```bash
+composer build -- --version=2.0.0
+```
+
+Every class file and payload has a `// Bundle:` line that names its version, edition, modules and the command that builds it again. `.util/build.php` writes the line into `Prompty.php`, and `embed.php` writes it into every file it derives from `Prompty.php`. To compare the bundles on screen, run [`playground/09-bundles.php`](playground/09-bundles.php).
+
 ### Editions and other builds
 
 A build can hold some of the modules. To build a named edition or a set of your own, pass `--edition` or `--modules` after `--`:
@@ -111,7 +123,7 @@ composer build -- --edition=slim
 composer build -- --modules=input,text,legend
 ```
 
-Composer drops an option that comes before `--` without a message, and `composer build` then builds every module. These builds go to `.artifacts/build/slim/Prompty.php` and `.artifacts/build/custom/Prompty.php`, which are git-ignored. To write elsewhere, add the source directory and an output path.
+Composer drops an option that comes before `--` without a message, and `composer build` then builds every module. These builds go to `.artifacts/build/slim/Prompty.php` and `.artifacts/build/custom/Prompty.php`, which are git-ignored. To write elsewhere, add the source directory and an output path. None of these builds change `build/`.
 
 The functions that resolve modules are in `embed.php`, because it ships as 1 file. `.util/build.php` loads them from there, so a build and an embed of the same modules hold the same code. The editions are in the `EMBED_EDITIONS` constant of `embed.php`.
 
@@ -138,14 +150,9 @@ php embed.php --compact --source tests/phpunit/Fixtures/EmbedSource.php --payloa
 
 `EmbedIntegrityTest` also runs `tests/phpunit/Fixtures/embed-source-calls.php` against the fixture and both minified copies, and fails if their results differ. When you add a construct to `EmbedSource.php`, call it from that script.
 
-`PayloadSizeTest` sets a ceiling, in bytes, for the payload of each edition in each mode, and fails when a payload is 1 byte over. The ceilings are in its `CEILINGS` constant, and each one is the exact size of the payload, with no headroom. When a change needs more bytes, raise the ceiling in the same pull request. When a change saves bytes, lower it to the new size, so a later change can't use them up unnoticed. To see the sizes, build a release into an empty directory:
+`PayloadSizeTest` sets a ceiling, in bytes, for the payload of each edition in each mode, and fails when a payload is 1 byte over. The ceilings are in its `CEILINGS` constant, and each one is the exact size of the payload, with no headroom. When a change needs more bytes, raise the ceiling in the same pull request. When a change saves bytes, lower it to the new size, so a later change can't use them up unnoticed. To see the sizes, run `composer build`.
 
-```bash
-composer build
-php .util/build-release.php .artifacts/release
-```
-
-The ceilings count the 19 bytes of the `__PROMPTY_VERSION__` token. A release replaces the token with its version, so a released payload differs from these sizes by the difference in length.
+The ceilings count the 19 bytes of the `__PROMPTY_VERSION__` token and the word `development` in the bundle line. A release replaces both with its version, so a released payload differs from these sizes by the difference in length.
 
 `composer test-builds` runs the unit tests against `full`, `slim` and `output`, then against each module on top of only the modules it needs. A module that calls another one without `@prompty-requires` fails its own run. To test some of them, pass their names after `--`, as in `composer test-builds -- slim tasks`.
 
@@ -189,6 +196,8 @@ The [`playground/`](playground) directory holds runnable demos. Each filename st
 | `06-answers-control-chars.php` | What a control character in a value draws as.                                              |
 | `07-display.php`               | Long lists shown a few options at a time, then the key legend under each widget.           |
 | `08-config.php`                | What `configure()` accepts, how a flow adds to it, what it turns down.                     |
+| `09-bundles.php`               | The bundles in `build/`: pick some, and answer the same questions in each one.             |
+| `09-bundles-questions.php`     | 1 order with 3 questions, a task and a table, asked with any class file.                   |
 
 To run a demo on the current `src/`:
 
@@ -197,7 +206,13 @@ composer build
 php playground/05-flows-nested.php
 ```
 
-Every demo accepts `--no-unicode` and `--no-ansi` to force a display mode:
+To try 1 bundle, pass its path to `09-bundles-questions.php`. The output shows what the bundle leaves out, such as the step numbers and the key legend in `slim`:
+
+```bash
+php playground/09-bundles-questions.php build/Prompty.slim.min.php
+```
+
+Every demo except the `09-bundles` pair accepts `--no-unicode` and `--no-ansi` to force a display mode:
 
 ```bash
 php playground/05-flows.php --no-unicode --no-ansi

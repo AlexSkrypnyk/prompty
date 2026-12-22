@@ -16,6 +16,9 @@ declare(strict_types=1);
 define('EMBED_LIBRARY', TRUE);
 require_once dirname(__DIR__) . '/embed.php';
 
+// Where a build puts the files, relative to the project. Git ignores it.
+define('RELEASE_DIR', 'build');
+
 define('RELEASE_SUMS', 'SHA256SUMS');
 
 // Files that SHA256SUMS cannot list: itself, its signature and the bundle that

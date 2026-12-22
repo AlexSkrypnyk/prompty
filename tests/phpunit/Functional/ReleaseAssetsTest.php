@@ -63,6 +63,7 @@ final class ReleaseAssetsTest extends EmbedTestCase {
 
     foreach (glob($this->releaseDir . '/Prompty.*') ?: [] as $path) {
       $this->assertStringNotContainsString("VERSION = '__", $this->readFile($path), basename($path) . ' has the version imprinted.');
+      $this->assertStringContainsString('// Bundle: Prompty 1.2.3, ', $this->readFile($path), basename($path) . ' names its build.');
     }
 
     // The signature and the attestation bundle join the assets later.
@@ -178,8 +179,8 @@ final class ReleaseAssetsTest extends EmbedTestCase {
     $this->assertSame(['.notes'], $this->listRelease());
   }
 
-  public function testBuildRejectsMissingDirectoryArgument(): void {
-    $this->processRun('php', [self::$root . '/.util/build-release.php']);
+  public function testBuildRejectsTooManyArguments(): void {
+    $this->processRun('php', [self::$root . '/.util/build-release.php', $this->releaseDir, 'Prompty.php', 'extra']);
 
     $this->assertProcessFailed();
     $this->assertProcessErrorOutputContains('Usage: php .util/build-release.php');
@@ -217,7 +218,7 @@ final class ReleaseAssetsTest extends EmbedTestCase {
       return;
     }
 
-    $this->processRun('php', [self::$root . '/.util/build-release.php', $this->releaseDir, $this->copyReleasedSource()]);
+    $this->processRun('php', [self::$root . '/.util/build-release.php', $this->releaseDir, $this->buildSource('source', '--version=1.2.3')]);
     $this->assertProcessSuccessful();
 
     foreach ($this->listRelease() as $file) {
