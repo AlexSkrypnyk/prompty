@@ -59,7 +59,7 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
 - sinks: `exec()`, `passthru()` and `proc_open()` of `php` and `git`; the workflow snippets that consumers copy.
 
 ### S3 Release and dependency pipeline
-- paths: `.github/workflows/*.yml`, `.util/build.php`, `.util/check-embed-release.php`, `embed.php`, which `.util/build.php` loads for its module functions, `renovate.json`
+- paths: `.github/workflows/*.yml`, `.util/build.php`, `.util/check-embed-release.php`, `embed.php`, which `.util/build.php` and `.util/test-builds.php` load for its module functions, `renovate.json`
 - reached by: P2, P3, P6
 - input: pull request code and titles; new action tags and image digests; release tags.
 - invariants:
