@@ -59,40 +59,48 @@ Consumers get the library as 1 file with no dependencies, by design. A change th
 
 ## Library source
 
-The source lives in `src/`, with 1 class, interface or trait per file. `composer build` assembles it into the root `Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from `src/` at the tag.
+The source lives in `src/`, with 1 class, interface or trait per file. `src/Prompty.php` is the main class, and every other file is in the folder of its module. Files that every build has are in `src/Base/`. The build fails when a file is in the wrong folder. All the files share 1 namespace. `composer build` assembles it into the root `Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from `src/` at the tag.
 
 `Prompty` is composed: `PromptyBase` holds what every build needs, and each module adds its feature with a trait. `PromptyFlow` is composed the same way, from `PromptyFlowBase`, 1 step trait per widget module and the step trait of `flow-tree`:
 
-| Module        | Trait in `Prompty`        | Trait in `PromptyFlow`        |
-|---------------|---------------------------|-------------------------------|
-| `input`       | `PromptyInputTrait`       | None                          |
-| `text`        | `PromptyTextTrait`        | `PromptyTextStepTrait`        |
-| `select`      | `PromptySelectTrait`      | `PromptySelectStepTrait`      |
-| `multiselect` | `PromptyMultiselectTrait` | `PromptyMultiselectStepTrait` |
-| `suggest`     | `PromptySuggestTrait`     | `PromptySuggestStepTrait`     |
-| `confirm`     | `PromptyConfirmTrait`     | `PromptyConfirmStepTrait`     |
-| `pause`       | `PromptyPauseTrait`       | `PromptyPauseStepTrait`       |
-| `legend`      | `PromptyLegendTrait`      | None                          |
-| `flow`        | `PromptyFlowTrait`        | None                          |
-| `flow-tree`   | `PromptyFlowTreeTrait`    | `PromptyFlowTreeStepTrait`    |
-| `step-back`   | `PromptyStepBackTrait`    | None                          |
-| `tasks`       | `PromptyTasksTrait`       | `PromptyTasksStepTrait`       |
-| `table-box`   | `PromptyTableBoxTrait`    | None                          |
+| Module        | Folder             | Trait in `Prompty`        | Trait in `PromptyFlow`        |
+|---------------|--------------------|---------------------------|-------------------------------|
+| `input`       | `src/Input/`       | `PromptyInputTrait`       | None                          |
+| `text`        | `src/Text/`        | `PromptyTextTrait`        | `PromptyTextStepTrait`        |
+| `select`      | `src/Select/`      | `PromptySelectTrait`      | `PromptySelectStepTrait`      |
+| `multiselect` | `src/Multiselect/` | `PromptyMultiselectTrait` | `PromptyMultiselectStepTrait` |
+| `suggest`     | `src/Suggest/`     | `PromptySuggestTrait`     | `PromptySuggestStepTrait`     |
+| `confirm`     | `src/Confirm/`     | `PromptyConfirmTrait`     | `PromptyConfirmStepTrait`     |
+| `pause`       | `src/Pause/`       | `PromptyPauseTrait`       | `PromptyPauseStepTrait`       |
+| `legend`      | `src/Legend/`      | `PromptyLegendTrait`      | None                          |
+| `flow`        | `src/Flow/`        | `PromptyFlowTrait`        | None                          |
+| `flow-tree`   | `src/FlowTree/`    | `PromptyFlowTreeTrait`    | `PromptyFlowTreeStepTrait`    |
+| `step-back`   | `src/StepBack/`    | `PromptyStepBackTrait`    | None                          |
+| `tasks`       | `src/Tasks/`       | `PromptyTasksTrait`       | `PromptyTasksStepTrait`       |
+| `table-box`   | `src/TableBox/`    | `PromptyTableBoxTrait`    | None                          |
 
-`PromptyBase` calls no module directly. Where it needs one, it calls a seam: a method whose docblock starts with "Seam:", which has a neutral result in the base and which 1 module overrides. `PromptyFlowBase` and the `flow` module reach `flow-tree` through seams too.
+Each public method is declared by 1 interface, which also holds its documentation. A trait that adds public methods has an interface with a matching name in the same folder, as `PromptyTextTrait` has `PromptyTextInterface`. `Prompty` and `PromptyFlow` implement the interfaces of the traits they use. `src/Base/` holds `PromptyInterface`, for the methods every build has, and `PromptyManifestInterface`, for `version()` and `has()`. In `src/Flow/`, `PromptyFlowBuilderInterface` declares `intro()`, `when()` and `run()`. Applications implement 1 interface, `PromptyStepInterface` in `src/FlowTree/`.
 
-Each trait names its module in its docblock with `@prompty-module`. A module that calls another one lists it with `@prompty-requires`. A step trait needs no `@prompty-requires`, because a build leaves out a trait that no class uses. `Prompty::MODULES` lists every module in order.
+`PromptyBase` calls no module directly. Where it needs one, it calls a seam: a protected method that 1 module overrides. `PromptySeams`, the parent of `PromptyBase`, declares them with the result a build without the module needs. An override carries `#[\Override]`, so PHP rejects one that matches no seam. The `flow` module reaches `flow-tree` through seams too, and `PromptyFlowBase` declares the 2 seams of the builder.
+
+Each trait and each interface of a module names the module in its docblock with `@prompty-module`. A module that calls another one lists it with `@prompty-requires` in its trait. A step trait needs no `@prompty-requires`, because a build leaves out a trait or an interface when it leaves out the class that names it. `Prompty::MODULES` lists every module in order.
 
 To change the library:
 
-1. Edit the files in `src/`. If you add a trait, tag it and add it to the class that uses it. If you add a module, also add it to `Prompty::MODULES`, and add its public methods to `METHOD_MODULES` in `PromptyBase` and `STEP_MODULES` in `PromptyFlowBase`. List any other new file in the `SOURCES` constant of [`.util/build.php`](.util/build.php), which sets the order of the declarations.
-2. Assemble `Prompty.php`:
+1. Edit the files in `src/`. If you add a trait or an interface, tag it and add it to the class that uses or implements it. If you add a module, put its files in their own folder and add the module to `Prompty::MODULES`. Add its public methods to `METHOD_MODULES` in `PromptyBase` and `STEP_MODULES` in `PromptyFlowBase`. List any other new file in the `SOURCES` constant of [`.util/build.php`](.util/build.php), which sets the order of the declarations.
+2. If you added or moved a file, update the autoloader:
+
+   ```bash
+   composer dump-autoload
+   ```
+
+3. Assemble `Prompty.php`:
 
    ```bash
    composer build
    ```
 
-3. Commit your change to `src/`.
+4. Commit your change to `src/`.
 
 ### Editions and other builds
 
