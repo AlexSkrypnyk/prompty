@@ -64,6 +64,10 @@ define('EMBED_MODULES_PATTERN', '/\bconst\s+array\s+MODULES\s*=\s*\[([^\]]*)\]/'
 // whitespace before each name, the names, and the opening brace.
 define('EMBED_IMPLEMENTS_PATTERN', '/^((?:abstract |final )?class \w+(?: extends \w+)?) implements(\s+)(\w+(?:,\s*\w+)*)(\s*\{)/m');
 
+// The line that names a build. .util/build.php writes the first one, so a class
+// file without it stays without it.
+define('EMBED_BUNDLE_PATTERN', '/^\/\/ Bundle: .*$/m');
+
 define('EMBED_RELEASE_REPO', 'AlexSkrypnyk/prompty');
 define('EMBED_RELEASE_FINGERPRINT', '755E824E80F849135F5F4043E71EDB25C4F6D89D');
 define('EMBED_SUMS_EMBEDDER', 'embed.php');
@@ -1278,6 +1282,71 @@ function embed_declarations_kept(array $declarations, array $modules): array {
 }
 
 /**
+ * Writes the line that names a build and the command that builds it again.
+ *
+ * The line depends only on the class file, the modules and the mode, so an
+ * embed and a rebuild of it write the same line.
+ *
+ * @param array{class: string, version: string} $identity
+ *   The class name and version, from embed_source_identity().
+ * @param list<string> $modules
+ *   The modules of the build.
+ * @param bool $is_full
+ *   Whether the build holds every module of the library.
+ * @param string|null $mode
+ *   The minification mode, or NULL for a class file with comments.
+ *
+ * @return string
+ *   The line, without a trailing newline.
+ */
+function embed_bundle_line(array $identity, array $modules, bool $is_full, ?string $mode = NULL): string {
+  $edition = $is_full ? EMBED_FULL_EDITION : NULL;
+
+  foreach (EMBED_EDITIONS as $name => $edition_modules) {
+    if (!$is_full && array_diff($modules, $edition_modules) === [] && array_diff($edition_modules, $modules) === []) {
+      $edition = $name;
+    }
+  }
+
+  if ($mode === NULL) {
+    $command = 'php .util/build.php ' . ($edition === NULL ? '--modules=' . implode(',', $modules) : '--edition=' . $edition);
+
+    if (!in_array($identity['version'], ['development', 'unknown'], TRUE)) {
+      $command .= ' --version=' . $identity['version'];
+    }
+  }
+  else {
+    $infix = $edition === EMBED_FULL_EDITION ? '' : '.' . ($edition ?? 'custom');
+    $flags = ($mode === 'compact' ? '--compact ' : '') . ($edition === NULL ? embed_module_flags($modules) : '--edition=' . $edition);
+    $command = sprintf('php embed.php %s --stdout %s%s.%s.php', $flags, $identity['class'], $infix, $mode);
+  }
+
+  return sprintf('// Bundle: %s %s, %s, %s. Modules: %s. Rebuild: %s', $identity['class'], $identity['version'], $edition === NULL ? 'custom modules' : $edition . ' edition', $mode ?? 'with comments', implode(',', $modules), $command);
+}
+
+/**
+ * Writes the options that select a set of modules no edition names.
+ *
+ * @param list<string> $modules
+ *   The modules.
+ *
+ * @return string
+ *   The edition with the fewest differences, and --with and --without for them.
+ */
+function embed_module_flags(array $modules): string {
+  $flags = [];
+
+  foreach (EMBED_EDITIONS as $name => $edition_modules) {
+    $with = array_diff($modules, $edition_modules);
+    $without = array_diff($edition_modules, $modules);
+    $changes = count($with) + count($without);
+    $flags[$changes] ??= '--edition=' . $name . ($with === [] ? '' : ' --with=' . implode(',', $with)) . ($without === [] ? '' : ' --without=' . implode(',', $without));
+  }
+
+  return $flags[min(array_keys($flags))];
+}
+
+/**
  * Removes the code of the modules a build leaves out.
  *
  * @param string $source
@@ -1288,13 +1357,17 @@ function embed_declarations_kept(array $declarations, array $modules): array {
  *   The modules of the build, from embed_modules_resolve().
  *
  * @return string
- *   The class file with those modules only, and MODULES listing them.
+ *   The class file with those modules only, and MODULES listing them. The line
+ *   that names the build describes them, when the class file has one.
  */
 function embed_source_reduce(string $source, array $declarations, array $modules): string {
   $kept = embed_declarations_kept($declarations, $modules);
   $list = "[\n" . implode('', array_map(fn(string $module): string => "    '" . $module . "',\n", $modules)) . '  ]';
 
-  return (string) preg_replace(EMBED_MODULES_PATTERN, 'const array MODULES = ' . $list, embed_source_join($source, $declarations, $kept), 1);
+  $line = embed_bundle_line(embed_source_identity(token_get_all($source)), $modules, FALSE);
+  $reduced = (string) preg_replace(EMBED_MODULES_PATTERN, 'const array MODULES = ' . $list, embed_source_join($source, $declarations, $kept), 1);
+
+  return (string) preg_replace(EMBED_BUNDLE_PATTERN, $line, $reduced, 1);
 }
 
 /**
@@ -1470,7 +1543,8 @@ function embed_modules_dropped(string $region, string $source, array $modules): 
  *
  * Comments go, and so do the interfaces that only describe the classes. A
  * script calls the classes themselves, and those interfaces would add up to 10%
- * to the code it carries.
+ * to the code it carries. A class file with a line that names its build gets a
+ * new line for the minified code.
  *
  * @param string $source
  *   The content of the class file.
@@ -1623,8 +1697,16 @@ function embed_payload(string $source, bool $is_compact): string {
   $minified = implode("\n", $result_lines);
 
   $payload = trim($minified) . "\n";
+  $payload = (string) preg_replace('/^(class\s)/m', "// @phpstan-ignore-next-line\n$1", $payload, 1);
 
-  return (string) preg_replace('/^(class\s)/m', "// @phpstan-ignore-next-line\n$1", $payload, 1);
+  if (preg_match(EMBED_BUNDLE_PATTERN, $source, $match) !== 1) {
+    return $payload;
+  }
+
+  $is_full = str_contains($match[0], ', ' . EMBED_FULL_EDITION . ' edition, ');
+  $line = embed_bundle_line(embed_source_identity(token_get_all($source)), embed_source_modules($source) ?? [], $is_full, $is_compact ? 'compact' : 'min');
+
+  return $line . "\n" . $payload;
 }
 
 /**

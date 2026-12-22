@@ -19,16 +19,25 @@
  * functions that read and resolve them are in embed.php, so a build and an
  * embed of the same modules hold the same code.
  *
- * Without paths, a build with every module goes to Prompty.php. A build that
- * --edition or --modules names goes to .artifacts/build/<name>/Prompty.php,
- * where <name> is the edition, or 'custom' for --modules. Git ignores both.
+ * A line under the namespace names the build: its version, its modules and the
+ * command that builds it again. embed.php writes the line of every file it
+ * derives from this one.
+ *
+ * Without paths, a build with every module goes to Prompty.php, and
+ * .util/build-release.php then writes the files of a release to build/. A build
+ * that --edition or --modules names goes to
+ * .artifacts/build/<name>/Prompty.php, where <name> is the edition, or 'custom'
+ * for --modules. Git ignores all of them.
+ *
+ * --version replaces the version token in the source. Without it, the class
+ * reports 'development'.
  *
  * Environment variables:
  * - SCRIPT_QUIET: Set to '1' to suppress informational messages.
  *
  * Usage:
  * @code
- * php .util/build.php [--edition=<name> | --modules=<list>] [<source directory> <output file>]
+ * php .util/build.php [--edition=<name> | --modules=<list>] [--version=<version>] [<source directory> <output file>]
  * @endcode
  */
 
@@ -51,23 +60,27 @@ define('SOURCES', [
   'PromptyStepInterface.php',
 ]);
 
+define('VERSION_TOKEN', '__PROMPTY_VERSION__');
+
 define('PREAMBLE', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n");
 
-define('USAGE', 'Usage: php .util/build.php [--edition=<name> | --modules=<list>] [<source directory> <output file>]');
+define('USAGE', 'Usage: php .util/build.php [--edition=<name> | --modules=<list>] [--version=<version>] [<source directory> <output file>]');
 
 /**
- * Build the assembled file.
+ * Build the assembled file, and the files of a release from it.
  *
  * @param array<int, string> $argv
  *   The command line arguments.
  *
  * @throws \RuntimeException
  *   When the arguments are not valid, the sources cannot be assembled, the
- *   modules do not resolve, or the output cannot be written.
+ *   modules do not resolve, the output cannot be written, or the files of a
+ *   release cannot be built.
  */
 function main(array $argv): void {
   $edition = NULL;
   $modules = NULL;
+  $version = NULL;
   $paths = [];
 
   foreach (array_slice($argv, 1) as $arg) {
@@ -76,6 +89,9 @@ function main(array $argv): void {
     }
     elseif (preg_match('/^--modules=(.+)$/', $arg, $match) === 1) {
       $modules = explode(',', $match[1]);
+    }
+    elseif (preg_match('/^--version=([0-9A-Za-z][0-9A-Za-z.+_-]*)$/D', $arg, $match) === 1) {
+      $version = $match[1];
     }
     elseif (str_starts_with($arg, '-')) {
       throw new \RuntimeException(USAGE);
@@ -94,7 +110,13 @@ function main(array $argv): void {
   $is_named = $edition !== NULL || $modules !== NULL;
   $output_path = $paths[1] ?? $project_dir . ($is_named ? sprintf('/.artifacts/build/%s/Prompty.php', $edition ?? 'custom') : '/Prompty.php');
 
-  $content = embed_source_select(assemble($source_dir), $edition, recorded: $modules)['source'];
+  $assembled = assemble($source_dir);
+
+  if ($version !== NULL) {
+    $assembled = str_replace(VERSION_TOKEN, $version, $assembled);
+  }
+
+  $content = embed_source_select(name_bundle($assembled), $edition, recorded: $modules)['source'];
 
   $output_dir = dirname($output_path);
 
@@ -111,6 +133,32 @@ function main(array $argv): void {
   }
 
   info(sprintf('Built %s from %s.', $output_path, $source_dir));
+
+  if ($is_named || $paths !== []) {
+    return;
+  }
+
+  $exit = 0;
+  passthru('php ' . escapeshellarg(__DIR__ . '/build-release.php'), $exit);
+
+  if ($exit !== 0) {
+    throw new \RuntimeException('Could not build the files of a release.');
+  }
+}
+
+/**
+ * Add the line that names the build.
+ *
+ * @param string $assembled
+ *   The assembled content, with every module.
+ *
+ * @return string
+ *   The content with the line under the namespace.
+ */
+function name_bundle(string $assembled): string {
+  $line = embed_bundle_line(embed_source_identity(token_get_all($assembled)), embed_source_modules($assembled) ?? [], TRUE);
+
+  return PREAMBLE . $line . "\n\n" . substr($assembled, strlen(PREAMBLE));
 }
 
 /**

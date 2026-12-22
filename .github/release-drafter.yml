@@ -17,6 +17,8 @@ template: |
 
   ## Release assets
 
+  Each class file and payload has a `// Bundle:` line that names its version, edition, modules and the command that builds it again.
+
   | File | Description |
   |------|-------------|
   | `Prompty.php` | `full` edition: every module, with comments |

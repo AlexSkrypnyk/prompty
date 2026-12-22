@@ -21,7 +21,9 @@ A version tag is 3 numbers with an optional suffix, such as `1.2.3` or `1.2.3-rc
 | `SHA256SUMS.asc` | The detached GPG signature of `SHA256SUMS` |
 | `Prompty.intoto.jsonl` | The build provenance attestation bundle for the PHP files, the payloads and `SHA256SUMS` |
 
-[`.util/release.php`](.util/release.php) holds the list of assets that `SHA256SUMS` names. The scripts that build and check a release read it, and the workflow reads the names from `SHA256SUMS`. To add an asset, change that file, this table and the table in [`.github/release-drafter.yml`](.github/release-drafter.yml).
+[`.util/release.php`](.util/release.php) holds the list of assets that `SHA256SUMS` names. The scripts that build and check a release read it, and the workflow reads the names from `SHA256SUMS`. Each class file and payload has a `// Bundle:` line that names its version, edition, modules and the command that builds it again.
+
+To build the same files locally into `build/`, run `composer build`. To add an asset, change `.util/release.php`, this table and the table in [`.github/release-drafter.yml`](.github/release-drafter.yml).
 
 [`SECURITY.md`](SECURITY.md#verifying-a-release) shows how to verify the assets with GPG or the GitHub CLI.
 
@@ -71,18 +73,18 @@ Release runs queue behind each other, so tags pushed together release 1 at a tim
 The `build` job has read-only access to the repository and no access to the signing key. It runs these steps:
 
 1. Checks that the tag is a version and points to a commit on the default branch.
-2. Builds `Prompty.php` from `src/` at the tag with [`.util/build.php`](.util/build.php). The repository doesn't track the file, so the release publishes only this build.
-3. Substitutes the tag name for the `__PROMPTY_VERSION__` token in `Prompty.php`, so `Prompty::version()` reports the release instead of `development`.
-4. Runs `starter.php` once as a smoke test.
-5. Runs [`.util/check-embed.php`](.util/check-embed.php), which embeds a demo with each edition in both modes and confirms that it prints what it printed before.
-6. Runs [`.util/build-release.php`](.util/build-release.php), which builds the assets and `SHA256SUMS` in `.release/`. It takes the code of every edition from the imprinted `Prompty.php`, so all of them carry the same version. `embed.php --stdout` writes the minified and compact files, and `embed.php --payload` writes the payloads.
-7. Checks the files against `SHA256SUMS` with `sha256sum`.
-8. Runs [`.util/check-embed-release.php`](.util/check-embed-release.php) on the built assets. The script does 3 checks:
+2. Builds `Prompty.php` from `src/` at the tag with [`.util/build.php --version=<tag>`](.util/build.php), so `Prompty::version()` reports the release instead of `development`. The repository doesn't track the file, so the release publishes only this build.
+
+   The script then runs [`.util/build-release.php`](.util/build-release.php), which builds the assets and `SHA256SUMS` in `build/`. It takes the code of every edition from the built `Prompty.php`, so all of them carry the same version. `embed.php --stdout` writes the minified and compact files, and `embed.php --payload` writes the payloads.
+3. Runs `starter.php` once as a smoke test.
+4. Runs [`.util/check-embed.php`](.util/check-embed.php), which embeds a demo with each edition in both modes and confirms that it prints what it printed before.
+5. Checks the files against `SHA256SUMS` with `sha256sum`.
+6. Runs [`.util/check-embed-release.php`](.util/check-embed-release.php) on the built assets. The script does 3 checks:
    - The directory and `SHA256SUMS` name every asset and no other file.
    - Every class file and payload is what `Prompty.php` builds, byte for byte.
    - A copy of `starter.php` passes `embed.php --check`, and fails it after 1 byte changes. The script repeats this check in both modes for `full`, `slim`, `output`, a custom set of modules and the class files of `slim` and `output`.
-9. Creates a build attestation for every file in `.release/`. It saves the attestation bundle as `Prompty.intoto.jsonl`.
-10. Verifies `SHA256SUMS` and every asset it names against the bundle with `gh attestation verify`.
+7. Creates a build attestation for every file in `build/`. It saves the attestation bundle as `Prompty.intoto.jsonl`.
+8. Verifies `SHA256SUMS` and every asset it names against the bundle with `gh attestation verify`.
 
 The `publish` job runs in the `release` environment, after a reviewer approves it. It's the only job that can write to the repository. It runs these steps:
 
@@ -94,7 +96,7 @@ The `publish` job runs in the `release` environment, after a reviewer approves i
 6. Runs `.util/check-embed-release.php` on the downloaded assets, so a missing or unexpected asset stops the release.
 7. Fixes the version in the notes' compare link and publishes the release. A release becomes the latest GitHub release only when no published release has a higher version.
 
-The `Check embed release, ubuntu-latest` job in [`test-php.yml`](.github/workflows/test-php.yml) runs steps 2 to 8 of the `build` job on every pull request, with `0.0.0-ci` as the version. Signing, attesting and publishing run only for a tag.
+The `Check embed release, ubuntu-latest` job in [`test-php.yml`](.github/workflows/test-php.yml) runs steps 2 to 6 of the `build` job on every pull request, with `0.0.0-ci` as the version. Signing, attesting and publishing run only for a tag.
 
 [`draft-release-notes.yml`](.github/workflows/draft-release-notes.yml) drafts the release notes, using the categories in [`.github/release-drafter.yml`](.github/release-drafter.yml).
 

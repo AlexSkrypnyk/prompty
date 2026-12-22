@@ -337,7 +337,7 @@ function processOne(string $name): void {
 function buildLibrary(string $script_dir): void {
   $output = [];
   $exit = 0;
-  exec(sprintf('php %s 2>&1', escapeshellarg($script_dir . '/build.php')), $output, $exit);
+  exec(sprintf('php %s %s %s 2>&1', escapeshellarg($script_dir . '/build.php'), escapeshellarg(dirname($script_dir) . '/src'), escapeshellarg(dirname($script_dir) . '/Prompty.php')), $output, $exit);
 
   if ($exit !== 0) {
     throw new \RuntimeException('Could not build Prompty.php: ' . implode(PHP_EOL, $output));
