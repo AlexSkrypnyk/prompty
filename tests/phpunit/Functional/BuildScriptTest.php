@@ -144,6 +144,8 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     yield 'composed class without its traits' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase {\n\n  use PromptyExtraTrait;\n\n}\n", 'Prompty.php does not use exactly the traits'];
 
+    yield 'composed class without a use statement' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase {\n\n}\n", 'needs 1 block of use statements, and has 0'];
+
     yield 'unlisted file' => ['PromptyExtra.php', "<?php\n", 'holds PromptyExtra.php'];
 
     yield 'no strict types' => ['PromptyFlow.php', "<?php\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyFlow {}\n", 'does not open with the preamble'];

@@ -173,9 +173,19 @@ function assemble(string $source_dir): string {
  *
  * @return string
  *   The source with 1 use statement for each trait.
+ *
+ * @throws \RuntimeException
+ *   When the source does not hold exactly 1 block of use statements.
  */
 function compose(string $content, array $traits): string {
-  return (string) preg_replace('/^(?:  use \w+;\n)+/m', implode('', array_map(static fn(string $trait): string => '  use ' . $trait . ";\n", $traits)), $content, 1);
+  $statements = implode('', array_map(static fn(string $trait): string => '  use ' . $trait . ";\n", $traits));
+  $composed = preg_replace('/^(?:  use \w+;\n)+/m', $statements, $content, -1, $count);
+
+  if ($composed === NULL || $count !== 1) {
+    throw new \RuntimeException(sprintf('A composed class needs 1 block of use statements, and has %d.', $count));
+  }
+
+  return $composed;
 }
 
 /**
