@@ -80,6 +80,7 @@ class Prompty extends PromptyBase {
   use PromptyConfirmTrait;
   use PromptyTextTrait;
   use PromptyPauseTrait;
+  use PromptyStepBackTrait;
 
 }
 
@@ -1242,44 +1243,6 @@ abstract class PromptyBase {
    * Terminal rows the running flow has printed.
    */
   protected int $rows = 0;
-
-  /**
-   * The steps the running flow has started, in order.
-   *
-   * Each entry holds the step key, its depth, the rows printed before it and
-   * whether its widget read a key.
-   *
-   * @var list<array{key: string, depth: int, rows: int, asked: bool}>
-   */
-  protected array $journal = [];
-
-  /**
-   * Answers from before the user stepped back, which replayed steps take.
-   *
-   * @var array<string, string|bool|list<string>>
-   */
-  protected array $previous = [];
-
-  /**
-   * The input each asked step was accepted with, before its transform.
-   *
-   * A reopened step and the steps after it start from these.
-   *
-   * @var array<string, mixed>
-   */
-  protected array $inputs = [];
-
-  /**
-   * The step key the flow replays up to after stepping back, or NULL.
-   *
-   * Steps before it take their previous answers without being drawn.
-   */
-  protected ?string $replay = NULL;
-
-  /**
-   * The journal index of the step to reopen, set when the user steps back.
-   */
-  protected ?int $stepBack = NULL;
 
   /**
    * Input stream for reading keystrokes (defaults to STDIN).
@@ -2522,10 +2485,8 @@ abstract class PromptyBase {
    *   The key name.
    */
   protected function readKey(bool $is_asking = TRUE): string {
-    $last = array_key_last($this->journal);
-
-    if ($is_asking && $last !== NULL) {
-      $this->journal[$last]['asked'] = TRUE;
+    if ($is_asking) {
+      $this->recordAsked();
     }
 
     $stream = $this->input ?? STDIN;
@@ -2750,131 +2711,6 @@ abstract class PromptyBase {
   }
 
   /**
-   * Checks whether a key steps back, and records the request when it does.
-   *
-   * The key steps back only in a flow step that has an earlier step to
-   * reopen; anywhere else it does nothing.
-   *
-   * @param string $key
-   *   A key name returned by readKey().
-   *
-   * @return bool
-   *   TRUE when the widget ends so the flow can reopen an earlier step.
-   */
-  protected function requestBack(string $key): bool {
-    if ($this->cfgBackKey === '' || $key !== $this->cfgBackKey || $this->pending === NULL) {
-      return FALSE;
-    }
-
-    $this->stepBack = $this->backTarget();
-
-    return $this->stepBack !== NULL;
-  }
-
-  /**
-   * Finds the journal entry of the step to reopen when stepping back.
-   *
-   * The step to reopen is the latest earlier step that read a key, at the
-   * running step's depth or shallower: a previous sibling, else the parent.
-   * When there is none, it is the latest earlier step that read a key.
-   *
-   * @return int|null
-   *   The index of the entry in the journal, or NULL when there is none.
-   */
-  protected function backTarget(): ?int {
-    $earlier = $this->journal;
-    $current = array_pop($earlier);
-    $depth = $current['depth'] ?? 0;
-    $deeper = NULL;
-
-    for ($index = count($earlier) - 1; $index >= 0; $index--) {
-      if (!$earlier[$index]['asked']) {
-        continue;
-      }
-
-      if ($earlier[$index]['depth'] <= $depth) {
-        return $index;
-      }
-
-      $deeper ??= $index;
-    }
-
-    // A parent that asked nothing, such as one answered from the environment,
-    // leaves only its children to go back to.
-    return $deeper;
-  }
-
-  /**
-   * Erases the steps drawn since the step to reopen, and plans the replay.
-   *
-   * The answers so far are kept as defaults, and the walk that follows
-   * replays the steps before the reopened one without drawing them.
-   *
-   * @param int $target
-   *   The journal index of the step to reopen.
-   */
-  protected function stepBackTo(int $target): void {
-    $entry = $this->journal[$target];
-
-    // A skipped step's NULL would replay as a cancellation, and would hide the
-    // answer the step had before it was skipped.
-    $this->previous = array_replace($this->previous, array_filter($this->results, fn(mixed $value): bool => $value !== NULL));
-    $this->clearRows($this->rows - $entry['rows']);
-    $this->journal = array_slice($this->journal, 0, $target);
-    $this->replay = $entry['key'];
-    $this->stepBack = NULL;
-  }
-
-  /**
-   * Clears the state stepping back keeps for the running flow.
-   */
-  protected function resetStepBack(): void {
-    $this->rows = 0;
-    $this->journal = [];
-    $this->previous = [];
-    $this->inputs = [];
-    $this->replay = NULL;
-    $this->stepBack = NULL;
-  }
-
-  /**
-   * Records the input an asked flow step was accepted with.
-   *
-   * @param mixed $input
-   *   The input before the widget's transform: the typed text, the focused
-   *   option key, the checked option keys or the focused answer.
-   */
-  protected function recordInput(mixed $input): void {
-    if ($this->pending !== NULL) {
-      $this->inputs[(string) $this->pending['key']] = $input;
-    }
-  }
-
-  /**
-   * Returns the input a reopened step was accepted with, when it suits.
-   *
-   * @param array<string, mixed> $ctx
-   *   The flow context, carrying 'previous' when the step was answered
-   *   before the user stepped back.
-   * @param mixed $default
-   *   The widget's declared default.
-   * @param \Closure $accepts
-   *   Receives the previous input and returns whether the widget can start
-   *   from it.
-   *
-   * @return mixed
-   *   The previous input, or $default when there is none or it does not
-   *   suit the widget.
-   */
-  protected function previousAnswer(array $ctx, mixed $default, \Closure $accepts): mixed {
-    if (!array_key_exists('previous', $ctx) || !$accepts($ctx['previous'])) {
-      return $default;
-    }
-
-    return $ctx['previous'];
-  }
-
-  /**
    * Checks whether widgets read their keystrokes from a terminal.
    *
    * @return bool
@@ -3004,7 +2840,7 @@ abstract class PromptyBase {
    */
   protected function printLines(array $lines): int {
     // A replayed step is already on screen.
-    if ($this->replay !== NULL) {
+    if ($this->isReplaying()) {
       return 0;
     }
 
@@ -4224,6 +4060,7 @@ abstract class PromptyBase {
     }
 
     $p->results = [];
+    $p->rows = 0;
     $p->resetStepBack();
     static::$isInFlow = TRUE;
 
@@ -4286,6 +4123,7 @@ abstract class PromptyBase {
       $p->teardownTty();
       $p->pending = NULL;
       $p->hasDrawn = FALSE;
+      $p->rows = 0;
       $p->resetStepBack();
       static::$isInFlow = FALSE;
 
@@ -4632,7 +4470,7 @@ abstract class PromptyBase {
     $this->markOpen($depth, !$this->isAnyStepVisible($rest, $this->results));
 
     // A replayed note is already on screen, so its closures don't run again.
-    if ($this->replay !== NULL) {
+    if ($this->isReplaying()) {
       $this->hasDrawn = TRUE;
 
       return;
@@ -4779,28 +4617,14 @@ abstract class PromptyBase {
         'falsy' => $this->cfgFalsy,
       ];
 
-      if (array_key_exists($key, $this->inputs)) {
-        $ctx['previous'] = $this->inputs[$key];
-      }
-
-      // A step before the reopened one takes its previous answer without
-      // being drawn or built again. A step with no previous answer, which a
-      // condition that changes on its own can produce, ends the replay.
-      $is_replayed = $this->replay !== NULL && $this->replay !== $key && array_key_exists($key, $this->previous);
-
-      if (!$is_replayed) {
-        $this->replay = NULL;
-        $this->journal[] = ['key' => $key, 'depth' => $depth, 'rows' => $this->rows, 'asked' => FALSE];
-      }
-
-      $value = $is_replayed ? $this->previous[$key] : $call($ctx);
+      $ctx = $this->openStep($key, $ctx);
+      /** @var string|bool|list<string>|null $value */
+      $value = $ctx['replayed'] ?? $call($ctx);
 
       if ($value === NULL) {
         $this->pending = NULL;
 
-        if ($this->stepBack !== NULL) {
-          $this->stepBackTo($this->stepBack);
-
+        if ($this->reopenStep()) {
           return 'back';
         }
 
@@ -4889,6 +4713,107 @@ abstract class PromptyBase {
    */
   protected function isCapturedByStream(): bool {
     return FALSE;
+  }
+
+  /**
+   * Seam: returns a reopened step's input. The step-back module overrides it.
+   *
+   * @param array<string, mixed> $ctx
+   *   The flow context.
+   * @param mixed $default
+   *   The widget's declared default.
+   * @param \Closure $accepts
+   *   Receives the previous input and returns whether the widget can start
+   *   from it.
+   *
+   * @return mixed
+   *   The default, since no step is reopened.
+   */
+  protected function previousAnswer(array $ctx, mixed $default, \Closure $accepts): mixed {
+    return $default;
+  }
+
+  /**
+   * Seam: checks whether a key steps back. The step-back module overrides it.
+   *
+   * @param string $key
+   *   The key name.
+   *
+   * @return bool
+   *   FALSE, since no key steps back.
+   */
+  protected function requestBack(string $key): bool {
+    return FALSE;
+  }
+
+  /**
+   * Seam: notes that the running step read a key.
+   *
+   * The step-back module overrides it.
+   */
+  protected function recordAsked(): void {
+  }
+
+  /**
+   * Seam: notes the input a step was accepted with.
+   *
+   * The step-back module overrides it.
+   *
+   * @param mixed $input
+   *   The input before the widget's transform.
+   */
+  protected function recordInput(mixed $input): void {
+  }
+
+  /**
+   * Seam: checks for a replay. The step-back module overrides it.
+   *
+   * @return bool
+   *   FALSE, since no step is replayed.
+   */
+  protected function isReplaying(): bool {
+    return FALSE;
+  }
+
+  /**
+   * Seam: finds the step to reopen. The step-back module overrides it.
+   *
+   * @return int|null
+   *   NULL, since no step can be reopened.
+   */
+  protected function backTarget(): ?int {
+    return NULL;
+  }
+
+  /**
+   * Seam: prepares the context of a step. The step-back module overrides it.
+   *
+   * @param string $key
+   *   The step key.
+   * @param array<string, mixed> $ctx
+   *   The flow context.
+   *
+   * @return array<string, mixed>
+   *   The context as given.
+   */
+  protected function openStep(string $key, array $ctx): array {
+    return $ctx;
+  }
+
+  /**
+   * Seam: reopens the requested step. The step-back module overrides it.
+   *
+   * @return bool
+   *   FALSE, since nothing requested it.
+   */
+  protected function reopenStep(): bool {
+    return FALSE;
+  }
+
+  /**
+   * Seam: clears the state of stepping back. The step-back module overrides it.
+   */
+  protected function resetStepBack(): void {
   }
 
 }
@@ -7849,6 +7774,236 @@ trait PromptyPauseTrait {
         $p->teardownTty();
       }
     }
+  }
+
+}
+
+/**
+ * Reopens an earlier step of a flow, and replays the steps before it.
+ */
+trait PromptyStepBackTrait {
+
+  /**
+   * The steps the running flow has started, in order.
+   *
+   * Each entry holds the step key, its depth, the rows printed before it and
+   * whether its widget read a key.
+   *
+   * @var list<array{key: string, depth: int, rows: int, asked: bool}>
+   */
+  protected array $journal = [];
+
+  /**
+   * Answers from before the user stepped back, which replayed steps take.
+   *
+   * @var array<string, string|bool|list<string>>
+   */
+  protected array $previous = [];
+
+  /**
+   * The input each asked step was accepted with, before its transform.
+   *
+   * A reopened step and the steps after it start from these.
+   *
+   * @var array<string, mixed>
+   */
+  protected array $inputs = [];
+
+  /**
+   * The step key the flow replays up to after stepping back, or NULL.
+   *
+   * Steps before it take their previous answers without being drawn.
+   */
+  protected ?string $replay = NULL;
+
+  /**
+   * The journal index of the step to reopen, set when the user steps back.
+   */
+  protected ?int $stepBack = NULL;
+
+  /**
+   * Checks whether a key steps back, and records the request when it does.
+   *
+   * The key steps back only in a flow step that has an earlier step to
+   * reopen; anywhere else it does nothing.
+   *
+   * @param string $key
+   *   A key name returned by readKey().
+   *
+   * @return bool
+   *   TRUE when the widget ends so the flow can reopen an earlier step.
+   */
+  protected function requestBack(string $key): bool {
+    if ($this->cfgBackKey === '' || $key !== $this->cfgBackKey || $this->pending === NULL) {
+      return FALSE;
+    }
+
+    $this->stepBack = $this->backTarget();
+
+    return $this->stepBack !== NULL;
+  }
+
+  /**
+   * Finds the journal entry of the step to reopen when stepping back.
+   *
+   * The step to reopen is the latest earlier step that read a key, at the
+   * running step's depth or shallower: a previous sibling, else the parent.
+   * When there is none, it is the latest earlier step that read a key.
+   *
+   * @return int|null
+   *   The index of the entry in the journal, or NULL when there is none.
+   */
+  protected function backTarget(): ?int {
+    $earlier = $this->journal;
+    $current = array_pop($earlier);
+    $depth = $current['depth'] ?? 0;
+    $deeper = NULL;
+
+    for ($index = count($earlier) - 1; $index >= 0; $index--) {
+      if (!$earlier[$index]['asked']) {
+        continue;
+      }
+
+      if ($earlier[$index]['depth'] <= $depth) {
+        return $index;
+      }
+
+      $deeper ??= $index;
+    }
+
+    // A parent that asked nothing, such as one answered from the environment,
+    // leaves only its children to go back to.
+    return $deeper;
+  }
+
+  /**
+   * Prepares a step's context, and decides whether the step is replayed.
+   *
+   * @param string $key
+   *   The step key.
+   * @param array<string, mixed> $ctx
+   *   The flow context.
+   *
+   * @return array<string, mixed>
+   *   The context, with 'previous' set to the input an answered step was
+   *   accepted with, and 'replayed' to the answer of a step to replay.
+   */
+  protected function openStep(string $key, array $ctx): array {
+    if (array_key_exists($key, $this->inputs)) {
+      $ctx['previous'] = $this->inputs[$key];
+    }
+
+    // A step before the reopened one takes its previous answer without
+    // being drawn or built again. A step with no previous answer, which a
+    // condition that changes on its own can produce, ends the replay.
+    if ($this->replay !== NULL && $this->replay !== $key && array_key_exists($key, $this->previous)) {
+      $ctx['replayed'] = $this->previous[$key];
+
+      return $ctx;
+    }
+
+    /** @var int $depth */
+    $depth = $ctx['depth'];
+    $this->replay = NULL;
+    $this->journal[] = ['key' => $key, 'depth' => $depth, 'rows' => $this->rows, 'asked' => FALSE];
+
+    return $ctx;
+  }
+
+  /**
+   * Checks whether the walk replays steps before the reopened one.
+   *
+   * @return bool
+   *   TRUE until the walk reaches the reopened step.
+   */
+  protected function isReplaying(): bool {
+    return $this->replay !== NULL;
+  }
+
+  /**
+   * Erases the steps drawn since the step to reopen, and plans the replay.
+   *
+   * The answers so far are kept as defaults, and the walk that follows
+   * replays the steps before the reopened one without drawing them.
+   *
+   * @return bool
+   *   TRUE when requestBack() chose a step to reopen.
+   */
+  protected function reopenStep(): bool {
+    if ($this->stepBack === NULL) {
+      return FALSE;
+    }
+
+    $entry = $this->journal[$this->stepBack];
+
+    // A skipped step's NULL would replay as a cancellation, and would hide the
+    // answer the step had before it was skipped.
+    $this->previous = array_replace($this->previous, array_filter($this->results, fn(mixed $value): bool => $value !== NULL));
+    $this->clearRows($this->rows - $entry['rows']);
+    $this->journal = array_slice($this->journal, 0, $this->stepBack);
+    $this->replay = $entry['key'];
+    $this->stepBack = NULL;
+
+    return TRUE;
+  }
+
+  /**
+   * Clears the state stepping back keeps for the running flow.
+   */
+  protected function resetStepBack(): void {
+    $this->journal = [];
+    $this->previous = [];
+    $this->inputs = [];
+    $this->replay = NULL;
+    $this->stepBack = NULL;
+  }
+
+  /**
+   * Marks the running flow step as one that read a key.
+   */
+  protected function recordAsked(): void {
+    $last = array_key_last($this->journal);
+
+    if ($last !== NULL) {
+      $this->journal[$last]['asked'] = TRUE;
+    }
+  }
+
+  /**
+   * Records the input an asked flow step was accepted with.
+   *
+   * @param mixed $input
+   *   The input before the widget's transform: the typed text, the focused
+   *   option key, the checked option keys or the focused answer.
+   */
+  protected function recordInput(mixed $input): void {
+    if ($this->pending !== NULL) {
+      $this->inputs[(string) $this->pending['key']] = $input;
+    }
+  }
+
+  /**
+   * Returns the input a reopened step was accepted with, when it suits.
+   *
+   * @param array<string, mixed> $ctx
+   *   The flow context, carrying 'previous' when the step was answered
+   *   before the user stepped back.
+   * @param mixed $default
+   *   The widget's declared default.
+   * @param \Closure $accepts
+   *   Receives the previous input and returns whether the widget can start
+   *   from it.
+   *
+   * @return mixed
+   *   The previous input, or $default when there is none or it does not
+   *   suit the widget.
+   */
+  protected function previousAnswer(array $ctx, mixed $default, \Closure $accepts): mixed {
+    if (!array_key_exists('previous', $ctx) || !$accepts($ctx['previous'])) {
+      return $default;
+    }
+
+    return $ctx['previous'];
   }
 
 }

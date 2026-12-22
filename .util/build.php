@@ -50,6 +50,7 @@ define('COMPOSED', [
     'PromptyConfirmTrait',
     'PromptyTextTrait',
     'PromptyPauseTrait',
+    'PromptyStepBackTrait',
   ],
 ]);
 
