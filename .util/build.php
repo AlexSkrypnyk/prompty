@@ -3,16 +3,21 @@
 
 /**
  * @file
- * Assemble the files in src/ into the single Prompty.php.
+ * Assemble the files in src/ into a single Prompty.php.
  *
  * Each file in src/ opens with the same preamble: the strict types
  * declaration and the namespace. The assembled file holds the preamble once,
- * then the declaration of each file in the order SOURCES lists them, then the
- * traits COMPOSED lists.
+ * then the declaration of each file: SOURCES first, in its order, then the
+ * traits in the order the classes use them.
  *
- * A class in COMPOSED holds nothing but use statements, which the build
- * writes from the traits listed for it. The build fails when the statements in
- * src/ differ, because the unit tests run src/.
+ * A build holds every module, or the ones --edition or --modules names. A
+ * trait names its module and the modules it needs in its docblock. The
+ * functions that read and resolve them are in embed.php, so a build and an
+ * embed of the same modules hold the same code.
+ *
+ * Without paths, a build with every module goes to Prompty.php. A build that
+ * --edition or --modules names goes to .artifacts/build/<name>/Prompty.php,
+ * where <name> is the edition, or 'custom' for --modules.
  *
  * With --check, nothing is written. The check fails when the output file
  * differs from a fresh build.
@@ -22,11 +27,15 @@
  *
  * Usage:
  * @code
- * php .util/build.php [--check] [<source directory> <output file>]
+ * php .util/build.php [--check] [--edition=<name> | --modules=<list>] [<source directory> <output file>]
  * @endcode
  */
 
 declare(strict_types=1);
+
+// Loads the functions of embed.php without running it.
+define('EMBED_LIBRARY', TRUE);
+require_once dirname(__DIR__) . '/embed.php';
 
 // embed.php reads the license header, the class name and the version from the
 // first class, so Prompty.php comes first.
@@ -38,35 +47,9 @@ define('SOURCES', [
   'PromptyFlowBase.php',
 ]);
 
-// The classes the build composes, and the traits each one uses. Each trait
-// sits in a file of its own name.
-define('COMPOSED', [
-  'Prompty.php' => [
-    'PromptyInputTrait',
-    'PromptyTextTrait',
-    'PromptySelectTrait',
-    'PromptyMultiselectTrait',
-    'PromptySuggestTrait',
-    'PromptyConfirmTrait',
-    'PromptyPauseTrait',
-    'PromptyLegendTrait',
-    'PromptyFlowTrait',
-    'PromptyStepBackTrait',
-    'PromptyTasksTrait',
-    'PromptyTableBoxTrait',
-  ],
-  'PromptyFlow.php' => [
-    'PromptyTextStepTrait',
-    'PromptySelectStepTrait',
-    'PromptyMultiselectStepTrait',
-    'PromptySuggestStepTrait',
-    'PromptyConfirmStepTrait',
-    'PromptyPauseStepTrait',
-    'PromptyTasksStepTrait',
-  ],
-]);
-
 define('PREAMBLE', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n");
+
+define('USAGE', 'Usage: php .util/build.php [--check] [--edition=<name> | --modules=<list>] [<source directory> <output file>]');
 
 /**
  * Build or check the assembled file.
@@ -76,22 +59,43 @@ define('PREAMBLE', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\
  *
  * @throws \RuntimeException
  *   When the arguments are not valid, the sources cannot be assembled, the
- *   output cannot be written, or the checked file is stale.
+ *   modules do not resolve, the output cannot be written, or the checked file
+ *   is stale.
  */
 function main(array $argv): void {
-  $args = array_slice($argv, 1);
-  $paths = array_values(array_diff($args, ['--check']));
-  $is_check = $paths !== $args;
+  $is_check = FALSE;
+  $edition = NULL;
+  $modules = NULL;
+  $paths = [];
 
-  if (!in_array(count($paths), [0, 2], TRUE) || str_starts_with($paths[0] ?? '', '-')) {
-    throw new \RuntimeException('Usage: php .util/build.php [--check] [<source directory> <output file>]');
+  foreach (array_slice($argv, 1) as $arg) {
+    if ($arg === '--check') {
+      $is_check = TRUE;
+    }
+    elseif (preg_match('/^--edition=(.+)$/', $arg, $match) === 1) {
+      $edition = $match[1];
+    }
+    elseif (preg_match('/^--modules=(.+)$/', $arg, $match) === 1) {
+      $modules = explode(',', $match[1]);
+    }
+    elseif (str_starts_with($arg, '-')) {
+      throw new \RuntimeException(USAGE);
+    }
+    else {
+      $paths[] = $arg;
+    }
+  }
+
+  if (!in_array(count($paths), [0, 2], TRUE) || ($edition !== NULL && $modules !== NULL)) {
+    throw new \RuntimeException(USAGE);
   }
 
   $project_dir = dirname(__DIR__);
   $source_dir = $paths[0] ?? $project_dir . '/src';
-  $output_path = $paths[1] ?? $project_dir . '/Prompty.php';
+  $is_named = $edition !== NULL || $modules !== NULL;
+  $output_path = $paths[1] ?? $project_dir . ($is_named ? sprintf('/.artifacts/build/%s/Prompty.php', $edition ?? 'custom') : '/Prompty.php');
 
-  $content = assemble($source_dir);
+  $content = embed_source_select(assemble($source_dir), $edition, recorded: $modules)['source'];
 
   if ($is_check) {
     if (!is_file($output_path) || file_get_contents($output_path) !== $content) {
@@ -101,6 +105,12 @@ function main(array $argv): void {
     info(sprintf('%s matches a fresh build of %s.', $output_path, $source_dir));
 
     return;
+  }
+
+  $output_dir = dirname($output_path);
+
+  if ($is_named && !is_dir($output_dir) && !mkdir($output_dir, 0755, TRUE) && !is_dir($output_dir)) {
+    throw new \RuntimeException(sprintf('Could not create %s.', $output_dir));
   }
 
   if (file_put_contents($output_path, $content) === FALSE) {
@@ -117,16 +127,37 @@ function main(array $argv): void {
  *   Path to the directory that holds the source files.
  *
  * @return string
- *   The assembled content.
+ *   The assembled content, with every module.
  *
  * @throws \RuntimeException
- *   When the directory does not hold exactly the files SOURCES and COMPOSED
- *   list, a file does not open with the preamble, or a composed class does not
- *   use exactly the traits COMPOSED lists for it.
+ *   When a source file is missing, a trait is not used by any class, a file
+ *   does not open with the preamble, or MODULES does not list the modules the
+ *   docblocks name.
  */
 function assemble(string $source_dir): string {
-  $sources = [...SOURCES, ...array_map(static fn(string $trait): string => $trait . '.php', array_merge(...array_values(COMPOSED)))];
-  $files = array_filter(scandir($source_dir) ?: [], static fn(string $file): bool => !str_starts_with($file, '.'));
+  $files = array_values(array_filter(scandir($source_dir) ?: [], static fn(string $file): bool => !str_starts_with($file, '.')));
+  $contents = [];
+  $code = [];
+
+  foreach ($files as $file) {
+    $content = (string) file_get_contents($source_dir . '/' . $file);
+
+    if (!str_starts_with($content, PREAMBLE)) {
+      throw new \RuntimeException(sprintf('%s/%s does not open with the preamble that .util/build.php removes.', $source_dir, $file));
+    }
+
+    $contents[$file] = $content;
+    $code[$file] = trim(substr($content, strlen(PREAMBLE)), "\n") . "\n";
+  }
+
+  $sources = SOURCES;
+
+  foreach (array_intersect(SOURCES, $files) as $file) {
+    foreach (embed_declarations($contents[$file]) as $declaration) {
+      array_push($sources, ...array_map(static fn(string $trait): string => $trait . '.php', embed_used_traits($declaration)));
+    }
+  }
+
   $missing = array_diff($sources, $files);
   $unlisted = array_diff($files, $sources);
 
@@ -135,57 +166,32 @@ function assemble(string $source_dir): string {
   }
 
   if ($unlisted !== []) {
-    throw new \RuntimeException(sprintf('%s holds %s, which .util/build.php does not list.', $source_dir, implode(', ', $unlisted)));
+    throw new \RuntimeException(sprintf('%s holds %s, which no class uses and .util/build.php does not list.', $source_dir, implode(', ', $unlisted)));
   }
 
-  $declarations = [];
+  $assembled = PREAMBLE . implode("\n", array_map(static fn(string $file): string => $code[$file], $sources));
+  assert_modules($assembled);
 
-  foreach ($sources as $file) {
-    $content = (string) file_get_contents($source_dir . '/' . $file);
-
-    if (!str_starts_with($content, PREAMBLE)) {
-      throw new \RuntimeException(sprintf('%s/%s does not open with the preamble that .util/build.php removes.', $source_dir, $file));
-    }
-
-    if (isset(COMPOSED[$file])) {
-      $composed = compose($content, COMPOSED[$file]);
-
-      if ($composed !== $content) {
-        throw new \RuntimeException(sprintf('%s/%s does not use exactly the traits that COMPOSED in .util/build.php lists for it, in the same order.', $source_dir, $file));
-      }
-
-      $content = $composed;
-    }
-
-    $declarations[] = trim(substr($content, strlen(PREAMBLE)), "\n") . "\n";
-  }
-
-  return PREAMBLE . implode("\n", $declarations);
+  return $assembled;
 }
 
 /**
- * Write the use statements of a composed class.
+ * Check that MODULES lists the modules the docblocks name.
  *
- * @param string $content
- *   The source of a class whose body is use statements.
- * @param array<int, string> $traits
- *   The names of the traits the class uses.
- *
- * @return string
- *   The source with 1 use statement for each trait.
+ * @param string $assembled
+ *   The assembled content, with every module.
  *
  * @throws \RuntimeException
- *   When the source does not hold exactly 1 block of use statements.
+ *   When the 2 differ.
  */
-function compose(string $content, array $traits): string {
-  $statements = implode('', array_map(static fn(string $trait): string => '  use ' . $trait . ";\n", $traits));
-  $composed = preg_replace('/^(?:  use \w+;\n)+/m', $statements, $content, -1, $count);
+function assert_modules(string $assembled): void {
+  $listed = embed_source_modules($assembled) ?? [];
+  $named = [EMBED_BASE_MODULE, ...array_filter(array_column(embed_declarations($assembled), 'module'))];
+  $differing = array_unique([...array_diff($listed, $named), ...array_diff($named, $listed)]);
 
-  if ($composed === NULL || $count !== 1) {
-    throw new \RuntimeException(sprintf('A composed class needs 1 block of use statements, and has %d.', $count));
+  if ($differing !== []) {
+    throw new \RuntimeException(sprintf('Prompty::MODULES and the @prompty-module tags do not both name %s.', implode(', ', $differing)));
   }
-
-  return $composed;
 }
 
 /**
