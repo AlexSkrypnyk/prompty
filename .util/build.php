@@ -43,6 +43,7 @@ define('COMPOSED', [
   'Prompty.php' => [
     'PromptyTableBoxTrait',
     'PromptyLegendTrait',
+    'PromptyTasksTrait',
   ],
 ]);
 

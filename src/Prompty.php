@@ -73,5 +73,6 @@ class Prompty extends PromptyBase {
 
   use PromptyTableBoxTrait;
   use PromptyLegendTrait;
+  use PromptyTasksTrait;
 
 }
