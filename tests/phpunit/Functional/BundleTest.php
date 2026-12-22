@@ -199,6 +199,16 @@ final class BundleTest extends EmbedTestCase {
     yield 'output' => ['output', ['asks no questions', 'Table set', 'Pear tart'], ['Dish name', 'runs no tasks', 'draws no tables']];
   }
 
+  public function testPlaygroundQuestionsWithoutWidget(): void {
+    $bundle = self::$tmp . '/Prompty.custom.min.php';
+    $this->runEmbed('--source', $this->buildSource(), '--edition=slim', '--without=confirm', '--stdout', $bundle);
+
+    $this->processRun('php', [self::$root . '/playground/09-bundles-questions.php', $bundle]);
+
+    $this->assertProcessSuccessful();
+    $this->assertProcessOutputContains('It leaves out: confirm.');
+  }
+
   public function testPlaygroundRunsEveryBundle(): void {
     $project_dir = $this->copyProject();
     mkdir($project_dir . '/playground');

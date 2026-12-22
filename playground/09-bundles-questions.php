@@ -24,7 +24,9 @@ require $argv[1] ?? __DIR__ . '/../Prompty.php';
 
 Prompty::configure(legend: TRUE);
 
-if (Prompty::has('flow')) {
+$missing = array_filter(['flow', 'text', 'select', 'confirm'], fn(string $module): bool => !Prompty::has($module));
+
+if ($missing === []) {
   Prompty::flow()
     ->text('dish', 'Dish name', default: 'pear tart')
     ->select('course', 'Course', options: ['starter' => 'Starter', 'main' => 'Main', 'dessert' => 'Dessert'])
@@ -32,7 +34,7 @@ if (Prompty::has('flow')) {
     ->run(intro: 'Compose an order', outro: 'Order sent!', cancelled: 'Order cancelled.', numbering: TRUE);
 }
 else {
-  Prompty::note('This bundle asks no questions.');
+  Prompty::note('This bundle asks no questions here. It leaves out: ' . implode(', ', $missing) . '.');
 }
 
 if (Prompty::has('tasks')) {
