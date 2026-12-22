@@ -148,8 +148,10 @@ or extra one, and `release.yml` reads the names from `SHA256SUMS`. Never write
 asset names into the workflow. The `Check embed release` job in `test-php.yml`
 runs the same steps up to the attestation, so change both together.
 
-`PayloadSizeTest::CEILINGS` holds the exact size of each edition's payloads. A
-change that alters a size updates it in the same pull request, up or down.
+`PayloadSizeTest::CEILINGS` holds the most bytes each edition's payloads can
+have, set to their current sizes. The test fails 1 byte over and passes under,
+so a change that saves bytes lowers the ceiling itself, in the same pull
+request.
 
 Composer autoloads `src/`, and unit tests, coverage and linting use it.
 `embed.php`, `starter.php`, the playground, the functional fixtures and the
