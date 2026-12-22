@@ -30,7 +30,7 @@ The signing key is on [keys.openpgp.org](https://keys.openpgp.org/search?q=755E8
 755E 824E 80F8 4913 5F5F  4043 E71E DB25 C4F6 D89D
 ```
 
-Prompty ends up copied or embedded in your own script, so verify a download before you use it. To download `Prompty.php` and verify it:
+Prompty ends up copied or embedded in your own script, so verify a download before you use it. To download `Prompty.php` and verify it, run the following commands. For another edition, change the filename, as in `Prompty.slim.php`:
 
 ```bash
 BASE=https://github.com/AlexSkrypnyk/prompty/releases/latest/download
@@ -45,7 +45,7 @@ gpg --verify SHA256SUMS.asc SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
 ```
 
-`--ignore-missing` lets the check pass when you've downloaded only some of the assets. If you've downloaded all of them, drop it.
+`--ignore-missing` lets the check pass when you've downloaded only some of the assets. If you've downloaded all of them, drop it. Confirm that the output lists every asset you downloaded as `OK`.
 
 After `Good signature`, `gpg --verify` warns that the key `is not certified with a trusted signature`. gpg prints this for every key you haven't marked as trusted in your own keyring, so expect it on a first check.
 
@@ -59,7 +59,15 @@ gh attestation verify Prompty.php --repo AlexSkrypnyk/prompty --signer-workflow 
 
 The command checks the attestation through GitHub's attestation API. Releases after `1.3.0` also attach `Prompty.intoto.jsonl`, the attestation bundle for those files. To check against that file instead, add `--bundle Prompty.intoto.jsonl` to the command.
 
-The release workflow verifies every attestation twice: in the job that builds the assets, and again on the copies it uploads to the draft release. The build job has no write access and no access to the signing key. It builds `Prompty.php` from `src/` at the tagged commit, because the repository doesn't track the assembled file. Before it publishes the release, the workflow also embeds the uploaded `Prompty.php` with the uploaded `embed.php`, in both modes and with 3 sets of modules. It then runs `embed.php --check` against the uploaded `SHA256SUMS`. [`RELEASING.md`](RELEASING.md) lists every step.
+The release workflow verifies every attestation twice: in the job that builds the assets, and again on the copies it uploads to the draft release. The build job has no write access and no access to the signing key. It builds `Prompty.php` from `src/` at the tagged commit, because the repository doesn't track the assembled file. Every other edition, minified copy and payload is built from that file.
+
+Before it publishes the release, the workflow runs 3 more checks on the uploaded files:
+
+- The release and `SHA256SUMS` hold every expected asset and no other file.
+- Every edition, minified copy and payload is what the uploaded `Prompty.php` builds, byte for byte.
+- A script embedded with the uploaded `embed.php` passes `embed.php --check` against the uploaded `SHA256SUMS`. This check covers both modes, each edition and a custom set of modules.
+
+[`RELEASING.md`](RELEASING.md) lists every step.
 
 To check a script that already embeds Prompty, see [Verify an embedded script](README.md#verify-an-embedded-script). A script can embed any set of modules, so a release can't list a checksum for each one. `embed.php --check --sums` checks `embed.php` and `Prompty.php` against `SHA256SUMS`, then builds the embedded code again from them and compares every byte. An `embed.php` that was tampered with can report anything, so run `sha256sum -c` on it before you use it for a check.
 
@@ -94,8 +102,8 @@ The last command runs your script, so point `embed.php` only at scripts you trus
 
 Everything under `.util/` is maintainer tooling, outside the library. It holds these scripts:
 
-- The drift check that `composer lint` runs against the embedded playground demo
-- The release embed check that CI and the release workflow run
+- The drift check that `composer lint`, CI and the release workflow run against the embedded playground demos
+- The scripts that build and check the release assets, which CI and the release workflow run
 - The bundler that assembles `Prompty.php`, and the script that tests each edition and module
 - The scripts that record and render the README demos
 

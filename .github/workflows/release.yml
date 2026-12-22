@@ -65,25 +65,22 @@ jobs:
           echo -e "test\n\n\n\n" | php starter.php
           echo "Starter script verified."
 
-      - name: Build release assets
-        run: |
-          mkdir -p .release
-          cp Prompty.php PromptyTestTrait.php starter.php embed.php .release/
-          php embed.php --stdout .release/Prompty.min.php
-          php embed.php --compact --stdout .release/Prompty.compact.php
-          php embed.php --payload .release/Prompty.min.payload
-          php embed.php --compact --payload .release/Prompty.compact.payload
+      # Embeds the demos with each edition, and compares what they print.
+      - name: Check embedding each edition
+        run: php .util/check-embed.php
 
-      - name: Generate checksums
-        working-directory: .release
-        run: sha256sum Prompty.php Prompty.min.php Prompty.compact.php Prompty.min.payload Prompty.compact.payload PromptyTestTrait.php starter.php embed.php > SHA256SUMS
+      # .util/release.php holds the only list of the assets. SHA256SUMS names each
+      # of them, and the steps after this one read the names from there.
+      - name: Build release assets and their checksums
+        run: php .util/build-release.php .release
 
       - name: Verify checksums
         working-directory: .release
         run: sha256sum --check SHA256SUMS
 
-      # Embeds the built class with the built embedder, as a consumer does, and
-      # checks the result against the built sums.
+      # Fails when the directory or SHA256SUMS lacks an asset or holds any other
+      # file. Then embeds the built class with the built embedder, as a consumer
+      # does, and checks the result against the built sums.
       - name: Check embedding from the built assets
         run: php .util/check-embed-release.php .release
 
@@ -91,16 +88,7 @@ jobs:
         id: attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: |
-            .release/Prompty.php
-            .release/Prompty.min.php
-            .release/Prompty.compact.php
-            .release/Prompty.min.payload
-            .release/Prompty.compact.payload
-            .release/PromptyTestTrait.php
-            .release/starter.php
-            .release/embed.php
-            .release/SHA256SUMS
+          subject-path: .release/*
 
       # Scorecard reads provenance from release assets only.
       - name: Add the attestation bundle
@@ -113,7 +101,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for asset in Prompty.php Prompty.min.php Prompty.compact.php Prompty.min.payload Prompty.compact.payload PromptyTestTrait.php starter.php embed.php SHA256SUMS; do
+          assets="$(cut -d ' ' -f 3 SHA256SUMS)"
+          for asset in ${assets} SHA256SUMS; do
             gh attestation verify "${asset}" --repo "${GITHUB_REPOSITORY}" --bundle Prompty.intoto.jsonl --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/release.yml"
           done
 
@@ -273,12 +262,14 @@ jobs:
           gh release download "${TAG}"
           gpgv --keyring "${RUNNER_TEMP}/release-key.gpg" SHA256SUMS.asc SHA256SUMS
           sha256sum --check SHA256SUMS
-          for asset in Prompty.php Prompty.min.php Prompty.compact.php Prompty.min.payload Prompty.compact.payload PromptyTestTrait.php starter.php embed.php SHA256SUMS; do
+          assets="$(cut -d ' ' -f 3 SHA256SUMS)"
+          for asset in ${assets} SHA256SUMS; do
             gh attestation verify "${asset}" --repo "${GH_REPO}" --signer-workflow "${GH_REPO}/.github/workflows/release.yml"
             gh attestation verify "${asset}" --repo "${GH_REPO}" --bundle Prompty.intoto.jsonl
           done
 
-      # Embeds the downloaded class with the downloaded embedder, as a
+      # Fails when the release or SHA256SUMS lacks an asset or holds any other
+      # file. Then embeds the downloaded class with the downloaded embedder, as a
       # consumer does, and checks the result against the downloaded sums.
       - name: Check embedding from the uploaded assets
         run: php .util/check-embed-release.php verify

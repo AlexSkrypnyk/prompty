@@ -71,20 +71,31 @@ jobs:
         with:
           php-version: '8.3'
 
-      # Builds the assets the release workflow builds, without signing them.
-      - name: Build release assets
-        run: |
-          mkdir -p .artifacts/release
-          php .util/build.php src .artifacts/release/Prompty.php
-          cp embed.php starter.php .artifacts/release/
-          cd .artifacts/release
-          sed -i "s/__PROMPTY_VERSION__/0.0.0-ci/g" Prompty.php
-          php embed.php --payload Prompty.min.payload
-          php embed.php --compact --payload Prompty.compact.payload
-          sha256sum Prompty.php Prompty.min.payload Prompty.compact.payload embed.php > SHA256SUMS
+      # These steps run what the release workflow runs up to the attestation, so
+      # change both together.
+      - name: Build Prompty.php from src/
+        run: php .util/build.php
 
-      - name: Check embedding from the release assets
-        run: php .util/check-embed-release.php .artifacts/release
+      - name: Imprint version
+        run: sed -i "s/__PROMPTY_VERSION__/0.0.0-ci/g" Prompty.php
+
+      - name: Verify starter script
+        run: |
+          echo -e "test\n\n\n\n" | php starter.php
+          echo "Starter script verified."
+
+      - name: Check embedding each edition
+        run: php .util/check-embed.php
+
+      - name: Build release assets and their checksums
+        run: php .util/build-release.php .release
+
+      - name: Verify checksums
+        working-directory: .release
+        run: sha256sum --check SHA256SUMS
+
+      - name: Check embedding from the built assets
+        run: php .util/check-embed-release.php .release
 
   # Which modules a build holds doesn't depend on the PHP version or the OS, so
   # 1 of each is enough.

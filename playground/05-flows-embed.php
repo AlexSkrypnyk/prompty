@@ -7,7 +7,7 @@
  * Like every other demo here, it loads the class with require, and the
  * embedder builds a copy that carries the class inline and requires nothing.
  *
- * CONTRIBUTING.md, under "The embedded demo", covers how the copy is built
+ * CONTRIBUTING.md, under "The embedded demos", covers how the copy is built
  * and compared with this file.
  *
  * The embedder replaces everything between the markers below with a minified
