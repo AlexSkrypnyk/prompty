@@ -1347,19 +1347,21 @@ function embed_source_join(string $source, array $declarations, array $kept): st
 function embed_source_without_contracts(string $source): string {
   $declarations = embed_declarations($source);
   $implementers = array_count_values(array_merge(...array_map(embed_implemented_interfaces(...), $declarations)));
+  $name_tokens = [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE];
   $mentions = [];
   $kept = [];
 
   foreach (token_get_all($source) as $token) {
-    if (is_array($token) && in_array($token[0], [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], TRUE)) {
-      $mentioned = substr('\\' . $token[1], (int) strrpos('\\' . $token[1], '\\') + 1);
+    if (is_array($token) && in_array($token[0], $name_tokens, TRUE)) {
+      // PHP matches class names without case.
+      $mentioned = strtolower(substr('\\' . $token[1], (int) strrpos('\\' . $token[1], '\\') + 1));
       $mentions[$mentioned] = ($mentions[$mentioned] ?? 0) + 1;
     }
   }
 
   foreach ($declarations as $declaration) {
     $name = $declaration['name'];
-    $is_contract = $declaration['kind'] === 'interface' && isset($implementers[$name]) && $mentions[$name] === $implementers[$name] + 1;
+    $is_contract = $declaration['kind'] === 'interface' && isset($implementers[$name]) && $mentions[strtolower($name)] === $implementers[$name] + 1;
 
     if (!$is_contract) {
       $kept[] = $declaration;
