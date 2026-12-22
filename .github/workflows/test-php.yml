@@ -75,7 +75,8 @@ jobs:
       - name: Build release assets
         run: |
           mkdir -p .artifacts/release
-          cp Prompty.php embed.php starter.php .artifacts/release/
+          php .util/build.php src .artifacts/release/Prompty.php
+          cp embed.php starter.php .artifacts/release/
           cd .artifacts/release
           sed -i "s/__PROMPTY_VERSION__/0.0.0-ci/g" Prompty.php
           php embed.php --payload Prompty.min.payload
@@ -164,6 +165,9 @@ jobs:
       - name: Run tests
         run: composer test-coverage
         continue-on-error: ${{ vars.CI_TEST_IGNORE_FAILURE == '1' }}
+
+      - name: Build the Prompty.php the playground loads
+        run: composer build
 
       # Each Enter accepts a widget's default, and the end of the input cancels
       # any widget still waiting, so no script blocks.

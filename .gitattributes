@@ -4,10 +4,8 @@
 # Keep payloads byte-exact on every checkout, so their hashes hold.
 *.payload -text
 
-# Collapse the file 'composer build' assembles in diffs.
-/Prompty.php linguist-generated=true
-
-# Ignore files for distribution archives.
+# Ignore files for distribution archives. An archive has no assembled
+# Prompty.php, which starter.php and the playground load.
 
 /.claude         export-ignore
 /.editorconfig   export-ignore
@@ -19,6 +17,8 @@
 /phpcs.xml       export-ignore
 /phpstan.neon    export-ignore
 /phpunit.xml     export-ignore
+/playground      export-ignore
 /rector.php      export-ignore
 /renovate.json   export-ignore
+/starter.php     export-ignore
 /tests           export-ignore

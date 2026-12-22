@@ -5,11 +5,12 @@
  * @file
  * Check that a set of release assets embeds into a script that verifies.
  *
- * The directory must hold embed.php, Prompty.php, starter.php and a
- * SHA256SUMS that lists Prompty.php and embed.php. For each mode and set of
- * modules, this embeds Prompty.php into a copy of starter.php with that
- * embed.php, runs 'embed.php --check --sums' on it, and confirms that a copy
- * with 1 changed byte fails the same check.
+ * The directory must hold embed.php, Prompty.php, starter.php, the payload of
+ * each mode and a SHA256SUMS that lists Prompty.php and embed.php. For each
+ * mode, this compares the payload with the one that embed.php writes from
+ * Prompty.php. For each mode and set of modules, it embeds Prompty.php into a
+ * copy of starter.php with that embed.php, runs 'embed.php --check --sums' on
+ * it, and confirms that a copy with 1 changed byte fails the same check.
  *
  * Environment variables:
  * - SCRIPT_QUIET: Set to '1' to suppress informational messages.
@@ -38,23 +39,55 @@ define('MODULE_SETS', [
  *   The command line arguments.
  *
  * @throws \RuntimeException
- *   When an asset is missing, embedding fails, the check fails, or a changed
- *   copy passes the check.
+ *   When an asset is missing, a payload differs from a fresh one, embedding
+ *   fails, the check fails, or a changed copy passes the check.
  */
 function main(array $argv): void {
   $dir = $argv[1] ?? '';
 
-  foreach (['embed.php', 'Prompty.php', 'starter.php', 'SHA256SUMS'] as $asset) {
+  $payloads = array_map(static fn(string $mode): string => sprintf('Prompty.%s.payload', $mode), array_keys(MODES));
+
+  foreach (['embed.php', 'Prompty.php', 'starter.php', 'SHA256SUMS', ...$payloads] as $asset) {
     if (!is_file($dir . '/' . $asset)) {
       throw new \RuntimeException(sprintf('%s is missing from "%s".', $asset, $dir));
     }
   }
 
   foreach (MODES as $mode => $mode_flags) {
+    check_payload($dir, $mode, $mode_flags);
+
     foreach (MODULE_SETS as $set => $set_flags) {
       check($dir, $set . ' ' . $mode, [...$mode_flags, ...$set_flags]);
     }
   }
+}
+
+/**
+ * Check that the payload of a mode is what embed.php writes from Prompty.php.
+ *
+ * @param string $dir
+ *   The directory holding the assets.
+ * @param string $mode
+ *   The mode.
+ * @param array<int, string> $flags
+ *   The embed.php options of the mode.
+ *
+ * @throws \RuntimeException
+ *   When embed.php fails or the payloads differ.
+ */
+function check_payload(string $dir, string $mode, array $flags): void {
+  $payload = sprintf('Prompty.%s.payload', $mode);
+  $fresh = $dir . '/fresh.payload';
+
+  run($dir, [...$flags, '--payload', $fresh], TRUE);
+  $is_same = file_get_contents($fresh) === file_get_contents($dir . '/' . $payload);
+  unlink($fresh);
+
+  if (!$is_same) {
+    throw new \RuntimeException(sprintf('%s is not what embed.php writes from Prompty.php.', $payload));
+  }
+
+  info(sprintf('%s is what embed.php writes from Prompty.php.', $payload));
 }
 
 /**

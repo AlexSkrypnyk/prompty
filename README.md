@@ -80,7 +80,7 @@ Prompty is a single PHP file with no dependencies. It requires PHP 8.3 or later.
 <details>
 <summary><a name="download-from-releases"></a><strong>Download from releases:</strong> the 3 class variants and the payload files</summary>
 
-Download `Prompty.php` from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) assets.
+Download `Prompty.php` from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) assets. The file is built for each release, so the repository doesn't have a copy.
 
 The release has 3 variants of the class:
 
@@ -112,7 +112,7 @@ Every release ships a `SHA256SUMS` file signed with the maintainer's GPG key, an
 composer require alexskrypnyk/prompty
 ```
 
-`PromptyTestTrait` is included in the package.
+Composer autoloads the library's classes and `PromptyTestTrait`. To embed Prompty in a script, download `Prompty.php` and `embed.php` from a [release](#download-from-releases).
 
 </details>
 
@@ -2158,7 +2158,7 @@ Sizes:
 
 To silence coding-standard warnings on the minified code, wrap the markers in `// phpcs:disable` and `// phpcs:enable`.
 
-[`starter.php`](starter.php) has the markers in place. [`playground/05-flows-embed.php`](playground/05-flows-embed.php) is the demo the embedder is tested against, and [`CONTRIBUTING.md`](CONTRIBUTING.md#the-embedded-demo) shows how to build and compare its embedded copy.
+[`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) has the markers in place. [`playground/05-flows-embed.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/playground/05-flows-embed.php) is the demo the embedder is tested against, and [`CONTRIBUTING.md`](CONTRIBUTING.md#the-embedded-demo) shows how to build and compare its embedded copy.
 
 </details>
 
@@ -2173,7 +2173,7 @@ Prompty is made of modules, and a first embed takes all of them. To make the emb
 | `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 93 KB   | 60 KB            |
 | `output` | `base`, `tasks`, `table-box`                                            | 54 KB   | 36 KB            |
 
-For example, [`starter.php`](starter.php) runs on `slim`:
+For example, [`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) runs on `slim`:
 
 ```bash
 php embed.php --edition=slim my-script.php
@@ -2282,7 +2282,7 @@ if (!getenv('SHOULD_PROCEED')) {
 }
 ```
 
-The added block sits before your prompts, so the script asks nothing and does nothing unless `SHOULD_PROCEED` is set. For tests that answer the prompts and stop before the real work, write the kill switch yourself after the flow, as [`starter.php`](starter.php) does.
+The added block sits before your prompts, so the script asks nothing and does nothing unless `SHOULD_PROCEED` is set. For tests that answer the prompts and stop before the real work, write the kill switch yourself after the flow, as [`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) does.
 
 To skip adding the block on the first embed, pass `--no-killswitch`:
 
@@ -2560,7 +2560,7 @@ php embed.php --source /path/to/new/Prompty.php my-script.php
 
 ### Starter script
 
-[`starter.php`](starter.php) is a template for your own scripts. It follows the *kill switch* pattern, which keeps a script testable. The script does 3 things in order:
+[`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) is a template for your own scripts. It follows the *kill switch* pattern, which keeps a script testable. The script does 3 things in order:
 
 1. Runs the flow.
 2. Returns if the flow returns `null`.
@@ -2589,7 +2589,7 @@ if (!getenv('SHOULD_PROCEED')) {
 echo 'Dish: ' . $results['dish'] . "\n";
 ```
 
-To start a script, copy `starter.php` under a new name and replace its steps with your own.
+To start a script, download `starter.php` and `Prompty.php` from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) into 1 directory. Rename `starter.php` and replace its steps with your own.
 
 </details>
 

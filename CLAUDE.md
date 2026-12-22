@@ -7,8 +7,8 @@ Namespace: `AlexSkrypnyk\Prompty`. Key files: `src/` (library source, 1
 declaration per file: `PromptyBase` and the module traits that make up the
 `Prompty` class, the `PromptyStepInterface` interface, and `PromptyFlowBase` and
 the step traits that make up the `PromptyFlow` builder), `Prompty.php` (the
-single file consumers download, assembled from `src/`), `PromptyTestTrait.php`
-(test helper).
+single file consumers download from a release, assembled from `src/` and
+git-ignored), `PromptyTestTrait.php` (test helper).
 
 ## Architecture
 
@@ -113,12 +113,20 @@ single file consumers download, assembled from `src/`), `PromptyTestTrait.php`
 
 ### Assembled `Prompty.php`
 
-Edit `src/`, never the root `Prompty.php`. After a change, run `composer build`
-and commit both. `.util/build.php` joins the files its `SOURCES` constant lists,
+Edit `src/`, never the root `Prompty.php`. The root file is a git-ignored build
+output of `composer build`: never commit it, and never tell a consumer to fetch
+it from the repository. `release.yml` builds it from `src/` at the tag.
+`.util/build.php` joins the files its `SOURCES` constant lists,
 in that order, then the traits `Prompty` and `PromptyFlow` use. It fails when
 `src/` holds a file neither names, or when `MODULES` and the tags differ.
 `Prompty` comes first, because `embed.php` takes the license header from the
-first class. `composer lint` fails when `Prompty.php` is stale.
+first class.
+
+A local root file can be stale, so whatever loads it rebuilds it first:
+`composer lint`, `FunctionalTestCase::setUpBeforeClass()` and
+`.util/update-assets.php`. Run `composer build` yourself before `embed.php`,
+`starter.php`, a playground script or `update-assets.php --record`. Extend
+`FunctionalTestCase` in a test that loads the root file.
 
 `composer build -- --edition=<name>` or `-- --modules=<list>` builds some of the
 modules into `.artifacts/build/`, which is git-ignored. The `--` is required:
@@ -135,7 +143,8 @@ compares the bytes. Read `THREAT-MODEL.md` S2 before changing it.
 Composer autoloads `src/`, and unit tests, coverage and linting use it.
 `embed.php`, `starter.php`, the playground, the functional fixtures and the
 release use the root `Prompty.php`. The classmap leaves that file out, because
-it declares the same classes.
+it declares the same classes. The Composer package has no root file, so
+`.gitattributes` leaves `starter.php` and `playground/` out of it too.
 
 ### Playground
 
@@ -167,7 +176,7 @@ if a demo needs a concept it does not cover, add it there first.
 
 ```bash
 composer build         # Assemble Prompty.php from src/
-composer lint          # PHPCS + PHPStan + Rector dry-run + build and embed checks
+composer lint          # Build + PHPCS + PHPStan + Rector dry-run + embed check
 composer lint-fix      # Rector + PHPCBF
 composer test          # PHPUnit (no coverage)
 composer test-builds   # Unit tests per edition and per module

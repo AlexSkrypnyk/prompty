@@ -8,7 +8,7 @@ A version tag is 3 numbers with an optional suffix, such as `1.2.3` or `1.2.3-rc
 
 | Asset | Contents |
 |-------|----------|
-| `Prompty.php` | The full class, with comments |
+| `Prompty.php` | The full class, with comments, built from `src/` at the tag |
 | `Prompty.min.php` | The class with comments stripped and its body on 1 line |
 | `Prompty.compact.php` | The minified class with shortened internal names |
 | `Prompty.min.payload`, `Prompty.compact.payload` | The exact code `embed.php` writes between the markers, in each mode |
@@ -67,13 +67,14 @@ Release runs queue behind each other, so tags pushed together release 1 at a tim
 The `build` job has read-only access to the repository and no access to the signing key. It runs these steps:
 
 1. Checks that the tag is a version and points to a commit on the default branch.
-2. Substitutes the tag name for the `__PROMPTY_VERSION__` token in `Prompty.php`, so `Prompty::version()` reports the release instead of `development`.
-3. Runs `starter.php` once as a smoke test.
-4. Builds `Prompty.min.php` and `Prompty.compact.php` with `embed.php --stdout`, and `Prompty.min.payload` and `Prompty.compact.payload` with `embed.php --payload`.
-5. Generates `SHA256SUMS` over every PHP file and payload, and checks it.
-6. Runs [`.util/check-embed-release.php`](.util/check-embed-release.php) on the built assets. The script embeds `Prompty.php` into a copy of `starter.php` with `embed.php`, in both modes and with 3 sets of modules: `full`, `slim` and a custom one. It then confirms that `embed.php --check` passes the embed and fails a copy with 1 changed byte.
-7. Creates a build attestation for every PHP file and payload, and for `SHA256SUMS`. It saves the attestation bundle as `Prompty.intoto.jsonl`.
-8. Verifies every asset against the bundle with `gh attestation verify`.
+2. Builds `Prompty.php` from `src/` at the tag with [`.util/build.php`](.util/build.php). The repository doesn't track the file, so the release publishes only this build.
+3. Substitutes the tag name for the `__PROMPTY_VERSION__` token in `Prompty.php`, so `Prompty::version()` reports the release instead of `development`.
+4. Runs `starter.php` once as a smoke test.
+5. Builds `Prompty.min.php` and `Prompty.compact.php` with `embed.php --stdout`, and `Prompty.min.payload` and `Prompty.compact.payload` with `embed.php --payload`.
+6. Generates `SHA256SUMS` over every PHP file and payload, and checks it.
+7. Runs [`.util/check-embed-release.php`](.util/check-embed-release.php) on the built assets. The script compares each payload with the one `embed.php` writes from `Prompty.php`. It embeds `Prompty.php` into a copy of `starter.php` with `embed.php`, in both modes and with 3 sets of modules: `full`, `slim` and a custom one. It then confirms that `embed.php --check` passes the embed and fails a copy with 1 changed byte.
+8. Creates a build attestation for every PHP file and payload, and for `SHA256SUMS`. It saves the attestation bundle as `Prompty.intoto.jsonl`.
+9. Verifies every asset against the bundle with `gh attestation verify`.
 
 The `publish` job runs in the `release` environment, after a reviewer approves it. It's the only job that can write to the repository. It runs these steps:
 
@@ -85,7 +86,7 @@ The `publish` job runs in the `release` environment, after a reviewer approves i
 6. Runs `.util/check-embed-release.php` on the downloaded assets.
 7. Fixes the version in the notes' compare link and publishes the release. A release becomes the latest GitHub release only when no published release has a higher version.
 
-The `Check embed release, ubuntu-latest` job in [`test-php.yml`](.github/workflows/test-php.yml) builds the same payloads and an unsigned `SHA256SUMS` on every pull request, and runs the same script against them.
+The `Check embed release, ubuntu-latest` job in [`test-php.yml`](.github/workflows/test-php.yml) builds `Prompty.php`, its payloads and an unsigned `SHA256SUMS` the same way on every pull request, and runs the same script against them.
 
 [`draft-release-notes.yml`](.github/workflows/draft-release-notes.yml) drafts the release notes, using the categories in [`.github/release-drafter.yml`](.github/release-drafter.yml).
 

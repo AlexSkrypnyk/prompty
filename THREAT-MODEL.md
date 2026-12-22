@@ -2,7 +2,7 @@
 <!-- threat-model-format: 1 -->
 
 ## System
-Prompty is a zero-dependency, single-file PHP library for interactive CLI prompts. The source lives in `src/`, and `.util/build.php` assembles it into `Prompty.php`. Applications copy `Prompty.php`, autoload `src/` through Composer or embed a minified copy into their own script with `embed.php`. The library runs inside the consuming application's CLI process. It reads keystrokes from a stream, writes ANSI escape sequences to the terminal and runs `stty`. It makes no network requests and writes no files. The release workflow builds, signs and attests the assets. The library ships without `tests/`, `playground/` and `.util/`: `.util/` is export-ignored and `playground/` holds example code.
+Prompty is a zero-dependency, single-file PHP library for interactive CLI prompts. The source lives in `src/`, and `.util/build.php` assembles it into `Prompty.php`. The repository doesn't track `Prompty.php`: the released file exists only as a build of `src/` at the tag. Applications copy `Prompty.php` from a release, autoload `src/` through Composer or embed a minified copy into their own script with `embed.php`. The library runs inside the consuming application's CLI process. It reads keystrokes from a stream, writes ANSI escape sequences to the terminal and runs `stty`. It makes no network requests and writes no files. The release workflow builds, signs and attests the assets. Source archives and Composer's dist installs leave out `tests/`, `playground/`, `starter.php` and `.util/`, which are export-ignored.
 
 ## Principals
 - P1 Remote party: whoever controls data that an application passes to the public API. Controls: widget labels, options and option labels, hints, descriptions, defaults, placeholders, `discovered` values, note and box text, table cells and the output of a streamed task. Trusted for: nothing.
@@ -32,7 +32,7 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
 
 ## Surfaces
 ### S1 Library public API
-- paths: `src/`, `Prompty.php`
+- paths: `src/`
 - reached by: P1, P4, P5
 - input: widget arguments, flow steps, notes, tables, boxes and task output from P1; keystrokes from P4; configuration and callbacks from P5.
 - invariants:
@@ -43,7 +43,7 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
   - I5 `stty` runs only with constant arguments or the value read from `stty -g`. Enforced: `src/PromptyInputTrait.php` `setupTty`; `src/PromptyBase.php` `restoreTty`.
   - I6 The suggest filter builds its pattern with `preg_quote()`. Enforced: `src/PromptySuggestTrait.php` `suggestMatches`.
   - I7 An environment variable name built from `env_prefix` and a step key holds only letters, digits and underscores. Enforced: `src/PromptyFlowTrait.php` `assertSteps`.
-  - I15 The root `Prompty.php` matches a build of `src/`, so Composer consumers and consumers of the single file run the same code. The build fails when `src/` holds a file that no class uses and `SOURCES` doesn't list, or when `Prompty::MODULES` and the `@prompty-module` tags name different modules. Enforced: `.util/build.php --check`, which `composer lint` runs in the `lint` job of `.github/workflows/test-php.yml`.
+  - I15 The assembled `Prompty.php` holds the code in `src/`, so Composer consumers and consumers of the single file run the same code. Git ignores the root file, so it can't be committed out of step with `src/` by accident. The build fails when `src/` holds a file that no class uses and `SOURCES` doesn't list, or when `Prompty::MODULES` and the `@prompty-module` tags name different modules. Enforced: `.util/build.php` `assemble`, `assert_modules`; `.gitignore`.
 - sinks: `write()` to the terminal, `shell_exec('stty ...')` and exception messages that the application prints.
 
 ### S2 Embedder and embed check
@@ -67,7 +67,7 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
   - I12 The publish job runs in the `release` environment. It signs only after the key that keys.openpgp.org confirms for the release address matches the signing key. Enforced: `.github/workflows/release.yml` `Sign checksums`.
   - I13 The workflow checks the uploaded assets with `gpgv`, `sha256sum` and the attestation before it publishes the release. Enforced: `.github/workflows/release.yml` `Verify uploaded assets`.
   - I14 A maintainer merges every GitHub Actions update. Updates to Docker digests in workflows and to the action versions that `embed.php` prints still merge automatically. Enforced: `renovate.json` `packageRules`.
-  - I16 The release packages the committed root `Prompty.php`. `release.yml` doesn't check it against `src/`, so a release relies on the `lint` and `test-php` jobs passing before the merge. Enforced: `.github/workflows/test-php.yml` `lint`, and `test-php` through `BuildScriptTest`.
+  - I16 The build job builds the released `Prompty.php` from `src/` at the tag, after it checks that the tag is on the default branch. The build overwrites a `Prompty.php` in the checkout. The only later change is the version imprint. It runs before the checksums and the attestation, and installs no dependencies. The payloads match what the released `embed.php` writes from the released `Prompty.php`. Enforced: `.github/workflows/release.yml` `Build Prompty.php from src/`, `Imprint version`; `.util/check-embed-release.php` `check_payload`.
 - sinks: the signing key, `SHA256SUMS.asc`, the attestation and the published release.
 
 ## Global invariants

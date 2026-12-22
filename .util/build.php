@@ -17,17 +17,14 @@
  *
  * Without paths, a build with every module goes to Prompty.php. A build that
  * --edition or --modules names goes to .artifacts/build/<name>/Prompty.php,
- * where <name> is the edition, or 'custom' for --modules.
- *
- * With --check, nothing is written. The check fails when the output file
- * differs from a fresh build.
+ * where <name> is the edition, or 'custom' for --modules. Git ignores both.
  *
  * Environment variables:
  * - SCRIPT_QUIET: Set to '1' to suppress informational messages.
  *
  * Usage:
  * @code
- * php .util/build.php [--check] [--edition=<name> | --modules=<list>] [<source directory> <output file>]
+ * php .util/build.php [--edition=<name> | --modules=<list>] [<source directory> <output file>]
  * @endcode
  */
 
@@ -49,30 +46,25 @@ define('SOURCES', [
 
 define('PREAMBLE', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n");
 
-define('USAGE', 'Usage: php .util/build.php [--check] [--edition=<name> | --modules=<list>] [<source directory> <output file>]');
+define('USAGE', 'Usage: php .util/build.php [--edition=<name> | --modules=<list>] [<source directory> <output file>]');
 
 /**
- * Build or check the assembled file.
+ * Build the assembled file.
  *
  * @param array<int, string> $argv
  *   The command line arguments.
  *
  * @throws \RuntimeException
  *   When the arguments are not valid, the sources cannot be assembled, the
- *   modules do not resolve, the output cannot be written, or the checked file
- *   is stale.
+ *   modules do not resolve, or the output cannot be written.
  */
 function main(array $argv): void {
-  $is_check = FALSE;
   $edition = NULL;
   $modules = NULL;
   $paths = [];
 
   foreach (array_slice($argv, 1) as $arg) {
-    if ($arg === '--check') {
-      $is_check = TRUE;
-    }
-    elseif (preg_match('/^--edition=(.+)$/', $arg, $match) === 1) {
+    if (preg_match('/^--edition=(.+)$/', $arg, $match) === 1) {
       $edition = $match[1];
     }
     elseif (preg_match('/^--modules=(.+)$/', $arg, $match) === 1) {
@@ -97,23 +89,17 @@ function main(array $argv): void {
 
   $content = embed_source_select(assemble($source_dir), $edition, recorded: $modules)['source'];
 
-  if ($is_check) {
-    if (!is_file($output_path) || file_get_contents($output_path) !== $content) {
-      throw new \RuntimeException(sprintf('%s does not match a fresh build of %s. Run "composer build" and commit the result.', $output_path, $source_dir));
-    }
-
-    info(sprintf('%s matches a fresh build of %s.', $output_path, $source_dir));
-
-    return;
-  }
-
   $output_dir = dirname($output_path);
 
   if ($is_named && !is_dir($output_dir) && !mkdir($output_dir, 0755, TRUE) && !is_dir($output_dir)) {
     throw new \RuntimeException(sprintf('Could not create %s.', $output_dir));
   }
 
-  if (file_put_contents($output_path, $content) === FALSE) {
+  // Renamed into place, so a script that loads the file during a build never
+  // reads part of it.
+  $partial_path = sprintf('%s.%d', $output_path, getmypid());
+
+  if (file_put_contents($partial_path, $content) === FALSE || !rename($partial_path, $output_path)) {
     throw new \RuntimeException(sprintf('Could not write %s.', $output_path));
   }
 
