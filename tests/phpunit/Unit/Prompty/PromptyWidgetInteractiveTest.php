@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyWidgetInteractiveTest extends PromptyTestCase {
 
   protected const array FRAMEWORKS = ['react' => 'React', 'vue' => 'Vue', 'svelte' => 'Svelte'];
@@ -70,6 +71,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTextTypeAndSubmit')]
+  #[Group('module:text')]
   public function testTextTypeAndSubmit(string $keystrokes, string $expected): void {
     $r = $this->runTextWidget($keystrokes . self::KEY_ENTER);
 
@@ -88,6 +90,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTextBackspace')]
+  #[Group('module:text')]
   public function testTextBackspace(string $keystrokes, string $expected): void {
     $r = $this->runTextWidget($keystrokes . self::KEY_ENTER);
 
@@ -134,6 +137,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderSelectNavigation')]
+  #[Group('module:select')]
   public function testSelectNavigation(string $keystrokes, string $expected): void {
     $r = $this->runSelectWidget($keystrokes);
 
@@ -178,6 +182,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
     ), $keystrokes);
   }
 
+  #[Group('module:multiselect')]
   public function testMultiselectSubmitNoneSelected(): void {
     $r = $this->runMultiselectWidget(self::KEY_ENTER);
 
@@ -186,6 +191,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderMultiselectToggleAndNavigation')]
+  #[Group('module:multiselect')]
   public function testMultiselectToggleAndNavigation(string $keystrokes, array $expected): void {
     $r = $this->runMultiselectWidget($keystrokes);
 
@@ -245,6 +251,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderConfirmToggleFromYesToNo')]
+  #[Group('module:confirm')]
   public function testConfirmToggleFromYesToNo(string $keystrokes): void {
     $r = $this->runConfirmWidget($keystrokes . self::KEY_ENTER);
 
@@ -256,6 +263,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderConfirmToggleFromNoToYes')]
+  #[Group('module:confirm')]
   public function testConfirmToggleFromNoToYes(string $keystrokes): void {
     $r = $this->runConfirmWidget($keystrokes . self::KEY_ENTER, [], FALSE);
 
@@ -266,6 +274,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
     yield from self::confirmKeystrokeCases();
   }
 
+  #[Group('module:confirm')]
   public function testConfirmDoubleToggleReturnsToOriginal(): void {
     $r = $this->runConfirmWidget(self::KEY_LEFT . self::KEY_LEFT . self::KEY_ENTER);
 
@@ -273,6 +282,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderConfirmYesNoKeys')]
+  #[Group('module:confirm')]
   public function testConfirmYesNoKeys(string $keystrokes, bool $default, bool $expected): void {
     $r = $this->runConfirmWidget($keystrokes . self::KEY_ENTER, [], $default);
 
@@ -325,6 +335,10 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderCancel')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testCancel(\Closure $run, array $expected_output): void {
     $r = $this->runWidgetClosure($run);
 
@@ -352,6 +366,10 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderActiveState')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testActiveState(\Closure $run, array $expected_output): void {
     $r = $this->runWidgetClosure($run);
 
@@ -397,6 +415,10 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderCompletedStateShowsLabel')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testCompletedStateShowsLabel(\Closure $run, array $expected_output): void {
     $r = $this->runWidgetClosure($run);
 
@@ -414,6 +436,10 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderInteractiveAtDepth')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testInteractiveAtDepth(\Closure $run, mixed $expected, array $expected_output): void {
     $r = $this->runWidgetClosure($run);
 
@@ -450,6 +476,9 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderDefault')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
   public function testDefault(\Closure $run, mixed $expected, array $expected_output): void {
     $r = $this->runWidgetClosure($run);
 
@@ -512,6 +541,10 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderDefaultThreadsThroughFlowBuilder')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:flow')]
+  #[Group('module:select')]
   public function testDefaultThreadsThroughFlowBuilder(\Closure $build, mixed $expected): void {
     $r = $this->promptyRun(fn(): mixed => $build(Prompty::flow())->run(), self::KEY_ENTER);
 
@@ -528,6 +561,8 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderPointer')]
+  #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testPointer(\Closure $run, array $expected_output, array $absent_output): void {
     $r = $this->runWidgetClosure($run);
 
@@ -639,6 +674,9 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderHelpDrawnWhileActive')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
   public function testHelpDrawnWhileActive(string $widget, string $expected_frame): void {
     $frames = $this->runHelpWidget($widget, self::KEY_ENTER);
 
@@ -702,6 +740,9 @@ EXPECTED,
   }
 
   #[DataProvider('dataProviderHelpDrawnAtDepth')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
   public function testHelpDrawnAtDepth(string $widget): void {
     $frames = $this->runHelpWidget($widget, self::KEY_ENTER, self::CTX_AT_DEPTH);
 
@@ -716,6 +757,9 @@ EXPECTED,
   }
 
   #[DataProvider('dataProviderHelpNotDrawnOnceDone')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
   public function testHelpNotDrawnOnceDone(string $widget, string $keystrokes, string $expected_output): void {
     $frames = $this->runHelpWidget($widget, $keystrokes);
 
@@ -739,6 +783,11 @@ EXPECTED,
   }
 
   #[DataProvider('dataProviderHelpThreadsThroughFlowBuilder')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
+  #[Group('module:select')]
   public function testHelpThreadsThroughFlowBuilder(\Closure $build, string $help): void {
     $r = $this->promptyRun(fn(): mixed => $build(Prompty::flow())->run(), self::KEY_ENTER);
 
@@ -760,6 +809,8 @@ EXPECTED,
    * The example is the first code a consumer copies, so it is mirrored here
    * to keep it executable.
    */
+  #[Group('module:select')]
+  #[Group('module:flow')]
   public function testDocumentedExample(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::flow()
       ->select('course', 'Course', options: [

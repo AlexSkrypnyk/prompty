@@ -6,6 +6,9 @@ namespace AlexSkrypnyk\Prompty;
 
 /**
  * Asks for any number of options, and orders the answer.
+ *
+ * @prompty-module multiselect
+ * @prompty-requires input select
  */
 trait PromptyMultiselectTrait {
 

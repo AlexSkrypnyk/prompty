@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyWidgetRequiredTest extends PromptyTestCase {
 
   protected const array COURSES = ['starter' => 'Starter', 'main' => 'Main', 'dessert' => 'Dessert'];
@@ -30,6 +31,9 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
   protected const string MESSAGE = 'Enter a name for the ticket.';
 
   #[DataProvider('dataProviderEmptyAnswerKeepsWidgetActive')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
   public function testEmptyAnswerKeepsWidgetActive(\Closure $widget, bool|string $required, string $keystrokes, mixed $expected, string $error, array $ctx_overrides = []): void {
     $r = $this->promptyRun(fn(): mixed => $widget($required, $this->defaultCtx($ctx_overrides)), $keystrokes);
 
@@ -55,6 +59,11 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderNonEmptyAnswerPasses')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testNonEmptyAnswerPasses(\Closure $widget, string $keystrokes, mixed $expected): void {
     $r = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), $keystrokes);
 
@@ -72,6 +81,9 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderNotRequiredAcceptsEmptyAnswer')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
   public function testNotRequiredAcceptsEmptyAnswer(\Closure $widget, mixed $expected): void {
     $r = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), self::KEY_ENTER);
 
@@ -86,6 +98,9 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTransformedToEmptyIsRejected')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testTransformedToEmptyIsRejected(\Closure $widget, string $keystrokes, mixed $expected): void {
     $r = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), $keystrokes);
 
@@ -111,6 +126,7 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
   public function testValidatorSkipsEmptyAnswer(): void {
     $seen = [];
     $validate = function (string $value) use (&$seen): ?string {
@@ -125,6 +141,7 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
     $this->assertSame(['Jane Doe'], $seen);
   }
 
+  #[Group('module:text')]
   public function testValidatorRunsAfterRequired(): void {
     $validate = fn(string $value): ?string => $value === 'Jane' ? 'Enter the whole name.' : NULL;
 
@@ -135,6 +152,7 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
     $this->assertSame(1, substr_count($r['output'], '! Enter the whole name.'));
   }
 
+  #[Group('module:text')]
   public function testLabelOverride(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::text('Guest name', required: TRUE, ctx: $this->defaultCtx()), self::KEY_ENTER . 'Jane Doe' . self::KEY_ENTER, ['labels' => ['required' => 'Fill this in.'] + self::labels()]);
 
@@ -152,6 +170,10 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderResolvedEmptyAnswerThrows')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:select')]
   public function testResolvedEmptyAnswerThrows(\Closure $widget, string $message, string $expected, bool $interactive = TRUE): void {
     $this->createAndSetInstance(['interactive' => $interactive], TRUE);
 
@@ -207,6 +229,11 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderResolvedNonEmptyAnswerPasses')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testResolvedNonEmptyAnswerPasses(\Closure $widget, mixed $expected, bool $interactive = TRUE): void {
     $this->createAndSetInstance(['interactive' => $interactive], TRUE);
 
@@ -228,6 +255,7 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
     yield 'confirm, non-interactive' => [static fn(array $ctx): mixed => Prompty::confirm('Send order?', default: FALSE, required: TRUE, ctx: $ctx), FALSE, FALSE];
   }
 
+  #[Group('module:suggest')]
   public function testStandaloneSuggestRequired(): void {
     $stream = $this->installKeystrokes(self::KEY_ENTER . 'soup' . self::KEY_ENTER, FALSE);
 
@@ -242,6 +270,10 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
     fclose($stream);
   }
 
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:flow')]
   public function testRequiredInFlow(): void {
     $r = $this->promptyRun(fn(): ?array => Prompty::flow()
       ->text('guest', 'Guest name', required: TRUE)
@@ -254,6 +286,8 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
     $this->assertSame(3, substr_count($r['output'], '! Required.'));
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testRequiredInFlowThrowsForBlankEnv(): void {
     $this->setEnvVars(['guest' => ' ']);
 
@@ -265,6 +299,9 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderThrowOnInvalid')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
   public function testThrowOnInvalid(\Closure $widget, string $keystrokes, string $label, string|array $value): void {
     $this->promptyThrowOnInvalid();
 

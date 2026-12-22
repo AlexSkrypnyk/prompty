@@ -6,6 +6,8 @@ namespace AlexSkrypnyk\Prompty;
 
 /**
  * Adds the task step to a flow builder.
+ *
+ * @prompty-module tasks
  */
 trait PromptyTasksStepTrait {
 

@@ -6,6 +6,8 @@ namespace AlexSkrypnyk\Prompty;
 
 /**
  * Adds the yes/no step to a flow builder.
+ *
+ * @prompty-module confirm
  */
 trait PromptyConfirmStepTrait {
 

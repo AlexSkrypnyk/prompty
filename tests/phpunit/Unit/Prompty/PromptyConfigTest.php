@@ -17,6 +17,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyConfigTest extends PromptyTestCase {
 
   public function testDefaultConfig(): void {

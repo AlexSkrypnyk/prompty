@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyTextHelpersTest extends PromptyTestCase {
 
   protected const string RESET = "\033[0m";

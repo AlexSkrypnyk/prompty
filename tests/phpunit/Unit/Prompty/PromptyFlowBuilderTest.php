@@ -6,7 +6,6 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyFlow;
-use AlexSkrypnyk\Prompty\PromptyStepInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -17,6 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyFlow::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyFlowBuilderTest extends PromptyTestCase {
 
   protected const array COURSES = ['main' => 'Main', 'dessert' => 'Dessert'];
@@ -62,6 +62,14 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderWidgetMethods')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
+  #[Group('module:pause')]
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
+  #[Group('module:select')]
   public function testWidgetMethods(\Closure $build, string $keystrokes, array $expected): void {
     $r = $this->runFlow($build, $keystrokes);
 
@@ -85,6 +93,13 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderClosureArguments')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
+  #[Group('module:pause')]
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
+  #[Group('module:select')]
   public function testClosureArguments(\Closure $build, string $keystrokes, string $key, mixed $expected, array $expected_output): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $build($flow->text('dish', 'Dish name', default: 'tart')), self::KEY_ENTER . $keystrokes);
 
@@ -149,6 +164,10 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderCallableArgumentsKeepTheirMeaning')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:flow')]
   public function testCallableArgumentsKeepTheirMeaning(\Closure $build, string $keystrokes, mixed $expected): void {
     $r = $this->runFlow($build, $keystrokes);
 
@@ -175,6 +194,8 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
   public function testTaskHintReceivesTheActionValue(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow->task('send', 'Sending', action: static fn(): string => '3 plates', hint: static fn(mixed $value): string => 'Sent ' . (is_string($value) ? $value : '')));
 
@@ -182,6 +203,8 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     $this->assertStringContainsString('Sent 3 plates', $r['output']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testClosureArgumentsRunWhenTheStepIsReached(): void {
     $calls = [];
     $label = static function (array $r) use (&$calls): string {
@@ -200,6 +223,10 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     $this->assertSame([['dish']], $calls);
   }
 
+  #[Group('module:text')]
+  #[Group('module:select')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
   public function testNesting(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow
       ->select('course', 'Course', options: self::COURSES)
@@ -216,6 +243,8 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     $this->assertOutputContainsAll($r['output'], ['Course (1)', 'Method (1.1)', 'Rest it? (1.1.1)', 'Cream? (1.2)', 'Table (2)']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testChildrenReopenedContinueTheScope(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow
       ->text('dish', 'Dish', default: 'tart')
@@ -230,6 +259,8 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     $this->assertOutputContainsAll($r['output'], ['First (1.1)', 'Second (1.2)']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testEmptyChildrenScope(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish', default: 'tart')->children()->end(), self::KEY_ENTER);
 
@@ -237,6 +268,9 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderWhen')]
+  #[Group('module:text')]
+  #[Group('module:select')]
+  #[Group('module:flow')]
   public function testWhen(\Closure $build, array $expected, array $expected_output, array $absent_output): void {
     $r = $this->runFlow($build, str_repeat(self::KEY_ENTER, 3));
 
@@ -291,6 +325,10 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
+  #[Group('module:select')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
   public function testSkippedStepsAnswerNull(): void {
     $seen = [];
     $is_table_due = static function (array $r) use (&$seen): bool {
@@ -322,6 +360,8 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     $this->assertSame(['course' => 'main', 'pudding' => NULL, 'sauce' => NULL, 'only_hidden' => TRUE, 'never' => NULL], $seen);
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testIntro(): void {
     $flow = static fn(PromptyFlow $flow): PromptyFlow => $flow->intro('Compose an order')->text('dish', 'Dish', default: 'tart');
 
@@ -333,6 +373,8 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     $this->assertStringNotContainsString('Compose an order', $from_run['output']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testRunOptionsReachTheFlow(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish', default: 'tart'), '', static fn(PromptyFlow $flow): ?array => $flow->run(outro: 'Order sent!', numbering: 'total', interactive: FALSE));
 
@@ -340,6 +382,8 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     $this->assertOutputContainsAll($r['output'], ['Dish (1/1)', 'Order sent!']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testRunTwice(): void {
     $flow = Prompty::flow()->text('dish', 'Dish', default: 'tart');
 
@@ -350,6 +394,8 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     $this->assertSame(['dish' => 'tartlets'], $second['result']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testCancelledReturnsNull(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish')->text('table', 'Table'), self::KEY_ESCAPE);
 
@@ -367,6 +413,9 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
    *   The start of the exception message.
    */
   #[DataProvider('dataProviderDeclarationErrors')]
+  #[Group('module:text')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
   public function testDeclarationErrors(\Closure $build, string $exception, string $message): void {
     $this->expectException($exception);
     $this->expectExceptionMessage($message);
@@ -488,6 +537,8 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
    *   The start of the exception message.
    */
   #[DataProvider('dataProviderRunErrors')]
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testRunErrors(\Closure $build, string $exception, string $message): void {
     $this->expectException($exception);
     $this->expectExceptionMessage($message);
@@ -513,6 +564,8 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testRunErrorDrawsNothing(): void {
     $this->installKeystrokes('');
 
@@ -534,6 +587,10 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     $this->assertSame('', $output);
   }
 
+  #[Group('module:text')]
+  #[Group('module:select')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
   public function testProvider(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow
       ->text('dish', 'Dish name', default: 'pear tart')
@@ -546,6 +603,10 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     $this->assertStringContainsString('Dessert for pear tart', $r['output']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:select')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
   public function testUnnumberedProvider(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow
       ->text('dish', 'Dish name', default: 'pear tart')
@@ -558,6 +619,9 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     $this->assertStringNotContainsString('Dessert for pear tart (', $r['output']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
   public function testProviderConditionSkipsItsChildren(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow
       ->text('dish', 'Dish name')
@@ -569,6 +633,9 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     $this->assertSame(['dish' => '', 'dessert' => NULL, 'cream' => NULL], $r['result']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:select')]
+  #[Group('module:flow')]
   public function testWhenReplacesTheProviderCondition(): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow
       ->text('dish', 'Dish name')
@@ -578,6 +645,9 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     $this->assertSame(['dish' => '', 'dessert' => 'tart'], $r['result']);
   }
 
+  #[Group('module:text')]
+  #[Group('module:select')]
+  #[Group('module:flow')]
   public function testProviderIsAskedWhenReached(): void {
     $step = new PromptyFlowBuilderTestStep();
 
@@ -592,7 +662,10 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderProviderErrors')]
-  public function testProviderErrors(PromptyFlowBuilderTestStep $step, string $message): void {
+  #[Group('module:text')]
+  #[Group('module:flow')]
+  public function testProviderErrors(string $widget, array $arguments, string $message): void {
+    $step = new PromptyFlowBuilderTestStep($widget, $arguments);
     $this->expectException(\UnexpectedValueException::class);
     $this->expectExceptionMessage($message);
 
@@ -600,14 +673,20 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   }
 
   public static function dataProviderProviderErrors(): \Iterator {
-    yield 'unknown widget' => [new PromptyFlowBuilderTestStep(widget: 'task'), 'Step "dessert" names the widget "task". A step provider names 1 of: text, select, multiselect, suggest, confirm.'];
-    yield 'context among the arguments' => [new PromptyFlowBuilderTestStep(arguments: ['label' => 'Dessert', 'ctx' => []]), 'The arguments of step "dessert" include "ctx". The flow passes the context to the widget itself.'];
+    yield 'unknown widget' => ['task', [], 'Step "dessert" names the widget "task". A step provider names 1 of: text, select, multiselect, suggest, confirm.'];
+    yield 'context among the arguments' => ['select', ['label' => 'Dessert', 'ctx' => []], 'The arguments of step "dessert" include "ctx". The flow passes the context to the widget itself.'];
     $no_label = 'The arguments of step "dessert" have no string "label".';
-    yield 'no label' => [new PromptyFlowBuilderTestStep(arguments: ['options' => ['tart' => 'Tart']]), $no_label];
-    yield 'label that is not a string' => [new PromptyFlowBuilderTestStep(arguments: ['label' => 12, 'options' => ['tart' => 'Tart']]), $no_label];
+    yield 'no label' => ['select', ['options' => ['tart' => 'Tart']], $no_label];
+    yield 'label that is not a string' => ['select', ['label' => 12, 'options' => ['tart' => 'Tart']], $no_label];
   }
 
   #[DataProvider('dataProviderProviderWidgets')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
+  #[Group('module:select')]
   public function testProviderWidgets(string $widget, array $arguments, string $keystrokes, mixed $expected): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish', default: 'tart')->add(new PromptyFlowBuilderTestStep($widget, $arguments)), self::KEY_ENTER . $keystrokes);
 
@@ -623,75 +702,15 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
     yield 'confirm' => ['confirm', ['label' => 'Dessert?', 'default' => FALSE], self::KEY_ENTER, FALSE];
   }
 
+  #[Group('module:text')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
   public function testProviderConfirmCancelsOnNo(): void {
     $step = new PromptyFlowBuilderTestStep('confirm', ['label' => 'Dessert?', 'default' => FALSE, 'cancel_on_no' => TRUE]);
 
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish', default: 'tart')->add($step), self::KEY_ENTER . self::KEY_ENTER);
 
     $this->assertNull($r['result']);
-  }
-
-}
-
-/**
- * A step provider whose widget and arguments a test can choose.
- */
-final class PromptyFlowBuilderTestStep implements PromptyStepInterface {
-
-  /**
-   * The methods the flow called, in order.
-   *
-   * @var list<string>
-   */
-  public array $calls = [];
-
-  /**
-   * The answers arguments() received.
-   *
-   * @var list<array<string, mixed>>
-   */
-  public array $results = [];
-
-  /**
-   * Constructs the step.
-   *
-   * @param string $widget
-   *   The widget the step names.
-   * @param array<array-key, mixed>|null $arguments
-   *   The arguments the step returns, or NULL for a select built from the
-   *   dish answer.
-   */
-  public function __construct(
-    protected string $widget = 'select',
-    protected ?array $arguments = NULL,
-  ) {
-  }
-
-  public function key(): string {
-    return 'dessert';
-  }
-
-  public function widget(): string {
-    $this->calls[] = 'widget';
-
-    return $this->widget;
-  }
-
-  public function arguments(array $results): array {
-    $this->calls[] = 'arguments';
-    $this->results[] = $results;
-    $dish = is_string($results['dish'] ?? NULL) ? $results['dish'] : '';
-
-    /** @var array<string, mixed> $arguments */
-    $arguments = $this->arguments ?? ['label' => 'Dessert for ' . $dish, 'options' => ['tart' => 'Tart', 'compote' => 'Compote']];
-
-    return $arguments;
-  }
-
-  public function condition(array $results): bool {
-    $this->calls[] = 'condition';
-
-    return $results['dish'] !== '';
   }
 
 }

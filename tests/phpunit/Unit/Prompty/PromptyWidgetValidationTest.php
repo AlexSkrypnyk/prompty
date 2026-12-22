@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyWidgetValidationTest extends PromptyTestCase {
 
   protected const string MESSAGE_SELECT = 'No options declared for "Course". Provide at least one option.';
@@ -53,6 +54,8 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderInteractiveRejectsEmptyOptions')]
+  #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testInteractiveRejectsEmptyOptions(\Closure $widget, string $keystrokes, string $message): void {
     $this->assertWidgetRejects(fn(): mixed => $widget($this->defaultCtx()), $message, $keystrokes);
   }
@@ -74,6 +77,8 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderDiscoveredRejectsEmptyOptions')]
+  #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testDiscoveredRejectsEmptyOptions(\Closure $widget, ?string $ctx_discovered, string $message): void {
     $this->assertWidgetRejects(fn(): mixed => $widget($this->defaultCtx(['discovered' => $ctx_discovered])), $message);
   }
@@ -112,6 +117,8 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderStandaloneRejectsEmptyOptions')]
+  #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testStandaloneRejectsEmptyOptions(\Closure $widget, string $message): void {
     $this->createAndSetInstance(['unicode' => FALSE]);
 
@@ -126,6 +133,9 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderFlowRejectsEmptyOptions')]
+  #[Group('module:multiselect')]
+  #[Group('module:flow')]
+  #[Group('module:select')]
   public function testFlowRejectsEmptyOptions(\Closure $build, string $message): void {
     $output = $this->captureOutputThrows(\InvalidArgumentException::class, $message, fn(): mixed => $build(Prompty::flow())->run(unicode: FALSE));
 
@@ -138,6 +148,8 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
     yield 'multiselect' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->multiselect('extras', 'Extras', options: []), self::MESSAGE_MULTISELECT];
   }
 
+  #[Group('module:multiselect')]
+  #[Group('module:flow')]
   public function testFlowStepSkippedByConditionSkipsOptionsValidation(): void {
     $result = NULL;
 
@@ -153,6 +165,8 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderAcceptsSingleOption')]
+  #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testAcceptsSingleOption(\Closure $widget, string $keystrokes, mixed $expected): void {
     $r = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), $keystrokes);
 
@@ -173,6 +187,8 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderRejectsDefaultOutsideOptions')]
+  #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testRejectsDefaultOutsideOptions(\Closure $widget, string $message): void {
     $this->assertWidgetRejects(fn(): mixed => $widget($this->defaultCtx()), $message);
   }
@@ -221,6 +237,8 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderRejectsNegativeScroll')]
+  #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testRejectsNegativeScroll(\Closure $widget, ?string $ctx_discovered, string $message): void {
     $this->assertWidgetRejects(fn(): mixed => $widget($this->defaultCtx(['discovered' => $ctx_discovered])), $message);
   }
@@ -245,6 +263,8 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
     yield 'multiselect env value' => [static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, scroll: -2, ctx: $ctx), 'bread', $multiselect_message];
   }
 
+  #[Group('module:select')]
+  #[Group('module:flow')]
   public function testFlowRejectsDefaultOutsideOptions(): void {
     $this->installKeystrokes(self::KEY_ENTER, FALSE);
 
@@ -256,6 +276,8 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
     $this->assertFalse($this->getStaticProperty('isInFlow'));
   }
 
+  #[Group('module:multiselect')]
+  #[Group('module:flow')]
   public function testFlowStepSkippedByConditionSkipsDefaultValidation(): void {
     $this->installKeystrokes(self::KEY_ENTER, FALSE);
     $result = NULL;
@@ -272,6 +294,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderSelectAcceptsValidDefault')]
+  #[Group('module:select')]
   public function testSelectAcceptsValidDefault(string $default, string $expected, ?string $expected_output): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::select('Course',
       options: self::COURSES,
@@ -292,6 +315,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderMultiselectAcceptsValidDefault')]
+  #[Group('module:multiselect')]
   public function testMultiselectAcceptsValidDefault(string $label, array $options, array $default, array $expected): void {
     /** @var array<int|string, string> $options */
     /** @var list<int|string> $default */
@@ -361,6 +385,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderSelectInteractiveReturnsString')]
+  #[Group('module:select')]
   public function testSelectInteractiveReturnsString(string $keystrokes, string $expected): void {
     $r = $this->runSelectWidget($keystrokes);
 
@@ -375,6 +400,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderSelectDefaultFocusesOption')]
+  #[Group('module:select')]
   public function testSelectDefaultFocusesOption(string $default, string $expected_label, string $expected): void {
     $r = $this->runSelectWidget(self::KEY_ENTER, $default);
 
@@ -387,6 +413,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
     yield 'third option' => ['12', 'Table 12', '12'];
   }
 
+  #[Group('module:select')]
   public function testSelectDiscoveredAndInteractiveAgree(): void {
     $interactive = $this->runSelectWidget(self::KEY_DOWN . self::KEY_ENTER);
 
@@ -400,6 +427,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
     $this->assertSame($interactive['result'], $discovered['result']);
   }
 
+  #[Group('module:select')]
   public function testSelectHintsResolveForNumericKeys(): void {
     $r = $this->runSelectWidget(self::KEY_DOWN . self::KEY_ENTER, '', self::TABLES, ['4' => 'By the window.', '7' => 'Near the pass.']);
 
@@ -407,6 +435,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderMultiselectInteractiveReturnsStrings')]
+  #[Group('module:multiselect')]
   public function testMultiselectInteractiveReturnsStrings(string $keystrokes, array $expected): void {
     $r = $this->runMultiselectWidget($keystrokes);
 
@@ -421,6 +450,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderMultiselectDiscoveredReturnsStrings')]
+  #[Group('module:multiselect')]
   public function testMultiselectDiscoveredReturnsStrings(?array $discovered, ?string $ctx_discovered, array $expected): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::multiselect('Tables',
       options: self::TABLES,
@@ -437,6 +467,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderMultiselectDefaultPreChecks')]
+  #[Group('module:multiselect')]
   public function testMultiselectDefaultPreChecks(array $default, array $expected): void {
     /** @var list<int|string> $default */
     $r = $this->runMultiselectWidget(self::KEY_ENTER, $default);
@@ -451,6 +482,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
     yield 'all pre-checked as ints' => [[4, 7, 12], ['4', '7', '12']];
   }
 
+  #[Group('module:multiselect')]
   public function testMultiselectIntDefaultRendersChecked(): void {
     $r = $this->runMultiselectWidget(self::KEY_ENTER, [7]);
 
@@ -459,6 +491,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderNumericLikeKeysReturnAsDeclaredStrings')]
+  #[Group('module:select')]
   public function testNumericLikeKeysReturnAsDeclaredStrings(string $keystrokes, array $options, string $expected): void {
     /** @var array<int|string, string> $options */
     $r = $this->runSelectWidget($keystrokes, '', $options);
@@ -474,6 +507,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
     yield 'negative, stored as an int key' => [self::KEY_ENTER, ['-1' => 'Void', '1' => 'Table 1'], '-1'];
   }
 
+  #[Group('module:multiselect')]
   public function testMixedNumericAndTextualKeys(): void {
     $options = ['4' => 'Table 4', 'bar' => 'Bar', '12' => 'Table 12'];
 
@@ -483,6 +517,8 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderRejectsDiscoveredOutsideNumericOptions')]
+  #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testRejectsDiscoveredOutsideNumericOptions(\Closure $widget, string $message): void {
     $this->assertWidgetRejects(fn(): mixed => $widget($this->defaultCtx()), $message);
   }

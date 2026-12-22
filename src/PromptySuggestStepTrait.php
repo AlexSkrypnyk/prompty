@@ -6,6 +6,8 @@ namespace AlexSkrypnyk\Prompty;
 
 /**
  * Adds the suggest step to a flow builder.
+ *
+ * @prompty-module suggest
  */
 trait PromptySuggestStepTrait {
 

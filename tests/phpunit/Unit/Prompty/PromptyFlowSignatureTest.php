@@ -16,11 +16,19 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyFlow::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyFlowSignatureTest extends PromptyTestCase {
 
   protected const array WIDGETS = ['text', 'select', 'multiselect', 'suggest', 'confirm', 'pause', 'task'];
 
   #[DataProvider('dataProviderStepMatchesWidget')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
+  #[Group('module:pause')]
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
   public function testStepMatchesWidget(string $name): void {
     $this->assertSame([], $this->findMismatches(new \ReflectionMethod(Prompty::class, $name), new \ReflectionMethod(PromptyFlow::class, $name)));
   }
@@ -37,6 +45,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
    * A step calls its widget, so no build has a step without its widget.
    */
   #[DataProvider('dataProviderStepIsInModuleOfWidget')]
+  #[Group('source')]
   public function testStepIsInModuleOfWidget(string $name): void {
     // A method composed from a trait reports the trait's file.
     $widget_file = basename((string) (new \ReflectionMethod(Prompty::class, $name))->getFileName());
@@ -50,6 +59,12 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
     yield from self::dataProviderStepMatchesWidget();
   }
 
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
+  #[Group('module:pause')]
+  #[Group('module:tasks')]
   public function testEveryWidgetIsCompared(): void {
     $widgets = [];
 

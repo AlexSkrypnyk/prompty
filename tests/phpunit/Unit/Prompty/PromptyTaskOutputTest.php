@@ -14,6 +14,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:tasks')]
 final class PromptyTaskOutputTest extends PromptyTestCase {
 
   /**

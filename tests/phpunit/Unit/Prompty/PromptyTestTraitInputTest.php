@@ -14,6 +14,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyTestTraitInputTest extends PromptyTestCase {
 
   protected const array COURSES = ['starter' => 'Starter', 'main' => 'Main', 'dessert' => 'Dessert'];
@@ -69,6 +70,8 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
     $this->assertSame(['course' => 'main'], Prompty::results());
   }
 
+  #[Group('module:text')]
+  #[Group('module:select')]
   public function testWidgetReadsKeystrokes(): void {
     Prompty::configure(unicode: FALSE, ansi: FALSE, width: 80);
     $this->promptyInput($this->promptyKeys('pear tart', self::KEY_ENTER, self::KEY_DOWN, self::KEY_ENTER));
@@ -84,6 +87,7 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
     $this->assertSame('main', $course);
   }
 
+  #[Group('module:confirm')]
   public function testConfiguredSettingAppliesToWidget(): void {
     Prompty::configure(unicode: FALSE, truthy: ['oui']);
     $this->promptyInput(self::KEY_ENTER);
@@ -96,6 +100,7 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
     $this->assertTrue($send);
   }
 
+  #[Group('module:text')]
   public function testNonInteractiveInstanceReadsNoKeystrokes(): void {
     Prompty::configure(unicode: FALSE, interactive: FALSE);
     $this->promptyInput('onion soup' . self::KEY_ENTER);
@@ -109,6 +114,7 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
     $this->assertSame(0, ftell($this->inputStream()));
   }
 
+  #[Group('module:text')]
   public function testOutputReachesConfiguredTarget(): void {
     $buffer = '';
     Prompty::configure(unicode: FALSE, ansi: FALSE, output: function (string $chunk) use (&$buffer): void {
@@ -126,6 +132,7 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
     $this->assertStringContainsString("+  Dish name\n|  pear tart\n", $this->promptyNormalizeOutput($buffer));
   }
 
+  #[Group('module:text')]
   public function testReadingPastLastKeystrokeCancels(): void {
     Prompty::configure(unicode: FALSE);
     $this->promptyInput('pear');
@@ -156,6 +163,7 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
     $this->assertIsResource($this->getProperty($instance, 'input'));
   }
 
+  #[Group('module:text')]
   public function testLaterCallReplacesKeystrokes(): void {
     Prompty::configure(unicode: FALSE);
     $this->promptyInput('pear tart' . self::KEY_ENTER);
@@ -194,6 +202,7 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
     $this->assertNull($this->getStaticProperty('instance'));
   }
 
+  #[Group('module:text')]
   public function testRunStillBuildsFreshInstance(): void {
     Prompty::configure(width: 40);
     $this->promptyInput(self::KEY_ENTER);
@@ -214,6 +223,7 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
     $this->assertNotSame($configured, $running);
   }
 
+  #[Group('module:text')]
   public function testWidgetAfterRunScriptCancels(): void {
     $this->promptyRunScript(function (): void {
       Prompty::text('Dish name');
@@ -228,6 +238,7 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
     $this->assertStringContainsString('(cancelled)', $output);
   }
 
+  #[Group('module:text')]
   public function testWidgetAfterRunScriptReplacedInputCancels(): void {
     $this->promptyRunScript(function (): void {
       $this->promptyInput($this->promptyKeys('pear tart', self::KEY_ENTER, 'onion soup', self::KEY_ENTER));
@@ -243,6 +254,7 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
     $this->assertStringContainsString('(cancelled)', $output);
   }
 
+  #[Group('module:text')]
   public function testTearDownClosesRunScriptStream(): void {
     $this->promptyRunScript(function (): void {
       Prompty::text('Dish name');

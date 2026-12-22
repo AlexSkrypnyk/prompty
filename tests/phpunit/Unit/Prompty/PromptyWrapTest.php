@@ -14,6 +14,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyWrapTest extends PromptyTestCase {
 
   /**
@@ -180,6 +181,8 @@ final class PromptyWrapTest extends PromptyTestCase {
    *   The expected rows.
    */
   #[DataProvider('dataProviderTextBodiesKeepLeadingSpaces')]
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
   public function testTextBodiesKeepLeadingSpaces(string $method, array $arguments, array $expected): void {
     $p = $this->createInstance(['ansi' => FALSE, 'width' => 24]);
 
@@ -239,6 +242,7 @@ final class PromptyWrapTest extends PromptyTestCase {
     ], $lines);
   }
 
+  #[Group('module:flow')]
   public function testSectionWraps(): void {
     $p = $this->createInstance(['ansi' => FALSE, 'width' => 30]);
 
@@ -431,6 +435,7 @@ final class PromptyWrapTest extends PromptyTestCase {
     $this->assertSame(2, Prompty::output([str_repeat('x', 25), 'Plum']));
   }
 
+  #[Group('module:select')]
   public function testRedrawErasesEveryRowOfWrappedFrame(): void {
     $description = 'Where the dish sits in the meal, which decides the plate and the moment it leaves the kitchen.';
     $raw = '';
@@ -463,6 +468,11 @@ final class PromptyWrapTest extends PromptyTestCase {
    * Tests each widget wraps its lines with the tree gutter on every row.
    */
   #[DataProvider('dataProviderWidgetsWrap')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testWidgetsWrap(\Closure $run, string $keystrokes, string $expected): void {
     $r = $this->promptyRun($run, $keystrokes, ['width' => 30]);
 
@@ -644,6 +654,9 @@ EXPECTED,
     ];
   }
 
+  #[Group('module:text')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
   public function testNestedFlowWraps(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::flow()
       ->confirm('extras', 'Extras')

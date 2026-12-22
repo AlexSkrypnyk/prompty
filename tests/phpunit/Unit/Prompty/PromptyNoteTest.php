@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyNoteTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderNotePrinted')]
@@ -88,6 +89,7 @@ final class PromptyNoteTest extends PromptyTestCase {
     $this->assertSame('!  Send the pear tart now.' . PHP_EOL . '|' . PHP_EOL, $output);
   }
 
+  #[Group('module:flow')]
   public function testNoteCustomSymbolAndColor(): void {
     $output = $this->captureRaw(function (): void {
       Prompty::flow()
@@ -132,6 +134,8 @@ final class PromptyNoteTest extends PromptyTestCase {
     Prompty::note('The kitchen opens at 5pm.', 'notice');
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testNoteInFlowInvalidTypeThrowsOnRun(): void {
     $flow = Prompty::flow()
       ->text('dish', 'Dish name', default: 'pear tart')
@@ -145,6 +149,11 @@ final class PromptyNoteTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderNoteInFlow')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
+  #[Group('module:select')]
   public function testNoteInFlow(\Closure $build, string $expected, array $expected_results): void {
     $result = NULL;
     $output = $this->captureOutput(function () use ($build, &$result): void {
@@ -250,6 +259,8 @@ final class PromptyNoteTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testNoteInFlowClosuresSkippedByCondition(): void {
     $called = FALSE;
     $closure = static function () use (&$called): string {
@@ -283,6 +294,8 @@ final class PromptyNoteTest extends PromptyTestCase {
    *   The exception message.
    */
   #[DataProvider('dataProviderNoteInFlowClosureErrors')]
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testNoteInFlowClosureErrors(\Closure $message, \Closure|string $type, string $exception, string $error): void {
     $flow = Prompty::flow()
       ->text('dish', 'Dish name', default: 'pear tart')
@@ -324,6 +337,9 @@ final class PromptyNoteTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
   public function testNotesLeaveTheStepTotal(): void {
     $output = $this->captureOutput(function (): void {
       Prompty::flow()
@@ -338,6 +354,8 @@ final class PromptyNoteTest extends PromptyTestCase {
     $this->assertStringContainsString('+  Send order? (2/2)', $output);
   }
 
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
   public function testNotePrintsWhileFlowRuns(): void {
     $output = $this->captureOutput(function (): void {
       Prompty::flow()
@@ -354,6 +372,7 @@ final class PromptyNoteTest extends PromptyTestCase {
     $this->assertSame("*  Fan oven, 180°C.\n|\n+  Preheating the oven\n|  + Done\n|\n+  Order sent to the kitchen.\n|\n", $output);
   }
 
+  #[Group('module:flow')]
   public function testNoteInFlowKeepsLeadingSpacesOfWrappedLine(): void {
     $output = $this->captureOutput(function (): void {
       Prompty::flow()

@@ -6,6 +6,9 @@ namespace AlexSkrypnyk\Prompty;
 
 /**
  * Asks for a line of text.
+ *
+ * @prompty-module text
+ * @prompty-requires input
  */
 trait PromptyTextTrait {
 

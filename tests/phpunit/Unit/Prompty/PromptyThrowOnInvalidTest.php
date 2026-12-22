@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyThrowOnInvalidTest extends PromptyTestCase {
 
   protected const array COURSES = ['starter' => 'Starter', 'main' => 'Main', 'dessert' => 'Dessert'];
@@ -31,6 +32,11 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderInteractiveRejectionThrows')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testInteractiveRejectionThrows(\Closure $widget, string $keystrokes, int $read, string $label, mixed $value, string $message): void {
     $this->promptyThrowOnInvalid();
     $stream = $this->installKeystrokes($keystrokes);
@@ -104,6 +110,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
   public function testRejectionDrawsNoErrorFrame(): void {
     $this->promptyThrowOnInvalid();
     $stream = $this->installKeystrokes('pear' . self::KEY_ENTER);
@@ -115,6 +122,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderResolvedRejectionThrows')]
+  #[Group('module:text')]
   public function testResolvedRejectionThrows(bool $interactive, mixed $discovered, string $message): void {
     $this->promptyThrowOnInvalid();
     $stream = $this->installKeystrokes(self::KEY_ENTER);
@@ -132,6 +140,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
     yield 'non-interactive default' => [FALSE, NULL, 'Value "pear" for "Dish name" is not valid. ' . self::MESSAGE];
   }
 
+  #[Group('module:text')]
   public function testExceptionIsAnInvalidArgumentException(): void {
     $this->promptyThrowOnInvalid();
     $stream = $this->installKeystrokes(self::KEY_ENTER);
@@ -141,6 +150,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
     fclose($stream);
   }
 
+  #[Group('module:text')]
   public function testValidAnswerPasses(): void {
     $this->promptyThrowOnInvalid();
 
@@ -150,6 +160,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderSwitchOffRePrompts')]
+  #[Group('module:text')]
   public function testSwitchOffRePrompts(\Closure $configure): void {
     $configure($this);
 
@@ -175,6 +186,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
     yield 'reset by tear down' => [$torn_down];
   }
 
+  #[Group('module:text')]
   public function testSwitchLastsAcrossRuns(): void {
     $this->promptyThrowOnInvalid();
 
@@ -187,6 +199,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
     $this->promptyRun(fn(): mixed => Prompty::text('Dish name', validate: self::reject(), ctx: $this->ctx()), 'pear' . self::KEY_ENTER);
   }
 
+  #[Group('module:text')]
   public function testRunReleasesStateWhenCallbackThrows(): void {
     $this->promptyThrowOnInvalid();
     $level = ob_get_level();
@@ -204,6 +217,8 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
     $this->assertFalse($this->getStaticProperty('isInFlow'));
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
   public function testRunScriptReleasesBufferWhenCallbackThrows(): void {
     $this->promptyThrowOnInvalid();
     $level = ob_get_level();

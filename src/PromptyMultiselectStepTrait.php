@@ -6,6 +6,8 @@ namespace AlexSkrypnyk\Prompty;
 
 /**
  * Adds the multi-select step to a flow builder.
+ *
+ * @prompty-module multiselect
  */
 trait PromptyMultiselectStepTrait {
 

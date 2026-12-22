@@ -6,6 +6,9 @@ namespace AlexSkrypnyk\Prompty;
 
 /**
  * Asks a yes or no question.
+ *
+ * @prompty-module confirm
+ * @prompty-requires input
  */
 trait PromptyConfirmTrait {
 

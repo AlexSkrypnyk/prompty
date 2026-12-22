@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:flow')]
 final class PromptyFlowSectionTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderSectionBlankTitleThrows')]
@@ -34,6 +35,10 @@ final class PromptyFlowSectionTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderSectionRenders')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testSectionRenders(\Closure $build, ?string $intro, string $expected): void {
     $output = $this->captureOutput(function () use ($build, $intro): void {
       $build(Prompty::flow())->run(intro: $intro, unicode: TRUE, interactive: FALSE);
@@ -165,6 +170,8 @@ final class PromptyFlowSectionTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
+  #[Group('module:select')]
   public function testSectionAsciiSymbols(): void {
     $output = $this->captureOutput(function (): void {
       Prompty::flow()
@@ -178,6 +185,7 @@ final class PromptyFlowSectionTest extends PromptyTestCase {
     $this->assertSame("\n#  The dish\n|  Name the dish.\n|\n+  Dish name\n|  pear tart\n|\n#  Service\n|\n+  Table\n|  Table 7\n|\n", $output);
   }
 
+  #[Group('module:select')]
   public function testSectionCustomSymbol(): void {
     $output = $this->captureOutput(function (): void {
       Prompty::flow()
@@ -202,6 +210,7 @@ final class PromptyFlowSectionTest extends PromptyTestCase {
     ], $lines);
   }
 
+  #[Group('module:text')]
   public function testSectionTextIsPrintable(): void {
     $output = $this->captureOutput(function (): void {
       Prompty::flow()
@@ -213,6 +222,8 @@ final class PromptyFlowSectionTest extends PromptyTestCase {
     $this->assertStringContainsString("#  The dish\n|  Name the dish.\n|\n", $output);
   }
 
+  #[Group('module:text')]
+  #[Group('module:select')]
   public function testSectionAddsNothingToResults(): void {
     $result = NULL;
     $this->captureOutput(function () use (&$result): void {
@@ -227,6 +238,9 @@ final class PromptyFlowSectionTest extends PromptyTestCase {
     $this->assertSame(['dish' => 'pear tart', 'table' => '7'], $result);
   }
 
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testSectionStepsSeeEarlierGroups(): void {
     $seen = [];
     $result = NULL;
@@ -262,6 +276,8 @@ final class PromptyFlowSectionTest extends PromptyTestCase {
     $this->assertSame(['dish' => 'pear tart', 'course' => 'dessert', 'finishes' => ['dusted'], 'extras' => ['honey']], $result);
   }
 
+  #[Group('module:text')]
+  #[Group('module:select')]
   public function testSectionNumberingRunsAcrossSections(): void {
     $output = $this->captureOutput(function (): void {
       Prompty::flow()
@@ -282,6 +298,9 @@ final class PromptyFlowSectionTest extends PromptyTestCase {
     $this->assertStringContainsString('Table (3)', $output);
   }
 
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testSectionGroupReadsTypedAnswers(): void {
     $r = $this->promptyRun(fn(): ?array => Prompty::flow()
       ->section('The dish')
@@ -299,6 +318,7 @@ final class PromptyFlowSectionTest extends PromptyTestCase {
     $this->assertStringNotContainsString('Finishing', $r['output']);
   }
 
+  #[Group('module:text')]
   public function testSectionFirstHeadingResetsBetweenFlows(): void {
     $build = static fn(PromptyFlow $flow): PromptyFlow => $flow
       ->section('The dish')
@@ -315,6 +335,7 @@ final class PromptyFlowSectionTest extends PromptyTestCase {
     $this->assertStringStartsWith("\n┌  The dish\n", $second);
   }
 
+  #[Group('module:text')]
   public function testSectionCancelledFlowReturnsNull(): void {
     $r = $this->promptyRun(fn(): ?array => Prompty::flow()
       ->section('The dish')
@@ -327,6 +348,7 @@ final class PromptyFlowSectionTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderSectionInvalidPlacementThrows')]
+  #[Group('module:select')]
   public function testSectionInvalidPlacementThrows(\Closure $build, string $message): void {
     $output = $this->captureOutputThrows(\LogicException::class, $message, function () use ($build): void {
       $build(Prompty::flow())->run(unicode: FALSE, interactive: FALSE);

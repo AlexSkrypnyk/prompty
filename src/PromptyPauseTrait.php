@@ -6,6 +6,9 @@ namespace AlexSkrypnyk\Prompty;
 
 /**
  * Waits for a key.
+ *
+ * @prompty-module pause
+ * @prompty-requires input
  */
 trait PromptyPauseTrait {
 

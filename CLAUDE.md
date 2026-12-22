@@ -18,6 +18,16 @@ single file consumers download, assembled from `src/`), `PromptyTestTrait.php`
   `PromptyFlow` is `PromptyFlowBase` plus 1 `Prompty<Module>StepTrait` for each
   widget module. State that more than 1 module reads, such as `$pending`
   and `$rows`, and every config default stay in `PromptyBase`.
+- **Module manifest** - each trait's docblock names its module with
+  `@prompty-module` and the modules it calls with `@prompty-requires`.
+  `PromptyFlow`, `PromptyFlowBase` and `PromptyStepInterface` belong to `flow`;
+  a declaration with no tag is in every build. `Prompty::MODULES` lists the
+  modules of the build in order, `base` first. Minifying strips the tags.
+- **Left-out modules** - `Prompty::has()` reads `MODULES`.
+  `PromptyBase::__callStatic()` and `PromptyFlowBase::__call()` throw a
+  `BadMethodCallException` that names the module of a missing method, from
+  `METHOD_MODULES` and `STEP_MODULES`. `configure()` accepts the options of
+  every module in every build.
 - **Seams** - `PromptyBase` never calls a module method; PHPStan fails when it
   does. It calls a seam instead: a base method with a neutral result, its
   docblock opening with "Seam:", that exactly 1 module overrides. Tasks
@@ -105,11 +115,22 @@ single file consumers download, assembled from `src/`), `PromptyTestTrait.php`
 
 Edit `src/`, never the root `Prompty.php`. After a change, run `composer build`
 and commit both. `.util/build.php` joins the files its `SOURCES` constant lists,
-in that order, then the traits its `COMPOSED` constant lists for `Prompty` and
-`PromptyFlow`. It writes the `use` statements of those 2 classes from `COMPOSED`
-and fails when `src/` has others, so add a new trait to both. `Prompty` comes
-first, because `embed.php` takes the license header from the first class.
-`composer lint` fails when `Prompty.php` is stale.
+in that order, then the traits `Prompty` and `PromptyFlow` use. It fails when
+`src/` holds a file neither names, or when `MODULES` and the tags differ.
+`Prompty` comes first, because `embed.php` takes the license header from the
+first class. `composer lint` fails when `Prompty.php` is stale.
+
+`composer build -- --edition=<name>` or `-- --modules=<list>` builds some of the
+modules into `.artifacts/build/`, which is git-ignored. The `--` is required:
+Composer drops an option before it. `embed.php` holds the 1 resolver
+(`embed_modules_resolve()`), the code that removes modules
+(`embed_source_reduce()`) and the editions (`EMBED_EDITIONS`). `.util/build.php`
+and `.util/test-builds.php` define `EMBED_LIBRARY` and load it, which gives them
+the functions without running the embedder. Never copy that logic.
+
+`embed.php --check --sums` compares `embed.php` and `Prompty.php` with
+`SHA256SUMS`, then rebuilds the payload from the marker's mode and modules and
+compares the bytes. Read `THREAT-MODEL.md` S2 before changing it.
 
 Composer autoloads `src/`, and unit tests, coverage and linting use it.
 `embed.php`, `starter.php`, the playground, the functional fixtures and the
@@ -149,6 +170,7 @@ composer build         # Assemble Prompty.php from src/
 composer lint          # PHPCS + PHPStan + Rector dry-run + build and embed checks
 composer lint-fix      # Rector + PHPCBF
 composer test          # PHPUnit (no coverage)
+composer test-builds   # Unit tests per edition and per module
 composer test-coverage # PHPUnit with coverage
 composer reset         # rm vendor/, composer.lock
 ```
@@ -172,6 +194,7 @@ composer reset         # rm vendor/, composer.lock
 - Base class: `PromptyTestCase` (uses `PromptyTestTrait`)
 - PHPUnit 12: `#[CoversClass()]`, `#[DataProvider()]`
 - Unit tests in `tests/phpunit/Unit/Prompty/`
+- Tag each unit test class with the modules it calls, `#[Group('module:<name>')]`, and a method that needs more than its class. `module:base` marks a test that calls no module, `source` one that reads `src/`. `composer test-builds` skips the groups a build leaves out, through `tests/phpunit/bootstrap-build.php`
 - Functional tests in `tests/phpunit/Functional/` - these run `.util/build.php`, `embed.php`, `starter.php` and the scripts in `tests/phpunit/Fixtures/` in real subprocesses, the fixtures in a pseudo-terminal
 - Autoload: classmap (no PSR-4)
 

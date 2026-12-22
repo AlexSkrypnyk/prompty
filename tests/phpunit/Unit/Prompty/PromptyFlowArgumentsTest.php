@@ -19,8 +19,11 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyFlow::class)]
 #[Group('unit')]
+#[Group('module:flow')]
 final class PromptyFlowArgumentsTest extends PromptyTestCase {
 
+  #[Group('module:text')]
+  #[Group('module:select')]
   public function testArgumentReceivesEarlierAnswers(): void {
     $this->setEnvVars(['dish' => 'pear tart', 'course' => 'dessert', 'note' => 'no nuts']);
 
@@ -45,6 +48,11 @@ final class PromptyFlowArgumentsTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderArgumentsBuildWidgetFromEarlierAnswers')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testArgumentsBuildWidgetFromEarlierAnswers(array $env, \Closure $build, mixed $expected, string $expected_output): void {
     $this->setEnvVars($env);
 
@@ -113,6 +121,7 @@ final class PromptyFlowArgumentsTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
   public function testArgumentsBuildFromTypedAnswer(): void {
     $r = $this->promptyRun(fn(): ?array => Prompty::flow()
       ->text('dish', 'Dish name')
@@ -123,6 +132,7 @@ final class PromptyFlowArgumentsTest extends PromptyTestCase {
     $this->assertStringContainsString('Sent with the plum compote.', $r['output']);
   }
 
+  #[Group('module:text')]
   public function testBuiltStepResolvesFromEnv(): void {
     $this->setEnvVars(['dish' => 'pear tart', 'note' => 'no onions']);
 
@@ -137,6 +147,7 @@ final class PromptyFlowArgumentsTest extends PromptyTestCase {
     $this->assertSame(['dish' => 'pear tart', 'note' => 'no onions'], $result);
   }
 
+  #[Group('module:text')]
   public function testBuiltStepResolvesFromCustomEnvPrefix(): void {
     $this->setEnvVars(['dish' => 'pear tart', 'note' => 'no onions'], 'KITCHEN_');
 
@@ -151,6 +162,9 @@ final class PromptyFlowArgumentsTest extends PromptyTestCase {
     $this->assertSame(['dish' => 'pear tart', 'note' => 'no onions'], $result);
   }
 
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testConditionSkipsWithoutBuilding(): void {
     $this->setEnvVars(['course' => 'main', 'send' => 'yes']);
 
@@ -175,6 +189,8 @@ final class PromptyFlowArgumentsTest extends PromptyTestCase {
     $this->assertStringNotContainsString('Finishes', $output);
   }
 
+  #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testConditionReceivesEarlierAnswers(): void {
     $this->setEnvVars(['course' => 'dessert', 'finishes' => 'glazed']);
 
@@ -197,6 +213,9 @@ final class PromptyFlowArgumentsTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderBuiltStepsRenderAsStaticSteps')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testBuiltStepsRenderAsStaticSteps(array $env, bool $numbering, \Closure $static_build, \Closure $built_build, array $expected): void {
     $this->setEnvVars($env);
 
@@ -273,6 +292,7 @@ final class PromptyFlowArgumentsTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:text')]
   public function testBuiltStepCancelledReturnsNull(): void {
     $r = $this->promptyRun(fn(): ?array => Prompty::flow()
       ->text('dish', fn(array $r): string => 'Dish name')
@@ -283,6 +303,8 @@ final class PromptyFlowArgumentsTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderBuiltStepKeysAreChecked')]
+  #[Group('module:text')]
+  #[Group('module:confirm')]
   public function testBuiltStepKeysAreChecked(\Closure $build, string $message): void {
     $output = $this->captureOutputThrows(\InvalidArgumentException::class, $message, function () use ($build): void {
       $build(Prompty::flow())->run(unicode: FALSE);

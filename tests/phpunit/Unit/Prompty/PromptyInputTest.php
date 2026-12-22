@@ -20,6 +20,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyInputTest extends PromptyTestCase {
 
   protected const array COURSES = ['starter' => 'Starter', 'main' => 'Main'];
@@ -85,6 +86,7 @@ final class PromptyInputTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTextReturnsPrintableText')]
+  #[Group('module:text')]
   public function testTextReturnsPrintableText(string $discovered, string $expected): void {
     $result = NULL;
     $this->captureOutput(function () use ($discovered, &$result): void {
@@ -101,6 +103,8 @@ final class PromptyInputTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderNewlineKeepsTheTreeIntact')]
+  #[Group('module:text')]
+  #[Group('module:select')]
   public function testNewlineKeepsTheTreeIntact(\Closure $widget, string $expected_result, string $expected_output): void {
     $result = NULL;
     $output = $this->captureOutput(function () use ($widget, &$result): void {
@@ -126,6 +130,8 @@ final class PromptyInputTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderInteractiveOutputIsPrintable')]
+  #[Group('module:text')]
+  #[Group('module:select')]
   public function testInteractiveOutputIsPrintable(\Closure $widget, string $keystrokes, mixed $expected, ?string $contains, ?string $not_contains): void {
     $r = $this->promptyRun($widget, $keystrokes);
 
@@ -156,6 +162,7 @@ final class PromptyInputTest extends PromptyTestCase {
     yield 'typed control character' => [$text, "pear\u{0085}tart" . self::KEY_ENTER, 'peartart', NULL, "\u{0085}"];
   }
 
+  #[Group('module:text')]
   public function testDescriptionKeepsItsOwnLineBreaks(): void {
     // A description renders while the widget is active, so this drives it with
     // keystrokes rather than resolving it from a discovered value.
@@ -173,6 +180,7 @@ final class PromptyInputTest extends PromptyTestCase {
     $this->assertSame('|  plum compote cancel led', $this->stripAnsi($lines[1]));
   }
 
+  #[Group('module:confirm')]
   public function testConfiguredConfirmLabelsArePrintable(): void {
     $this->createAndSetInstance(['labels' => ['yes' => "A\nye", 'no' => "N\033[2Kay", 'cancelled' => '(cancelled)', 'none' => 'None', 'separator' => '/']]);
 
@@ -194,6 +202,10 @@ final class PromptyInputTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderWidgetCancelsAtEndOfInput')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testWidgetCancelsAtEndOfInput(\Closure $widget, string $keystrokes): void {
     $r = $this->promptyRun($widget, $keystrokes);
 
@@ -220,6 +232,11 @@ final class PromptyInputTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderStandaloneWidgetCancelsAtEndOfInput')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testStandaloneWidgetCancelsAtEndOfInput(\Closure $widget): void {
     $stream = $this->installKeystrokes('', FALSE);
 
@@ -242,6 +259,9 @@ final class PromptyInputTest extends PromptyTestCase {
     yield 'confirm' => [static fn(): mixed => Prompty::confirm('Send order?')];
   }
 
+  #[Group('module:text')]
+  #[Group('module:select')]
+  #[Group('module:flow')]
   public function testFlowCancelsWhenInputRunsOut(): void {
     $this->clearEnvVars(['dish', 'course']);
 
@@ -264,6 +284,7 @@ final class PromptyInputTest extends PromptyTestCase {
    *   The keys read, ending with the 'eof' that the end of the stream yields.
    */
   #[DataProvider('dataProviderReadKey')]
+  #[Group('module:input')]
   public function testReadKey(string $input, array $expected): void {
     $p = $this->createInstance();
     $stream = fopen('php://memory', 'r+');
@@ -332,6 +353,7 @@ final class PromptyInputTest extends PromptyTestCase {
    *   The key each read returns.
    */
   #[DataProvider('dataProviderReadKeyFromLiveStream')]
+  #[Group('module:input')]
   public function testReadKeyFromLiveStream(array $writes, array $expected): void {
     // Windows has no Unix domain sockets, and PHP pairs loopback sockets there.
     $sockets = stream_socket_pair(PHP_OS_FAMILY === 'Windows' ? STREAM_PF_INET : STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
@@ -368,6 +390,7 @@ final class PromptyInputTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderIsCancelKey')]
+  #[Group('module:input')]
   public function testIsCancelKey(string $key, bool $expected): void {
     $p = $this->createInstance();
 

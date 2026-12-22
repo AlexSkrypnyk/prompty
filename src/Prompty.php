@@ -84,4 +84,23 @@ class Prompty extends PromptyBase {
   use PromptyTasksTrait;
   use PromptyTableBoxTrait;
 
+  /**
+   * The modules this build holds.
+   */
+  public const array MODULES = [
+    'base',
+    'input',
+    'text',
+    'select',
+    'multiselect',
+    'suggest',
+    'confirm',
+    'pause',
+    'legend',
+    'flow',
+    'step-back',
+    'tasks',
+    'table-box',
+  ];
+
 }

@@ -98,6 +98,30 @@ abstract class EmbedTestCase extends FunctionalTestCase {
     return $path;
   }
 
+  /**
+   * Build Prompty.php from src/ in the temporary directory.
+   *
+   * @param string $name
+   *   The directory to build into, relative to the temporary directory.
+   * @param string ...$flags
+   *   The flags that name the build, or none for every module.
+   *
+   * @return string
+   *   Path to the built file.
+   */
+  protected function buildSource(string $name = 'build', string ...$flags): string {
+    $path = self::$tmp . '/' . $name . '/Prompty.php';
+
+    if (!is_dir(dirname($path))) {
+      mkdir(dirname($path), 0755, TRUE);
+    }
+
+    $this->processRun('php', [self::$root . '/.util/build.php', ...$flags, ...[self::$root . '/src', $path]]);
+    $this->assertProcessSuccessful();
+
+    return $path;
+  }
+
   protected function generateMinified(): string {
     $path = self::$tmp . '/Prompty.min.php';
     $this->runEmbed('--stdout', $path);

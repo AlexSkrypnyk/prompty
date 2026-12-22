@@ -176,7 +176,7 @@ final class EmbedIntegrityTest extends EmbedTestCase {
     $this->runEmbed('--no-verify', '--source', $source_path, $target);
 
     $marker = $this->readMarker($target);
-    $this->assertSame(['class', 'version', 'mode', 'sha256', 'embedder'], array_keys($marker));
+    $this->assertSame($source === 'fixture' ? ['class', 'version', 'mode', 'sha256', 'embedder'] : ['class', 'version', 'mode', 'modules', 'sha256', 'embedder'], array_keys($marker));
     $this->assertSame($source === 'fixture' ? 'EmbedSource' : 'Prompty', $marker['class']);
     $this->assertSame($expected_version, $marker['version']);
     $this->assertSame('min', $marker['mode']);
@@ -236,19 +236,17 @@ final class EmbedIntegrityTest extends EmbedTestCase {
   public function testCheck(string $mutation, bool $has_sums, int $expected_exit, array $expected_output): void {
     $source = $this->copyReleasedSource();
     $target = $this->prepareTarget('install.php');
-    $payload = self::$tmp . '/Prompty.min.payload';
     $sums = self::$tmp . '/SHA256SUMS';
 
     $this->runEmbed('--no-verify', '--source', $source, $target);
-    $this->runEmbed('--source', $source, '--payload', $payload);
 
-    $payload_sum = hash_file('sha256', $payload);
+    $source_sum = hash_file('sha256', $source);
     $embedder_sum = hash_file('sha256', self::$root . '/embed.php');
-    $this->assertIsString($payload_sum);
+    $this->assertIsString($source_sum);
     $this->assertIsString($embedder_sum);
 
     $script_content = $this->readFile($target);
-    $sums_content = sprintf("%s  Prompty.min.payload\n%s  embed.php\n", $payload_sum, $embedder_sum);
+    $sums_content = sprintf("%s  Prompty.php\n%s  embed.php\n", $source_sum, $embedder_sum);
     $zeros = str_repeat('0', 64);
 
     $script_content = match ($mutation) {
@@ -256,6 +254,13 @@ final class EmbedIntegrityTest extends EmbedTestCase {
       'changed marker hash' => (string) preg_replace('/ sha256=[0-9a-f]{64}/', ' sha256=' . $zeros, $script_content),
       'changed marker embedder' => (string) preg_replace('/ embedder=[0-9a-f]{64}/', ' embedder=' . $zeros, $script_content),
       'changed marker mode' => str_replace(' mode=min ', ' mode=compact ', $script_content),
+      'module left out of the marker' => str_replace(',legend,', ',', $script_content),
+      'modules in another order' => str_replace(',tasks,table-box ', ',table-box,tasks ', $script_content),
+      'unmet module in the marker' => (string) preg_replace('/ modules=\S+/', ' modules=base,text', $script_content),
+      'unknown module in the marker' => str_replace(',table-box ', ',table-box,soup ', $script_content),
+      'malformed modules' => (string) preg_replace('/ modules=\S+/', ' modules=base,,text', $script_content),
+      'marker without modules' => (string) preg_replace('/ modules=\S+/', '', $script_content),
+      'another release version' => str_replace(' version=1.2.3 ', ' version=1.2.4 ', $script_content),
       'development version' => str_replace(' version=1.2.3 ', ' version=development ', $script_content),
       'unknown version' => str_replace(' version=1.2.3 ', ' version=unknown ', $script_content),
       'malformed marker hash' => (string) preg_replace('/ sha256=[0-9a-f]{64}/', ' sha256=abc', $script_content),
@@ -274,14 +279,14 @@ final class EmbedIntegrityTest extends EmbedTestCase {
     };
 
     $sums_content = match ($mutation) {
-      'sums without payload' => sprintf("%s  embed.php\n", $embedder_sum),
-      'sums without embedder' => sprintf("%s  Prompty.min.payload\n", $payload_sum),
-      'sums with another payload' => sprintf("%s  Prompty.min.payload\n%s  embed.php\n", $zeros, $embedder_sum),
+      'sums without the class file' => sprintf("%s  embed.php\n", $embedder_sum),
+      'sums without embedder' => sprintf("%s  Prompty.php\n", $source_sum),
+      'sums with another embedder' => sprintf("%s  Prompty.php\n%s  embed.php\n", $source_sum, $zeros),
       'sums listing a file twice' => $sums_content . sprintf("%s  embed.php\n", $embedder_sum),
-      'sums with a short hash' => sprintf("%s  Prompty.min.payload\n", substr($payload_sum, 1)),
-      'sums with an uppercase hash' => sprintf("%s  Prompty.min.payload\n", strtoupper($payload_sum)),
-      'sums with 1 space' => sprintf("%s Prompty.min.payload\n", $payload_sum),
-      'sums in binary mode' => sprintf("%s *Prompty.min.payload\n", $payload_sum),
+      'sums with a short hash' => sprintf("%s  Prompty.php\n", substr($source_sum, 1)),
+      'sums with an uppercase hash' => sprintf("%s  Prompty.php\n", strtoupper($source_sum)),
+      'sums with 1 space' => sprintf("%s Prompty.php\n", $source_sum),
+      'sums in binary mode' => sprintf("%s *Prompty.php\n", $source_sum),
       'sums with crlf line endings' => str_replace("\n", "\r\n", $sums_content),
       'empty sums' => '',
       default => $sums_content,
@@ -293,8 +298,13 @@ final class EmbedIntegrityTest extends EmbedTestCase {
       file_put_contents($sums, $sums_content);
     }
 
+    if ($mutation === 'tampered class file') {
+      file_put_contents($source, str_replace("'Required.'", "'Required!'", $this->readFile($source)));
+    }
+
+    $source_arg = $mutation === 'missing class file' ? self::$tmp . '/missing/Prompty.php' : $source;
     $script_arg = $mutation === 'missing script' ? self::$tmp . '/missing.php' : $target;
-    $this->processRun('php', array_merge([self::$root . '/embed.php', '--check', $script_arg], $has_sums ? ['--sums', $sums] : []));
+    $this->processRun('php', array_merge([self::$root . '/embed.php', '--check', $script_arg], $has_sums ? ['--sums', $sums, '--source', $source_arg] : []));
 
     $output = $this->processGet()->getOutput() . $this->processGet()->getErrorOutput();
     $this->assertSame($expected_exit, $this->processGet()->getExitCode(), $output);
@@ -309,24 +319,47 @@ final class EmbedIntegrityTest extends EmbedTestCase {
       'Embedded Prompty 1.2.3 (min)',
       'OK    The embedded code matches the marker hash.',
       'OK    Version 1.2.3 is a release version.',
-      'OK    The embedded code matches Prompty.min.payload in SHA256SUMS.',
+      'OK    This embed.php matches SHA256SUMS.',
       'OK    The script was embedded by the embed.php in SHA256SUMS.',
+      'matches Prompty.php in SHA256SUMS.',
+      'OK    The embedded code matches a rebuild from Prompty.php.',
       'SHA256SUMS is trusted as given.',
     ];
+    $not_rebuilt = 'FAIL  The embedded code was not compared with a rebuild';
 
     yield 'release build' => ['none', TRUE, 0, $all_ok];
 
     yield 'release build, no sums' => ['none', FALSE, 0, ['OK    The embedded code matches the marker hash.', 'NOT VERIFIED AGAINST A RELEASE']];
 
-    yield 'changed code' => ['changed code', TRUE, 1, ['FAIL  The embedded code does not match the marker hash', 'FAIL  The embedded code does not match Prompty.min.payload in SHA256SUMS.']];
+    yield 'changed code' => ['changed code', TRUE, 1, ['FAIL  The embedded code does not match the marker hash', 'FAIL  The embedded code does not match a rebuild from the mode and the modules in the marker.']];
 
     yield 'changed code, no sums' => ['changed code', FALSE, 1, ['FAIL  The embedded code does not match the marker hash', 'NOT VERIFIED AGAINST A RELEASE']];
 
-    yield 'changed marker hash' => ['changed marker hash', TRUE, 1, ['FAIL  The embedded code does not match the marker hash', 'OK    The embedded code matches Prompty.min.payload in SHA256SUMS.']];
+    yield 'changed marker hash' => ['changed marker hash', TRUE, 1, ['FAIL  The embedded code does not match the marker hash', 'OK    The embedded code matches a rebuild from Prompty.php.']];
 
     yield 'changed marker embedder' => ['changed marker embedder', TRUE, 1, ['FAIL  The script was embedded by a different embed.php than the one in SHA256SUMS.']];
 
-    yield 'changed marker mode' => ['changed marker mode', TRUE, 1, ['FAIL  SHA256SUMS does not list Prompty.compact.payload.']];
+    yield 'changed marker mode' => ['changed marker mode', TRUE, 1, ['FAIL  The embedded code does not match a rebuild from the mode and the modules in the marker.']];
+
+    yield 'module left out of the marker' => ['module left out of the marker', TRUE, 1, ['FAIL  The embedded code does not match a rebuild from the mode and the modules in the marker.']];
+
+    yield 'modules in another order' => ['modules in another order', TRUE, 1, ['FAIL  The marker lists the modules base,']];
+
+    yield 'unmet module in the marker' => ['unmet module in the marker', TRUE, 1, ['FAIL  The embedded code cannot be rebuilt: Module "text" needs "input", which the set leaves out.']];
+
+    yield 'unknown module in the marker' => ['unknown module in the marker', TRUE, 1, ['FAIL  The embedded code cannot be rebuilt: Unknown module "soup".']];
+
+    yield 'malformed modules' => ['malformed modules', FALSE, 1, ['The start marker has no valid "modules" attribute.']];
+
+    yield 'marker without modules' => ['marker without modules', TRUE, 0, $all_ok];
+
+    yield 'marker without modules, no sums' => ['marker without modules', FALSE, 0, ['NOT VERIFIED AGAINST A RELEASE']];
+
+    yield 'another release version' => ['another release version', TRUE, 1, ['FAIL  The marker names Prompty 1.2.4, and the class file is Prompty 1.2.3.']];
+
+    yield 'tampered class file' => ['tampered class file', TRUE, 1, ['does not match Prompty.php in SHA256SUMS.', $not_rebuilt]];
+
+    yield 'missing class file' => ['missing class file', TRUE, 1, ['FAIL  The class file was not found', $not_rebuilt]];
 
     yield 'development version' => ['development version', TRUE, 1, ['FAIL  Version "development" is not a release']];
 
@@ -358,11 +391,11 @@ final class EmbedIntegrityTest extends EmbedTestCase {
 
     yield 'marker split across lines' => ['marker split across lines', TRUE, 1, ['Found 0 embed regions']];
 
-    yield 'sums without payload' => ['sums without payload', TRUE, 1, ['FAIL  SHA256SUMS does not list Prompty.min.payload.']];
+    yield 'sums without the class file' => ['sums without the class file', TRUE, 1, ['FAIL  SHA256SUMS does not list Prompty.php.', $not_rebuilt]];
 
-    yield 'sums without embedder' => ['sums without embedder', TRUE, 1, ['FAIL  SHA256SUMS does not list embed.php.']];
+    yield 'sums without embedder' => ['sums without embedder', TRUE, 1, ['FAIL  SHA256SUMS does not list embed.php.', $not_rebuilt]];
 
-    yield 'sums with another payload' => ['sums with another payload', TRUE, 1, ['FAIL  The embedded code does not match Prompty.min.payload in SHA256SUMS.']];
+    yield 'sums with another embedder' => ['sums with another embedder', TRUE, 1, ['FAIL  This embed.php is not the one in SHA256SUMS. Run the check with the embed.php of the release.', $not_rebuilt]];
 
     yield 'sums listing a file twice' => ['sums listing a file twice', TRUE, 1, ['SHA256SUMS lists embed.php more than once.']];
 
@@ -397,6 +430,8 @@ final class EmbedIntegrityTest extends EmbedTestCase {
     $this->assertStringContainsString('cp starter.php .publish/starter.php', $output);
     $this->assertStringContainsString('-- Snippet 3 of 3: a job for the workflow that tests pull requests', $output);
     $this->assertStringContainsString('gh attestation verify .prompty/embed.php --repo AlexSkrypnyk/prompty', $output);
+    $this->assertStringContainsString('gh attestation verify .prompty/Prompty.php --repo AlexSkrypnyk/prompty', $output);
+    $this->assertStringContainsString('--pattern embed.php --pattern Prompty.php --pattern SHA256SUMS', $output);
     $this->assertStringContainsString("VALIDSIG 755E824E80F849135F5F4043E71EDB25C4F6D89D '", $output);
     $this->assertStringContainsString('php .prompty/embed.php --check starter.php --sums .prompty/SHA256SUMS', $output);
     $this->assertStringContainsString('-- End of snippets', $output);

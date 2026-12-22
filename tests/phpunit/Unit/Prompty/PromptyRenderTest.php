@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyRenderTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderRenderIntro')]
@@ -645,6 +646,7 @@ EXPECTED,
   }
 
   #[DataProvider('dataProviderNumberLabel')]
+  #[Group('module:flow')]
   public function testNumberLabel(string $label, array $ctx, string $expected): void {
     $p = $this->createInstance();
 
@@ -666,6 +668,7 @@ EXPECTED,
     yield 'null number in ctx' => ['Project name', ['number' => NULL], 'Project name'];
   }
 
+  #[Group('module:flow')]
   public function testNumberLabelHasDimColor(): void {
     $p = $this->createInstance();
 
@@ -800,6 +803,7 @@ EXPECTED,
     $this->callProtected($p, 'restoreTty', 'dummy-settings');
   }
 
+  #[Group('module:input')]
   public function testSetupTty(): void {
     $p = $this->createInstance();
     // The 'stty -g' command reads the settings of STDIN and prints nothing
@@ -827,6 +831,7 @@ EXPECTED,
   }
 
   #[DataProvider('dataProviderTeardownTty')]
+  #[Group('module:input')]
   public function testTeardownTty(?string $prev_tty, string $expected): void {
     $p = $this->createInstance();
     $this->setProperty($p, 'prevTty', $prev_tty);

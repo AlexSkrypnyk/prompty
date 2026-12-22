@@ -71,7 +71,7 @@ The `build` job has read-only access to the repository and no access to the sign
 3. Runs `starter.php` once as a smoke test.
 4. Builds `Prompty.min.php` and `Prompty.compact.php` with `embed.php --stdout`, and `Prompty.min.payload` and `Prompty.compact.payload` with `embed.php --payload`.
 5. Generates `SHA256SUMS` over every PHP file and payload, and checks it.
-6. Runs [`.util/check-embed-release.php`](.util/check-embed-release.php) on the built assets. The script embeds `Prompty.php` into a copy of `starter.php` with `embed.php`, in both modes. It then confirms that `embed.php --check` passes the embed and fails a copy with 1 changed byte.
+6. Runs [`.util/check-embed-release.php`](.util/check-embed-release.php) on the built assets. The script embeds `Prompty.php` into a copy of `starter.php` with `embed.php`, in both modes and with 3 sets of modules: `full`, `slim` and a custom one. It then confirms that `embed.php --check` passes the embed and fails a copy with 1 changed byte.
 7. Creates a build attestation for every PHP file and payload, and for `SHA256SUMS`. It saves the attestation bundle as `Prompty.intoto.jsonl`.
 8. Verifies every asset against the bundle with `gh attestation verify`.
 

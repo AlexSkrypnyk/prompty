@@ -84,6 +84,25 @@ class Prompty extends PromptyBase {
   use PromptyTasksTrait;
   use PromptyTableBoxTrait;
 
+  /**
+   * The modules this build holds.
+   */
+  public const array MODULES = [
+    'base',
+    'input',
+    'text',
+    'select',
+    'multiselect',
+    'suggest',
+    'confirm',
+    'pause',
+    'legend',
+    'flow',
+    'step-back',
+    'tasks',
+    'table-box',
+  ];
+
 }
 
 /**
@@ -91,6 +110,8 @@ class Prompty extends PromptyBase {
  *
  * PromptyFlow::add() asks widget() with arguments() when the flow reaches the
  * step, and skips the step when condition() returns FALSE.
+ *
+ * @prompty-module flow
  */
 interface PromptyStepInterface {
 
@@ -146,6 +167,8 @@ interface PromptyStepInterface {
  * that take a callable on the widget itself keep their meaning: transform,
  * validate, order, a suggest's options and a task's action, hint, success
  * and failure.
+ *
+ * @prompty-module flow
  */
 class PromptyFlow extends PromptyFlowBase {
 
@@ -241,6 +264,22 @@ abstract class PromptyBase {
    * The release version, or the placeholder token in an unreleased copy.
    */
   public const VERSION = '__PROMPTY_VERSION__';
+
+  /**
+   * The module of each public method that a module adds.
+   */
+  protected const array METHOD_MODULES = [
+    'text' => 'text',
+    'select' => 'select',
+    'multiselect' => 'multiselect',
+    'suggest' => 'suggest',
+    'confirm' => 'confirm',
+    'pause' => 'pause',
+    'flow' => 'flow',
+    'task' => 'tasks',
+    'table' => 'table-box',
+    'box' => 'table-box',
+  ];
 
   /**
    * Singleton instance.
@@ -918,6 +957,44 @@ abstract class PromptyBase {
    */
   public static function version(): string {
     return str_starts_with(static::VERSION, '__') ? 'development' : static::VERSION;
+  }
+
+  /**
+   * Checks whether this build holds a module.
+   *
+   * @param string $module
+   *   The module name, such as 'tasks'.
+   *
+   * @return bool
+   *   TRUE when the build holds the module, FALSE when it leaves it out or no
+   *   module has that name.
+   */
+  public static function has(string $module): bool {
+    return in_array($module, Prompty::MODULES, TRUE);
+  }
+
+  /**
+   * Rejects a call to a method this build does not hold.
+   *
+   * @param string $name
+   *   The method name.
+   * @param array<int|string, mixed> $arguments
+   *   The arguments.
+   *
+   * @throws \BadMethodCallException
+   *   When the method is in a module the build leaves out.
+   * @throws \Error
+   *   When no module has the method.
+   */
+  public static function __callStatic(string $name, array $arguments): never {
+    // PHP matches method names without case.
+    $module = static::METHOD_MODULES[strtolower($name)] ?? NULL;
+
+    if ($module === NULL) {
+      throw new \Error(sprintf('Call to undefined method Prompty::%s().', $name));
+    }
+
+    throw new \BadMethodCallException(sprintf('Prompty::%s() is in the "%s" module, which this build leaves out. To add it, embed again with --with=%2$s and any module it needs, or use the full Prompty.php.', $name, $module));
   }
 
   /**
@@ -2543,10 +2620,25 @@ abstract class PromptyBase {
  * That is the intro, sections, notes, step providers, conditions, scopes and
  * the run. Each widget module adds its step method with a trait.
  *
+ * @prompty-module flow
+ *
  * @phpstan-import-type PromptyAnswers from Prompty
  * @phpstan-import-type PromptyFlowOptions from Prompty
  */
 abstract class PromptyFlowBase {
+
+  /**
+   * The module of each step method that a module adds.
+   */
+  protected const array STEP_MODULES = [
+    'text' => 'text',
+    'select' => 'select',
+    'multiselect' => 'multiselect',
+    'suggest' => 'suggest',
+    'confirm' => 'confirm',
+    'pause' => 'pause',
+    'task' => 'tasks',
+  ];
 
   /**
    * Open scopes, outermost first, each holding the steps added to it.
@@ -2933,6 +3025,30 @@ abstract class PromptyFlowBase {
   }
 
   /**
+   * Rejects a call to a step method this build does not hold.
+   *
+   * @param string $name
+   *   The method name.
+   * @param array<int|string, mixed> $arguments
+   *   The arguments.
+   *
+   * @throws \BadMethodCallException
+   *   When the method is in a module the build leaves out.
+   * @throws \Error
+   *   When no module has the method.
+   */
+  public function __call(string $name, array $arguments): never {
+    // PHP matches method names without case.
+    $module = static::STEP_MODULES[strtolower($name)] ?? NULL;
+
+    if ($module === NULL) {
+      throw new \Error(sprintf('Call to undefined method PromptyFlow::%s().', $name));
+    }
+
+    throw new \BadMethodCallException(sprintf('PromptyFlow::%s() is in the "%s" module, which this build leaves out. To add it, embed again with --with=%2$s and any module it needs, or use the full Prompty.php.', $name, $module));
+  }
+
+  /**
    * Adds a widget step whose closure arguments resolve when it is reached.
    *
    * @param string $key
@@ -3096,6 +3212,8 @@ abstract class PromptyFlowBase {
  *
  * Holds key reading, input editing, raw terminal mode, and the transform,
  * required and validate checks every question widget runs on its answer.
+ *
+ * @prompty-module input
  */
 trait PromptyInputTrait {
 
@@ -3732,6 +3850,9 @@ trait PromptyInputTrait {
 
 /**
  * Asks for a line of text.
+ *
+ * @prompty-module text
+ * @prompty-requires input
  */
 trait PromptyTextTrait {
 
@@ -3941,6 +4062,9 @@ trait PromptyTextTrait {
  * Asks for 1 option.
  *
  * Holds the option checks and the scrolling every option list draws with.
+ *
+ * @prompty-module select
+ * @prompty-requires input
  */
 trait PromptySelectTrait {
 
@@ -4379,6 +4503,9 @@ trait PromptySelectTrait {
 
 /**
  * Asks for any number of options, and orders the answer.
+ *
+ * @prompty-module multiselect
+ * @prompty-requires input select
  */
 trait PromptyMultiselectTrait {
 
@@ -4796,6 +4923,9 @@ trait PromptyMultiselectTrait {
 
 /**
  * Asks for text, and suggests the options that match it.
+ *
+ * @prompty-module suggest
+ * @prompty-requires input select
  */
 trait PromptySuggestTrait {
 
@@ -5101,6 +5231,9 @@ trait PromptySuggestTrait {
 
 /**
  * Asks a yes or no question.
+ *
+ * @prompty-module confirm
+ * @prompty-requires input
  */
 trait PromptyConfirmTrait {
 
@@ -5320,6 +5453,9 @@ trait PromptyConfirmTrait {
 
 /**
  * Waits for a key.
+ *
+ * @prompty-module pause
+ * @prompty-requires input
  */
 trait PromptyPauseTrait {
 
@@ -5441,6 +5577,8 @@ trait PromptyPauseTrait {
 
 /**
  * Draws the keys a widget accepts below it.
+ *
+ * @prompty-module legend
  */
 trait PromptyLegendTrait {
 
@@ -5494,6 +5632,9 @@ trait PromptyLegendTrait {
 
 /**
  * Runs the steps a flow builder declares, and draws them as a tree.
+ *
+ * @prompty-module flow
+ * @prompty-requires input
  *
  * @phpstan-import-type PromptyAnswers from Prompty
  * @phpstan-import-type PromptyFlowOptions from Prompty
@@ -6255,6 +6396,9 @@ trait PromptyFlowTrait {
 
 /**
  * Reopens an earlier step of a flow, and replays the steps before it.
+ *
+ * @prompty-module step-back
+ * @prompty-requires flow
  */
 trait PromptyStepBackTrait {
 
@@ -6485,6 +6629,8 @@ trait PromptyStepBackTrait {
 
 /**
  * Runs actions, and draws a spinner or their output while they run.
+ *
+ * @prompty-module tasks
  */
 trait PromptyTasksTrait {
 
@@ -7317,6 +7463,8 @@ trait PromptyTasksTrait {
 
 /**
  * Draws tables and boxes.
+ *
+ * @prompty-module table-box
  */
 trait PromptyTableBoxTrait {
 
@@ -7683,6 +7831,8 @@ trait PromptyTableBoxTrait {
 
 /**
  * Adds the text input step to a flow builder.
+ *
+ * @prompty-module text
  */
 trait PromptyTextStepTrait {
 
@@ -7746,6 +7896,8 @@ trait PromptyTextStepTrait {
 
 /**
  * Adds the single-select step to a flow builder.
+ *
+ * @prompty-module select
  */
 trait PromptySelectStepTrait {
 
@@ -7817,6 +7969,8 @@ trait PromptySelectStepTrait {
 
 /**
  * Adds the multi-select step to a flow builder.
+ *
+ * @prompty-module multiselect
  */
 trait PromptyMultiselectStepTrait {
 
@@ -7891,6 +8045,8 @@ trait PromptyMultiselectStepTrait {
 
 /**
  * Adds the suggest step to a flow builder.
+ *
+ * @prompty-module suggest
  */
 trait PromptySuggestStepTrait {
 
@@ -7962,6 +8118,8 @@ trait PromptySuggestStepTrait {
 
 /**
  * Adds the yes/no step to a flow builder.
+ *
+ * @prompty-module confirm
  */
 trait PromptyConfirmStepTrait {
 
@@ -8025,6 +8183,8 @@ trait PromptyConfirmStepTrait {
 
 /**
  * Adds the pause step to a flow builder.
+ *
+ * @prompty-module pause
  */
 trait PromptyPauseStepTrait {
 
@@ -8072,6 +8232,8 @@ trait PromptyPauseStepTrait {
 
 /**
  * Adds the task step to a flow builder.
+ *
+ * @prompty-module tasks
  */
 trait PromptyTasksStepTrait {
 

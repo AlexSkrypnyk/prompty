@@ -14,9 +14,11 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyTaskTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderTaskPrinted')]
+  #[Group('module:tasks')]
   public function testTaskPrinted(\Closure $run, string $expected): void {
     $this->createAndSetInstance(['unicode' => TRUE, 'interactive' => FALSE]);
 
@@ -101,6 +103,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:tasks')]
   public function testTaskAscii(): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -109,6 +112,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     $this->assertSame("+  Preheating the oven\n|  + Oven ready\n|\n", $output);
   }
 
+  #[Group('module:tasks')]
   public function testTaskColors(): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -131,6 +135,7 @@ final class PromptyTaskTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTaskReturnsActionValue')]
+  #[Group('module:tasks')]
   public function testTaskReturnsActionValue(mixed $value): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -151,6 +156,7 @@ final class PromptyTaskTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTaskLabelIsPrintedAfterActionRuns')]
+  #[Group('module:tasks')]
   public function testTaskLabelIsPrintedAfterActionRuns(bool $result, string $expected): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -173,6 +179,7 @@ final class PromptyTaskTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTaskLive')]
+  #[Group('module:tasks')]
   public function testTaskLive(\Closure $run, bool $is_in_flow, string $expected): void {
     $p = $this->createAndSetInstance([], $is_in_flow);
     $this->setProperty($p, 'isTerminal', TRUE);
@@ -204,6 +211,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:tasks')]
   public function testTaskLiveColors(): void {
     $p = $this->createAndSetInstance();
     $this->setProperty($p, 'isTerminal', TRUE);
@@ -217,6 +225,7 @@ final class PromptyTaskTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTaskSpinnerFrames')]
+  #[Group('module:tasks')]
   public function testTaskSpinnerFrames(string $spinner, string $expected): void {
     $p = $this->createAndSetInstance();
     $symbols = $this->getProperty($p, 'cfgSymbols');
@@ -236,6 +245,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     yield 'empty spinner' => ['', '  Preheating the oven'];
   }
 
+  #[Group('module:tasks')]
   public function testTaskLiveExceptionDrawsFailure(): void {
     $p = $this->createAndSetInstance();
     $this->setProperty($p, 'isTerminal', TRUE);
@@ -260,6 +270,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     $this->assertStringContainsString("\033[31m! The oven door is open.\033[0m", $output);
   }
 
+  #[Group('module:tasks')]
   public function testTaskLiveExceptionInFlowKeepsCursorHidden(): void {
     $p = $this->createAndSetInstance([], TRUE);
     $this->setProperty($p, 'isTerminal', TRUE);
@@ -284,6 +295,7 @@ final class PromptyTaskTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTaskPrintedException')]
+  #[Group('module:tasks')]
   public function testTaskPrintedException(array $arguments, string $expected): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -333,6 +345,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:tasks')]
   public function testTaskPrintedExceptionWithoutMessage(): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -343,6 +356,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     $this->assertSame("o  Preheating the oven\n|  ! Failed\n|\n", $output);
   }
 
+  #[Group('module:tasks')]
   public function testTaskExceptionFailureCallableInvalid(): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
     $thrown = NULL;
@@ -370,6 +384,7 @@ final class PromptyTaskTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderTaskTextCallableInvalid')]
+  #[Group('module:tasks')]
   public function testTaskTextCallableInvalid(array $arguments, string $message): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -395,6 +410,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:tasks')]
   public function testTaskTextStringIsNeverCalled(): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -403,6 +419,8 @@ final class PromptyTaskTest extends PromptyTestCase {
     $this->assertStringContainsString('|  + strtoupper', $output);
   }
 
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
   public function testTaskInFlowRunsActionWhenReached(): void {
     $runs = new \ArrayObject();
     $flow = Prompty::flow()->task('oven', 'Preheating the oven', action: function () use ($runs): bool {
@@ -418,6 +436,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     $this->assertCount(1, $runs);
   }
 
+  #[Group('module:tasks')]
   public function testTaskActionWithoutFlowGetsNoArguments(): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
     $calls = new \ArrayObject();
@@ -431,6 +450,10 @@ final class PromptyTaskTest extends PromptyTestCase {
     $this->assertSame([[]], $calls->getArrayCopy());
   }
 
+  #[Group('module:text')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
   public function testTaskInFlowActionGetsAnswers(): void {
     $result = NULL;
     $answers = NULL;
@@ -453,6 +476,9 @@ final class PromptyTaskTest extends PromptyTestCase {
     $this->assertStringContainsString("◆  Preheating the oven\n│  ✓ Oven ready for Pear tart\n│\n", $output);
   }
 
+  #[Group('module:text')]
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
   public function testTaskInFlowActionCallableGetsAnswers(): void {
     $result = NULL;
     $this->captureOutput(function () use (&$result): void {
@@ -465,6 +491,10 @@ final class PromptyTaskTest extends PromptyTestCase {
     $this->assertSame(['dish' => 'pear tart', 'count' => TRUE], $result);
   }
 
+  #[Group('module:text')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
   public function testTaskInFlow(): void {
     $result = NULL;
     $output = $this->captureOutput(function () use (&$result): void {
@@ -482,6 +512,10 @@ final class PromptyTaskTest extends PromptyTestCase {
     $this->assertSame("\n┌  Compose an order\n│\n◆  Dish name\n│  pear tart\n│\n◆  Preheating the oven\n│  ✓ Oven ready\n│\n◇  Proving the dough\n│  ▲ Dough did not rise\n│\n◆  Send order?\n│  Yes\n│\n", $output);
   }
 
+  #[Group('module:select')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
   public function testTaskInFlowNestedAndNumbered(): void {
     $output = $this->captureOutput(function (): void {
       Prompty::flow()
@@ -496,6 +530,10 @@ final class PromptyTaskTest extends PromptyTestCase {
     $this->assertSame("◆  Course (1)\n│  Main\n│\n│  │\n│  ◆  Preheating the oven (1.1)\n│  │  Fan oven, 180°C\n│  │    Fan on\n│  │  ✓ Oven ready\n│  │  \n│  ◆  Rest before serving? (1.2)\n│     Yes\n│     \n", $output);
   }
 
+  #[Group('module:select')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
   public function testTaskInFlowNestedFailure(): void {
     $output = $this->captureOutput(function (): void {
       Prompty::flow()
@@ -511,6 +549,9 @@ final class PromptyTaskTest extends PromptyTestCase {
     $this->assertSame("◆  Course\n│  Main\n│\n│  │\n│  ◇  Preheating the oven\n│     ▲ Oven cold\n│     \n", $output);
   }
 
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
   public function testTaskInFlowChildrenRun(): void {
     $result = NULL;
     $this->captureOutput(function () use (&$result): void {
@@ -526,6 +567,7 @@ final class PromptyTaskTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderIsLive')]
+  #[Group('module:tasks')]
   public function testIsLive(array $config, ?bool $is_terminal, \Closure|string|null $output, bool $expected): void {
     $p = $this->createInstance($config);
     $this->setProperty($p, 'isTerminal', $is_terminal);
@@ -546,6 +588,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     yield 'stream target' => [[], NULL, 'php://memory', FALSE];
   }
 
+  #[Group('module:tasks')]
   public function testIsLiveDetectsStdout(): void {
     $p = $this->createInstance();
 
@@ -553,6 +596,7 @@ final class PromptyTaskTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderAnimateDoesNotFork')]
+  #[Group('module:tasks')]
   public function testAnimateDoesNotFork(mixed $output): void {
     $p = $this->createInstance();
 
@@ -572,6 +616,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     yield 'callable target' => [fn(string $chunk): null => NULL];
   }
 
+  #[Group('module:tasks')]
   public function testStopAnimationWithoutSpinner(): void {
     $p = $this->createInstance();
 

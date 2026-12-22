@@ -14,9 +14,11 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[Group('unit')]
+#[Group('module:base')]
 final class PromptyTaskStreamTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderStreamPrinted')]
+  #[Group('module:tasks')]
   public function testStreamPrinted(\Closure $action, string $expected): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -151,6 +153,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:tasks')]
   public function testStreamChildProcess(): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -169,6 +172,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     $this->assertStringContainsString("|    Tray 2 in\n", $output);
   }
 
+  #[Group('module:tasks')]
   public function testStreamKeepsSgr(): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -183,6 +187,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     $this->assertStringContainsString("    \033[2mCrust \033[33mgolden\033[0m\033[2m at the edges\033[0m", $output);
   }
 
+  #[Group('module:tasks')]
   public function testStreamPromptyOutputToEcho(): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -196,6 +201,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderStreamToTarget')]
+  #[Group('module:tasks')]
   public function testStreamToTarget(bool $is_callable): void {
     $p = $this->createAndSetInstance(['interactive' => FALSE]);
     $stream = fopen('php://memory', 'w+');
@@ -226,6 +232,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     yield 'callable' => [TRUE];
   }
 
+  #[Group('module:tasks')]
   public function testStreamReturnsActionValue(): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -241,6 +248,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     $this->assertSame('40 minutes', $result);
   }
 
+  #[Group('module:tasks')]
   public function testStreamPrintedExceptionKeepsOutput(): void {
     $p = $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -255,6 +263,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderStreamBufferLevel')]
+  #[Group('module:tasks')]
   public function testStreamBufferLevel(\Closure $action, string $expected): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -292,6 +301,10 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:select')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
   public function testStreamInFlow(): void {
     $result = NULL;
     $output = $this->captureOutput(function () use (&$result): void {
@@ -313,6 +326,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderStreamLive')]
+  #[Group('module:tasks')]
   public function testStreamLive(\Closure $action, array $frames): void {
     $p = $this->createAndSetInstance();
     $this->setProperty($p, 'isTerminal', TRUE);
@@ -408,6 +422,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     ];
   }
 
+  #[Group('module:tasks')]
   public function testStreamLiveWindow(): void {
     $p = $this->createAndSetInstance();
     $this->setProperty($p, 'isTerminal', TRUE);
@@ -422,6 +437,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     $this->assertStringEndsWith("+  Baking the tart\n|  + Done (7 lines)\n|\n", $output);
   }
 
+  #[Group('module:tasks')]
   public function testStreamLiveCutsLongLines(): void {
     $p = $this->createAndSetInstance();
     $this->setProperty($p, 'isTerminal', TRUE);
@@ -437,6 +453,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     $this->assertStringContainsString("|    Pastry rolled thin Pastry rolled thin Pastry rolled thin Pastry rolled thin\n|    Pastry rolled thin and lined into the tin\n", $output);
   }
 
+  #[Group('module:tasks')]
   public function testStreamLiveExceptionExpandsOutput(): void {
     $p = $this->createAndSetInstance();
     $this->setProperty($p, 'isTerminal', TRUE);
@@ -462,6 +479,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     $this->assertStringContainsString("\033[31mo\033[0m  Baking the tart", $output);
   }
 
+  #[Group('module:tasks')]
   public function testStreamLiveTextCallableException(): void {
     $p = $this->createAndSetInstance();
     $this->setProperty($p, 'isTerminal', TRUE);
@@ -476,6 +494,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     $this->assertSame([], $this->getProperty($p, 'streams'));
   }
 
+  #[Group('module:tasks')]
   public function testStreamStateClearedAfterTask(): void {
     $p = $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -490,6 +509,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     $this->assertNull($this->getProperty($p, 'streamBuffer'));
   }
 
+  #[Group('module:tasks')]
   public function testOutputAfterStreamIsNotStreamed(): void {
     $p = $this->createAndSetInstance(['interactive' => FALSE]);
     $stream = fopen('php://memory', 'w+');
@@ -504,6 +524,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderStreamNested')]
+  #[Group('module:tasks')]
   public function testStreamNested(\Closure $action, string $expected): void {
     $p = $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -613,6 +634,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderStreamNestedToTarget')]
+  #[Group('module:tasks')]
   public function testStreamNestedToTarget(bool $is_callable): void {
     $p = $this->createAndSetInstance(['interactive' => FALSE]);
     $stream = fopen('php://memory', 'w+');
@@ -650,6 +672,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     yield 'callable' => [TRUE];
   }
 
+  #[Group('module:tasks')]
   public function testStreamNestedException(): void {
     $p = $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -672,6 +695,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     $this->assertSame([], $this->getProperty($p, 'streams'));
   }
 
+  #[Group('module:tasks')]
   public function testStreamTargetExceptionRestoresDrawing(): void {
     $p = $this->createAndSetInstance(['interactive' => FALSE]);
     $written = '';
@@ -707,6 +731,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderStreamEndException')]
+  #[Group('module:tasks')]
   public function testStreamEndException(\Closure $action): void {
     $p = $this->createAndSetInstance(['interactive' => FALSE]);
     $written = '';
@@ -761,6 +786,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderStreamNestedLive')]
+  #[Group('module:tasks')]
   public function testStreamNestedLive(bool $has_succeeded, string $last_frame): void {
     $p = $this->createAndSetInstance();
     $this->setProperty($p, 'isTerminal', TRUE);
@@ -797,6 +823,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     yield 'failure expands' => [FALSE, "\033[7A\r\033[Jo  Baking the tart\n|    o  Making the pastry\n|    |    Butter rubbed in\n|    |    o  Weighing the flour\n|    |    |  + Flour weighed\n|    |    |\n|    |\n|    |  + Pastry made\n|    |\n|\n|  ! Tart burnt\n|\n"];
   }
 
+  #[Group('module:tasks')]
   public function testFeedStreamWithoutStream(): void {
     $p = $this->createAndSetInstance();
 
@@ -807,6 +834,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderFeedStreamPartial')]
+  #[Group('module:tasks')]
   public function testFeedStreamPartial(array $chunks, string $expected): void {
     $p = $this->createAndSetInstance();
     $this->setProperty($p, 'streams', [['lines' => [], 'partial' => '', 'is_live' => FALSE, 'draw' => static function (): void {}, 'output' => NULL]]);
