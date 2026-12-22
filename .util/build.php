@@ -5,10 +5,11 @@
  * @file
  * Assemble the files in src/ into a single Prompty.php.
  *
- * Each file in src/ opens with the same preamble: the strict types
- * declaration and the namespace. The assembled file holds the preamble once,
- * then the declaration of each file: SOURCES first, in its order, then the
- * traits in the order the classes use them.
+ * Each file in src/ and its folders opens with the same preamble: the strict
+ * types declaration and the namespace. The assembled file holds the preamble
+ * once, then the declaration of each file: SOURCES first, in its order, then
+ * the traits in the order the classes use them. The folders do not change the
+ * order.
  *
  * A build holds every module, or the ones --edition or --modules names. A
  * trait names its module and the modules it needs in its docblock. The
@@ -116,26 +117,31 @@ function main(array $argv): void {
  *   The assembled content, with every module.
  *
  * @throws \RuntimeException
- *   When a source file is missing, a trait is not used by any class, a file
- *   does not open with the preamble, or MODULES does not list the modules the
- *   docblocks name.
+ *   When a source file is missing, 2 files have the same name, a trait is not
+ *   used by any class, a file does not open with the preamble, or MODULES does
+ *   not list the modules the docblocks name.
  */
 function assemble(string $source_dir): string {
-  $files = array_values(array_filter(scandir($source_dir) ?: [], static fn(string $file): bool => !str_starts_with($file, '.')));
   $contents = [];
   $code = [];
 
-  foreach ($files as $file) {
-    $content = (string) file_get_contents($source_dir . '/' . $file);
+  foreach (list_files($source_dir) as $path) {
+    $file = basename($path);
+    $content = (string) file_get_contents($source_dir . '/' . $path);
+
+    if (isset($contents[$file])) {
+      throw new \RuntimeException(sprintf('%s holds more than 1 %s.', $source_dir, $file));
+    }
 
     if (!str_starts_with($content, PREAMBLE)) {
-      throw new \RuntimeException(sprintf('%s/%s does not open with the preamble that .util/build.php removes.', $source_dir, $file));
+      throw new \RuntimeException(sprintf('%s/%s does not open with the preamble that .util/build.php removes.', $source_dir, $path));
     }
 
     $contents[$file] = $content;
     $code[$file] = trim(substr($content, strlen(PREAMBLE)), "\n") . "\n";
   }
 
+  $files = array_keys($contents);
   $sources = SOURCES;
 
   foreach (array_intersect(SOURCES, $files) as $file) {
@@ -159,6 +165,36 @@ function assemble(string $source_dir): string {
   assert_modules($assembled);
 
   return $assembled;
+}
+
+/**
+ * List the files in a directory and the directories below it.
+ *
+ * @param string $dir
+ *   Path to the directory.
+ * @param string $prefix
+ *   The path to put before each name, ending with a slash, or ''.
+ *
+ * @return list<string>
+ *   The paths relative to the directory, without the hidden ones.
+ */
+function list_files(string $dir, string $prefix = ''): array {
+  $files = [];
+
+  foreach (scandir($dir) ?: [] as $name) {
+    if (str_starts_with($name, '.')) {
+      continue;
+    }
+
+    if (is_dir($dir . '/' . $name)) {
+      array_push($files, ...list_files($dir . '/' . $name, $prefix . $name . '/'));
+    }
+    else {
+      $files[] = $prefix . $name;
+    }
+  }
+
+  return $files;
 }
 
 /**
