@@ -36,14 +36,14 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
 - reached by: P1, P4, P5
 - input: widget arguments, flow steps, notes, tables, boxes and task output from P1; keystrokes from P4; configuration and callbacks from P5.
 - invariants:
-  - I1 Caller text reaches the terminal only through `printable()` or `styled()`. `styled()` keeps whole SGR sequences and runs the rest through `printable()`. `output()` prints the caller's lines as given. Enforced: `src/Prompty.php` `printable`, `styled`, `numberLabel`.
-  - I2 `printable()` removes CSI sequences, control strings, C0 bytes, DEL and UTF-8 encoded C1 pairs. In text that isn't valid UTF-8, it also removes each single byte 0x80-0x9F outside a UTF-8 sequence. Enforced: `src/Prompty.php` `printable`, `ESCAPE_PATTERN`, `LONE_C1_PATTERN`.
-  - I3 An exception message that holds a label, value or discovered answer passes through `printable()`. Enforced: `src/Prompty.php` `assertOptionKey`, `assertDiscoveredBool`, `assertResolvedValid`, `assertDeclaredOptions`, `assertScroll`, `assertOrder`, `orderKeys`, `rejectTransformed`, `validateAnswer`, `taskText`.
-  - I4 A discovered or environment answer, and a default answered without input, goes through the transform, required and validate checks before the widget draws. In an interactive widget, those checks run on the default or typed answer when the user accepts it. Enforced: `src/Prompty.php` `assertResolvedValid`.
-  - I5 `stty` runs only with constant arguments or the value read from `stty -g`. Enforced: `src/Prompty.php` `setupTty`, `restoreTty`.
-  - I6 The suggest filter builds its pattern with `preg_quote()`. Enforced: `src/Prompty.php` `suggest`.
-  - I7 An environment variable name built from `env_prefix` and a step key holds only letters, digits and underscores. Enforced: `src/Prompty.php` `assertSteps`.
-  - I15 The root `Prompty.php` matches a build of `src/`, so Composer consumers and consumers of the single file run the same code. Enforced: `.util/build.php --check`, which `composer lint` runs in the `lint` job of `.github/workflows/test-php.yml`.
+  - I1 Caller text reaches the terminal only through `printable()` or `styled()`. `styled()` keeps whole SGR sequences and runs the rest through `printable()`. `output()` prints the caller's lines as given. Enforced: `src/PromptyBase.php` `printable`, `styled`, `numberLabel`.
+  - I2 `printable()` removes CSI sequences, control strings, C0 bytes, DEL and UTF-8 encoded C1 pairs. In text that isn't valid UTF-8, it also removes each single byte 0x80-0x9F outside a UTF-8 sequence. Enforced: `src/PromptyBase.php` `printable`, `ESCAPE_PATTERN`, `LONE_C1_PATTERN`.
+  - I3 An exception message that holds a label, value or discovered answer passes through `printable()`. Enforced: `src/PromptyBase.php` `assertScroll`; `src/PromptyInputTrait.php` `assertDiscoveredBool`, `assertResolvedValid`, `rejectTransformed`, `validateAnswer`; `src/PromptySelectTrait.php` `assertOptionKey`, `assertDeclaredOptions`; `src/PromptyMultiselectTrait.php` `assertOrder`, `orderKeys`; `src/PromptyTasksTrait.php` `taskText`.
+  - I4 A discovered or environment answer, and a default answered without input, goes through the transform, required and validate checks before the widget draws. In an interactive widget, those checks run on the default or typed answer when the user accepts it. Enforced: `src/PromptyInputTrait.php` `assertResolvedValid`.
+  - I5 `stty` runs only with constant arguments or the value read from `stty -g`. Enforced: `src/PromptyInputTrait.php` `setupTty`; `src/PromptyBase.php` `restoreTty`.
+  - I6 The suggest filter builds its pattern with `preg_quote()`. Enforced: `src/PromptySuggestTrait.php` `suggestMatches`.
+  - I7 An environment variable name built from `env_prefix` and a step key holds only letters, digits and underscores. Enforced: `src/PromptyFlowTrait.php` `assertSteps`.
+  - I15 The root `Prompty.php` matches a build of `src/`, so Composer consumers and consumers of the single file run the same code. The build fails when `src/Prompty.php` or `src/PromptyFlow.php` doesn't use exactly the traits that `COMPOSED` lists. Enforced: `.util/build.php --check`, which `composer lint` runs in the `lint` job of `.github/workflows/test-php.yml`.
 - sinks: `write()` to the terminal, `shell_exec('stty ...')` and exception messages that the application prints.
 
 ### S2 Embedder and embed check

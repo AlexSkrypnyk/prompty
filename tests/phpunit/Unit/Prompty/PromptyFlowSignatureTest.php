@@ -31,6 +31,25 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
     }
   }
 
+  /**
+   * Tests that a widget and its step belong to the same module.
+   *
+   * A step calls its widget, so no build has a step without its widget.
+   */
+  #[DataProvider('dataProviderStepIsInModuleOfWidget')]
+  public function testStepIsInModuleOfWidget(string $name): void {
+    // A method composed from a trait reports the trait's file.
+    $widget_file = basename((string) (new \ReflectionMethod(Prompty::class, $name))->getFileName());
+    $step_file = basename((string) (new \ReflectionMethod(PromptyFlow::class, $name))->getFileName());
+
+    $this->assertStringEndsWith('Trait.php', $widget_file);
+    $this->assertSame(str_replace('Trait.php', 'StepTrait.php', $widget_file), $step_file);
+  }
+
+  public static function dataProviderStepIsInModuleOfWidget(): \Iterator {
+    yield from self::dataProviderStepMatchesWidget();
+  }
+
   public function testEveryWidgetIsCompared(): void {
     $widgets = [];
 

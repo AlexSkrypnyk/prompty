@@ -2105,7 +2105,7 @@ Download `embed.php` with `Prompty.php` from the [latest release](https://github
 <details>
 <summary><a name="setup"></a><strong>Setup:</strong> put the embed markers in your script</summary>
 
-In your script, put `// @embed-start` and `// @embed-end` markers around the `require_once` line and the `use` import:
+In your script, put `// @embed-start` and `// @embed-end` markers around the `require_once` line and the `use` import, above the first line that calls Prompty:
 
 ```php
 <?php

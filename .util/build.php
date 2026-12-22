@@ -7,7 +7,12 @@
  *
  * Each file in src/ opens with the same preamble: the strict types
  * declaration and the namespace. The assembled file holds the preamble once,
- * then the declaration of each file in the order SOURCES lists them.
+ * then the declaration of each file in the order SOURCES lists them, then the
+ * traits COMPOSED lists.
+ *
+ * A class in COMPOSED holds nothing but use statements, which the build
+ * writes from the traits listed for it. The build fails when the statements in
+ * src/ differ, because the unit tests run src/.
  *
  * With --check, nothing is written. The check fails when the output file
  * differs from a fresh build.
@@ -29,6 +34,36 @@ define('SOURCES', [
   'Prompty.php',
   'PromptyStepInterface.php',
   'PromptyFlow.php',
+  'PromptyBase.php',
+  'PromptyFlowBase.php',
+]);
+
+// The classes the build composes, and the traits each one uses. Each trait
+// sits in a file of its own name.
+define('COMPOSED', [
+  'Prompty.php' => [
+    'PromptyInputTrait',
+    'PromptyTextTrait',
+    'PromptySelectTrait',
+    'PromptyMultiselectTrait',
+    'PromptySuggestTrait',
+    'PromptyConfirmTrait',
+    'PromptyPauseTrait',
+    'PromptyLegendTrait',
+    'PromptyFlowTrait',
+    'PromptyStepBackTrait',
+    'PromptyTasksTrait',
+    'PromptyTableBoxTrait',
+  ],
+  'PromptyFlow.php' => [
+    'PromptyTextStepTrait',
+    'PromptySelectStepTrait',
+    'PromptyMultiselectStepTrait',
+    'PromptySuggestStepTrait',
+    'PromptyConfirmStepTrait',
+    'PromptyPauseStepTrait',
+    'PromptyTasksStepTrait',
+  ],
 ]);
 
 define('PREAMBLE', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n");
@@ -85,35 +120,72 @@ function main(array $argv): void {
  *   The assembled content.
  *
  * @throws \RuntimeException
- *   When the directory does not hold exactly the files SOURCES lists, or a
- *   file does not open with the preamble.
+ *   When the directory does not hold exactly the files SOURCES and COMPOSED
+ *   list, a file does not open with the preamble, or a composed class does not
+ *   use exactly the traits COMPOSED lists for it.
  */
 function assemble(string $source_dir): string {
+  $sources = [...SOURCES, ...array_map(static fn(string $trait): string => $trait . '.php', array_merge(...array_values(COMPOSED)))];
   $files = array_filter(scandir($source_dir) ?: [], static fn(string $file): bool => !str_starts_with($file, '.'));
-  $missing = array_diff(SOURCES, $files);
-  $unlisted = array_diff($files, SOURCES);
+  $missing = array_diff($sources, $files);
+  $unlisted = array_diff($files, $sources);
 
   if ($missing !== []) {
     throw new \RuntimeException(sprintf('%s has no %s.', $source_dir, implode(', ', $missing)));
   }
 
   if ($unlisted !== []) {
-    throw new \RuntimeException(sprintf('%s holds %s, which SOURCES in .util/build.php does not list.', $source_dir, implode(', ', $unlisted)));
+    throw new \RuntimeException(sprintf('%s holds %s, which .util/build.php does not list.', $source_dir, implode(', ', $unlisted)));
   }
 
   $declarations = [];
 
-  foreach (SOURCES as $file) {
+  foreach ($sources as $file) {
     $content = (string) file_get_contents($source_dir . '/' . $file);
 
     if (!str_starts_with($content, PREAMBLE)) {
       throw new \RuntimeException(sprintf('%s/%s does not open with the preamble that .util/build.php removes.', $source_dir, $file));
     }
 
+    if (isset(COMPOSED[$file])) {
+      $composed = compose($content, COMPOSED[$file]);
+
+      if ($composed !== $content) {
+        throw new \RuntimeException(sprintf('%s/%s does not use exactly the traits that COMPOSED in .util/build.php lists for it, in the same order.', $source_dir, $file));
+      }
+
+      $content = $composed;
+    }
+
     $declarations[] = trim(substr($content, strlen(PREAMBLE)), "\n") . "\n";
   }
 
   return PREAMBLE . implode("\n", $declarations);
+}
+
+/**
+ * Write the use statements of a composed class.
+ *
+ * @param string $content
+ *   The source of a class whose body is use statements.
+ * @param array<int, string> $traits
+ *   The names of the traits the class uses.
+ *
+ * @return string
+ *   The source with 1 use statement for each trait.
+ *
+ * @throws \RuntimeException
+ *   When the source does not hold exactly 1 block of use statements.
+ */
+function compose(string $content, array $traits): string {
+  $statements = implode('', array_map(static fn(string $trait): string => '  use ' . $trait . ";\n", $traits));
+  $composed = preg_replace('/^(?:  use \w+;\n)+/m', $statements, $content, -1, $count);
+
+  if ($composed === NULL || $count !== 1) {
+    throw new \RuntimeException(sprintf('A composed class needs 1 block of use statements, and has %d.', $count));
+  }
+
+  return $composed;
 }
 
 /**

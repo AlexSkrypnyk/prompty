@@ -66,8 +66,8 @@ final class EmbedScriptTest extends EmbedTestCase {
 
     $this->assertStringNotContainsString('use AlexSkrypnyk\Prompty\Prompty', $content);
 
-    // Entire class is on a single line.
-    $this->assertMatchesRegularExpression('/^(class Prompty \{.+\})$/m', $content);
+    // Every declaration is on 1 line.
+    $this->assertMatchesRegularExpression('/^(class Prompty extends PromptyBase \{.+\})$/m', $content);
 
     $this->assertStringContainsString('\033[', $content);
 
