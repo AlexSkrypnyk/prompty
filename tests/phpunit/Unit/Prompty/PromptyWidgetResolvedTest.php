@@ -437,6 +437,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testWidgetResolvedAtDepth(\Closure $call, mixed $expected, array $expected_output): void {
     $r = $this->runWidget(fn(): mixed => $call($this));
 
@@ -484,6 +485,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testWidgetStandaloneWithDiscovered(\Closure $call, mixed $expected, string $expected_output): void {
     $this->setStaticProperty('isInFlow', FALSE);
     $this->createAndSetInstance();
@@ -509,6 +511,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testWidgetWithDescription(\Closure $call, mixed $expected, string $expected_output): void {
     $r = $this->runWidget(fn(): mixed => $call($this));
 
@@ -553,6 +556,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testWidgetWithHelpDrawsNoHelp(\Closure $call, mixed $expected, string $expected_output): void {
     $r = $this->runWidget(fn(): mixed => $call($this));
 

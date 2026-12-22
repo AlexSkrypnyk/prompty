@@ -69,6 +69,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   #[Group('module:pause')]
   #[Group('module:flow')]
   #[Group('module:tasks')]
+  #[Group('module:select')]
   public function testWidgetMethods(\Closure $build, string $keystrokes, array $expected): void {
     $r = $this->runFlow($build, $keystrokes);
 
@@ -98,6 +99,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   #[Group('module:pause')]
   #[Group('module:flow')]
   #[Group('module:tasks')]
+  #[Group('module:select')]
   public function testClosureArguments(\Closure $build, string $keystrokes, string $key, mixed $expected, array $expected_output): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $build($flow->text('dish', 'Dish name', default: 'tart')), self::KEY_ENTER . $keystrokes);
 
@@ -684,6 +686,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   #[Group('module:suggest')]
   #[Group('module:confirm')]
   #[Group('module:flow')]
+  #[Group('module:select')]
   public function testProviderWidgets(string $widget, array $arguments, string $keystrokes, mixed $expected): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow->text('dish', 'Dish', default: 'tart')->add(new PromptyFlowBuilderTestStep($widget, $arguments)), self::KEY_ENTER . $keystrokes);
 

@@ -55,6 +55,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderInteractiveRejectsEmptyOptions')]
   #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testInteractiveRejectsEmptyOptions(\Closure $widget, string $keystrokes, string $message): void {
     $this->assertWidgetRejects(fn(): mixed => $widget($this->defaultCtx()), $message, $keystrokes);
   }
@@ -77,6 +78,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderDiscoveredRejectsEmptyOptions')]
   #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testDiscoveredRejectsEmptyOptions(\Closure $widget, ?string $ctx_discovered, string $message): void {
     $this->assertWidgetRejects(fn(): mixed => $widget($this->defaultCtx(['discovered' => $ctx_discovered])), $message);
   }
@@ -116,6 +118,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderStandaloneRejectsEmptyOptions')]
   #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testStandaloneRejectsEmptyOptions(\Closure $widget, string $message): void {
     $this->createAndSetInstance(['unicode' => FALSE]);
 
@@ -132,6 +135,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   #[DataProvider('dataProviderFlowRejectsEmptyOptions')]
   #[Group('module:multiselect')]
   #[Group('module:flow')]
+  #[Group('module:select')]
   public function testFlowRejectsEmptyOptions(\Closure $build, string $message): void {
     $output = $this->captureOutputThrows(\InvalidArgumentException::class, $message, fn(): mixed => $build(Prompty::flow())->run(unicode: FALSE));
 
@@ -162,6 +166,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderAcceptsSingleOption')]
   #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testAcceptsSingleOption(\Closure $widget, string $keystrokes, mixed $expected): void {
     $r = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), $keystrokes);
 
@@ -183,6 +188,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderRejectsDefaultOutsideOptions')]
   #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testRejectsDefaultOutsideOptions(\Closure $widget, string $message): void {
     $this->assertWidgetRejects(fn(): mixed => $widget($this->defaultCtx()), $message);
   }
@@ -232,6 +238,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderRejectsNegativeScroll')]
   #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testRejectsNegativeScroll(\Closure $widget, ?string $ctx_discovered, string $message): void {
     $this->assertWidgetRejects(fn(): mixed => $widget($this->defaultCtx(['discovered' => $ctx_discovered])), $message);
   }
@@ -511,6 +518,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderRejectsDiscoveredOutsideNumericOptions')]
   #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testRejectsDiscoveredOutsideNumericOptions(\Closure $widget, string $message): void {
     $this->assertWidgetRejects(fn(): mixed => $widget($this->defaultCtx()), $message);
   }

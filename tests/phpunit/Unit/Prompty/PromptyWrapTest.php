@@ -472,6 +472,7 @@ final class PromptyWrapTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testWidgetsWrap(\Closure $run, string $keystrokes, string $expected): void {
     $r = $this->promptyRun($run, $keystrokes, ['width' => 30]);
 

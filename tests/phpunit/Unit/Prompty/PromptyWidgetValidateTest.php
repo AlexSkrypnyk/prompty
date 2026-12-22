@@ -117,6 +117,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testRejectedAnswerKeepsWidgetActive(\Closure $widget, mixed $rejected, string $keystrokes, mixed $expected, array $expected_answers, string $completed): void {
     $r = $this->runValidated($widget, fn(mixed $value): ?string => $value === $rejected ? self::MESSAGE : NULL, $keystrokes);
 
@@ -220,6 +221,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testErrorClearsOnlyWhenAnswerChanges(\Closure $widget, string $keystrokes, int $expected_frames): void {
     $r = $this->runValidated($widget, fn(): string => self::MESSAGE, $keystrokes . self::KEY_ENTER . $keystrokes . self::KEY_CTRL_C);
 
@@ -273,6 +275,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testErrorRendering(\Closure $widget, string $keystrokes, array $ctx_overrides, array $config, string $expected): void {
     $r = $this->runValidated($widget, fn(): string => self::MESSAGE, $keystrokes . self::KEY_ENTER . self::KEY_ESCAPE, $ctx_overrides, $config);
 
@@ -383,6 +386,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
 
   #[Group('module:multiselect')]
   #[Group('module:flow')]
+  #[Group('module:select')]
   public function testFlowValidatorReceivesEarlierAnswers(): void {
     $received = [];
     $validate = function (array $extras, array $results) use (&$received): ?string {
@@ -403,6 +407,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
 
   #[Group('module:suggest')]
   #[Group('module:flow')]
+  #[Group('module:select')]
   public function testFlowSuggestValidatorReceivesEarlierAnswers(): void {
     $received = [];
     $validate = function (string $dish, array $results) use (&$received): ?string {
@@ -442,6 +447,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
   #[Group('module:suggest')]
   #[Group('module:confirm')]
   #[Group('module:flow')]
+  #[Group('module:select')]
   public function testValidateThreadsThroughFlowBuilder(\Closure $build): void {
     $r = $this->promptyRun(fn(): mixed => $build(Prompty::flow())->run(), self::KEY_ENTER . self::KEY_ESCAPE);
 
@@ -563,6 +569,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testDiscoveredRejected(\Closure $widget, mixed $discovered, ?string $ctx_discovered, string $message, string $output): void {
     $answers = [];
     $validate = function (mixed $value) use (&$answers): string {
@@ -604,6 +611,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testDiscoveredAccepted(\Closure $widget, mixed $discovered, mixed $expected): void {
     $answers = [];
     $validate = function (mixed $value) use (&$answers): ?string {
@@ -629,6 +637,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
   #[DataProvider('dataProviderDiscoveredOptionCheckRunsFirst')]
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testDiscoveredOptionCheckRunsFirst(\Closure $widget, mixed $discovered, string $message): void {
     $calls = 0;
     $validate = function () use (&$calls): string {
@@ -652,6 +661,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testNonInteractiveAnswerRejected(\Closure $widget, mixed $discovered, string $message, string $expected): void {
     $stream = $this->installKeystrokes(self::KEY_ENTER);
     Prompty::configure(interactive: FALSE);
@@ -686,6 +696,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testNonInteractiveDefaultAccepted(\Closure $widget, mixed $expected): void {
     $stream = $this->installKeystrokes(self::KEY_ENTER);
     Prompty::configure(interactive: FALSE);
@@ -720,6 +731,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testValidatorReceivesTransformedAnswer(\Closure $widget, string $keystrokes, mixed $discovered, mixed $expected): void {
     $answers = [];
     $validate = function (mixed $value) use (&$answers): ?string {
@@ -796,6 +808,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
   #[Group('module:flow')]
+  #[Group('module:select')]
   public function testFlowRejectedStepDrawn(\Closure $build, array $env, array $options, string $message, string $expected): void {
     $this->setEnvVars($env);
     $stream = $this->installKeystrokes(self::KEY_ENTER, FALSE);

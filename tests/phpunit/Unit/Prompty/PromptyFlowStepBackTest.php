@@ -103,6 +103,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   #[Group('module:pause')]
   #[Group('module:step-back')]
   #[Group('module:tasks')]
+  #[Group('module:select')]
   public function testStepBack(\Closure $build, string $keystrokes, string $straight_through, ?array $expected): void {
     $r = $this->runFlow($build, $keystrokes);
     $direct = $this->runFlow($build, $straight_through);
@@ -317,6 +318,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   #[Group('module:suggest')]
   #[Group('module:confirm')]
   #[Group('module:step-back')]
+  #[Group('module:select')]
   public function testWidgetReopensWithItsAnswer(\Closure $widget, string $answer, mixed $expected): void {
     $build = static fn(PromptyFlow $flow): PromptyFlow => $widget($flow)->text('note', 'Note for the kitchen');
 
@@ -348,6 +350,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   #[Group('module:suggest')]
   #[Group('module:confirm')]
   #[Group('module:step-back')]
+  #[Group('module:select')]
   public function testWidgetStepsBack(\Closure $widget, string $answer, mixed $expected): void {
     $build = static fn(PromptyFlow $flow): PromptyFlow => $widget($flow->text('guest', 'Guest name'));
 
@@ -369,6 +372,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
   #[Group('module:step-back')]
+  #[Group('module:select')]
   public function testPreviousAnswerThatNoLongerFits(\Closure $widget, mixed $expected): void {
     // The provider is asked for its widget each time the step is reached, so
     // the second build can change the options or the widget itself.
@@ -554,6 +558,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:legend')]
   #[Group('module:step-back')]
+  #[Group('module:flow')]
   public function testLegendListsTheBackKey(array $config, ?string $expected): void {
     $stream = $this->installKeystrokes('Ann' . self::KEY_ENTER . 'Hot' . self::KEY_ENTER, FALSE);
     $raw = '';
@@ -753,6 +758,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
    * Tests stepping back without a widget, so the module runs on its own.
    */
   #[Group('module:step-back')]
+  #[Group('module:flow')]
   public function testStepsBackWithoutWidget(): void {
     $this->installKeystrokes('a' . self::KEY_CTRL_U . 'bc', FALSE);
     $p = $this->getStaticProperty('instance');

@@ -52,6 +52,7 @@ final class PromptyFlowArgumentsTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testArgumentsBuildWidgetFromEarlierAnswers(array $env, \Closure $build, mixed $expected, string $expected_output): void {
     $this->setEnvVars($env);
 
@@ -163,6 +164,7 @@ final class PromptyFlowArgumentsTest extends PromptyTestCase {
 
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testConditionSkipsWithoutBuilding(): void {
     $this->setEnvVars(['course' => 'main', 'send' => 'yes']);
 
@@ -188,6 +190,7 @@ final class PromptyFlowArgumentsTest extends PromptyTestCase {
   }
 
   #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testConditionReceivesEarlierAnswers(): void {
     $this->setEnvVars(['course' => 'dessert', 'finishes' => 'glazed']);
 
@@ -212,6 +215,7 @@ final class PromptyFlowArgumentsTest extends PromptyTestCase {
   #[DataProvider('dataProviderBuiltStepsRenderAsStaticSteps')]
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testBuiltStepsRenderAsStaticSteps(array $env, bool $numbering, \Closure $static_build, \Closure $built_build, array $expected): void {
     $this->setEnvVars($env);
 

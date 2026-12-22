@@ -205,6 +205,7 @@ final class PromptyInputTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testWidgetCancelsAtEndOfInput(\Closure $widget, string $keystrokes): void {
     $r = $this->promptyRun($widget, $keystrokes);
 
@@ -235,6 +236,7 @@ final class PromptyInputTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testStandaloneWidgetCancelsAtEndOfInput(\Closure $widget): void {
     $stream = $this->installKeystrokes('', FALSE);
 

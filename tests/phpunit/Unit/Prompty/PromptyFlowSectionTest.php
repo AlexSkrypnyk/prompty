@@ -38,6 +38,7 @@ final class PromptyFlowSectionTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testSectionRenders(\Closure $build, ?string $intro, string $expected): void {
     $output = $this->captureOutput(function () use ($build, $intro): void {
       $build(Prompty::flow())->run(intro: $intro, unicode: TRUE, interactive: FALSE);
@@ -239,6 +240,7 @@ final class PromptyFlowSectionTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testSectionStepsSeeEarlierGroups(): void {
     $seen = [];
     $result = NULL;
@@ -298,6 +300,7 @@ final class PromptyFlowSectionTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testSectionGroupReadsTypedAnswers(): void {
     $r = $this->promptyRun(fn(): ?array => Prompty::flow()
       ->section('The dish')

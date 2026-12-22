@@ -46,6 +46,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testTransformedAnswer(\Closure $widget, string $keystrokes, mixed $discovered, mixed $expected, string $completed): void {
     $interactive = $this->promptyRun(fn(): mixed => $widget(NULL), $keystrokes);
     $this->assertSame($expected, $interactive['result']);
@@ -185,6 +186,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testTransformReceivesAnswerOnly(\Closure $widget, string $keystrokes, mixed $answer): void {
     $calls = [];
     $transform = function (mixed ...$arguments) use (&$calls): mixed {
@@ -257,6 +259,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testNonInteractiveDefaultIsTransformed(\Closure $widget, mixed $expected, string $completed): void {
     $this->createAndSetInstance(['unicode' => FALSE]);
     Prompty::configure(interactive: FALSE);
@@ -305,6 +308,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testCancelSkipsTransform(\Closure $widget): void {
     $was_called = FALSE;
     $transform = function (mixed $value) use (&$was_called): mixed {
@@ -348,6 +352,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testRejectsWrongType(\Closure $widget, string $keystrokes, mixed $discovered, string $message): void {
     $stream = $this->installKeystrokes($keystrokes);
     $this->captureOutputThrows(\UnexpectedValueException::class, $message, fn(): mixed => $widget(NULL));

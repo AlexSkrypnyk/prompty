@@ -309,6 +309,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderWindowKeepsItsHeight')]
   #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testWindowKeepsItsHeight(\Closure $run): void {
     $r = $run($this);
     $this->assertIsArray($r);
@@ -329,6 +330,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderCompletedAndCancelled')]
   #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testCompletedAndCancelled(\Closure $run, mixed $expected, array $expected_frame): void {
     $r = $run($this);
     $this->assertIsArray($r);
@@ -355,6 +357,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderWindowAtDepth')]
   #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testWindowAtDepth(\Closure $run, array $expected_frame): void {
     $r = $run($this);
     $this->assertIsArray($r);
@@ -411,6 +414,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
   #[DataProvider('dataProviderScrollThreadsThroughFlowStep')]
   #[Group('module:multiselect')]
   #[Group('module:flow')]
+  #[Group('module:select')]
   public function testScrollThreadsThroughFlowStep(\Closure $build, string $keystrokes, array $expected, string $expected_output): void {
     $r = $this->promptyRun(fn(): mixed => $build(Prompty::flow())->run(), $keystrokes);
 

@@ -28,6 +28,7 @@ final class PromptyDefaultTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testDefaultIsTheSameAnswerInBothModes(\Closure $widget, mixed $expected): void {
     $interactive = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), self::KEY_ENTER);
     $non_interactive = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), '', ['interactive' => FALSE]);
@@ -140,6 +141,7 @@ final class PromptyDefaultTest extends PromptyTestCase {
   #[DataProvider('dataProviderSteppingBackEditsTheEarlierAnswer')]
   #[Group('module:text')]
   #[Group('module:step-back')]
+  #[Group('module:flow')]
   public function testSteppingBackEditsTheEarlierAnswer(string $keystrokes, string $expected): void {
     $result = NULL;
     $this->promptyRunScript(function () use (&$result): void {

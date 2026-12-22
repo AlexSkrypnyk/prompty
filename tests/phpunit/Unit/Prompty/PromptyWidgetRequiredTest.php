@@ -63,6 +63,7 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testNonEmptyAnswerPasses(\Closure $widget, string $keystrokes, mixed $expected): void {
     $r = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), $keystrokes);
 
@@ -99,6 +100,7 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
   #[DataProvider('dataProviderTransformedToEmptyIsRejected')]
   #[Group('module:text')]
   #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testTransformedToEmptyIsRejected(\Closure $widget, string $keystrokes, mixed $expected): void {
     $r = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), $keystrokes);
 
@@ -171,6 +173,7 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
+  #[Group('module:select')]
   public function testResolvedEmptyAnswerThrows(\Closure $widget, string $message, string $expected, bool $interactive = TRUE): void {
     $this->createAndSetInstance(['interactive' => $interactive], TRUE);
 
@@ -230,6 +233,7 @@ final class PromptyWidgetRequiredTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testResolvedNonEmptyAnswerPasses(\Closure $widget, mixed $expected, bool $interactive = TRUE): void {
     $this->createAndSetInstance(['interactive' => $interactive], TRUE);
 

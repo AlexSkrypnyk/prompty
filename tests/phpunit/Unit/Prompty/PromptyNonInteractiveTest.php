@@ -63,6 +63,7 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testWidgetAnswersWithDefault(\Closure $widget, mixed $expected, string $expected_display): void {
     $r = $this->runNonInteractive($widget);
 
@@ -93,6 +94,7 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testDiscoveredWinsOverDefault(\Closure $widget, mixed $expected): void {
     $r = $this->runNonInteractive($widget);
 
@@ -115,6 +117,7 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testInvalidValueThrows(\Closure $widget, string $message): void {
     $stream = $this->installKeystrokes(self::KEYSTROKES, FALSE);
     Prompty::configure(interactive: FALSE);
@@ -149,6 +152,7 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:multiselect')]
   #[Group('module:tasks')]
+  #[Group('module:select')]
   public function testLabelEscapesAreRemovedFromMessages(string $exception, \Closure $widget, string $message): void {
     Prompty::configure(interactive: FALSE);
 
@@ -172,6 +176,7 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testHelpIsNotDrawn(\Closure $widget): void {
     $r = $this->runNonInteractive($widget);
 
@@ -190,6 +195,7 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
   #[Group('module:flow')]
+  #[Group('module:select')]
   public function testFlowAnswersEveryStep(): void {
     $r = $this->runNonInteractive(fn(): mixed => Prompty::flow()
       ->text('dish', 'Dish name', placeholder: 'pear tart')
@@ -222,6 +228,7 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
 
   #[Group('module:multiselect')]
   #[Group('module:flow')]
+  #[Group('module:select')]
   public function testNestedFlowFollowsConditions(): void {
     $r = $this->runNonInteractive(fn(): mixed => Prompty::flow()
       ->select('course', 'Course', options: ['main' => 'Main', 'dessert' => 'Dessert'])

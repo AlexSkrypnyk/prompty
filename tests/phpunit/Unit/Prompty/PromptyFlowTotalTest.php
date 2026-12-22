@@ -35,6 +35,7 @@ final class PromptyFlowTotalTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
   #[Group('module:flow')]
+  #[Group('module:select')]
   public function testTotal(\Closure $build, array $env, ?array $labels, array $expected): void {
     $this->setEnvVars($env);
 
@@ -212,6 +213,7 @@ final class PromptyFlowTotalTest extends PromptyTestCase {
 
   #[Group('module:multiselect')]
   #[Group('module:flow')]
+  #[Group('module:select')]
   public function testTotalKeepsTheErrorHandler(): void {
     $notices = [];
     set_error_handler(function (int $severity, string $message) use (&$notices): bool {

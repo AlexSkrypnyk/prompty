@@ -36,6 +36,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testInteractiveRejectionThrows(\Closure $widget, string $keystrokes, int $read, string $label, mixed $value, string $message): void {
     $this->promptyThrowOnInvalid();
     $stream = $this->installKeystrokes($keystrokes);

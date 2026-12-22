@@ -31,6 +31,7 @@ final class PromptyFlowTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testFlowResolvesFromEnv(array $env, string $prefix, \Closure $run, array $expected): void {
     $this->setEnvVars($env, $prefix);
 
@@ -615,6 +616,7 @@ final class PromptyFlowTest extends PromptyTestCase {
   #[DataProvider('dataProviderFlowRejectsOutOfDomainEnv')]
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testFlowRejectsOutOfDomainEnv(array $env, \Closure $run, string $message): void {
     $this->setEnvVars($env);
 

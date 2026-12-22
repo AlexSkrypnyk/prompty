@@ -153,6 +153,7 @@ final class PromptyNoteTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
   #[Group('module:flow')]
+  #[Group('module:select')]
   public function testNoteInFlow(\Closure $build, string $expected, array $expected_results): void {
     $result = NULL;
     $output = $this->captureOutput(function () use ($build, &$result): void {

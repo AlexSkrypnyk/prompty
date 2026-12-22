@@ -338,6 +338,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testCancel(\Closure $run, array $expected_output): void {
     $r = $this->runWidgetClosure($run);
 
@@ -368,6 +369,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testActiveState(\Closure $run, array $expected_output): void {
     $r = $this->runWidgetClosure($run);
 
@@ -416,6 +418,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testCompletedStateShowsLabel(\Closure $run, array $expected_output): void {
     $r = $this->runWidgetClosure($run);
 
@@ -436,6 +439,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
+  #[Group('module:select')]
   public function testInteractiveAtDepth(\Closure $run, mixed $expected, array $expected_output): void {
     $r = $this->runWidgetClosure($run);
 
@@ -540,6 +544,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:multiselect')]
   #[Group('module:flow')]
+  #[Group('module:select')]
   public function testDefaultThreadsThroughFlowBuilder(\Closure $build, mixed $expected): void {
     $r = $this->promptyRun(fn(): mixed => $build(Prompty::flow())->run(), self::KEY_ENTER);
 
@@ -557,6 +562,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderPointer')]
   #[Group('module:multiselect')]
+  #[Group('module:select')]
   public function testPointer(\Closure $run, array $expected_output, array $absent_output): void {
     $r = $this->runWidgetClosure($run);
 
@@ -781,6 +787,7 @@ EXPECTED,
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
   #[Group('module:flow')]
+  #[Group('module:select')]
   public function testHelpThreadsThroughFlowBuilder(\Closure $build, string $help): void {
     $r = $this->promptyRun(fn(): mixed => $build(Prompty::flow())->run(), self::KEY_ENTER);
 

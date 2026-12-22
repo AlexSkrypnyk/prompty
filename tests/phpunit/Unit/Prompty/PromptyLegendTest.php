@@ -83,6 +83,7 @@ final class PromptyLegendTest extends PromptyTestCase {
   #[Group('module:confirm')]
   #[Group('module:pause')]
   #[Group('module:legend')]
+  #[Group('module:select')]
   public function testWidgetDrawsLegend(\Closure $widget, array $ctx_overrides, string $expected): void {
     $r = $this->promptyRun(fn(): mixed => $widget($this->ctx($ctx_overrides)), self::KEY_ESCAPE, ['legend' => TRUE]);
 
@@ -120,6 +121,7 @@ final class PromptyLegendTest extends PromptyTestCase {
   #[Group('module:suggest')]
   #[Group('module:confirm')]
   #[Group('module:pause')]
+  #[Group('module:select')]
   public function testWidgetDrawsNoLegendByDefault(\Closure $widget): void {
     $r = $this->promptyRun(fn(): mixed => $widget($this->ctx()), self::KEY_ESCAPE);
 
