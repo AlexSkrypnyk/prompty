@@ -15,15 +15,22 @@
  * records the class, its version, the minification mode, the SHA-256 of the
  * inserted code and the SHA-256 of this script.
  *
- * The same source and mode always produce the same bytes, so the inserted
- * code can be compared with the payload assets of a release. On the first
+ * The class can be embedded with some of its modules only, and the start
+ * marker then lists them. A trait names its module and the modules it needs
+ * in its docblock, so the list is read from the class file itself.
+ *
+ * The same source, mode and modules always produce the same bytes, so the
+ * inserted code can be compared with a rebuild from a release. On the first
  * embed, a kill switch block is injected after the embed region if one is not
  * already present; a re-embed changes nothing outside the markers.
  * The embedded script is then run to verify it works, and the snippets that
  * let the consumer's repository verify the embedded code are printed.
  *
  * --check verifies an embedded script against its marker and, with --sums,
- * against the SHA256SUMS of the release the marker names.
+ * against a rebuild from the release the marker names.
+ *
+ * A script that defines EMBED_LIBRARY before it loads this file gets the
+ * functions only, and nothing runs.
  */
 
 declare(strict_types=1);
@@ -38,6 +45,20 @@ define('EMBED_MARKER_END', '@embed-end');
 define('EMBED_REGION_PATTERN', '/^[ \t]*\/\/[ \t]*' . preg_quote(EMBED_MARKER_START, '/') . '\b([^\n]*)\n(.*?)^[ \t]*\/\/[ \t]*' . preg_quote(EMBED_MARKER_END, '/') . '\b([^\n]*)/ms');
 
 define('EMBED_MODES', ['min', 'compact']);
+
+// The module that every build holds.
+define('EMBED_BASE_MODULE', 'base');
+
+// The edition that holds every module of the class file.
+define('EMBED_FULL_EDITION', 'full');
+
+define('EMBED_EDITIONS', [
+  'slim' => ['base', 'input', 'text', 'select', 'multiselect', 'confirm', 'flow'],
+  'output' => ['base', 'tasks', 'table-box'],
+]);
+
+// Group 1 is the module names, each in single quotes.
+define('EMBED_MODULES_PATTERN', '/\bconst\s+array\s+MODULES\s*=\s*\[([^\]]*)\]/');
 
 define('EMBED_RELEASE_REPO', 'AlexSkrypnyk/prompty');
 define('EMBED_RELEASE_FINGERPRINT', '755E824E80F849135F5F4043E71EDB25C4F6D89D');
@@ -952,6 +973,549 @@ function embed_source_identity(array $tokens): array {
 }
 
 /**
+ * Reads the modules a class file holds.
+ *
+ * @param string $source
+ *   The content of the class file.
+ *
+ * @return list<string>|null
+ *   The module names in order, or NULL when the class has no MODULES constant.
+ */
+function embed_source_modules(string $source): ?array {
+  if (preg_match(EMBED_MODULES_PATTERN, $source, $match) !== 1) {
+    return NULL;
+  }
+
+  preg_match_all("/'([^']*)'/", $match[1], $names);
+
+  return $names[1];
+}
+
+/**
+ * Lists the classes, traits and interfaces of a class file.
+ *
+ * @param string $source
+ *   The content of the class file.
+ *
+ * @return list<array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>}>
+ *   For each declaration, its name, 'class', 'trait' or 'interface', the
+ *   offset its docblock starts at, its code with the docblock, the module its
+ *   docblock names or NULL, the modules that module needs, and the methods it
+ *   declares.
+ */
+function embed_declarations(string $source): array {
+  $kinds = [T_CLASS => 'class', T_TRAIT => 'trait', T_INTERFACE => 'interface'];
+  $tokens = token_get_all($source);
+  $declarations = [];
+  $current = NULL;
+  $start = NULL;
+  $docblock = '';
+  $offset = 0;
+  $depth = 0;
+
+  foreach ($tokens as $index => $token) {
+    $type = is_array($token) ? $token[0] : $token;
+    $text = is_array($token) ? $token[1] : $token;
+    $token_start = $offset;
+    $offset += strlen($text);
+
+    if ($current === NULL) {
+      if ($type === T_DOC_COMMENT) {
+        $start = $token_start;
+        $docblock = $text;
+      }
+      elseif ($type === T_ABSTRACT || $type === T_FINAL) {
+        $start ??= $token_start;
+      }
+      elseif (isset($kinds[$type])) {
+        $current = [
+          'name' => embed_name_after($tokens, $index),
+          'kind' => $kinds[$type],
+          'start' => $start ?? $token_start,
+          'code' => '',
+          'module' => embed_docblock_words($docblock, 'module')[0] ?? NULL,
+          'requires' => embed_docblock_words($docblock, 'requires'),
+          'methods' => [],
+        ];
+      }
+      elseif ($type !== T_WHITESPACE) {
+        $start = NULL;
+        $docblock = '';
+      }
+
+      continue;
+    }
+
+    if ($type === T_FUNCTION && $depth === 1) {
+      $current['methods'][] = embed_name_after($tokens, $index);
+    }
+    elseif (in_array($type, ['{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], TRUE)) {
+      $depth++;
+    }
+    elseif ($type === '}') {
+      $depth--;
+
+      if ($depth === 0) {
+        $declarations[] = ['code' => substr($source, $current['start'], $offset - $current['start'])] + $current;
+        $current = NULL;
+        $start = NULL;
+        $docblock = '';
+      }
+    }
+  }
+
+  return $declarations;
+}
+
+/**
+ * Reads the name that follows a keyword.
+ *
+ * @param array<int, array{int, string, int}|string> $tokens
+ *   Tokens from token_get_all().
+ * @param int $index
+ *   The index of the keyword.
+ *
+ * @return string
+ *   The name, or '' when the next token is not a name.
+ */
+function embed_name_after(array $tokens, int $index): string {
+  $name_index = find_significant_token($tokens, $index + 1, 1);
+
+  return $name_index !== NULL && is_array($tokens[$name_index]) ? $tokens[$name_index][1] : '';
+}
+
+/**
+ * Reads the words of a @prompty-* docblock tag.
+ *
+ * @param string $docblock
+ *   The docblock.
+ * @param string $tag
+ *   The tag name after '@prompty-'.
+ *
+ * @return list<string>
+ *   The words after the tag, or no words when the docblock does not have it.
+ */
+function embed_docblock_words(string $docblock, string $tag): array {
+  if (preg_match('/^\s*\*\s*@prompty-' . preg_quote($tag, '/') . '\h+(.*?)\s*$/m', $docblock, $match) !== 1) {
+    return [];
+  }
+
+  return preg_split('/\s+/', $match[1], -1, PREG_SPLIT_NO_EMPTY) ?: [];
+}
+
+/**
+ * Lists the modules of a named edition.
+ *
+ * @param string $edition
+ *   The edition name.
+ * @param list<string> $available
+ *   The modules the class file holds.
+ *
+ * @return list<string>
+ *   The module names.
+ *
+ * @throws \RuntimeException
+ *   When no edition has that name.
+ */
+function embed_edition_modules(string $edition, array $available): array {
+  if ($edition === EMBED_FULL_EDITION) {
+    return $available;
+  }
+
+  $names = [EMBED_FULL_EDITION, ...array_keys(EMBED_EDITIONS)];
+
+  return EMBED_EDITIONS[$edition] ?? throw new \RuntimeException(sprintf('Unknown edition "%s". The editions are: %s.', $edition, implode(', ', $names)));
+}
+
+/**
+ * Rejects module names that a class file does not hold.
+ *
+ * @param list<string> $modules
+ *   The module names to check.
+ * @param list<string> $available
+ *   The modules the class file holds.
+ *
+ * @throws \RuntimeException
+ *   When a name is not one of the available modules.
+ */
+function embed_modules_assert_known(array $modules, array $available): void {
+  $unknown = array_values(array_diff($modules, $available));
+
+  if ($unknown !== []) {
+    throw new \RuntimeException(sprintf('Unknown module "%s". The modules in the class file are: %s.', implode('", "', $unknown), implode(', ', $available)));
+  }
+}
+
+/**
+ * Resolves a set of modules into the modules of a build.
+ *
+ * The base module is added to every set. A module that another one needs is
+ * not: the set has to name it.
+ *
+ * @param list<array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>}> $declarations
+ *   The declarations of the class file.
+ * @param list<string> $available
+ *   The modules the class file holds.
+ * @param list<string> $modules
+ *   The wanted modules, in any order.
+ *
+ * @return list<string>
+ *   The modules of the build, in the order the class file lists them.
+ *
+ * @throws \RuntimeException
+ *   When a module is unknown, a module needs one the set leaves out, or 2
+ *   modules override the same method.
+ */
+function embed_modules_resolve(array $declarations, array $available, array $modules): array {
+  embed_modules_assert_known($modules, $available);
+
+  $modules[] = EMBED_BASE_MODULE;
+  $resolved = array_values(array_intersect($available, $modules));
+  $unmet = [];
+
+  foreach ($declarations as $declaration) {
+    $module = $declaration['module'];
+
+    if ($module === NULL || !in_array($module, $resolved, TRUE)) {
+      continue;
+    }
+
+    $missing = array_diff($declaration['requires'], $resolved);
+
+    if ($missing !== []) {
+      $unmet[] = sprintf('Module "%s" needs "%s", which the set leaves out.', $module, implode('" and "', $missing));
+    }
+  }
+
+  if ($unmet !== []) {
+    throw new \RuntimeException(implode(' ', $unmet));
+  }
+
+  $kept = embed_declarations_kept($declarations, $resolved);
+  $methods = array_column($kept, 'methods', 'name');
+  $owners = array_column($kept, 'module', 'name');
+
+  foreach ($kept as $declaration) {
+    $overrides = [];
+
+    foreach (embed_used_traits($declaration) as $trait) {
+      foreach ($methods[$trait] ?? [] as $method) {
+        $other = $overrides[strtolower($method)] ?? NULL;
+
+        if ($other !== NULL) {
+          throw new \RuntimeException(sprintf('Modules "%s" and "%s" both override %s::%s(). Only 1 module can override a method.', $owners[$other], $owners[$trait], $declaration['name'], $method));
+        }
+
+        $overrides[strtolower($method)] = $trait;
+      }
+    }
+  }
+
+  return $resolved;
+}
+
+/**
+ * Lists the traits a class uses.
+ *
+ * @param array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>} $declaration
+ *   The declaration.
+ *
+ * @return list<string>
+ *   The trait names, or none when the declaration is not a class.
+ */
+function embed_used_traits(array $declaration): array {
+  if ($declaration['kind'] !== 'class') {
+    return [];
+  }
+
+  preg_match_all('/^\h*use (\w+);/m', $declaration['code'], $matches);
+
+  return $matches[1];
+}
+
+/**
+ * Picks the declarations of a build.
+ *
+ * A step trait belongs to its widget's module, and the class that uses it to
+ * the flow module. A trait that no class of the build uses is left out.
+ *
+ * @param list<array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>}> $declarations
+ *   The declarations of the class file.
+ * @param list<string> $modules
+ *   The modules of the build.
+ *
+ * @return list<array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>}>
+ *   The declarations the build holds.
+ */
+function embed_declarations_kept(array $declarations, array $modules): array {
+  $kept = array_filter($declarations, fn(array $declaration): bool => $declaration['module'] === NULL || in_array($declaration['module'], $modules, TRUE));
+  $used = array_merge(...array_map(embed_used_traits(...), array_values($kept)));
+
+  return array_values(array_filter($kept, fn(array $declaration): bool => $declaration['kind'] !== 'trait' || in_array($declaration['name'], $used, TRUE)));
+}
+
+/**
+ * Removes the code of the modules a build leaves out.
+ *
+ * @param string $source
+ *   The content of the class file.
+ * @param list<array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>}> $declarations
+ *   The declarations of the class file.
+ * @param list<string> $modules
+ *   The modules of the build, from embed_modules_resolve().
+ *
+ * @return string
+ *   The class file with those modules only, and MODULES listing them.
+ */
+function embed_source_reduce(string $source, array $declarations, array $modules): string {
+  $kept = embed_declarations_kept($declarations, $modules);
+  $names = array_column($kept, 'name');
+  $list = "[\n" . implode('', array_map(fn(string $module): string => "    '" . $module . "',\n", $modules)) . '  ]';
+  $code = [];
+
+  foreach ($kept as $declaration) {
+    if ($declaration['kind'] !== 'class') {
+      $code[] = $declaration['code'];
+      continue;
+    }
+
+    $reduced = (string) preg_replace_callback('/^\h*use (\w+);\R/m', fn(array $match): string => in_array($match[1], $names, TRUE) ? $match[0] : '', $declaration['code']);
+    // A class with no trait left keeps 1 blank line after its brace.
+    $reduced = (string) preg_replace('/\{\R\R\R/', "{\n\n", $reduced, 1);
+    $code[] = (string) preg_replace(EMBED_MODULES_PATTERN, 'const array MODULES = ' . $list, $reduced);
+  }
+
+  return substr($source, 0, $declarations[0]['start']) . implode("\n\n", $code) . "\n";
+}
+
+/**
+ * Reduces a class file to the modules asked for.
+ *
+ * @param string $source
+ *   The content of the class file.
+ * @param string|null $edition
+ *   The edition to start from, or NULL for none.
+ * @param list<string> $with
+ *   Modules to add.
+ * @param list<string> $without
+ *   Modules to leave out.
+ * @param list<string>|null $recorded
+ *   The modules an earlier embed recorded, which the set starts from when no
+ *   edition is given. NULL starts from every module.
+ *
+ * @return array{source: string, modules: list<string>|null}
+ *   The class file with the chosen modules, and their names in order, or NULL
+ *   when the class has no modules.
+ *
+ * @throws \RuntimeException
+ *   When the set is not valid, or the class file cannot be reduced to it.
+ */
+function embed_source_select(string $source, ?string $edition = NULL, array $with = [], array $without = [], ?array $recorded = NULL): array {
+  $available = embed_source_modules($source);
+
+  if ($available === NULL) {
+    if ($edition !== NULL || $with !== [] || $without !== [] || $recorded !== NULL) {
+      throw new \RuntimeException('The class file has no modules to choose from. Use the Prompty.php of a release that has them.');
+    }
+
+    return ['source' => $source, 'modules' => NULL];
+  }
+
+  embed_modules_assert_known([...$with, ...$without], $available);
+  $both = array_intersect($with, $without);
+
+  if ($both !== []) {
+    throw new \RuntimeException(sprintf('Module "%s" is in both --with and --without.', implode('", "', $both)));
+  }
+
+  if (in_array(EMBED_BASE_MODULE, $without, TRUE)) {
+    throw new \RuntimeException(sprintf('Module "%s" is in every build, so --without cannot leave it out.', EMBED_BASE_MODULE));
+  }
+
+  $start = $edition === NULL ? $recorded ?? $available : embed_edition_modules($edition, $available);
+  $modules = array_values(array_diff([...$start, ...$with], $without));
+  embed_modules_assert_known($modules, $available);
+
+  $is_whole = array_diff($available, $modules) === [];
+  $declarations = embed_declarations($source);
+
+  // Minifying removes the docblocks that name the modules.
+  if (array_filter(array_column($declarations, 'module')) === []) {
+    if ($is_whole) {
+      return ['source' => $source, 'modules' => $available];
+    }
+
+    throw new \RuntimeException('The class file does not say which code belongs to which module, as a minified copy does not. Use the Prompty.php with comments.');
+  }
+
+  $modules = embed_modules_resolve($declarations, $available, $modules);
+
+  if (!$is_whole) {
+    $source = embed_source_reduce($source, $declarations, $modules);
+  }
+
+  return ['source' => $source, 'modules' => $modules];
+}
+
+/**
+ * Minifies a class file into the code that goes between the markers.
+ *
+ * @param string $source
+ *   The content of the class file.
+ * @param bool $is_compact
+ *   Whether to rename internals as well.
+ *
+ * @return string
+ *   The payload.
+ *
+ * @throws \RuntimeException
+ *   When the class uses a construct that renaming would break.
+ */
+function embed_payload(string $source, bool $is_compact): string {
+  $tokens = token_get_all($source);
+  $class_header_index = NULL;
+  $token_count = count($tokens);
+
+  for ($i = 0; $i < $token_count; $i++) {
+    if (!is_array($tokens[$i]) || $tokens[$i][0] !== T_CLASS) {
+      continue;
+    }
+
+    $previous = find_significant_token($tokens, $i - 1, -1);
+
+    if ($previous !== NULL && is_array($tokens[$previous]) && $tokens[$previous][0] === T_DOC_COMMENT) {
+      $class_header_index = $previous;
+    }
+
+    break;
+  }
+
+  // Build minified output: strip preamble and comments, keep class header.
+  $output = '';
+  $is_skipping_preamble = TRUE;
+
+  for ($i = 0; $i < $token_count; $i++) {
+    if (is_string($tokens[$i])) {
+      $output .= $tokens[$i];
+      continue;
+    }
+
+    $token_type = $tokens[$i][0];
+    $token_value = $tokens[$i][1];
+
+    if ($token_type === T_OPEN_TAG) {
+      continue;
+    }
+
+    if ($token_type === T_DECLARE) {
+      while ($i < $token_count) {
+        $i++;
+
+        if (is_string($tokens[$i]) && $tokens[$i] === ';') {
+          break;
+        }
+      }
+
+      continue;
+    }
+
+    // Skip the namespace declaration; --stdout mode re-adds it, embedding
+    // inserts the class without one.
+    if ($token_type === T_NAMESPACE) {
+      while ($i < $token_count) {
+        $i++;
+
+        if (is_string($tokens[$i]) && $tokens[$i] === ';') {
+          break;
+        }
+      }
+
+      $is_skipping_preamble = FALSE;
+      continue;
+    }
+
+    if ($token_type === T_COMMENT || $token_type === T_DOC_COMMENT) {
+      if ($i === $class_header_index) {
+        $output .= embed_docblock_strip_tool_tags($token_value);
+      }
+
+      continue;
+    }
+
+    if ($is_skipping_preamble && $token_type === T_WHITESPACE) {
+      continue;
+    }
+
+    $output .= $token_value;
+  }
+
+  $lines = explode("\n", $output);
+  $lines = array_map(rtrim(...), $lines);
+
+  $collapsed = array_values(array_filter($lines, fn(string $line): bool => $line !== ''));
+
+  // Collapse multi-line property array declarations to single lines.
+  $result_lines = [];
+  $i = 0;
+  $line_count = count($collapsed);
+
+  while ($i < $line_count) {
+    $line = $collapsed[$i];
+
+    if (preg_match('/^\s*(protected|public|private)\s+array\s+\$\w+\s*=\s*\[$/', $line)) {
+      $depth = 1;
+      $parts = [rtrim($line)];
+      $i++;
+
+      while ($i < $line_count && $depth > 0) {
+        $inner = trim($collapsed[$i]);
+        // Count only structural brackets (not those inside strings).
+        $stripped = preg_replace('/"[^"]*"|\'[^\']*\'/', '', $inner) ?? $inner;
+        $depth += substr_count($stripped, '[') - substr_count($stripped, ']');
+        $parts[] = $inner;
+        $i++;
+      }
+
+      $result_lines[] = implode(' ', $parts);
+
+      continue;
+    }
+
+    $result_lines[] = $line;
+    $i++;
+  }
+
+  // Join entire class body into a single line (after the header docblock).
+  $class_start = NULL;
+
+  foreach ($result_lines as $idx => $result_line) {
+    if (preg_match('/^class\s+\w+\b/', $result_line)) {
+      $class_start = $idx;
+
+      break;
+    }
+  }
+
+  if ($class_start !== NULL) {
+    $before_class = array_slice($result_lines, 0, $class_start);
+    $class_lines = array_slice($result_lines, $class_start);
+    $class_single = implode(' ', array_map(trim(...), $class_lines));
+
+    if ($is_compact) {
+      $class_single = embed_compact($class_single);
+    }
+
+    $result_lines = array_merge($before_class, [$class_single]);
+  }
+
+  $minified = implode("\n", $result_lines);
+
+  $payload = trim($minified) . "\n";
+
+  return (string) preg_replace('/^(class\s)/m', "// @phpstan-ignore-next-line\n$1", $payload, 1);
+}
+
+/**
  * Finds the embed regions of a script.
  *
  * @param string $content
@@ -1059,18 +1623,24 @@ function embed_sums_parse(string $content): array {
 }
 
 /**
- * Checks an embedded script against its marker and a release's SHA256SUMS.
+ * Checks an embedded script against its marker and a release.
+ *
+ * The code can hold any set of modules, so no release lists its hash. Once
+ * this script and the class file match SHA256SUMS, the code is built again
+ * from the mode and the modules in the marker, and compared byte by byte.
  *
  * @param string $script_path
  *   The embedded script.
  * @param string|null $sums_path
  *   The SHA256SUMS of the release, or NULL to check only that the embedded
  *   code matches the marker.
+ * @param string $source_path
+ *   The class file of the release. Read only when $sums_path is given.
  *
  * @return int
  *   The exit code: 0 when every check passes, 1 otherwise.
  */
-function embed_check(string $script_path, ?string $sums_path): int {
+function embed_check(string $script_path, ?string $sums_path, string $source_path): int {
   $content = is_file($script_path) ? file_get_contents($script_path) : FALSE;
 
   if ($content === FALSE) {
@@ -1092,9 +1662,16 @@ function embed_check(string $script_path, ?string $sums_path): int {
     'class' => '/^[A-Za-z_][A-Za-z0-9_]*$/',
     'version' => '/^[0-9A-Za-z][0-9A-Za-z.+_-]*$/',
     'mode' => '/^(' . implode('|', EMBED_MODES) . ')$/',
+    'modules' => '/^[a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*$/',
     'sha256' => '/^[0-9a-f]{64}$/',
     'embedder' => '/^[0-9a-f]{64}$/',
   ];
+
+  // A class without modules has no list, and neither has a marker written
+  // before modules were recorded.
+  if (!isset($attributes['modules'])) {
+    unset($formats['modules']);
+  }
 
   foreach ($formats as $key => $format) {
     if (!isset($attributes[$key]) || preg_match($format, $attributes[$key]) !== 1) {
@@ -1151,28 +1728,75 @@ function embed_check(string $script_path, ?string $sums_path): int {
   $is_release = !in_array($attributes['version'], ['development', 'unknown'], TRUE);
   $report($is_release, $is_release ? sprintf('Version %s is a release version.', $attributes['version']) : sprintf('Version "%s" is not a release, so no release lists this code.', $attributes['version']));
 
-  $payload_name = $attributes['class'] . '.' . $attributes['mode'] . '.payload';
-  $payload_sum = $sums[$payload_name] ?? NULL;
-
-  if ($payload_sum === NULL) {
-    $report(FALSE, sprintf('SHA256SUMS does not list %s.', $payload_name));
-  }
-  else {
-    $report($payload_sum === $region_hash, $payload_sum === $region_hash ? sprintf('The embedded code matches %s in SHA256SUMS.', $payload_name) : sprintf('The embedded code does not match %s in SHA256SUMS.', $payload_name));
-  }
-
   $embedder_sum = $sums[EMBED_SUMS_EMBEDDER] ?? NULL;
+  $is_embedder_trusted = FALSE;
 
   if ($embedder_sum === NULL) {
     $report(FALSE, sprintf('SHA256SUMS does not list %s.', EMBED_SUMS_EMBEDDER));
   }
   else {
+    $is_embedder_trusted = $embedder_sum === hash_file('sha256', __FILE__);
+    $report($is_embedder_trusted, $is_embedder_trusted ? sprintf('This %s matches SHA256SUMS.', EMBED_SUMS_EMBEDDER) : sprintf('This %s is not the one in SHA256SUMS. Run the check with the %1$s of the release.', EMBED_SUMS_EMBEDDER));
     $report($embedder_sum === $attributes['embedder'], $embedder_sum === $attributes['embedder'] ? sprintf('The script was embedded by the %s in SHA256SUMS.', EMBED_SUMS_EMBEDDER) : sprintf('The script was embedded by a different %s than the one in SHA256SUMS.', EMBED_SUMS_EMBEDDER));
   }
+
+  $source_name = $attributes['class'] . '.php';
+  $source_sum = $sums[$source_name] ?? NULL;
+  $source = is_file($source_path) ? file_get_contents($source_path) : FALSE;
+  $is_source_trusted = $source !== FALSE && $source_sum === hash('sha256', $source);
+
+  $report($is_source_trusted, match (TRUE) {
+    $source_sum === NULL => sprintf('SHA256SUMS does not list %s.', $source_name),
+    $source === FALSE => sprintf('The class file was not found: %s. Download the %s of the release, or point --source at it.', $source_path, $source_name),
+    $is_source_trusted => sprintf('%s matches %s in SHA256SUMS.', $source_path, $source_name),
+    default => sprintf('%s does not match %s in SHA256SUMS.', $source_path, $source_name),
+  });
+
+  $mismatch = $is_embedder_trusted && $is_source_trusted
+    ? embed_check_rebuild((string) $source, $attributes, $regions[0]['region'])
+    : 'The embedded code was not compared with a rebuild, because the files to rebuild it from are not verified.';
+  $report($mismatch === NULL, $mismatch ?? sprintf('The embedded code matches a rebuild from %s.', $source_name));
 
   echo sprintf('SHA256SUMS is trusted as given. Verify SHA256SUMS.asc or its attestation before relying on this result.%s', PHP_EOL);
 
   return $has_failed ? 1 : 0;
+}
+
+/**
+ * Compares embedded code with a rebuild of what its marker describes.
+ *
+ * @param string $source
+ *   The content of the class file. It is read as text and never run.
+ * @param array<string, string> $attributes
+ *   The attributes of the start marker.
+ * @param string $region
+ *   The embedded code.
+ *
+ * @return string|null
+ *   What differs, or NULL when the code is the code the marker describes.
+ */
+function embed_check_rebuild(string $source, array $attributes, string $region): ?string {
+  $identity = embed_source_identity(token_get_all($source));
+
+  if ($identity['class'] !== $attributes['class'] || $identity['version'] !== $attributes['version']) {
+    return sprintf('The marker names %s %s, and the class file is %s %s.', $attributes['class'], $attributes['version'], $identity['class'], $identity['version']);
+  }
+
+  try {
+    $selected = embed_source_select($source, recorded: isset($attributes['modules']) ? explode(',', $attributes['modules']) : NULL);
+    $payload = embed_payload($selected['source'], $attributes['mode'] === 'compact');
+  }
+  catch (\RuntimeException $runtime_exception) {
+    return sprintf('The embedded code cannot be rebuilt: %s', $runtime_exception->getMessage());
+  }
+
+  $modules = implode(',', $selected['modules'] ?? []);
+
+  if (isset($attributes['modules']) && $attributes['modules'] !== $modules) {
+    return sprintf('The marker lists the modules %s, and embed.php would write %s.', $attributes['modules'], $modules);
+  }
+
+  return $payload === $region ? NULL : 'The embedded code does not match a rebuild from the mode and the modules in the marker.';
 }
 
 /**
@@ -1262,7 +1886,7 @@ When you download `{name}` from a host other than GitHub, tampering with that ho
 
 ### The embedded Prompty library
 
-`{name}` embeds [Prompty](https://github.com/{release_repo}) as minified code that's too long to review in a diff. On every pull request, CI compares that code with the signed Prompty release named in its `// @embed-start` marker. The check fails when 1 byte differs.
+`{name}` embeds [Prompty](https://github.com/{release_repo}) as minified code that's too long to review in a diff. On every pull request, CI rebuilds that code from the signed Prompty release named in its `// @embed-start` marker and compares them. The check fails when 1 byte differs.
 SNIPPET;
 
   $publish = <<<'SNIPPET'
@@ -1337,13 +1961,14 @@ SNIPPET;
           GH_TOKEN: ${{ github.token }}
         run: |
           version="$(sed -n 's/.*@embed-start.* version=\([^ ]*\).*/\1/p' {script})"
-          gh release download "${version}" --repo {release_repo} --dir .prompty --pattern embed.php --pattern SHA256SUMS --pattern SHA256SUMS.asc
+          gh release download "${version}" --repo {release_repo} --dir .prompty --pattern embed.php --pattern Prompty.php --pattern SHA256SUMS --pattern SHA256SUMS.asc
 
       - name: Verify the Prompty release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh attestation verify .prompty/embed.php --repo {release_repo}
+          gh attestation verify .prompty/Prompty.php --repo {release_repo}
           gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys {fingerprint}
           gpg --batch --status-fd 1 --verify .prompty/SHA256SUMS.asc .prompty/SHA256SUMS | grep -q '^\[GNUPG:\] VALIDSIG {fingerprint} '
           cd .prompty
@@ -1389,6 +2014,10 @@ SNIPPET;
   return $output;
 }
 
+if (defined('EMBED_LIBRARY')) {
+  return;
+}
+
 $is_compact = FALSE;
 $to_stdout = FALSE;
 $is_payload_only = FALSE;
@@ -1398,6 +2027,8 @@ $is_verification_skipped = FALSE;
 $is_payload_file_skipped = FALSE;
 $source_override = NULL;
 $sums_path = NULL;
+$edition = NULL;
+$module_lists = ['--with' => [], '--without' => []];
 $positional = [];
 
 for ($arg_i = 1; $arg_i < $argc; $arg_i++) {
@@ -1421,6 +2052,19 @@ for ($arg_i = 1; $arg_i < $argc; $arg_i++) {
   }
   elseif ($argv[$arg_i] === '--no-payload-file') {
     $is_payload_file_skipped = TRUE;
+  }
+  elseif (preg_match('/^(--edition|--with|--without)(?:=(.*))?$/s', $argv[$arg_i], $arg_match) === 1) {
+    if (($arg_match[2] ?? '') === '') {
+      fwrite(STDERR, sprintf('Error: %s requires a value, such as %s.%s', $arg_match[1], $arg_match[1] === '--edition' ? '--edition=slim' : $arg_match[1] . '=tasks,legend', PHP_EOL));
+      exit(1);
+    }
+
+    if ($arg_match[1] === '--edition') {
+      $edition = $arg_match[2];
+    }
+    else {
+      array_push($module_lists[$arg_match[1]], ...explode(',', $arg_match[2]));
+    }
   }
   elseif ($argv[$arg_i] === '--source' || $argv[$arg_i] === '--sums') {
     $option = $argv[$arg_i];
@@ -1452,6 +2096,7 @@ Usage:
   php embed.php [options] --stdout <output-file>
   php embed.php [options] --payload <output-file>
   php embed.php --check <embedded-script> [--sums <SHA256SUMS>]
+                [--source <path>]
 
 Arguments:
   <target-script>   Script containing // @embed-start and // @embed-end markers.
@@ -1462,6 +2107,9 @@ Arguments:
 Options:
   --source <path>   Path to the PHP class file to embed. Defaults to Prompty.php
                     in the same directory as this script.
+  --edition=<name>  Embed a named set of modules: full, slim or output.
+  --with=<list>     Add modules to the set, separated by commas.
+  --without=<list>  Leave modules out of the set, separated by commas.
   --compact         Shorten internal property/method names, rename local
                     variables and the parameters of internal methods, and
                     reduce whitespace for a smaller output.
@@ -1472,13 +2120,26 @@ Options:
   --check           Check an embedded script: its code against the hash in its
                     start marker and, with --sums, against a release.
   --sums <path>     With --check, the SHA256SUMS of the release named in the
-                    start marker. Verify its signature before passing it.
+                    start marker. Verify its signature before passing it. The
+                    release's embed.php has to run the check, with the
+                    release's Prompty.php beside it or in --source.
   --no-killswitch   Skip injecting the kill switch block on the first embed and
                     the post-embed verification run.
   --no-verify       Skip the post-embed verification run, still injecting the
                     kill switch block.
   --no-payload-file Skip writing the embedded code to <Class>.<mode>.payload
                     beside the output script.
+
+Modules:
+  Prompty.php is made of modules, and a script can embed the ones it calls.
+  Without a flag, a first embed takes every module. --edition replaces the set,
+  then --with adds to it and --without leaves out of it. A module that another
+  one needs has to be in the set, and embed.php names it when it is not. The
+  "base" module is always embedded.
+
+    full     Every module.
+    slim     base, input, text, select, multiselect, confirm, flow
+    output   base, tasks, table-box
 
 Embedding:
   Before embedding, embed.php writes the code it inserts between the markers to
@@ -1492,6 +2153,10 @@ Re-embedding:
   with the latest class content. All code outside the markers is preserved, and
   no kill switch is added. Use --source to point at an updated Prompty.php for
   version updates.
+
+  The start marker records the embedded modules, and embedding again keeps them.
+  Pass --edition=full to go back to every module. A marker without a list, as
+  older versions wrote it, stands for every module.
 
 Verifying:
   After embedding, embed.php prints a README section and 2 GitHub Actions
@@ -1517,31 +2182,38 @@ if ($is_payload_file_skipped && ($to_stdout || $is_payload_only || $is_check_mod
   exit(1);
 }
 
+$has_module_flags = $edition !== NULL || $module_lists !== ['--with' => [], '--without' => []];
+
+if ($has_module_flags && $is_check_mode) {
+  fwrite(STDERR, sprintf('Error: --edition, --with and --without are not used with --check, which reads the modules from the start marker.%s', PHP_EOL));
+  exit(1);
+}
+
+$source_path = $source_override ?? EMBED_SOURCE;
+
 if ($is_check_mode) {
-  exit(embed_check($positional[0], $sums_path));
+  exit(embed_check($positional[0], $sums_path, $source_path));
 }
 
 $stdout_path = $positional[0];
-$target_path = $positional[0];
+$input_path = $positional[0];
+$target_path = $positional[1] ?? $input_path;
+$recorded_modules = NULL;
 
 // --stdout and --payload take an output file, not a target script.
 if (!$to_stdout && !$is_payload_only) {
-  $input_path = $positional[0];
-
   if (!is_file($input_path)) {
     fwrite(STDERR, sprintf('Error: Target script not found: %s%s', $input_path, PHP_EOL));
     exit(1);
   }
 
-  $target_path = $positional[1] ?? $input_path;
+  $input_regions = embed_region_find((string) file_get_contents($input_path));
 
-  if (isset($positional[1]) && !copy($input_path, $target_path)) {
-    fwrite(STDERR, sprintf('Error: Could not copy target script to output: %s%s', $target_path, PHP_EOL));
-    exit(1);
+  if (count($input_regions) === 1) {
+    $recorded_list = embed_marker_parse($input_regions[0]['attributes'])['modules'] ?? NULL;
+    $recorded_modules = $recorded_list === NULL ? NULL : explode(',', $recorded_list);
   }
 }
-
-$source_path = $source_override ?? EMBED_SOURCE;
 
 if (!is_file($source_path)) {
   fwrite(STDERR, sprintf('Error: Source class not found: %s%s', $source_path, PHP_EOL));
@@ -1555,161 +2227,29 @@ if ($source === FALSE) {
   exit(1);
 }
 
-$tokens = token_get_all($source);
-$identity = embed_source_identity($tokens);
+$identity = embed_source_identity(token_get_all($source));
 
-$class_header_index = NULL;
-$token_count = count($tokens);
-
-for ($i = 0; $i < $token_count; $i++) {
-  if (!is_array($tokens[$i]) || $tokens[$i][0] !== T_CLASS) {
-    continue;
-  }
-
-  $previous = find_significant_token($tokens, $i - 1, -1);
-
-  if ($previous !== NULL && is_array($tokens[$previous]) && $tokens[$previous][0] === T_DOC_COMMENT) {
-    $class_header_index = $previous;
-  }
-
-  break;
+// Nothing is written until the modules resolve and the class is minified.
+try {
+  $selected = embed_source_select($source, $edition, $module_lists['--with'], $module_lists['--without'], $recorded_modules);
+  $payload = embed_payload($selected['source'], $is_compact);
+}
+catch (\RuntimeException $runtime_exception) {
+  fwrite(STDERR, sprintf('Error: %s%s', $runtime_exception->getMessage(), PHP_EOL));
+  exit(1);
 }
 
-// Build minified output: strip preamble and comments, keep class header.
-$output = '';
-$is_skipping_preamble = TRUE;
-
-for ($i = 0; $i < $token_count; $i++) {
-  if (is_string($tokens[$i])) {
-    $output .= $tokens[$i];
-    continue;
-  }
-
-  $token_type = $tokens[$i][0];
-  $token_value = $tokens[$i][1];
-
-  if ($token_type === T_OPEN_TAG) {
-    continue;
-  }
-
-  if ($token_type === T_DECLARE) {
-    while ($i < $token_count) {
-      $i++;
-
-      if (is_string($tokens[$i]) && $tokens[$i] === ';') {
-        break;
-      }
-    }
-
-    continue;
-  }
-
-  // Skip the namespace declaration; --stdout mode re-adds it, embedding
-  // inserts the class without one.
-  if ($token_type === T_NAMESPACE) {
-    while ($i < $token_count) {
-      $i++;
-
-      if (is_string($tokens[$i]) && $tokens[$i] === ';') {
-        break;
-      }
-    }
-
-    $is_skipping_preamble = FALSE;
-    continue;
-  }
-
-  if ($token_type === T_COMMENT || $token_type === T_DOC_COMMENT) {
-    if ($i === $class_header_index) {
-      $output .= embed_docblock_strip_tool_tags($token_value);
-    }
-
-    continue;
-  }
-
-  if ($is_skipping_preamble && $token_type === T_WHITESPACE) {
-    continue;
-  }
-
-  $output .= $token_value;
+if (!$to_stdout && !$is_payload_only && isset($positional[1]) && !copy($input_path, $target_path)) {
+  fwrite(STDERR, sprintf('Error: Could not copy target script to output: %s%s', $target_path, PHP_EOL));
+  exit(1);
 }
 
-$lines = explode("\n", $output);
-$lines = array_map(rtrim(...), $lines);
-
-$collapsed = array_values(array_filter($lines, fn(string $line): bool => $line !== ''));
-
-// Collapse multi-line property array declarations to single lines.
-$result_lines = [];
-$i = 0;
-$line_count = count($collapsed);
-
-while ($i < $line_count) {
-  $line = $collapsed[$i];
-
-  if (preg_match('/^\s*(protected|public|private)\s+array\s+\$\w+\s*=\s*\[$/', $line)) {
-    $depth = 1;
-    $parts = [rtrim($line)];
-    $i++;
-
-    while ($i < $line_count && $depth > 0) {
-      $inner = trim($collapsed[$i]);
-      // Count only structural brackets (not those inside strings).
-      $stripped = preg_replace('/"[^"]*"|\'[^\']*\'/', '', $inner) ?? $inner;
-      $depth += substr_count($stripped, '[') - substr_count($stripped, ']');
-      $parts[] = $inner;
-      $i++;
-    }
-
-    $result_lines[] = implode(' ', $parts);
-
-    continue;
-  }
-
-  $result_lines[] = $line;
-  $i++;
-}
-
-// Join entire class body into a single line (after the header docblock).
-$class_start = NULL;
-
-foreach ($result_lines as $idx => $result_line) {
-  if (preg_match('/^class\s+\w+\b/', $result_line)) {
-    $class_start = $idx;
-
-    break;
-  }
-}
-
-if ($class_start !== NULL) {
-  $before_class = array_slice($result_lines, 0, $class_start);
-  $class_lines = array_slice($result_lines, $class_start);
-  $class_single = implode(' ', array_map(trim(...), $class_lines));
-
-  if ($is_compact) {
-    try {
-      $class_single = embed_compact($class_single);
-    }
-    catch (\RuntimeException $runtime_exception) {
-      fwrite(STDERR, sprintf('Error: %s%s', $runtime_exception->getMessage(), PHP_EOL));
-      exit(1);
-    }
-  }
-
-  $result_lines = array_merge($before_class, [$class_single]);
-}
-
-$minified = implode("\n", $result_lines);
-
+$modules_list = $selected['modules'] === NULL ? NULL : implode(',', $selected['modules']);
 $namespace = '';
 
 if (preg_match('/^\s*namespace\s+(.+?)\s*;/m', $source, $ns_match)) {
   $namespace = $ns_match[1];
 }
-
-$payload = trim($minified) . "\n";
-
-$payload = (string) preg_replace('/^(class\s)/m', "// @phpstan-ignore-next-line\n$1", $payload, 1);
 
 $mode = $is_compact ? 'compact' : 'min';
 $source_row = ['label' => $identity['class'] . ' source', 'path' => $source_path, 'content' => $source];
@@ -1769,6 +2309,7 @@ $attributes = [
   'class' => $identity['class'],
   'version' => $identity['version'],
   'mode' => $mode,
+  ...($modules_list === NULL ? [] : ['modules' => $modules_list]),
   'sha256' => hash('sha256', $payload),
   'embedder' => $embedder_hash,
 ];
@@ -1877,6 +2418,10 @@ if ($lint_exit !== 0) {
 }
 
 echo sprintf('Embedded into %s%s', $target_path, PHP_EOL);
+
+if ($modules_list !== NULL) {
+  echo sprintf('Modules: %s%s', $modules_list, PHP_EOL);
+}
 
 if ($should_add_killswitch) {
   echo sprintf('Added a kill switch after the embed region: the script returns early unless SHOULD_PROCEED is set. Pass --no-killswitch to skip it.%s', PHP_EOL);

@@ -92,7 +92,7 @@ The release has 3 variants of the class:
 
 For testing, also download `PromptyTestTrait.php` from the same release.
 
-Each release also ships `Prompty.min.payload` and `Prompty.compact.payload`. Each holds the exact code `embed.php` writes between the markers in that mode. To check an embedded script against them, see [Verify an embedded script](#verify-an-embedded-script).
+Each release also ships `Prompty.min.payload` and `Prompty.compact.payload`. Each holds the exact code `embed.php` writes between the markers in that mode when a script embeds every module. To check an embedded script against a release, see [Verify an embedded script](#verify-an-embedded-script).
 
 To embed the class in your script, see [Embedding](#embedding).
 
@@ -1797,6 +1797,8 @@ The following table lists every option:
 | `spacing`         | `array<string, string>` | Indentation strings.                                                          |
 | `output`          | `resource\|callable`    | Where Prompty writes: a writable stream or a callable. Default `echo`.        |
 
+A build can [leave out modules](#modules). It still accepts the options of the modules it leaves out, and they have no effect: `legend` without the `legend` module, `back_key` without `step-back` and `scroll` without `select`.
+
 These options each have a section of their own: [`interactive`](#non-interactive-mode), [`scroll`](#long-option-lists), [`width`](#long-lines), [`legend`](#key-legend), [`back_key`](#step-back-to-an-earlier-step) and [`output`](#output-target).
 
 <details>
@@ -2056,6 +2058,7 @@ Besides the 5 widgets, `flow()` and `configure()`, the class has these methods:
 | `Prompty::results()`         | `array`  | The answers collected by the last flow.                         |
 | `Prompty::config()`          | `array`  | The resolved configuration, including detected values.          |
 | `Prompty::version()`         | `string` | The release version, or `development` when running from source. |
+| `Prompty::has($module)`      | `bool`   | Whether this build holds a [module](#modules). False for an unknown name. |
 | `Prompty::isDrawn($e)`       | `bool`   | Whether Prompty drew the failure before throwing the exception. |
 | `Prompty::intro($message)`   | `void`   | Prints an intro banner outside `flow()`.                        |
 | `Prompty::outro($message)`   | `void`   | Prints an outro banner outside `flow()`.                        |
@@ -2098,7 +2101,7 @@ Prompty comes with 3 tools for the script that uses it:
 
 ### Embedding
 
-[`embed.php`](embed.php) minifies `Prompty.php` and writes it into your script, so the script ships as 1 file with no `require_once`. Minifying strips every comment except the license header, drops the static analysis tags from that header, drops blank lines and puts the class body on 1 line.
+[`embed.php`](embed.php) minifies `Prompty.php` and writes it into your script, so the script ships as 1 file with no `require_once`. Minifying strips every comment except the license header, drops the static analysis tags from that header, drops blank lines and puts the class body on 1 line. A script that calls only some of Prompty's features can embed only the [modules](#modules) it needs.
 
 Download `embed.php` with `Prompty.php` from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) assets.
 
@@ -2141,9 +2144,9 @@ To write the result to a separate file and leave your script unchanged, add an o
 php embed.php my-script.php dist/my-script.php
 ```
 
-Before it embeds, `embed.php` writes the code it inserts between the markers to `Prompty.min.payload` beside the output script. With `--compact`, the file is `Prompty.compact.payload`. Open the file to read the code your script will carry. Each release ships a file of the same name, so you can compare the 2 hashes. To skip writing the file, pass `--no-payload-file`.
+Before it embeds, `embed.php` writes the code it inserts between the markers to `Prompty.min.payload` beside the output script. With `--compact`, the file is `Prompty.compact.payload`. Open the file to read the code your script will carry. Each release ships a file of the same name for a script that embeds every module, so you can compare the 2 hashes. To skip writing the file, pass `--no-payload-file`.
 
-After embedding, `embed.php` prints the size of each file involved:
+After embedding, `embed.php` prints the embedded modules and the size of each file involved:
 
 ```text
 Sizes:
@@ -2160,6 +2163,60 @@ To silence coding-standard warnings on the minified code, wrap the markers in `/
 </details>
 
 <details>
+<summary><a name="modules"></a><strong>Modules:</strong> embed only the features your script calls</summary>
+
+Prompty is made of modules, and a first embed takes all of them. To make the embedded code smaller, pick an edition, which is a named set of modules:
+
+| Edition  | Modules                                                                 | Size    | With `--compact` |
+|----------|-------------------------------------------------------------------------|---------|------------------|
+| `full`   | Every module                                                            | 126 KB  | 80 KB            |
+| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 93 KB   | 60 KB            |
+| `output` | `base`, `tasks`, `table-box`                                            | 54 KB   | 36 KB            |
+
+For example, [`starter.php`](starter.php) runs on `slim`:
+
+```bash
+php embed.php --edition=slim my-script.php
+```
+
+Add modules to the set with `--with`, and leave modules out of it with `--without`. Both take a list separated by commas:
+
+```bash
+php embed.php --edition=slim --with=tasks,legend my-script.php
+php embed.php --without=table-box my-script.php
+```
+
+The following table lists the modules:
+
+| Module        | What it adds                                                  | Modules it needs  |
+|---------------|---------------------------------------------------------------|-------------------|
+| `base`        | Configuration, notes, banners and the text methods            | None              |
+| `input`       | Key reading, and the checks on an answer                      | None              |
+| `text`        | [`text`](#text)                                               | `input`           |
+| `select`      | [`select`](#select)                                           | `input`           |
+| `multiselect` | [`multiselect`](#multiselect)                                 | `input`, `select` |
+| `suggest`     | [`suggest`](#suggest)                                         | `input`, `select` |
+| `confirm`     | [`confirm`](#confirm)                                         | `input`           |
+| `pause`       | [`pause`](#pause)                                             | `input`           |
+| `legend`      | The [key legend](#key-legend)                                 | None              |
+| `flow`        | [`flow`](#flows), and the step method of each widget in the build | `input`       |
+| `step-back`   | [Stepping back](#step-back-to-an-earlier-step) in a flow      | `flow`            |
+| `tasks`       | [`task`](#tasks)                                              | None              |
+| `table-box`   | [`table` and `box`](#tables-and-boxes)                        | None              |
+
+`base` is in every build. `embed.php` adds no other module by itself: when a module needs one that the set leaves out, `embed.php` names it and writes nothing.
+
+A call to a method the build leaves out throws a `BadMethodCallException` that names the module:
+
+```text
+Prompty::task() is in the "tasks" module, which this build leaves out. To add it, run "php embed.php --with=tasks <script>", or use a Prompty.php that holds it.
+```
+
+To check for a module first, call `Prompty::has('tasks')`. `Prompty::MODULES` lists every module in the build.
+
+</details>
+
+<details>
 <summary><a name="options"></a><strong>Options:</strong> every embed.php option</summary>
 
 `embed.php` takes these options:
@@ -2167,11 +2224,14 @@ To silence coding-standard warnings on the minified code, wrap the markers in `/
 | Option            | Description                                                                             |
 |-------------------|-----------------------------------------------------------------------------------------|
 | `--source <path>` | Sets the class file to embed. Defaults to `Prompty.php` beside `embed.php`.             |
+| `--edition=<name>` | Embeds a named set of [modules](#modules): `full`, `slim` or `output`.                 |
+| `--with=<list>`   | Adds modules to the set.                                                                |
+| `--without=<list>` | Leaves modules out of the set.                                                         |
 | `--compact`       | Strips optional whitespace, shortens internal names and renames local variables and parameters. |
 | `--stdout`        | Writes the processed class as a standalone PHP file instead of embedding it.            |
 | `--payload`       | Writes only the code that embedding puts between the markers.                           |
 | `--check`         | Checks an embedded script. See [Verify an embedded script](#verify-an-embedded-script). |
-| `--sums <path>`   | With `--check`, sets the `SHA256SUMS` file of the release that the start marker names. |
+| `--sums <path>`   | With `--check`, sets the `SHA256SUMS` file of the release that the start marker names.  |
 | `--no-killswitch` | Skips adding the kill switch block on the first embed, and the verification run.        |
 | `--no-verify`     | Skips the verification run but still adds the kill switch block.                        |
 | `--no-payload-file` | Skips writing the embedded code to a `.payload` file beside the output script.        |
@@ -2186,7 +2246,7 @@ php embed.php --stdout Prompty.min.php
 
 With `--stdout` or `--payload`, `embed.php` takes an output file path in place of a target script. The release workflow uses `--stdout` to build `Prompty.min.php` and `Prompty.compact.php`, and `--payload` to build the 2 `.payload` assets.
 
-Pass at most 1 of `--stdout`, `--payload` and `--check`. `--sums` works only with `--check`, and `--no-payload-file` only when embedding into a script. `embed.php` exits with an error when the options break 1 of these rules, or when it can't write an output file.
+Pass at most 1 of `--stdout`, `--payload` and `--check`. `--sums` works only with `--check`, and `--no-payload-file` only when embedding into a script. `--edition`, `--with` and `--without` work with every mode except `--check`, which reads the modules from the marker. `embed.php` exits with an error when the options break 1 of these rules, or when it can't write an output file.
 
 </details>
 
@@ -2198,6 +2258,8 @@ To update an embedded script to a newer Prompty, replace `Prompty.php` and `embe
 ```bash
 php embed.php my-script.php
 ```
+
+Re-embedding keeps the modules that the start marker lists. To change them, pass `--edition`, `--with` or `--without` again. A marker with no list, as older versions of `embed.php` wrote it, counts as `full`.
 
 If the new `Prompty.php` is in another directory, point `--source` at it:
 
@@ -2250,10 +2312,10 @@ php embed.php --no-verify my-script.php
 <details>
 <summary><a name="verify-an-embedded-script"></a><strong>Verify an embedded script:</strong> check embedded code against its marker or a release</summary>
 
-Embedded code sits on 1 line that's too long to review in a diff, so `embed.php` records what it embedded and can check it later. Embedding writes 5 attributes into the start marker line:
+Embedded code sits on 1 line that's too long to review in a diff, so `embed.php` records what it embedded and can check it later. Embedding writes 6 attributes into the start marker line:
 
 ```php
-// @embed-start class=Prompty version=1.2.0 mode=min sha256=f9a6c847...d278f embedder=46232669...8a747
+// @embed-start class=Prompty version=2.0.0 mode=min modules=base,tasks,table-box sha256=f9a6c847...d278f embedder=46232669...8a747
 ```
 
 | Attribute  | Value                                                                                                 |
@@ -2261,10 +2323,11 @@ Embedded code sits on 1 line that's too long to review in a diff, so `embed.php`
 | `class`    | The name of the embedded class.                                                                       |
 | `version`  | The class's `VERSION` constant: a release tag, `development` for an unreleased copy, or `unknown` when the class has none. |
 | `mode`     | `min`, or `compact` for an embed made with `--compact`.                                               |
+| `modules`  | The embedded [modules](#modules), separated by commas.                                                |
 | `sha256`   | The SHA-256 of the code between the start marker line and the end marker line.                       |
 | `embedder` | The SHA-256 of the `embed.php` that did the embedding.                                                |
 
-Re-embedding rewrites the whole line. The same `Prompty.php`, `embed.php` and mode always produce the same code. An embed made from a release's `Prompty.php` and `embed.php` therefore matches that release's `.payload` asset byte for byte.
+Re-embedding rewrites the whole line. The same `Prompty.php`, `embed.php`, mode and modules always produce the same code, so `--check` can build the code again and compare it.
 
 To check that the embedded code still matches its marker:
 
@@ -2272,11 +2335,13 @@ To check that the embedded code still matches its marker:
 php embed.php --check my-script.php
 ```
 
-To also check the code and the embedder against a release, pass the `SHA256SUMS` of the release the marker names. `--check` trusts that file as given, so verify its signature first, as in [Verifying a download](#verifying-a-download):
+To also check the code against a release, download `embed.php`, `Prompty.php` and `SHA256SUMS` from the release the marker names into 1 directory. `--check` trusts `SHA256SUMS` as given, so verify its signature first, as in [Verifying a download](#verifying-a-download). Then run the downloaded `embed.php`:
 
 ```bash
 php embed.php --check my-script.php --sums SHA256SUMS
 ```
+
+`--check` compares `embed.php` and `Prompty.php` with `SHA256SUMS`. When both match, it builds the code again from the mode and the modules in the marker, and compares it with the embedded code byte by byte. A rebuild works for any set of modules. If `Prompty.php` is in another directory, point `--source` at it.
 
 `--check` prints `OK` or `FAIL` for each comparison, and exits with `1` when any comparison fails. Without `--sums`, it also prints `NOT VERIFIED AGAINST A RELEASE`. It reads Windows line endings as Unix ones.
 
@@ -2311,7 +2376,7 @@ When you download `my-script.php` from a host other than GitHub, tampering with 
 
 ### The embedded Prompty library
 
-`my-script.php` embeds [Prompty](https://github.com/AlexSkrypnyk/prompty) as minified code that's too long to review in a diff. On every pull request, CI compares that code with the signed Prompty release named in its `// @embed-start` marker. The check fails when 1 byte differs.
+`my-script.php` embeds [Prompty](https://github.com/AlexSkrypnyk/prompty) as minified code that's too long to review in a diff. On every pull request, CI rebuilds that code from the signed Prompty release named in its `// @embed-start` marker and compares them. The check fails when 1 byte differs.
 ````
 
 A workflow, `.github/workflows/publish-my-script.yml`, that attaches the script, its checksum and a build attestation to each release:
@@ -2390,13 +2455,14 @@ A job for the workflow that tests your pull requests. It downloads the Prompty r
           GH_TOKEN: ${{ github.token }}
         run: |
           version="$(sed -n 's/.*@embed-start.* version=\([^ ]*\).*/\1/p' my-script.php)"
-          gh release download "${version}" --repo AlexSkrypnyk/prompty --dir .prompty --pattern embed.php --pattern SHA256SUMS --pattern SHA256SUMS.asc
+          gh release download "${version}" --repo AlexSkrypnyk/prompty --dir .prompty --pattern embed.php --pattern Prompty.php --pattern SHA256SUMS --pattern SHA256SUMS.asc
 
       - name: Verify the Prompty release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh attestation verify .prompty/embed.php --repo AlexSkrypnyk/prompty
+          gh attestation verify .prompty/Prompty.php --repo AlexSkrypnyk/prompty
           gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys 755E824E80F849135F5F4043E71EDB25C4F6D89D
           gpg --batch --status-fd 1 --verify .prompty/SHA256SUMS.asc .prompty/SHA256SUMS | grep -q '^\[GNUPG:\] VALIDSIG 755E824E80F849135F5F4043E71EDB25C4F6D89D '
           cd .prompty
@@ -2414,7 +2480,7 @@ A job for the workflow that tests your pull requests. It downloads the Prompty r
           ! php .prompty/embed.php --check .prompty/changed.php --sums .prompty/SHA256SUMS
 ```
 
-The job passes only for a script embedded from a release. Re-embed from the release you want to pin, and commit the new marker line with it.
+The job passes only for a script embedded from a release. Re-embed from the release you want to pin, and commit the new marker line with it. Copy this job again when you re-embed from 2.0 or later: earlier versions of it don't download `Prompty.php`, which the check needs.
 
 </details>
 
@@ -2435,8 +2501,9 @@ curl -LO $BASE/starter.php
 # Rename the starter to your script name.
 mv starter.php my-script.php
 
-# Embed the minified class into the script.
-php embed.php my-script.php
+# Embed the minified class into the script. The starter runs on the slim
+# edition.
+php embed.php --edition=slim my-script.php
 ```
 
 </details>
@@ -2462,7 +2529,8 @@ curl -LO $BASE/embed.php
 #   // @embed-end
 #   // phpcs:enable
 
-# Embed the minified class into the script.
+# Embed the minified class into the script. To embed only the modules the
+# script needs, add --edition=slim, --with=<list> or --without=<list>.
 php embed.php my-script.php
 ```
 
@@ -2478,7 +2546,8 @@ BASE=https://github.com/AlexSkrypnyk/prompty/releases/latest/download
 curl -LO $BASE/Prompty.php
 curl -LO $BASE/embed.php
 
-# Re-run the embedder. Code outside the markers is preserved.
+# Re-run the embedder. The modules stay the ones the marker lists, and code
+# outside the markers is preserved.
 php embed.php my-script.php
 
 # Or use --source if the new Prompty.php is in a different location.
