@@ -24,7 +24,8 @@ The project's commands run through Composer:
 
 | Command                     | What it does                                          |
 |-----------------------------|-------------------------------------------------------|
-| `composer lint`             | PHPCS, PHPStan, Rector in dry-run mode, then the embedded playground demo check. |
+| `composer build`            | Assembles `Prompty.php` from `src/`.                   |
+| `composer lint`             | PHPCS, PHPStan, Rector in dry-run mode, then the `Prompty.php` build check and the embedded playground demo check. |
 | `composer lint-fix`         | Rector, then PHPCBF. Fixes what can be fixed.          |
 | `composer test`             | PHPUnit without coverage.                              |
 | `composer test-coverage`    | PHPUnit with coverage, written to `.logs/`.            |
@@ -34,11 +35,12 @@ The project's commands run through Composer:
 
 ## Code quality
 
-`composer lint` runs 4 checks, and CI runs it on every change:
+`composer lint` runs 5 checks, and CI runs it on every change:
 
 - **PHPCS** - the Drupal standard plus DrevOps rules, with `strict_types` required in every file. Config in [`phpcs.xml`](phpcs.xml).
 - **PHPStan** - level 9. Config in [`phpstan.neon`](phpstan.neon).
 - **Rector** - PHP 8.3 modernization plus the dead-code, code-quality, coding-style, type-declaration, naming, instanceof, early-return and PHPUnit code-quality sets. Linting runs it in dry-run mode. Config in [`rector.php`](rector.php).
+- **Build check** - runs `.util/build.php --check` and fails if `Prompty.php` doesn't match a fresh build of `src/`. See [Library source](#library-source).
 - **Embedded demo check** - embeds `playground/05-flows-embed.php` and fails if the copy prints anything different from the original. See [The embedded demo](#the-embedded-demo).
 
 CI fails when coverage drops below a threshold: 80% by default, or the value of the `CI_CODE_COVERAGE_THRESHOLD` repository variable. New code needs tests.
@@ -52,7 +54,22 @@ Follow these code conventions:
 - `snake_case` for local variables and method arguments; `camelCase` for method names and class properties.
 - Every file ends with a newline.
 
-The library is 1 class in 1 file with no dependencies, by design. A change that requires a file outside `Prompty.php` needs a strong reason.
+Consumers get the library as 1 file with no dependencies, by design. A change that requires them to ship a file besides `Prompty.php` needs a strong reason.
+
+## Library source
+
+The source lives in `src/`, with 1 class or interface per file. `composer build` assembles it into the root `Prompty.php`, the file consumers download. To change the library:
+
+1. Edit the files in `src/`. If you add a file, list it in the `SOURCES` constant of [`.util/build.php`](.util/build.php), which sets the order of the declarations.
+2. Assemble `Prompty.php`:
+
+   ```bash
+   composer build
+   ```
+
+3. Commit `Prompty.php` with your change to `src/`.
+
+Unit tests load `src/`. The functional tests, `embed.php`, `starter.php` and the playground load `Prompty.php`, so build it before you run them.
 
 ## Tests
 
@@ -60,7 +77,7 @@ The tests and their fixtures live in 3 directories:
 
 ```text
 tests/phpunit/Unit/Prompty/   Unit tests, driven through PromptyTestTrait.
-tests/phpunit/Functional/     Runs embed.php, starter.php and fixtures as subprocesses.
+tests/phpunit/Functional/     Runs build.php, embed.php, starter.php and fixtures as subprocesses.
 tests/phpunit/Fixtures/       Scripts the functional tests run.
 ```
 

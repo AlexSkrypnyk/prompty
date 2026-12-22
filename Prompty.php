@@ -6681,8 +6681,6 @@ class Prompty {
  * PromptyFlow::add() asks widget() with arguments() when the flow reaches the
  * step, and skips the step when condition() returns FALSE.
  */
-// It ships in this file so the library stays 1 file to copy or embed.
-// phpcs:ignore Squiz.Classes.ClassFileName.NoMatch
 interface PromptyStepInterface {
 
   /**
@@ -6741,8 +6739,6 @@ interface PromptyStepInterface {
  * @phpstan-import-type PromptyAnswers from Prompty
  * @phpstan-import-type PromptyFlowOptions from Prompty
  */
-// It ships in this file so the library stays 1 file to copy or embed.
-// phpcs:ignore Squiz.Classes.ClassFileName.NoMatch
 class PromptyFlow {
 
   /**

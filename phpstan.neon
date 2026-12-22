@@ -7,7 +7,7 @@ parameters:
   level: 9
 
   paths:
-    - Prompty.php
+    - src
     - PromptyTestTrait.php
     - playground
     - embed.php

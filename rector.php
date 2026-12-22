@@ -25,7 +25,7 @@ return RectorConfig::configure()
   // workspace holding only the file under test, and Rector aborts when a
   // configured path is missing.
   ->withPaths(array_filter([
-    __DIR__ . '/Prompty.php',
+    __DIR__ . '/src',
     __DIR__ . '/PromptyTestTrait.php',
     __DIR__ . '/playground',
     __DIR__ . '/embed.php',
