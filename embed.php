@@ -60,6 +60,10 @@ define('EMBED_EDITIONS', [
 // Group 1 is the module names, each in single quotes.
 define('EMBED_MODULES_PATTERN', '/\bconst\s+array\s+MODULES\s*=\s*\[([^\]]*)\]/');
 
+// A class header that implements interfaces: what comes before the keyword, the
+// whitespace before each name, the names, and the opening brace.
+define('EMBED_IMPLEMENTS_PATTERN', '/^((?:abstract |final )?class \w+(?: extends \w+)?) implements(\s+)(\w+(?:,\s*\w+)*)(\s*\{)/m');
+
 define('EMBED_RELEASE_REPO', 'AlexSkrypnyk/prompty');
 define('EMBED_RELEASE_FINGERPRINT', '755E824E80F849135F5F4043E71EDB25C4F6D89D');
 define('EMBED_SUMS_EMBEDDER', 'embed.php');
@@ -1234,10 +1238,28 @@ function embed_used_traits(array $declaration): array {
 }
 
 /**
+ * Lists the interfaces a class implements.
+ *
+ * @param array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>} $declaration
+ *   The declaration.
+ *
+ * @return list<string>
+ *   The interface names, or none when the declaration is not a class.
+ */
+function embed_implemented_interfaces(array $declaration): array {
+  if ($declaration['kind'] !== 'class' || preg_match(EMBED_IMPLEMENTS_PATTERN, $declaration['code'], $match) !== 1) {
+    return [];
+  }
+
+  return preg_split('/,\s*/', $match[3]) ?: [];
+}
+
+/**
  * Picks the declarations of a build.
  *
- * A step trait belongs to its widget's module, and the class that uses it to
- * the flow module. A trait that no class of the build uses is left out.
+ * A step trait and its interface belong to the widget's module, and the class
+ * that names them to the flow module. A trait or an interface is left out when
+ * only classes outside the build name it.
  *
  * @param list<array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>}> $declarations
  *   The declarations of the class file.
@@ -1249,9 +1271,10 @@ function embed_used_traits(array $declaration): array {
  */
 function embed_declarations_kept(array $declarations, array $modules): array {
   $kept = array_filter($declarations, fn(array $declaration): bool => $declaration['module'] === NULL || in_array($declaration['module'], $modules, TRUE));
-  $used = array_merge(...array_map(embed_used_traits(...), array_values($kept)));
+  $list_named = fn(array $classes): array => array_merge(...array_map(embed_used_traits(...), $classes), ...array_map(embed_implemented_interfaces(...), $classes));
+  $unused = array_diff($list_named($declarations), $list_named(array_values($kept)));
 
-  return array_values(array_filter($kept, fn(array $declaration): bool => $declaration['kind'] !== 'trait' || in_array($declaration['name'], $used, TRUE)));
+  return array_values(array_filter($kept, fn(array $declaration): bool => !in_array($declaration['name'], $unused, TRUE)));
 }
 
 /**
@@ -1269,8 +1292,27 @@ function embed_declarations_kept(array $declarations, array $modules): array {
  */
 function embed_source_reduce(string $source, array $declarations, array $modules): string {
   $kept = embed_declarations_kept($declarations, $modules);
-  $names = array_column($kept, 'name');
   $list = "[\n" . implode('', array_map(fn(string $module): string => "    '" . $module . "',\n", $modules)) . '  ]';
+
+  return (string) preg_replace(EMBED_MODULES_PATTERN, 'const array MODULES = ' . $list, embed_source_join($source, $declarations, $kept), 1);
+}
+
+/**
+ * Joins some of the declarations of a class file into a class file.
+ *
+ * @param string $source
+ *   The content of the class file.
+ * @param list<array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>}> $declarations
+ *   The declarations of the class file.
+ * @param list<array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>}> $kept
+ *   The declarations to keep.
+ *
+ * @return string
+ *   The class file with those declarations only. Its classes name no trait and
+ *   no interface that is left out.
+ */
+function embed_source_join(string $source, array $declarations, array $kept): string {
+  $names = array_column($kept, 'name');
   $code = [];
 
   foreach ($kept as $declaration) {
@@ -1279,13 +1321,54 @@ function embed_source_reduce(string $source, array $declarations, array $modules
       continue;
     }
 
-    $reduced = (string) preg_replace_callback('/^\h*use (\w+);\R/m', fn(array $match): string => in_array($match[1], $names, TRUE) ? $match[0] : '', $declaration['code']);
+    $interfaces = array_intersect(embed_implemented_interfaces($declaration), $names);
+    $reduced = (string) preg_replace_callback(EMBED_IMPLEMENTS_PATTERN, fn(array $match): string => $match[1] . ($interfaces === [] ? ' {' : ' implements' . $match[2] . implode(',' . $match[2], $interfaces) . $match[4]), $declaration['code'], 1);
+    $reduced = (string) preg_replace_callback('/^\h*use (\w+);\R/m', fn(array $match): string => in_array($match[1], $names, TRUE) ? $match[0] : '', $reduced);
     // A class with no trait left keeps 1 blank line after its brace.
-    $reduced = (string) preg_replace('/\{\R\R\R/', "{\n\n", $reduced, 1);
-    $code[] = (string) preg_replace(EMBED_MODULES_PATTERN, 'const array MODULES = ' . $list, $reduced);
+    $code[] = (string) preg_replace('/\{\R\R\R/', "{\n\n", $reduced, 1);
   }
 
   return substr($source, 0, $declarations[0]['start']) . implode("\n\n", $code) . "\n";
+}
+
+/**
+ * Removes the interfaces that only describe the classes of a class file.
+ *
+ * Such an interface has 2 uses in the file: its declaration and the classes
+ * that implement it. An interface named anywhere else, or that no class in the
+ * file implements, is for the code that uses the class file, so it stays.
+ *
+ * @param string $source
+ *   The content of the class file.
+ *
+ * @return string
+ *   The class file without those interfaces.
+ */
+function embed_source_without_contracts(string $source): string {
+  $declarations = embed_declarations($source);
+  $implementers = array_count_values(array_merge(...array_map(embed_implemented_interfaces(...), $declarations)));
+  $name_tokens = [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE];
+  $mentions = [];
+  $kept = [];
+
+  foreach (token_get_all($source) as $token) {
+    if (is_array($token) && in_array($token[0], $name_tokens, TRUE)) {
+      // PHP matches class names without case.
+      $mentioned = strtolower(substr('\\' . $token[1], (int) strrpos('\\' . $token[1], '\\') + 1));
+      $mentions[$mentioned] = ($mentions[$mentioned] ?? 0) + 1;
+    }
+  }
+
+  foreach ($declarations as $declaration) {
+    $name = $declaration['name'];
+    $is_contract = $declaration['kind'] === 'interface' && isset($implementers[$name]) && $mentions[strtolower($name)] === $implementers[$name] + 1;
+
+    if (!$is_contract) {
+      $kept[] = $declaration;
+    }
+  }
+
+  return $kept === $declarations ? $source : embed_source_join($source, $declarations, $kept);
 }
 
 /**
@@ -1385,6 +1468,10 @@ function embed_modules_dropped(string $region, string $source, array $modules): 
 /**
  * Minifies a class file into the code that goes between the markers.
  *
+ * Comments go, and so do the interfaces that only describe the classes. A
+ * script calls the classes themselves, and those interfaces would add up to 10%
+ * to the code it carries.
+ *
  * @param string $source
  *   The content of the class file.
  * @param bool $is_compact
@@ -1397,7 +1484,7 @@ function embed_modules_dropped(string $region, string $source, array $modules): 
  *   When the class uses a construct that renaming would break.
  */
 function embed_payload(string $source, bool $is_compact): string {
-  $tokens = token_get_all($source);
+  $tokens = token_get_all(embed_source_without_contracts($source));
   $class_header_index = NULL;
   $token_count = count($tokens);
 

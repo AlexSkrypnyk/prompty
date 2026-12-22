@@ -5,10 +5,14 @@
  * @file
  * Assemble the files in src/ into a single Prompty.php.
  *
- * Each file in src/ opens with the same preamble: the strict types
- * declaration and the namespace. The assembled file holds the preamble once,
- * then the declaration of each file: SOURCES first, in its order, then the
- * traits in the order the classes use them.
+ * Each file in src/ and its folders opens with the same preamble: the strict
+ * types declaration and the namespace. The assembled file holds the preamble
+ * once, then the declaration of each file: SOURCES first, in its order, then
+ * the interfaces and the traits in the order the classes name them.
+ *
+ * Prompty.php is in src/ itself. Every other file is in the folder of its
+ * module, such as src/FlowTree/ for 'flow-tree', and a file that names no
+ * module is in src/Base/.
  *
  * A build holds every module, or the ones --edition or --modules names. A
  * trait names its module and the modules it needs in its docblock. The
@@ -35,13 +39,16 @@ define('EMBED_LIBRARY', TRUE);
 require_once dirname(__DIR__) . '/embed.php';
 
 // embed.php reads the license header, the class name and the version from the
-// first class, so Prompty.php comes first.
+// first class, so Prompty.php comes first. PHP has to declare its parent before
+// it runs the file. It does so only for a class that has no trait and no
+// interface and that follows its own parent. The other classes follow theirs.
 define('SOURCES', [
   'Prompty.php',
-  'PromptyStepInterface.php',
-  'PromptyFlow.php',
+  'PromptySeams.php',
   'PromptyBase.php',
   'PromptyFlowBase.php',
+  'PromptyFlow.php',
+  'PromptyStepInterface.php',
 ]);
 
 define('PREAMBLE', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n");
@@ -116,33 +123,44 @@ function main(array $argv): void {
  *   The assembled content, with every module.
  *
  * @throws \RuntimeException
- *   When a source file is missing, a trait is not used by any class, a file
- *   does not open with the preamble, or MODULES does not list the modules the
+ *   When a source file is missing, 2 files have the same name, no class names
+ *   an interface or a trait, a file does not open with the preamble, a file is
+ *   not in the folder of its module, or MODULES does not list the modules the
  *   docblocks name.
  */
 function assemble(string $source_dir): string {
-  $files = array_values(array_filter(scandir($source_dir) ?: [], static fn(string $file): bool => !str_starts_with($file, '.')));
+  $paths = list_files($source_dir);
   $contents = [];
   $code = [];
 
-  foreach ($files as $file) {
-    $content = (string) file_get_contents($source_dir . '/' . $file);
+  foreach ($paths as $path) {
+    $file = basename($path);
+    $content = (string) file_get_contents($source_dir . '/' . $path);
+
+    if (isset($contents[$file])) {
+      throw new \RuntimeException(sprintf('%s holds more than 1 %s.', $source_dir, $file));
+    }
 
     if (!str_starts_with($content, PREAMBLE)) {
-      throw new \RuntimeException(sprintf('%s/%s does not open with the preamble that .util/build.php removes.', $source_dir, $file));
+      throw new \RuntimeException(sprintf('%s/%s does not open with the preamble that .util/build.php removes.', $source_dir, $path));
     }
 
     $contents[$file] = $content;
     $code[$file] = trim(substr($content, strlen(PREAMBLE)), "\n") . "\n";
   }
 
-  $sources = SOURCES;
+  $files = array_keys($contents);
+  $interfaces = [];
+  $traits = [];
 
   foreach (array_intersect(SOURCES, $files) as $file) {
     foreach (embed_declarations($contents[$file]) as $declaration) {
-      array_push($sources, ...array_map(static fn(string $trait): string => $trait . '.php', embed_used_traits($declaration)));
+      array_push($interfaces, ...embed_implemented_interfaces($declaration));
+      array_push($traits, ...embed_used_traits($declaration));
     }
   }
+
+  $sources = [...SOURCES, ...array_map(static fn(string $name): string => $name . '.php', [...$interfaces, ...$traits])];
 
   $missing = array_diff($sources, $files);
   $unlisted = array_diff($files, $sources);
@@ -152,13 +170,47 @@ function assemble(string $source_dir): string {
   }
 
   if ($unlisted !== []) {
-    throw new \RuntimeException(sprintf('%s holds %s, which no class uses and .util/build.php does not list.', $source_dir, implode(', ', $unlisted)));
+    throw new \RuntimeException(sprintf('%s holds %s, which no class names and .util/build.php does not list.', $source_dir, implode(', ', $unlisted)));
   }
 
   $assembled = PREAMBLE . implode("\n", array_map(static fn(string $file): string => $code[$file], $sources));
   assert_modules($assembled);
 
+  foreach ($paths as $path) {
+    assert_folder($path, $contents[basename($path)]);
+  }
+
   return $assembled;
+}
+
+/**
+ * List the files in a directory and the directories below it.
+ *
+ * @param string $dir
+ *   Path to the directory.
+ * @param string $prefix
+ *   The path to put before each name, ending with a slash, or ''.
+ *
+ * @return list<string>
+ *   The paths relative to the directory, without the hidden ones.
+ */
+function list_files(string $dir, string $prefix = ''): array {
+  $files = [];
+
+  foreach (scandir($dir) ?: [] as $name) {
+    if (str_starts_with($name, '.')) {
+      continue;
+    }
+
+    if (is_dir($dir . '/' . $name)) {
+      array_push($files, ...list_files($dir . '/' . $name, $prefix . $name . '/'));
+    }
+    else {
+      $files[] = $prefix . $name;
+    }
+  }
+
+  return $files;
 }
 
 /**
@@ -177,6 +229,30 @@ function assert_modules(string $assembled): void {
 
   if ($differing !== []) {
     throw new \RuntimeException(sprintf('Prompty::MODULES and the @prompty-module tags do not both name %s.', implode(', ', $differing)));
+  }
+}
+
+/**
+ * Check that a source file is in the folder of its module.
+ *
+ * @param string $path
+ *   The path of the file, relative to the source directory.
+ * @param string $content
+ *   The content of the file.
+ *
+ * @throws \RuntimeException
+ *   When the file is in another folder.
+ */
+function assert_folder(string $path, string $content): void {
+  if ($path === SOURCES[0]) {
+    return;
+  }
+
+  $module = embed_declarations($content)[0]['module'] ?? EMBED_BASE_MODULE;
+  $folder = str_replace('-', '', ucwords($module, '-'));
+
+  if (dirname($path) !== $folder) {
+    throw new \RuntimeException(sprintf('%s is in the "%s" module, so it belongs in %s/.', $path, $module, $folder));
   }
 }
 

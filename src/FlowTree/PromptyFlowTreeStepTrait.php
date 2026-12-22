@@ -1,0 +1,201 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AlexSkrypnyk\Prompty;
+
+/**
+ * Adds scopes, sections, notes, step providers and unnumbered steps to a flow.
+ *
+ * @prompty-module flow-tree
+ */
+trait PromptyFlowTreeStepTrait {
+
+  /**
+   * Keys of the steps whose child scopes are open, outermost first.
+   *
+   * @var list<string>
+   */
+  protected array $parents = [];
+
+  /**
+   * {@inheritdoc}
+   */
+  public function section(string $title, string $description = ''): static {
+    if ($this->parents !== []) {
+      throw new \LogicException(sprintf('Section "%s" is among the children of step "%s". A section heads top-level steps, so close the children with end() first.', $title, $this->parents[count($this->parents) - 1]));
+    }
+
+    if (trim($title) === '') {
+      throw new \InvalidArgumentException('A section must have a title: it is the heading drawn above its steps.');
+    }
+
+    return $this->addEntry(['__section' => $title, '__description' => $description, '__condition' => NULL]);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function note(string|\Closure $message, string|\Closure $type = 'info'): static {
+    return $this->addEntry(['__note' => $message, '__type' => $type, '__condition' => NULL]);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function add(PromptyStepInterface $step): static {
+    $key = $step->key();
+
+    $call = static function (array $ctx) use ($step, $key): mixed {
+      $widgets = [
+        'text' => Prompty::text(...),
+        'select' => Prompty::select(...),
+        'multiselect' => Prompty::multiselect(...),
+        'suggest' => Prompty::suggest(...),
+        'confirm' => Prompty::confirm(...),
+      ];
+
+      $widget = $step->widget();
+
+      if (!isset($widgets[$widget])) {
+        throw new \UnexpectedValueException(sprintf('Step "%s" names the widget "%s". A step provider names 1 of: %s.', $key, $widget, implode(', ', array_keys($widgets))));
+      }
+
+      /** @var array<string, mixed> $results */
+      $results = $ctx['results'];
+      $arguments = $step->arguments($results);
+
+      if (array_key_exists('ctx', $arguments)) {
+        throw new \UnexpectedValueException(sprintf('The arguments of step "%s" include "ctx". The flow passes the context to the widget itself.', $key));
+      }
+
+      if (!is_string($arguments['label'] ?? NULL)) {
+        throw new \UnexpectedValueException(sprintf('The arguments of step "%s" have no string "label". A step provider returns named arguments, such as [\'label\' => \'Dessert\'].', $key));
+      }
+
+      return static::callWidget($widgets[$widget], $arguments, $ctx);
+    };
+
+    return $this->addStep($key, $call, $step->condition(...));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function unnumbered(): static {
+    $entry = $this->lastStep('unnumbered()', 'leaves out the number of the step added before it', 'Only a step has a number.');
+    $this->scopes[count($this->scopes) - 1][$entry]['__numbered'] = FALSE;
+
+    return $this;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function children(): static {
+    $entry = $this->lastStep('children()', 'opens a scope under the step added before it', 'Only a step takes children.');
+    $step = $this->scopes[count($this->scopes) - 1][$entry];
+
+    /** @var string $key */
+    $key = $step['__key'];
+    /** @var list<array<string, mixed>> $children */
+    $children = $step['__children'];
+    $this->parents[] = $key;
+    $this->scopes[] = $children;
+
+    return $this;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function end(): static {
+    if ($this->parents === []) {
+      $last = array_key_last($this->keys);
+
+      throw new \LogicException($last === NULL ? 'end() closes a scope opened with children(), and none is open.' : sprintf('end() after step "%s" closes a scope opened with children(), and none is open.', $last));
+    }
+
+    $children = array_pop($this->scopes);
+    array_pop($this->parents);
+
+    $scope = count($this->scopes) - 1;
+    $entry = array_key_last($this->scopes[$scope]);
+
+    if ($entry !== NULL) {
+      $this->scopes[$scope][$entry]['__children'] = $children;
+    }
+
+    return $this;
+  }
+
+  /**
+   * Finds the step added last to the current scope.
+   *
+   * @param string $method
+   *   The calling method's name, such as 'children()'.
+   * @param string $action
+   *   What the method does, for the message when the scope is empty.
+   * @param string $rule
+   *   Why the entry must be a step, for the message when it is not.
+   *
+   * @return int
+   *   The step's index in the current scope.
+   *
+   * @throws \LogicException
+   *   When the current scope is empty, or its last entry is a section or a
+   *   note.
+   */
+  protected function lastStep(string $method, string $action, string $rule): int {
+    $scope = $this->scopes[count($this->scopes) - 1];
+    $entry = array_key_last($scope);
+
+    if ($entry === NULL) {
+      throw new \LogicException($this->emptyScopeMessage($method . ' ' . $action));
+    }
+
+    $step = $scope[$entry];
+
+    if (!isset($step['__key'])) {
+      $kind = isset($step['__section']) ? 'section' : 'note';
+      $text = $step['__section'] ?? $step['__note'];
+
+      // A closure message has no text until the note is reached.
+      throw new \LogicException(is_string($text) ? sprintf('%s follows the %s "%s". %s', $method, $kind, $text, $rule) : sprintf('%s follows a note. %s', $method, $rule));
+    }
+
+    return $entry;
+  }
+
+  /**
+   * Rejects a flow whose child scopes are not all closed.
+   *
+   * @throws \LogicException
+   *   When a scope opened with children() is still open.
+   */
+  #[\Override]
+  protected function assertClosed(): void {
+    if ($this->parents !== []) {
+      throw new \LogicException(sprintf('The children of step "%s" are still open. Close them with end() before run().', $this->parents[count($this->parents) - 1]));
+    }
+  }
+
+  /**
+   * Builds the message for a call that needs an entry in an empty scope.
+   *
+   * @param string $action
+   *   What the call does, starting with its name.
+   *
+   * @return string
+   *   The message, naming the step whose children are empty.
+   */
+  #[\Override]
+  protected function emptyScopeMessage(string $action): string {
+    if ($this->parents === []) {
+      return parent::emptyScopeMessage($action);
+    }
+
+    return sprintf('%s, and the children of step "%s" have no step yet.', $action, $this->parents[count($this->parents) - 1]);
+  }
+
+}

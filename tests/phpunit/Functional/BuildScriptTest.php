@@ -33,10 +33,15 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     $this->sourceDir = self::$tmp . '/src';
     $this->output = self::$tmp . '/Prompty.php';
-    mkdir($this->sourceDir);
 
-    foreach (glob(self::$root . '/src/*.php') ?: [] as $path) {
-      copy($path, $this->sourceDir . '/' . basename($path));
+    foreach ($this->listSources() as $path) {
+      $target = $this->sourceDir . '/' . $path;
+
+      if (!is_dir(dirname($target))) {
+        mkdir(dirname($target), 0755, TRUE);
+      }
+
+      copy(self::$root . '/src/' . $path, $target);
     }
   }
 
@@ -84,8 +89,8 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->assertSame(1, preg_match_all('/^namespace /m', $content));
 
     preg_match_all('/^(?:abstract )?(?:class|interface|trait) (\w+)/m', $content, $declarations);
-    $this->assertSame(['Prompty', 'PromptyStepInterface', 'PromptyFlow', 'PromptyBase', 'PromptyFlowBase'], array_slice($declarations[1], 0, 5));
-    $this->assertEqualsCanonicalizing(array_map(static fn(string $path): string => basename($path, '.php'), glob(self::$root . '/src/*.php') ?: []), $declarations[1]);
+    $this->assertSame(['Prompty', 'PromptySeams', 'PromptyBase', 'PromptyFlowBase', 'PromptyFlow', 'PromptyStepInterface'], array_slice($declarations[1], 0, 6));
+    $this->assertEqualsCanonicalizing(array_map(static fn(string $path): string => basename($path, '.php'), $this->listSources()), $declarations[1]);
   }
 
   public function testBuildReadsDirectoryNamedLikeGlobPattern(): void {
@@ -128,19 +133,67 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   public static function dataProviderBuildRejectsSources(): \Iterator {
-    yield 'missing file' => ['PromptyFlow.php', NULL, 'has no PromptyFlow.php'];
+    yield 'missing file' => ['Flow/PromptyFlow.php', NULL, 'has no PromptyFlow.php'];
 
-    yield 'missing trait' => ['PromptyTableBoxTrait.php', NULL, 'has no PromptyTableBoxTrait.php'];
+    yield 'missing trait' => ['TableBox/PromptyTableBoxTrait.php', NULL, 'has no PromptyTableBoxTrait.php'];
 
     yield 'class that uses an unknown trait' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase {\n\n  use PromptyExtraTrait;\n\n}\n", 'has no PromptyExtraTrait.php'];
 
-    yield 'class that uses no trait' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase {\n\n}\n", 'which no class uses and .util/build.php does not list'];
+    yield 'class that implements an unknown interface' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase implements PromptyExtraInterface {\n\n}\n", 'has no PromptyExtraInterface.php'];
 
-    yield 'unlisted file' => ['PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyExtra {}\n", 'holds PromptyExtra.php'];
+    yield 'class that uses no trait' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase {\n\n}\n", 'which no class names and .util/build.php does not list'];
 
-    yield 'no strict types' => ['PromptyFlow.php', "<?php\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyFlow {}\n", 'does not open with the preamble'];
+    yield 'unlisted file' => ['Base/PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyExtra {}\n", 'holds PromptyExtra.php'];
 
-    yield 'other namespace' => ['PromptyFlow.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace Other;\n\nclass PromptyFlow {}\n", 'does not open with the preamble'];
+    yield 'name in 2 folders' => ['Text/PromptyBase.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nabstract class PromptyBase {}\n", 'holds more than 1 PromptyBase.php'];
+
+    yield 'no strict types' => ['Flow/PromptyFlow.php', "<?php\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyFlow {}\n", 'does not open with the preamble'];
+
+    yield 'other namespace' => ['Flow/PromptyFlow.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace Other;\n\nclass PromptyFlow {}\n", 'does not open with the preamble'];
+  }
+
+  /**
+   * Tests that a source file outside the folder of its module is rejected.
+   *
+   * @param string $from
+   *   The file to move.
+   * @param string $to
+   *   Where to move it.
+   * @param string|null $expected
+   *   Text the error holds, or NULL when the build takes the file there.
+   */
+  #[DataProvider('dataProviderBuildChecksFolders')]
+  public function testBuildChecksFolders(string $from, string $to, ?string $expected): void {
+    if (!is_dir(dirname($this->sourceDir . '/' . $to))) {
+      mkdir(dirname($this->sourceDir . '/' . $to), 0755, TRUE);
+    }
+
+    rename($this->sourceDir . '/' . $from, $this->sourceDir . '/' . $to);
+
+    $this->runBuild($this->sourceDir, $this->output);
+
+    if ($expected === NULL) {
+      $this->assertProcessSuccessful();
+      $this->assertFileEquals(self::$root . '/Prompty.php', $this->output);
+
+      return;
+    }
+
+    $this->assertProcessFailed();
+    $this->assertProcessErrorOutputContains($expected);
+    $this->assertFileDoesNotExist($this->output);
+  }
+
+  public static function dataProviderBuildChecksFolders(): \Iterator {
+    yield 'another module' => ['Text/PromptyTextTrait.php', 'Input/PromptyTextTrait.php', 'Input/PromptyTextTrait.php is in the "text" module, so it belongs in Text/.'];
+
+    yield 'no folder' => ['FlowTree/PromptyFlowTreeTrait.php', 'PromptyFlowTreeTrait.php', 'PromptyFlowTreeTrait.php is in the "flow-tree" module, so it belongs in FlowTree/.'];
+
+    yield 'folder below the module' => ['Text/PromptyTextTrait.php', 'Text/Widget/PromptyTextTrait.php', 'Text/Widget/PromptyTextTrait.php is in the "text" module, so it belongs in Text/.'];
+
+    yield 'base file in a module folder' => ['Base/PromptyBase.php', 'Text/PromptyBase.php', 'Text/PromptyBase.php is in the "base" module, so it belongs in Base/.'];
+
+    yield 'entry class in the base folder' => ['Prompty.php', 'Base/Prompty.php', NULL];
   }
 
   /**
@@ -171,7 +224,7 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     yield 'module without a trait' => ['Prompty.php', "    'legend',\n", "    'legend',\n    'soup',\n", 'soup'];
 
-    yield 'tag with another name' => ['PromptyLegendTrait.php', '@prompty-module legend', '@prompty-module soup', 'legend, soup'];
+    yield 'tag with another name' => ['Legend/PromptyLegendTrait.php', '@prompty-module legend', '@prompty-module soup', 'legend, soup'];
   }
 
   /**
@@ -198,32 +251,53 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->assertSame($expected, $this->processGet()->getOutput());
 
     // Every trait is used by a class of the build, and every class uses only
-    // traits the build has.
+    // traits the build has. The same goes for the interfaces, except the one an
+    // application implements.
     preg_match_all('/^trait (\w+)/m', $content, $traits);
     preg_match_all('/^  use (\w+);/m', $content, $used);
     $this->assertSame($used[1], $traits[1]);
+
+    preg_match_all('/^interface (\w+)/m', $content, $interfaces);
+    preg_match_all('/^(?:abstract )?class .+ implements\s+([^{]+?)\s*\{/m', $content, $implemented);
+    $this->assertEqualsCanonicalizing(preg_split('/,\s*/', implode(', ', $implemented[1])), array_values(array_diff($interfaces[1], ['PromptyStepInterface'])));
     $this->assertDoesNotMatchRegularExpression('/\n\n\n/', $content);
   }
 
   public static function dataProviderBuildModules(): \Iterator {
-    $flow = ['Prompty', 'PromptyFlow', 'PromptyBase', 'PromptyFlowBase'];
-    $tree = ['Prompty', 'PromptyStepInterface', 'PromptyFlow', 'PromptyBase', 'PromptyFlowBase'];
+    $core = ['Prompty', 'PromptySeams', 'PromptyBase'];
+    $flow = [...$core, 'PromptyFlowBase', 'PromptyFlow'];
+    $tree = [...$flow, 'PromptyStepInterface'];
+    $base = ['PromptyInterface', 'PromptyManifestInterface'];
+    $all = [
+      ...$tree,
+      ...$base,
+      ...self::interfaces('Text', 'Select', 'Multiselect', 'Suggest', 'Confirm', 'Pause', 'Flow', 'Tasks', 'TableBox'),
+      'PromptyFlowBuilderInterface',
+      ...self::interfaces('TextStep', 'SelectStep', 'MultiselectStep', 'SuggestStep', 'ConfirmStep', 'PauseStep', 'TasksStep', 'FlowTreeStep'),
+    ];
+    $slim = [
+      ...$flow,
+      ...$base,
+      ...self::interfaces('Text', 'Select', 'Multiselect', 'Confirm', 'Flow'),
+      'PromptyFlowBuilderInterface',
+      ...self::interfaces('TextStep', 'SelectStep', 'MultiselectStep', 'ConfirmStep'),
+    ];
 
-    yield 'no flag' => [[], self::ALL_MODULES, $tree];
+    yield 'no flag' => [[], self::ALL_MODULES, $all];
 
-    yield 'full' => [['--edition=full'], self::ALL_MODULES, $tree];
+    yield 'full' => [['--edition=full'], self::ALL_MODULES, $all];
 
-    yield 'slim' => [['--edition=slim'], 'base,input,text,select,multiselect,confirm,flow', $flow];
+    yield 'slim' => [['--edition=slim'], 'base,input,text,select,multiselect,confirm,flow', $slim];
 
-    yield 'output' => [['--edition=output'], 'base,tasks,table-box', ['Prompty', 'PromptyBase']];
+    yield 'output' => [['--edition=output'], 'base,tasks,table-box', [...$core, ...$base, ...self::interfaces('Tasks', 'TableBox')]];
 
-    yield 'base alone' => [['--modules=base'], 'base', ['Prompty', 'PromptyBase']];
+    yield 'base alone' => [['--modules=base'], 'base', [...$core, ...$base]];
 
-    yield 'base added, other order' => [['--modules=text,input'], 'base,input,text', ['Prompty', 'PromptyBase']];
+    yield 'base added, other order' => [['--modules=text,input'], 'base,input,text', [...$core, ...$base, 'PromptyTextInterface']];
 
-    yield 'flow without a widget' => [['--modules=flow,input'], 'base,input,flow', $flow];
+    yield 'flow without a widget' => [['--modules=flow,input'], 'base,input,flow', [...$flow, ...$base, 'PromptyFlowInterface', 'PromptyFlowBuilderInterface']];
 
-    yield 'flow-tree' => [['--modules=flow-tree,flow,input'], 'base,input,flow,flow-tree', $tree];
+    yield 'flow-tree' => [['--modules=flow-tree,flow,input'], 'base,input,flow,flow-tree', [...$tree, ...$base, 'PromptyFlowInterface', 'PromptyFlowBuilderInterface', 'PromptyFlowTreeStepInterface']];
   }
 
   /**
@@ -255,7 +329,7 @@ final class BuildScriptTest extends FunctionalTestCase {
 
   #[DataProvider('dataProviderBuildRejectsSharedSeam')]
   public function testBuildRejectsSharedSeam(string $flag): void {
-    $this->changeSource('PromptyTasksTrait.php', "trait PromptyTasksTrait {\n", "trait PromptyTasksTrait {\n\n  protected function renderLegend(string \$widget, int \$depth = 0, array \$open = []): array {\n    return [];\n  }\n");
+    $this->changeSource('Tasks/PromptyTasksTrait.php', "trait PromptyTasksTrait {\n", "trait PromptyTasksTrait {\n\n  protected function renderLegend(string \$widget, int \$depth = 0, array \$open = []): array {\n    return [];\n  }\n");
 
     $this->runBuild($flag, $this->sourceDir, $this->output);
 
@@ -299,6 +373,41 @@ final class BuildScriptTest extends FunctionalTestCase {
     yield 'edition without a name' => [['--edition=']];
 
     yield 'modules without a list' => [['--modules']];
+  }
+
+  /**
+   * Name the interfaces of some modules.
+   *
+   * @param string ...$names
+   *   What each name holds between 'Prompty' and 'Interface'.
+   *
+   * @return list<string>
+   *   The interface names.
+   */
+  protected static function interfaces(string ...$names): array {
+    return array_map(static fn(string $name): string => 'Prompty' . $name . 'Interface', array_values($names));
+  }
+
+  /**
+   * List the files in src/, relative to it.
+   *
+   * @return list<string>
+   *   The paths, with '/' between folders.
+   */
+  protected function listSources(): array {
+    $root = self::$root . '/src';
+    $paths = [];
+
+    /** @var \SplFileInfo $file */
+    foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS)) as $file) {
+      if ($file->getExtension() === 'php') {
+        $paths[] = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
+      }
+    }
+
+    sort($paths);
+
+    return $paths;
   }
 
   protected function changeSource(string $file, string $from, string $to): void {

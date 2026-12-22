@@ -69,7 +69,18 @@ namespace AlexSkrypnyk\Prompty;
  *   back_key: string|null,
  * }
  */
-class Prompty extends PromptyBase {
+class Prompty extends PromptyBase implements
+  PromptyInterface,
+  PromptyManifestInterface,
+  PromptyTextInterface,
+  PromptySelectInterface,
+  PromptyMultiselectInterface,
+  PromptySuggestInterface,
+  PromptyConfirmInterface,
+  PromptyPauseInterface,
+  PromptyFlowInterface,
+  PromptyTasksInterface,
+  PromptyTableBoxInterface {
 
   use PromptyInputTrait;
   use PromptyTextTrait;

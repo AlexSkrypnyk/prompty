@@ -207,6 +207,55 @@ final class EmbedModulesTest extends EmbedTestCase {
   }
 
   /**
+   * Tests the interfaces that a payload holds.
+   *
+   * @param string $edition
+   *   The edition.
+   * @param bool $is_compact
+   *   Whether to compact.
+   * @param string $code
+   *   Code to add to the class file.
+   * @param list<string> $expected
+   *   The interfaces.
+   */
+  #[DataProvider('dataProviderPayloadInterfaces')]
+  public function testPayloadInterfaces(string $edition, bool $is_compact, string $code, array $expected): void {
+    $source = $this->buildSource();
+    $content = str_replace("  use PromptyTextStepTrait;\n", "  use PromptyTextStepTrait;\n" . $code, $this->readFile($source), $count);
+    $this->assertSame(1, $count);
+    file_put_contents($source, $content);
+    $path = self::$tmp . '/Prompty.payload';
+
+    $this->runEmbed(...$this->withMode($is_compact, ['--source', $source, '--edition=' . $edition, '--payload', $path]));
+
+    $payload = $this->readFile($path);
+    preg_match_all('/\binterface (\w+)/', $payload, $declared);
+    $this->assertSame($expected, $declared[1]);
+    $this->assertSame(array_values(array_diff($expected, ['PromptyStepInterface'])) === [] ? 0 : 1, preg_match_all('/\bclass \w+ extends \w+ implements /', $payload));
+  }
+
+  public static function dataProviderPayloadInterfaces(): \Iterator {
+    // A type that names an interface needs the interface.
+    $types = [
+      'short name' => 'PromptyTextStepInterface',
+      'other case' => 'promptytextstepinterface',
+      'relative name' => 'namespace\PromptyTextStepInterface',
+    ];
+
+    foreach (['min' => FALSE, 'compact' => TRUE] as $mode => $is_compact) {
+      yield 'full, ' . $mode => ['full', $is_compact, '', ['PromptyStepInterface']];
+
+      yield 'slim, ' . $mode => ['slim', $is_compact, '', []];
+
+      yield 'output, ' . $mode => ['output', $is_compact, '', []];
+
+      foreach ($types as $form => $type) {
+        yield 'interface used as a type, ' . $form . ', ' . $mode => ['slim', $is_compact, sprintf("\n  public function soup(%s \$soup): void {\n  }\n\n", $type), ['PromptyTextStepInterface']];
+      }
+    }
+  }
+
+  /**
    * Tests the modules an embedded script has after it is embedded again.
    *
    * @param list<string> $flags

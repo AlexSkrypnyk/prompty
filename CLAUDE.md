@@ -4,22 +4,56 @@
 
 Prompty is a zero-dependency, single-file PHP CLI prompt library.
 Namespace: `AlexSkrypnyk\Prompty`. Key files: `src/` (library source, 1
-declaration per file: `PromptyBase` and the module traits that make up the
-`Prompty` class, the `PromptyStepInterface` interface, and `PromptyFlowBase` and
-the step traits that make up the `PromptyFlow` builder), `Prompty.php` (the
+declaration per file, in 1 folder per module), `Prompty.php` (the
 single file consumers download from a release, assembled from `src/` and
 git-ignored), `PromptyTestTrait.php` (test helper).
 
 ## Architecture
 
+- **Source layout** - `src/Prompty.php` is the composed class. Every other file
+  is in the folder of its module: `src/FlowTree/` for `flow-tree`, and
+  `src/Base/` for a file with no module tag. `.util/build.php` rejects a file
+  in another folder. Folders are not namespaces: every file stays in
+  `AlexSkrypnyk\Prompty`, because `embed.php` handles 1 namespace.
+
+  ```text
+  src/Prompty.php              The composed class.
+  src/Base/                    PromptySeams, PromptyBase, PromptyInterface,
+                               PromptyManifestInterface.
+  src/Flow/                    PromptyFlowTrait, PromptyFlow, PromptyFlowBase and
+                               their interfaces.
+  src/FlowTree/                The tree traits, their interface and
+                               PromptyStepInterface.
+  src/<Widget>/, src/Tasks/    Prompty<Module>Trait, Prompty<Module>StepTrait and
+                               an interface for each.
+  src/TableBox/                PromptyTableBoxTrait and its interface.
+  src/Input/, src/Legend/,     1 trait. These modules add no public method.
+  src/StepBack/
+  ```
+
+- **Interfaces** - each public method of `Prompty` and `PromptyFlow` is declared
+  by exactly 1 interface, which `PromptyModulesTest` checks along with the
+  parameter names. `Prompty<Module>Interface` declares what a module adds to
+  `Prompty`, `Prompty<Module>StepInterface` what it adds to `PromptyFlow`. The
+  interface holds the documentation, and the trait has `{@inheritdoc}`.
+  `PromptyFlowBase` implements `PromptyFlowBuilderInterface`. `PromptyInterface`
+  and `PromptyManifestInterface` declare the methods of `PromptyBase`, but
+  `Prompty` implements them and `PromptyBase` keeps its full docblocks: PHP
+  must be able to declare `PromptyBase` before it runs the file, which rules
+  out an interface or a trait on it. `PromptyStepInterface` is the only
+  interface an application implements.
+- **Interfaces in payloads** - `embed_payload()` drops an interface that only
+  the library's own classes name (`embed_source_without_contracts()`), because
+  they would add up to 10% to a payload. An interface used as a type stays.
 - **Modules** - `Prompty` is `PromptyBase` plus 1 trait per module: `input`,
   `text`, `select`, `multiselect`, `suggest`, `confirm`, `pause`, `legend`,
   `flow`, `flow-tree`, `step-back`, `tasks` and `table-box`, in
   `Prompty<Module>Trait`. `PromptyFlow` is `PromptyFlowBase` plus 1
   `Prompty<Module>StepTrait` for `flow-tree` and for each widget module. State that more than 1 module reads, such as `$pending`,
   `$open` and `$rows`, and every config default stay in `PromptyBase`.
-- **Module manifest** - each trait's docblock names its module with
-  `@prompty-module` and the modules it calls with `@prompty-requires`.
+- **Module manifest** - the docblock of each trait and each module interface
+  names its module with `@prompty-module`, and a trait names the modules it
+  calls with `@prompty-requires`.
   `PromptyFlow` and `PromptyFlowBase` belong to `flow`, and
   `PromptyStepInterface` to `flow-tree`; a declaration with no tag is in every build. `Prompty::MODULES` lists the
   modules of the build in order, `base` first. Minifying strips the tags.
@@ -29,8 +63,11 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   `METHOD_MODULES` and `STEP_MODULES`. `configure()` accepts the options of
   every module in every build.
 - **Seams** - `PromptyBase` never calls a module method; PHPStan fails when it
-  does. It calls a seam instead: a base method with a neutral result, its
-  docblock opening with "Seam:", that exactly 1 module overrides. Tasks
+  does. It calls a seam instead: a protected method of `PromptySeams`, the
+  parent of `PromptyBase`, that exactly 1 module overrides. `PromptySeams`
+  returns a neutral result, or declares the seam abstract when the result needs
+  the state of `PromptyBase`. It is a class because an interface cannot declare
+  a protected method. Every override has `#[\Override]`. Tasks
   override `outputTarget()`, `captureWrite()` and `isCapturedByStream()`;
   the legend `renderLegend()`; the flow tree `numberLabel()`, `settleOpen()`
   and the seams under "Flow tree"; step back `previousAnswer()`, `requestBack()`, `recordAsked()`,
@@ -125,10 +162,13 @@ Edit `src/`, never the root `Prompty.php`. The root file is a git-ignored build
 output of `composer build`: never commit it, and never tell a consumer to fetch
 it from the repository. `release.yml` builds it from `src/` at the tag.
 `.util/build.php` joins the files its `SOURCES` constant lists,
-in that order, then the traits `Prompty` and `PromptyFlow` use. It fails when
-`src/` holds a file neither names, or when `MODULES` and the tags differ.
+in that order, then the interfaces and the traits the classes name. It fails when
+`src/` holds a file neither names, when a file is in the wrong folder, or when
+`MODULES` and the tags differ.
 `Prompty` comes first, because `embed.php` takes the license header from the
-first class.
+first class. `PromptySeams` comes before `PromptyBase`, because PHP declares a
+class early only after its parent. Run `composer dump-autoload` after you add or
+move a file.
 
 A local root file can be stale, so whatever loads it rebuilds it first:
 `composer lint`, `FunctionalTestCase::setUpBeforeClass()` and
@@ -187,8 +227,18 @@ it shows. `CONTRIBUTING.md` lists what each one shows and which accept
 `PromptyBase` groups its methods by concern: lifecycle, then the public API
 (configuration, output, text helpers), then protected helpers (config
 validation, terminal, writing, styling, wrapping, chrome, renderers), then the
-seams. A trait holds its public methods first, then its helpers. Add a method
-to its group. A boolean method about state is named `is*`.
+seams it implements. A trait holds its public methods first, then its helpers.
+Add a method to its group. A boolean method about state is named `is*`.
+
+### Where new code goes
+
+- **A public method** - in the trait of its module, declared and documented in
+  the module's interface, and listed in `METHOD_MODULES` or `STEP_MODULES`.
+- **A module** - a folder named after it, its traits and interfaces tagged, each
+  added to the `use` and `implements` lists of the composed class, and its name
+  in `Prompty::MODULES`.
+- **A seam** - in `PromptySeams`, or in `PromptyFlowBase` for the builder, with
+  a row in `PromptyModulesTest`.
 
 ## Demo content
 
