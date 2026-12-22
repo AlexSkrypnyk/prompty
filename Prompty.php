@@ -74,6 +74,12 @@ class Prompty extends PromptyBase {
   use PromptyTableBoxTrait;
   use PromptyLegendTrait;
   use PromptyTasksTrait;
+  use PromptySuggestTrait;
+  use PromptyMultiselectTrait;
+  use PromptySelectTrait;
+  use PromptyConfirmTrait;
+  use PromptyTextTrait;
+  use PromptyPauseTrait;
 
 }
 
@@ -1910,1321 +1916,6 @@ abstract class PromptyBase {
   }
 
   /**
-   * Renders a text input widget, returning the user's input string.
-   *
-   * @param string $label
-   *   The widget label shown to the user.
-   * @param string $default
-   *   Pre-filled value seeded into the input buffer. The first printable key
-   *   replaces it, and any other key leaves it in the buffer to edit. It is
-   *   the answer when it is submitted unedited or no input is read.
-   * @param string $placeholder
-   *   Placeholder text shown when the input is empty. It is never the answer.
-   * @param string $description
-   *   Optional description rendered below the label.
-   * @param string $help
-   *   Optional help rendered below the input while the widget is active.
-   * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input. It is trimmed, and an
-   *   empty result resolves to $default.
-   * @param callable|null $transform
-   *   Optional transform. Receives the answer string and returns the string
-   *   the widget answers with.
-   * @param bool|string $required
-   *   TRUE to reject a blank answer with the 'required' label, or the message
-   *   to reject it with. Checked after $transform and before $validate.
-   * @param callable|null $validate
-   *   Optional validator. Receives the answer string and the flow results
-   *   collected so far, and returns NULL when the answer is valid or an error
-   *   message when it is not.
-   * @param array<string, mixed>|null $ctx
-   *   Flow context passed by the flow walker.
-   *
-   * @return string|null
-   *   The entered string, or NULL when the widget is cancelled.
-   *
-   * @throws \InvalidArgumentException
-   *   When a discovered value, or the default answered without input, is
-   *   blank while $required is set, or fails $validate.
-   * @throws \UnexpectedValueException
-   *   When $transform returns anything other than a string, or $validate
-   *   returns neither NULL nor a string.
-   */
-  public static function text(
-    string $label,
-    string $default = '',
-    string $placeholder = '',
-    string $description = '',
-    string $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string $required = FALSE,
-    ?callable $validate = NULL,
-    ?array $ctx = NULL,
-  ): ?string {
-    $p = static::instance();
-    $ctx ??= [
-      'depth' => 0,
-      'is_last' => FALSE,
-      'open' => [],
-    ];
-    $is_standalone = !static::$isInFlow;
-    /** @var array<string, mixed> $results */
-    $results = $ctx['results'] ?? [];
-    $plain_label = $label;
-
-    /** @var string $default */
-    $default = $p->previousAnswer($ctx, $default, is_string(...));
-    $default = $p->printable($default);
-    $placeholder = $p->printable($placeholder);
-    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
-    $resolved_display = NULL;
-    /** @var int $depth */
-    $depth = $ctx['depth'] ?? 0;
-    /** @var array<int, bool> $open */
-    $open = $ctx['open'] ?? [];
-    $label = $p->numberLabel($label, $ctx);
-
-    if ($resolved !== NULL || !$p->cfgIsInteractive) {
-      /** @var int|float|string|bool|null $resolved */
-      $resolved_display = trim($p->printable((string) $resolved));
-
-      if ($resolved_display === '') {
-        $resolved_display = $default;
-      }
-
-      // Transform and validate before raw mode is entered, so a rejected value
-      // cannot leave the terminal unrestored.
-      $resolved_display = $p->printable($p->transformString($plain_label, $transform, $resolved_display));
-      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $resolved_display, $results, fn(string $error): array => $p->renderFailed($label, $resolved_display, $error, $depth, $open));
-    }
-
-    if ($is_standalone && $p->cfgIsInteractive) {
-      $p->setupTty();
-    }
-
-    if ($resolved_display !== NULL) {
-      $open = $p->settleOpen($resolved_display, $open);
-      $p->printLines($p->renderCompleted($label, $resolved_display, $depth, $open));
-
-      if ($is_standalone) {
-        // @codeCoverageIgnoreStart
-        $p->teardownTty();
-        // @codeCoverageIgnoreEnd
-      }
-
-      return $resolved_display;
-    }
-
-    $render_active = function (string $before, string $after, bool $is_default_untouched, ?string $error) use ($p, $label, $placeholder, $description, $help, $depth, $open): array {
-      $display = $p->renderInput($before, $after, $is_default_untouched, $placeholder);
-
-      if ($depth === 0) {
-        $lines = $p->renderLabel($label, 'active', 'cyan');
-        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
-        $lines = array_merge($lines, $p->wrap($p->bar() . $p->cfgSpacing['indent'], $display, $p->bar() . $p->cfgSpacing['indent']));
-        $lines = array_merge($lines, $p->renderError($error));
-        $lines = array_merge($lines, $p->renderHelp($help));
-        $lines = array_merge($lines, $p->renderLegend('text'));
-        $lines[] = $p->bar();
-
-        return $lines;
-      }
-
-      $body_prefix = $p->bodyPrefix($depth, $open);
-
-      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
-      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
-      $lines = array_merge($lines, $p->wrap($p->bar() . $body_prefix, $display, $p->bar() . $body_prefix));
-      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
-      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
-      $lines = array_merge($lines, $p->renderLegend('text', $depth, $open));
-      $lines[] = $p->bar() . $body_prefix;
-
-      return $lines;
-    };
-
-    $before = $default;
-    $after = '';
-    // An answer replayed by stepping back is edited, not replaced.
-    $is_default_untouched = $default !== '' && !is_string($ctx['previous'] ?? NULL);
-    $error = NULL;
-    $line_count = $p->printLines($render_active($before, $after, $is_default_untouched, $error));
-
-    while (TRUE) {
-      $key = $p->readKey();
-
-      if ($p->requestBack($key)) {
-        return NULL;
-      }
-
-      if ($p->isCancelKey($key)) {
-        $p->redraw($line_count, $p->renderCancelled($label, $before . $after, $depth, $open));
-
-        if ($is_standalone) {
-          // @codeCoverageIgnoreStart
-          $p->teardownTty();
-          // @codeCoverageIgnoreEnd
-        }
-
-        return NULL;
-      }
-
-      if ($key === 'enter') {
-        $value = $p->printable($before . $after);
-        $display = $p->printable($p->transformString($plain_label, $transform, $value));
-        $error = $p->validateAnswer($plain_label, $required, $validate, $display, $results);
-
-        if ($error === NULL) {
-          $p->recordInput($value);
-          $open = $p->settleOpen($display, $open);
-          $p->redraw($line_count, $p->renderCompleted($label, $display, $depth, $open));
-
-          if ($is_standalone) {
-            // @codeCoverageIgnoreStart
-            $p->teardownTty();
-            // @codeCoverageIgnoreEnd
-          }
-
-          return $display;
-        }
-
-        $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $error));
-
-        continue;
-      }
-
-      $previous = $before . $after;
-      [$before, $after] = $p->editInput($key, $before, $after, $is_default_untouched);
-
-      if ($p->isEditKey($key)) {
-        $is_default_untouched = FALSE;
-      }
-
-      if ($before . $after !== $previous) {
-        $error = NULL;
-      }
-
-      $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $error));
-    }
-  }
-
-  /**
-   * Renders a single-select widget, returning the chosen option key.
-   *
-   * @param string $label
-   *   The widget label shown to the user.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label. Must not be empty.
-   * @param string $default
-   *   Option key to focus initially. An empty string focuses the first option;
-   *   anything else must be a key of $options.
-   * @param string $description
-   *   Optional description rendered below the label.
-   * @param array<int|string, string> $hints
-   *   Map of option key to hint text.
-   * @param int|null $scroll
-   *   Options drawn at once; the window shifts to keep the focused option in
-   *   view. 0 draws every option, and NULL uses the configured value.
-   * @param string $help
-   *   Optional help rendered below the options while the widget is active.
-   * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input. Must be a key of
-   *   $options. A blank value is rejected: a single choice has no answer that
-   *   means "nothing chosen".
-   * @param callable|null $transform
-   *   Optional transform. Receives the selected option key and returns the
-   *   string the widget answers with. The completed line shows the option
-   *   label for a key of $options, and the string itself for any other value.
-   * @param bool|string $required
-   *   TRUE to reject a blank answer with the 'required' label, or the message
-   *   to reject it with. Checked after $transform and before $validate. A
-   *   selected key is never blank, so only a transformed answer can fail.
-   * @param callable|null $validate
-   *   Optional validator. Receives the selected option key and the flow
-   *   results collected so far, and returns NULL when the answer is valid or
-   *   an error message when it is not.
-   * @param array<string, mixed>|null $ctx
-   *   Flow context passed by the flow walker.
-   *
-   * @return string|null
-   *   The selected option key, or NULL when the widget is cancelled.
-   *
-   * @throws \InvalidArgumentException
-   *   When $options is empty, a default or discovered value is not a key of
-   *   $options, $scroll is negative, or the answer resolved without input is
-   *   blank while $required is set, or fails $validate.
-   * @throws \UnexpectedValueException
-   *   When $transform returns anything other than a string, or $validate
-   *   returns neither NULL nor a string.
-   */
-  public static function select(
-    string $label,
-    array $options = [],
-    string $default = '',
-    string $description = '',
-    array $hints = [],
-    ?int $scroll = NULL,
-    string $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string $required = FALSE,
-    ?callable $validate = NULL,
-    ?array $ctx = NULL,
-  ): ?string {
-    $p = static::instance();
-    $ctx ??= [
-      'depth' => 0,
-      'is_last' => FALSE,
-      'open' => [],
-    ];
-    $is_standalone = !static::$isInFlow;
-    $plain_label = $label;
-
-    // Validate before raw mode is entered, so a rejected call cannot leave
-    // the terminal unrestored.
-    $p->assertDeclaredOptions($label, $options);
-    /** @var string $default */
-    $default = $p->previousAnswer($ctx, $default, fn(mixed $answer): bool => is_string($answer) && array_key_exists($answer, $options));
-    $default_key = $default === '' ? NULL : $p->assertOptionKey('Default', $label, $default, $options);
-    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
-    $resolved_key = $resolved === NULL ? NULL : $p->assertOptionKey('Discovered', $label, $resolved, $options);
-    $visible = $p->visibleOptions($label, $scroll, count($options));
-    /** @var array<string, mixed> $results */
-    $results = $ctx['results'] ?? [];
-
-    if ($resolved_key === NULL && !$p->cfgIsInteractive) {
-      $resolved_key = $default_key ?? $p->optionKeys($options)[0];
-    }
-
-    /** @var int $depth */
-    $depth = $ctx['depth'] ?? 0;
-    /** @var array<int, bool> $open */
-    $open = $ctx['open'] ?? [];
-    $label = $p->numberLabel($label, $ctx);
-
-    if ($resolved_key !== NULL) {
-      $resolved_key = $p->transformString($plain_label, $transform, $resolved_key);
-      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $resolved_key, $results, fn(string $error): array => $p->renderFailed($label, $p->optionDisplay($resolved_key, $options), $error, $depth, $open));
-    }
-
-    if ($is_standalone && $p->cfgIsInteractive) {
-      $p->setupTty();
-    }
-
-    $option_keys = $p->optionKeys($options);
-    $option_labels = array_map($p->printable(...), array_values($options));
-    $ordered_hints = array_map(fn(string $key) => $hints[$key] ?? '', $option_keys);
-
-    if ($resolved_key !== NULL) {
-      $open = $p->settleOpen($resolved_key, $open);
-      $p->printLines($p->renderCompleted($label, $p->optionDisplay($resolved_key, $options), $depth, $open));
-
-      if ($is_standalone) {
-        // @codeCoverageIgnoreStart
-        $p->teardownTty();
-        // @codeCoverageIgnoreEnd
-      }
-
-      return $resolved_key;
-    }
-
-    $render_active = function (int $focused, int $first, ?string $error) use ($p, $label, $option_labels, $description, $ordered_hints, $help, $visible, $depth, $open): array {
-      $window = array_slice($option_labels, $first, $visible, TRUE);
-      $rows = [];
-
-      if ($depth === 0) {
-        $lines = $p->renderLabel($label, 'active', 'cyan');
-        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
-
-        foreach ($window as $index => $option) {
-          $is_focused = $index === $focused;
-          $radio = $p->color($p->cfgSymbols[$is_focused ? 'radio_on' : 'radio_off'], $is_focused ? 'green' : 'dim');
-          $text = $is_focused ? $option : $p->color($option, 'dim');
-
-          $rows = array_merge($rows, $p->wrap($p->bar() . $p->pointer($is_focused) . $radio . ' ', $text, $p->bar() . $p->pad($p->pointer(FALSE) . $radio . ' ')));
-
-          if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
-            $rows = array_merge($rows, $p->renderHint($ordered_hints[$index]));
-          }
-        }
-
-        $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($option_labels)));
-        $lines = array_merge($lines, $p->renderError($error));
-        $lines = array_merge($lines, $p->renderHelp($help));
-        $lines = array_merge($lines, $p->renderLegend('select'));
-        $lines[] = $p->bar();
-
-        return $lines;
-      }
-
-      $body_prefix = $p->bodyPrefix($depth, $open);
-
-      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
-      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
-
-      foreach ($window as $index => $option) {
-        $is_focused = $index === $focused;
-        $radio = $p->color($p->cfgSymbols[$is_focused ? 'radio_on' : 'radio_off'], $is_focused ? 'green' : 'dim');
-        $text = $is_focused ? $option : $p->color($option, 'dim');
-
-        $rows = array_merge($rows, $p->wrap($p->bar() . $body_prefix . $p->pointer($is_focused) . $radio . ' ', $text, $p->bar() . $body_prefix . $p->pad($p->pointer(FALSE) . $radio . ' ')));
-
-        if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
-          $rows = array_merge($rows, $p->renderHint($ordered_hints[$index], $depth, $open));
-        }
-      }
-
-      $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($option_labels), $depth, $open));
-      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
-      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
-      $lines = array_merge($lines, $p->renderLegend('select', $depth, $open));
-      $lines[] = $p->bar() . $body_prefix;
-
-      return $lines;
-    };
-
-    $focused = 0;
-
-    if ($default_key !== NULL) {
-      // The default was checked against the same keys, so it is always found.
-      $focused = (int) array_search($default_key, $option_keys, TRUE);
-    }
-
-    $error = NULL;
-    $first = $p->scrollWindow(0, $focused, $visible);
-    $line_count = $p->printLines($render_active($focused, $first, $error));
-
-    while (TRUE) {
-      $key = $p->readKey();
-
-      if ($p->requestBack($key)) {
-        return NULL;
-      }
-
-      if ($p->isCancelKey($key)) {
-        $p->redraw($line_count, $p->renderCancelled($label, $option_labels[$focused], $depth, $open));
-
-        if ($is_standalone) {
-          // @codeCoverageIgnoreStart
-          $p->teardownTty();
-          // @codeCoverageIgnoreEnd
-        }
-
-        return NULL;
-      }
-
-      if ($key === 'enter') {
-        $selected_key = $p->transformString($plain_label, $transform, $option_keys[$focused]);
-        $error = $p->validateAnswer($plain_label, $required, $validate, $selected_key, $results);
-
-        if ($error === NULL) {
-          $p->recordInput($option_keys[$focused]);
-          $open = $p->settleOpen($selected_key, $open);
-          $p->redraw($line_count, $p->renderCompleted($label, $p->optionDisplay($selected_key, $options), $depth, $open));
-
-          if ($is_standalone) {
-            // @codeCoverageIgnoreStart
-            $p->teardownTty();
-            // @codeCoverageIgnoreEnd
-          }
-
-          return $selected_key;
-        }
-
-        $line_count = $p->redraw($line_count, $render_active($focused, $first, $error));
-
-        continue;
-      }
-
-      $previous = $focused;
-
-      if ($key === 'up' || $key === 'left') {
-        $focused = ($focused - 1 + count($option_labels)) % count($option_labels);
-      }
-      elseif ($key === 'down' || $key === 'right') {
-        $focused = ($focused + 1) % count($option_labels);
-      }
-
-      if ($focused !== $previous) {
-        $error = NULL;
-      }
-
-      $first = $p->scrollWindow($first, $focused, $visible);
-      $line_count = $p->redraw($line_count, $render_active($focused, $first, $error));
-    }
-  }
-
-  /**
-   * Renders a multi-select widget, returning an array of chosen option keys.
-   *
-   * @param string $label
-   *   The widget label shown to the user.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label. Must not be empty.
-   * @param list<int|string> $default
-   *   Option keys pre-checked when the widget is rendered interactively, and
-   *   the answer when it is not. Every entry must be a key of $options; an
-   *   empty list pre-checks nothing.
-   * @param string $description
-   *   Optional description rendered below the label.
-   * @param array<int|string, string> $hints
-   *   Map of option key to hint text.
-   * @param int|null $scroll
-   *   Options drawn at once; the window shifts to keep the focused option in
-   *   view, and opens on the first pre-checked option. 0 draws every option,
-   *   and NULL uses the configured value.
-   * @param string|\Closure $order
-   *   The order of the answered keys. 'options' follows $options. 'default'
-   *   puts the keys of $default first, in $default order, then the rest in
-   *   option order. 'selection' follows the order the keys were checked, with
-   *   $default checked first; a discovered value keeps the order it gives.
-   *   A closure is a comparator, as for usort(): it receives 2 option keys
-   *   and returns an int. Keys it ranks equal keep the 'selection' order.
-   * @param string $help
-   *   Optional help rendered below the options while the widget is active.
-   * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input. Every entry must be a
-   *   key of $options. A blank value selects nothing.
-   * @param callable|null $transform
-   *   Optional transform. Receives the list of selected option keys and
-   *   returns the list of strings the widget answers with. The completed line
-   *   shows the option label for each key of $options, and the string itself
-   *   for any other entry.
-   * @param bool|string $required
-   *   TRUE to reject an empty selection with the 'required' label, or the
-   *   message to reject it with. Checked after $transform and before
-   *   $validate.
-   * @param callable|null $validate
-   *   Optional validator. Receives the list of selected option keys and the
-   *   flow results collected so far, and returns NULL when the answer is valid
-   *   or an error message when it is not.
-   * @param array<string, mixed>|null $ctx
-   *   Flow context passed by the flow walker.
-   *
-   * @return list<string>|null
-   *   The selected option keys, deduplicated and in $order, or NULL when the
-   *   widget is cancelled.
-   *
-   * @throws \InvalidArgumentException
-   *   When $options is empty, a default or discovered entry is not a key of
-   *   $options, $scroll is negative, $order is not a known order, or the
-   *   answer resolved without input is empty while $required is set, or fails
-   *   $validate.
-   * @throws \UnexpectedValueException
-   *   When $transform returns anything other than a list of strings, an
-   *   $order closure returns anything other than an int, or $validate returns
-   *   neither NULL nor a string.
-   */
-  public static function multiselect(
-    string $label,
-    array $options = [],
-    array $default = [],
-    string $description = '',
-    array $hints = [],
-    ?int $scroll = NULL,
-    string|\Closure $order = 'options',
-    string $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string $required = FALSE,
-    ?callable $validate = NULL,
-    ?array $ctx = NULL,
-  ): ?array {
-    $p = static::instance();
-    $ctx ??= [
-      'depth' => 0,
-      'is_last' => FALSE,
-      'open' => [],
-    ];
-    $is_standalone = !static::$isInFlow;
-    $plain_label = $label;
-
-    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
-
-    // An environment variable holds 1 string, so several answers arrive
-    // comma-separated, and a scalar from either source is split the same way.
-    // A list is taken as given, so it can select an option key with a comma.
-    if (is_scalar($resolved)) {
-      $resolved = explode(',', (string) $resolved);
-    }
-
-    // Validate before raw mode is entered, so a rejected call cannot leave
-    // the terminal unrestored.
-    $p->assertDeclaredOptions($label, $options);
-    /** @var list<int|string> $default */
-    $default = $p->previousAnswer($ctx, $default, fn(mixed $answer): bool => is_array($answer) && array_is_list($answer) && $answer === array_values(array_filter($answer, fn(mixed $key): bool => is_string($key) && array_key_exists($key, $options))));
-    $default_keys = $p->assertOptionKeys('Default', $label, $default, $options);
-    $resolved_keys = $resolved === NULL ? NULL : $p->assertOptionKeys('Discovered', $label, $resolved, $options);
-    $visible = $p->visibleOptions($label, $scroll, count($options));
-    $p->assertOrder($order, $label);
-    /** @var array<string, mixed> $results */
-    $results = $ctx['results'] ?? [];
-
-    if ($resolved_keys === NULL && !$p->cfgIsInteractive) {
-      $resolved_keys = $default_keys;
-    }
-
-    /** @var int $depth */
-    $depth = $ctx['depth'] ?? 0;
-    /** @var array<int, bool> $open */
-    $open = $ctx['open'] ?? [];
-    $label = $p->numberLabel($label, $ctx);
-
-    if ($resolved_keys !== NULL) {
-      $resolved_keys = $p->orderKeys($plain_label, $resolved_keys, $order, $options, $default_keys);
-      $resolved_keys = $p->transformKeys($plain_label, $transform, $resolved_keys);
-      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $resolved_keys, $results, fn(string $error): array => $p->renderFailed($label, $p->optionsDisplay($resolved_keys, $options), $error, $depth, $open));
-    }
-
-    if ($is_standalone && $p->cfgIsInteractive) {
-      $p->setupTty();
-    }
-
-    $option_keys = $p->optionKeys($options);
-    $option_labels = array_map($p->printable(...), array_values($options));
-    $ordered_hints = array_map(fn(string $key) => $hints[$key] ?? '', $option_keys);
-
-    if ($resolved_keys !== NULL) {
-      $open = $p->settleOpen($resolved_keys, $open);
-      $p->printLines($p->renderCompleted($label, $p->optionsDisplay($resolved_keys, $options), $depth, $open));
-
-      if ($is_standalone) {
-        // @codeCoverageIgnoreStart
-        $p->teardownTty();
-        // @codeCoverageIgnoreEnd
-      }
-
-      return $resolved_keys;
-    }
-
-    $render_active = function (int $focused, array $checked, int $first, ?string $error) use ($p, $label, $option_labels, $description, $ordered_hints, $help, $visible, $depth, $open): array {
-      $window = array_slice($option_labels, $first, $visible, TRUE);
-      $rows = [];
-
-      if ($depth === 0) {
-        $lines = $p->renderLabel($label, 'active', 'cyan');
-        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
-
-        foreach ($window as $index => $option) {
-          $is_checked = $checked[$index] ?? FALSE;
-          $is_focused = $index === $focused;
-          $check = $p->color($p->cfgSymbols[$is_checked ? 'check_on' : 'check_off'], $is_focused || $is_checked ? 'green' : 'dim');
-          $text = $is_focused || $is_checked ? $option : $p->color($option, 'dim');
-
-          $rows = array_merge($rows, $p->wrap($p->bar() . $p->pointer($is_focused) . $check . ' ', $text, $p->bar() . $p->pad($p->pointer(FALSE) . $check . ' ')));
-
-          if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
-            $rows = array_merge($rows, $p->renderHint($ordered_hints[$index]));
-          }
-        }
-
-        $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($option_labels)));
-        $lines = array_merge($lines, $p->renderError($error));
-        $lines = array_merge($lines, $p->renderHelp($help));
-        $lines = array_merge($lines, $p->renderLegend('multiselect'));
-        $lines[] = $p->bar();
-
-        return $lines;
-      }
-
-      $body_prefix = $p->bodyPrefix($depth, $open);
-
-      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
-      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
-
-      foreach ($window as $index => $option) {
-        $is_checked = $checked[$index] ?? FALSE;
-        $is_focused = $index === $focused;
-        $check = $p->color($p->cfgSymbols[$is_checked ? 'check_on' : 'check_off'], $is_focused || $is_checked ? 'green' : 'dim');
-        $text = $is_focused || $is_checked ? $option : $p->color($option, 'dim');
-
-        $rows = array_merge($rows, $p->wrap($p->bar() . $body_prefix . $p->pointer($is_focused) . $check . ' ', $text, $p->bar() . $body_prefix . $p->pad($p->pointer(FALSE) . $check . ' ')));
-
-        if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
-          $rows = array_merge($rows, $p->renderHint($ordered_hints[$index], $depth, $open));
-        }
-      }
-
-      $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($option_labels), $depth, $open));
-      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
-      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
-      $lines = array_merge($lines, $p->renderLegend('multiselect', $depth, $open));
-      $lines[] = $p->bar() . $body_prefix;
-
-      return $lines;
-    };
-
-    $focused = 0;
-
-    // A window that opened at the top could hide every pre-checked option, so
-    // it opens on the first one. A list drawn in full keeps focus at the top.
-    if ($visible < count($option_keys) && $default_keys !== []) {
-      $focused = (int) array_search($p->orderKeys($plain_label, $default_keys, 'options', $options, [])[0], $option_keys, TRUE);
-    }
-
-    $checked = array_map(fn(string $key): bool => in_array($key, $default_keys, TRUE), $option_keys);
-    // Checked keys in the order they were checked, with the default first.
-    $selection = $default_keys;
-    $error = NULL;
-    $first = $p->scrollWindow(0, $focused, $visible);
-    $line_count = $p->printLines($render_active($focused, $checked, $first, $error));
-
-    while (TRUE) {
-      $key = $p->readKey();
-
-      if ($p->requestBack($key)) {
-        return NULL;
-      }
-
-      if ($p->isCancelKey($key)) {
-        $p->redraw($line_count, $p->renderCancelled($label, '', $depth, $open));
-
-        if ($is_standalone) {
-          // @codeCoverageIgnoreStart
-          $p->teardownTty();
-          // @codeCoverageIgnoreEnd
-        }
-
-        return NULL;
-      }
-
-      if ($key === 'enter') {
-        $ordered_keys = $p->orderKeys($plain_label, $selection, $order, $options, $default_keys);
-        $selected_keys = $p->transformKeys($plain_label, $transform, $ordered_keys);
-        $error = $p->validateAnswer($plain_label, $required, $validate, $selected_keys, $results);
-
-        if ($error === NULL) {
-          $p->recordInput($ordered_keys);
-          $open = $p->settleOpen($selected_keys, $open);
-          $p->redraw($line_count, $p->renderCompleted($label, $p->optionsDisplay($selected_keys, $options), $depth, $open));
-
-          if ($is_standalone) {
-            // @codeCoverageIgnoreStart
-            $p->teardownTty();
-            // @codeCoverageIgnoreEnd
-          }
-
-          return $selected_keys;
-        }
-
-        $line_count = $p->redraw($line_count, $render_active($focused, $checked, $first, $error));
-
-        continue;
-      }
-
-      $previous = $checked;
-
-      if ($key === 'space') {
-        $checked[$focused] = !$checked[$focused];
-        $selection = array_values(array_diff($selection, [$option_keys[$focused]]));
-
-        if ($checked[$focused]) {
-          $selection[] = $option_keys[$focused];
-        }
-      }
-      elseif ($key === 'up' || $key === 'left') {
-        $focused = ($focused - 1 + count($option_labels)) % count($option_labels);
-      }
-      elseif ($key === 'down' || $key === 'right') {
-        $focused = ($focused + 1) % count($option_labels);
-      }
-
-      if ($checked !== $previous) {
-        $error = NULL;
-      }
-
-      $first = $p->scrollWindow($first, $focused, $visible);
-      $line_count = $p->redraw($line_count, $render_active($focused, $checked, $first, $error));
-    }
-  }
-
-  /**
-   * Renders a text input that suggests matching options as the user types.
-   *
-   * @param string $label
-   *   The widget label shown to the user.
-   * @param array<int|string, string>|\Closure $options
-   *   The suggestions, or a closure that receives the typed text and returns
-   *   the suggestions for it. A list is filtered to the entries that contain
-   *   the typed text, ignoring case; its keys are ignored. A closure's return
-   *   value is drawn as given: a value that is not an array suggests nothing,
-   *   and entries that are not scalar are skipped. A list must not be empty.
-   * @param string $default
-   *   Pre-filled value seeded into the input buffer. The first printable key
-   *   replaces it, and any other key leaves it in the buffer to edit. It is
-   *   the answer when it is submitted unedited or no input is read.
-   * @param string $placeholder
-   *   Placeholder text shown when the input is empty. It is never the answer.
-   * @param string $description
-   *   Optional description rendered below the label.
-   * @param int|null $scroll
-   *   Suggestions drawn at once; the window shifts to keep the focused one in
-   *   view. 0 draws every suggestion, and NULL uses the configured value.
-   * @param string $help
-   *   Optional help rendered below the suggestions while the widget is active.
-   * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input. It is trimmed, and an
-   *   empty result resolves to $default. It need not be one of the
-   *   suggestions.
-   * @param callable|null $transform
-   *   Optional transform. Receives the answer string and returns the string
-   *   the widget answers with.
-   * @param bool|string $required
-   *   TRUE to reject a blank answer with the 'required' label, or the message
-   *   to reject it with.
-   * @param callable|null $validate
-   *   Optional validator. Receives the answer string and the flow results
-   *   collected so far, and returns NULL when the answer is valid or an error
-   *   message when it is not.
-   * @param array<string, mixed>|null $ctx
-   *   Flow context passed by the flow walker.
-   *
-   * @return string|null
-   *   The focused suggestion, or the typed text when no suggestion is focused,
-   *   or NULL when the widget is cancelled.
-   *
-   * @throws \InvalidArgumentException
-   *   When $options is an empty list, $scroll is negative, or the answer
-   *   resolved without input is blank while $required is set or fails
-   *   $validate.
-   * @throws \UnexpectedValueException
-   *   When $transform returns anything other than a string, or $validate
-   *   returns neither NULL nor a string.
-   */
-  public static function suggest(
-    string $label,
-    array|\Closure $options = [],
-    string $default = '',
-    string $placeholder = '',
-    string $description = '',
-    ?int $scroll = NULL,
-    string $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string $required = FALSE,
-    ?callable $validate = NULL,
-    ?array $ctx = NULL,
-  ): ?string {
-    $p = static::instance();
-    $ctx ??= [
-      'depth' => 0,
-      'is_last' => FALSE,
-      'open' => [],
-    ];
-    $is_standalone = !static::$isInFlow;
-    /** @var array<string, mixed> $results */
-    $results = $ctx['results'] ?? [];
-    $plain_label = $label;
-
-    // Validate before raw mode is entered, so a rejected call cannot leave
-    // the terminal unrestored.
-    if (is_array($options)) {
-      $p->assertDeclaredOptions($label, $options);
-    }
-
-    $p->assertScroll($scroll ?? $p->cfgScroll, $label);
-
-    /** @var string $default */
-    $default = $p->previousAnswer($ctx, $default, is_string(...));
-    $default = $p->printable($default);
-    $placeholder = $p->printable($placeholder);
-    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
-    $resolved_display = NULL;
-    /** @var int $depth */
-    $depth = $ctx['depth'] ?? 0;
-    /** @var array<int, bool> $open */
-    $open = $ctx['open'] ?? [];
-    $label = $p->numberLabel($label, $ctx);
-
-    if ($resolved !== NULL || !$p->cfgIsInteractive) {
-      /** @var int|float|string|bool|null $resolved */
-      $resolved_display = trim($p->printable((string) $resolved));
-
-      if ($resolved_display === '') {
-        $resolved_display = $default;
-      }
-
-      $resolved_display = $p->printable($p->transformString($plain_label, $transform, $resolved_display));
-      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $resolved_display, $results, fn(string $error): array => $p->renderFailed($label, $resolved_display, $error, $depth, $open));
-    }
-
-    if ($is_standalone && $p->cfgIsInteractive) {
-      $p->setupTty();
-    }
-
-    if ($resolved_display !== NULL) {
-      $open = $p->settleOpen($resolved_display, $open);
-      $p->printLines($p->renderCompleted($label, $resolved_display, $depth, $open));
-
-      if ($is_standalone) {
-        // @codeCoverageIgnoreStart
-        $p->teardownTty();
-        // @codeCoverageIgnoreEnd
-      }
-
-      return $resolved_display;
-    }
-
-    $render_active = function (string $before, string $after, bool $is_default_untouched, array $matches, ?int $focused, int $first, int $visible, ?string $error) use ($p, $label, $placeholder, $description, $help, $depth, $open): array {
-      $display = $p->renderInput($before, $after, $is_default_untouched, $placeholder);
-      $body_prefix = $depth > 0 ? $p->bodyPrefix($depth, $open) : '';
-      $rows = [];
-
-      foreach (array_slice($matches, $first, $visible, TRUE) as $index => $match) {
-        $is_focused = $index === $focused;
-        $gutter = $p->bar() . $body_prefix . $p->pointer($is_focused);
-        $rows = array_merge($rows, $p->wrap($gutter, $is_focused ? $match : $p->color($match, 'dim'), $p->bar() . $body_prefix . $p->pad($p->pointer(FALSE))));
-      }
-
-      if ($depth === 0) {
-        $lines = $p->renderLabel($label, 'active', 'cyan');
-        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
-        $lines = array_merge($lines, $p->wrap($p->bar() . $p->cfgSpacing['indent'], $display, $p->bar() . $p->cfgSpacing['indent']));
-        $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($matches)));
-        $lines = array_merge($lines, $p->renderError($error));
-        $lines = array_merge($lines, $p->renderHelp($help));
-        $lines = array_merge($lines, $p->renderLegend('suggest'));
-        $lines[] = $p->bar();
-
-        return $lines;
-      }
-
-      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
-      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
-      $lines = array_merge($lines, $p->wrap($p->bar() . $body_prefix, $display, $p->bar() . $body_prefix));
-      $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($matches), $depth, $open));
-      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
-      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
-      $lines = array_merge($lines, $p->renderLegend('suggest', $depth, $open));
-      $lines[] = $p->bar() . $body_prefix;
-
-      return $lines;
-    };
-
-    $before = $default;
-    $after = '';
-    // An answer replayed by stepping back is edited, not replaced.
-    $is_default_untouched = $default !== '' && !is_string($ctx['previous'] ?? NULL);
-    $matches = $p->suggestMatches($options, $before);
-    $visible = $p->visibleOptions($label, $scroll, count($matches));
-    $focused = NULL;
-    $first = 0;
-    $error = NULL;
-    $line_count = $p->printLines($render_active($before, $after, $is_default_untouched, $matches, $focused, $first, $visible, $error));
-
-    while (TRUE) {
-      $key = $p->readKey();
-
-      if ($p->requestBack($key)) {
-        return NULL;
-      }
-
-      if ($p->isCancelKey($key)) {
-        $p->redraw($line_count, $p->renderCancelled($label, $focused !== NULL ? $matches[$focused] : $before . $after, $depth, $open));
-
-        if ($is_standalone) {
-          // @codeCoverageIgnoreStart
-          $p->teardownTty();
-          // @codeCoverageIgnoreEnd
-        }
-
-        return NULL;
-      }
-
-      if ($key === 'enter') {
-        $value = $p->printable($before . $after);
-        $display = $focused !== NULL ? $matches[$focused] : $value;
-        $display = $p->printable($p->transformString($plain_label, $transform, $display));
-        $error = $p->validateAnswer($plain_label, $required, $validate, $display, $results);
-
-        if ($error === NULL) {
-          $p->recordInput($focused !== NULL ? $matches[$focused] : $value);
-          $open = $p->settleOpen($display, $open);
-          $p->redraw($line_count, $p->renderCompleted($label, $display, $depth, $open));
-
-          if ($is_standalone) {
-            // @codeCoverageIgnoreStart
-            $p->teardownTty();
-            // @codeCoverageIgnoreEnd
-          }
-
-          return $display;
-        }
-
-        $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $matches, $focused, $first, $visible, $error));
-
-        continue;
-      }
-
-      $typed = $before . $after;
-      $previous_focus = $focused;
-
-      // Focus steps through the matches and then back to none, so the typed
-      // text can still be submitted as is.
-      if ($key === 'down' && $matches !== []) {
-        $focused = $focused === NULL ? 0 : ($focused + 1 < count($matches) ? $focused + 1 : NULL);
-      }
-      elseif ($key === 'up' && $matches !== []) {
-        $focused = $focused === NULL ? count($matches) - 1 : ($focused > 0 ? $focused - 1 : NULL);
-      }
-      else {
-        [$before, $after] = $p->editInput($key, $before, $after, $is_default_untouched);
-      }
-
-      if ($p->isEditKey($key)) {
-        $is_default_untouched = FALSE;
-      }
-
-      $value = $before . $after;
-
-      // A typed character can replace a default with the same text, so it
-      // counts as a change even when $value is unchanged.
-      if ($value !== $typed || $p->typedCharacter($key) !== NULL) {
-        $matches = $p->suggestMatches($options, $value);
-        $visible = $p->visibleOptions($label, $scroll, count($matches));
-        $focused = NULL;
-        $first = 0;
-      }
-      elseif ($focused !== NULL) {
-        $first = $p->scrollWindow($first, $focused, $visible);
-      }
-
-      if ($value !== $typed || $focused !== $previous_focus) {
-        $error = NULL;
-      }
-
-      $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $matches, $focused, $first, $visible, $error));
-    }
-  }
-
-  /**
-   * Renders a yes/no confirm widget, returning TRUE for yes and FALSE for no.
-   *
-   * @param string $label
-   *   The widget label shown to the user.
-   * @param bool $default
-   *   The default selection (TRUE for yes, FALSE for no).
-   * @param string $description
-   *   Optional description rendered below the label.
-   * @param bool $cancel_on_no
-   *   Answer NULL instead of FALSE once the answer settles on no, after
-   *   $transform and $validate. The widget draws its completed line, and a
-   *   flow ends as cancelled.
-   * @param string $help
-   *   Optional help rendered below the answers while the widget is active.
-   * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input. A boolean is taken as
-   *   is; anything else must appear in the truthy or falsy list. A blank value
-   *   is rejected: yes and no are the only answers.
-   * @param callable|null $transform
-   *   Optional transform. Receives the boolean answer and returns the boolean
-   *   the widget answers with.
-   * @param bool|string $required
-   *   Accepted so every widget shares 1 signature. A boolean answer is never
-   *   empty, so it has no effect.
-   * @param callable|null $validate
-   *   Optional validator. Receives the boolean answer and the flow results
-   *   collected so far, and returns NULL when the answer is valid or an error
-   *   message when it is not.
-   * @param array<string, mixed>|null $ctx
-   *   Flow context passed by the flow walker.
-   *
-   * @return bool|null
-   *   TRUE for yes and FALSE for no, or NULL when the widget is cancelled or
-   *   answered no with $cancel_on_no.
-   *
-   * @throws \InvalidArgumentException
-   *   When a discovered value appears in neither the truthy nor falsy list,
-   *   or the answer resolved without input fails $validate.
-   * @throws \UnexpectedValueException
-   *   When $transform returns anything other than a boolean, or $validate
-   *   returns neither NULL nor a string.
-   */
-  public static function confirm(
-    string $label,
-    bool $default = TRUE,
-    string $description = '',
-    bool $cancel_on_no = FALSE,
-    string $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string $required = FALSE,
-    ?callable $validate = NULL,
-    ?array $ctx = NULL,
-  ): ?bool {
-    $p = static::instance();
-    $ctx ??= [
-      'depth' => 0,
-      'is_last' => FALSE,
-      'open' => [],
-    ];
-    $is_standalone = !static::$isInFlow;
-    $plain_label = $label;
-
-    /** @var list<string> $truthy */
-    $truthy = $ctx['truthy'] ?? $p->cfgTruthy;
-    /** @var list<string> $falsy */
-    $falsy = $ctx['falsy'] ?? $p->cfgFalsy;
-    /** @var bool $default */
-    $default = $p->previousAnswer($ctx, $default, is_bool(...));
-
-    // Validate before raw mode is entered, so a rejected value cannot leave
-    // the terminal unrestored.
-    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
-    $is_resolved_yes = $resolved === NULL ? NULL : $p->assertDiscoveredBool($label, $resolved, $truthy, $falsy);
-    /** @var array<string, mixed> $results */
-    $results = $ctx['results'] ?? [];
-
-    if ($is_resolved_yes === NULL && !$p->cfgIsInteractive) {
-      $is_resolved_yes = $default;
-    }
-
-    /** @var int $depth */
-    $depth = $ctx['depth'] ?? 0;
-    /** @var array<int, bool> $open */
-    $open = $ctx['open'] ?? [];
-    $label = $p->numberLabel($label, $ctx);
-
-    if ($is_resolved_yes !== NULL) {
-      $is_resolved_yes = $p->transformBool($plain_label, $transform, $is_resolved_yes);
-      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $is_resolved_yes, $results, fn(string $error): array => $p->renderFailed($label, $is_resolved_yes ? $p->label('yes') : $p->label('no'), $error, $depth, $open));
-    }
-
-    if ($is_standalone && $p->cfgIsInteractive) {
-      $p->setupTty();
-    }
-
-    if ($is_resolved_yes !== NULL) {
-      $is_cancelling = $cancel_on_no && !$is_resolved_yes;
-      // A cancelling answer ends the flow, so later steps' conditions stay
-      // unevaluated.
-      $open = $is_cancelling ? $open : $p->settleOpen($is_resolved_yes, $open);
-      $p->printLines($p->renderCompleted($label, $is_resolved_yes ? $p->label('yes') : $p->label('no'), $depth, $open));
-
-      if ($is_standalone) {
-        // @codeCoverageIgnoreStart
-        $p->teardownTty();
-        // @codeCoverageIgnoreEnd
-      }
-
-      return $is_cancelling ? NULL : $is_resolved_yes;
-    }
-
-    $render_active = function (bool $is_yes_focused, ?string $error) use ($p, $label, $description, $help, $depth, $open): array {
-      $options_display = $is_yes_focused
-        ? $p->color($p->cfgSymbols['radio_on'], 'green') . ' ' . $p->label('yes') . ' ' . $p->color($p->label('separator'), 'dim')
-          . ' ' . $p->color($p->cfgSymbols['radio_off'], 'dim') . ' ' . $p->color($p->label('no'), 'dim')
-        : $p->color($p->cfgSymbols['radio_off'], 'dim') . ' ' . $p->color($p->label('yes'), 'dim') . ' ' . $p->color($p->label('separator'), 'dim')
-          . ' ' . $p->color($p->cfgSymbols['radio_on'], 'green') . ' ' . $p->label('no');
-
-      if ($depth === 0) {
-        $lines = $p->renderLabel($label, 'active', 'cyan');
-        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
-        $lines = array_merge($lines, $p->wrap($p->bar() . $p->cfgSpacing['indent'], $options_display, $p->bar() . $p->cfgSpacing['indent']));
-        $lines = array_merge($lines, $p->renderError($error));
-        $lines = array_merge($lines, $p->renderHelp($help));
-        $lines = array_merge($lines, $p->renderLegend('confirm'));
-        $lines[] = $p->bar();
-
-        return $lines;
-      }
-
-      $body_prefix = $p->bodyPrefix($depth, $open);
-
-      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
-      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
-      $lines = array_merge($lines, $p->wrap($p->bar() . $body_prefix, $options_display, $p->bar() . $body_prefix));
-      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
-      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
-      $lines = array_merge($lines, $p->renderLegend('confirm', $depth, $open));
-      $lines[] = $p->bar() . $body_prefix;
-
-      return $lines;
-    };
-
-    $is_yes = $default;
-    $error = NULL;
-    $line_count = $p->printLines($render_active($is_yes, $error));
-
-    while (TRUE) {
-      $key = $p->readKey();
-
-      if ($p->requestBack($key)) {
-        return NULL;
-      }
-
-      if ($p->isCancelKey($key)) {
-        $p->redraw($line_count, $p->renderCancelled($label, $is_yes ? $p->label('yes') : $p->label('no'), $depth, $open));
-
-        if ($is_standalone) {
-          // @codeCoverageIgnoreStart
-          $p->teardownTty();
-          // @codeCoverageIgnoreEnd
-        }
-
-        return NULL;
-      }
-
-      if ($key === 'enter') {
-        $answer = $p->transformBool($plain_label, $transform, $is_yes);
-        $error = $p->validateAnswer($plain_label, $required, $validate, $answer, $results);
-
-        if ($error === NULL) {
-          $p->recordInput($is_yes);
-          $is_cancelling = $cancel_on_no && !$answer;
-          $open = $is_cancelling ? $open : $p->settleOpen($answer, $open);
-          $p->redraw($line_count, $p->renderCompleted($label, $answer ? $p->label('yes') : $p->label('no'), $depth, $open));
-
-          if ($is_standalone) {
-            // @codeCoverageIgnoreStart
-            $p->teardownTty();
-            // @codeCoverageIgnoreEnd
-          }
-
-          return $is_cancelling ? NULL : $answer;
-        }
-
-        $line_count = $p->redraw($line_count, $render_active($is_yes, $error));
-
-        continue;
-      }
-
-      $was_yes = $is_yes;
-
-      if (in_array($key, ['left', 'right', 'up', 'down', 'tab'], TRUE)) {
-        $is_yes = !$is_yes;
-      }
-      elseif ($key === 'y' || $key === 'Y') {
-        $is_yes = TRUE;
-      }
-      elseif ($key === 'n' || $key === 'N') {
-        $is_yes = FALSE;
-      }
-
-      if ($is_yes !== $was_yes) {
-        $error = NULL;
-      }
-
-      $line_count = $p->redraw($line_count, $render_active($is_yes, $error));
-    }
-  }
-
-  /**
-   * Draws a message and waits for a key before continuing.
-   *
-   * Any key continues, unless $enter_only is set. Escape and Ctrl+C cancel.
-   * In non-interactive mode the widget continues without reading input.
-   *
-   * @param string $label
-   *   The message shown to the user, such as "Press any key to continue".
-   * @param string $description
-   *   Optional description rendered below the message.
-   * @param string $help
-   *   Optional help rendered below the description while the widget waits.
-   * @param bool $enter_only
-   *   Continue only on Enter and ignore every other key.
-   * @param bool $erase
-   *   Erase the message once a key continues, instead of replacing it with a
-   *   completed line.
-   * @param array<string, mixed>|null $ctx
-   *   Flow context passed by the flow walker.
-   *
-   * @return bool|null
-   *   TRUE once a key continues, or NULL when the widget is cancelled.
-   */
-  public static function pause(
-    string $label,
-    string $description = '',
-    string $help = '',
-    bool $enter_only = FALSE,
-    bool $erase = FALSE,
-    ?array $ctx = NULL,
-  ): ?bool {
-    $p = static::instance();
-    $ctx ??= [
-      'depth' => 0,
-      'is_last' => FALSE,
-      'open' => [],
-    ];
-    $is_standalone = !static::$isInFlow;
-
-    /** @var int $depth */
-    $depth = $ctx['depth'] ?? 0;
-    /** @var array<int, bool> $open */
-    $open = $ctx['open'] ?? [];
-    $label = $p->numberLabel($label, $ctx);
-
-    $finish = function (int $line_count) use ($p, $label, $erase, $depth, $open): bool {
-      $open = $p->settleOpen(TRUE, $open);
-
-      if ($erase) {
-        $p->clearRows($line_count);
-
-        return TRUE;
-      }
-
-      $completed = $p->renderLabel($label, 'completed', 'cyan', $depth, $open);
-      $completed[] = $p->bar() . ($depth > 0 ? $p->bodyPrefix($depth, $open) : '');
-      $p->redraw($line_count, $completed);
-
-      return TRUE;
-    };
-
-    if (!$p->cfgIsInteractive) {
-      return $finish(0);
-    }
-
-    if ($is_standalone) {
-      $p->setupTty();
-    }
-
-    $body_prefix = $depth > 0 ? $p->bodyPrefix($depth, $open) : '';
-    $gutter = $p->bar() . ($depth > 0 ? $body_prefix : $p->cfgSpacing['indent']);
-    $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
-
-    // The description ends with a separator for an input line, which a pause
-    // does not draw.
-    $lines = array_merge($lines, $description !== '' ? array_slice($p->renderDescription($description, $depth, $open), 0, -1) : []);
-    $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
-    $lines = array_merge($lines, $p->renderLegend($enter_only ? 'pause_enter' : 'pause', $depth, $open));
-    $lines[] = $p->bar() . $body_prefix;
-    $line_count = $p->printLines($lines);
-
-    try {
-      while (TRUE) {
-        // A pause asks nothing, so stepping back passes over it.
-        $key = $p->readKey(is_asking: FALSE);
-
-        if ($p->requestBack($key)) {
-          return NULL;
-        }
-
-        if ($p->isCancelKey($key)) {
-          $p->redraw($line_count, [
-            ...$p->renderLabel($label, 'active', 'red', $depth, $open),
-            $gutter . $p->color($p->label('cancelled'), 'red'),
-            $p->bar() . $body_prefix,
-          ]);
-
-          return NULL;
-        }
-
-        if ($key === 'enter' || !$enter_only) {
-          $p->readCharacterRest($key);
-
-          return $finish($line_count);
-        }
-      }
-    }
-    finally {
-      if ($is_standalone) {
-        $p->teardownTty();
-      }
-    }
-  }
-
-  /**
    * Prints an informational, success, warning or error message.
    *
    * The type's symbol takes the place of the bar on the first line, and the
@@ -3515,299 +2206,6 @@ abstract class PromptyBase {
     }
 
     return $output;
-  }
-
-  /**
-   * Rejects a widget declared without options.
-   *
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
-   *
-   * @throws \InvalidArgumentException
-   *   When $options is empty.
-   */
-  protected function assertDeclaredOptions(string $label, array $options): void {
-    if ($options === []) {
-      throw new \InvalidArgumentException($this->printable(sprintf('No options declared for "%s". Provide at least one option.', $label)));
-    }
-  }
-
-  /**
-   * Validates a supplied value against a widget's declared options.
-   *
-   * @param string $parameter
-   *   The parameter that supplied the value, capitalized, opening the error
-   *   message: 'Discovered' or 'Default'.
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   * @param mixed $value
-   *   The supplied value.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
-   *
-   * @return string
-   *   The supplied value as a trimmed option key.
-   *
-   * @throws \InvalidArgumentException
-   *   When the value is not a key of $options.
-   */
-  protected function assertOptionKey(string $parameter, string $label, mixed $value, array $options): string {
-    $key = is_scalar($value) ? trim((string) $value) : get_debug_type($value);
-
-    if (!array_key_exists($key, $options)) {
-      $available = $options === [] ? 'none' : implode(', ', $this->optionKeys($options));
-
-      throw new \InvalidArgumentException($this->printable(sprintf('%s value "%s" for "%s" is not a valid option. Available options: %s.', $parameter, $key, $label, $available)));
-    }
-
-    return $key;
-  }
-
-  /**
-   * Validates supplied multiselect values against the declared options.
-   *
-   * Entries that are empty after trimming are dropped, so an empty value and a
-   * trailing comma both mean "nothing selected". Surviving entries are checked
-   * for membership and returned in the order given, each at its first
-   * position.
-   *
-   * @param string $parameter
-   *   The parameter that supplied the value, capitalized, opening the error
-   *   message: 'Discovered' or 'Default'.
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   * @param mixed $value
-   *   The supplied value: a list of option keys, or a single option key.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
-   *
-   * @return list<string>
-   *   The selected option keys, deduplicated and in the order given.
-   *
-   * @throws \InvalidArgumentException
-   *   When any entry is not a key of $options.
-   */
-  protected function assertOptionKeys(string $parameter, string $label, mixed $value, array $options): array {
-    $entries = is_array($value) ? $value : [$value];
-    $selected = [];
-
-    foreach ($entries as $entry) {
-      if (is_scalar($entry) && trim((string) $entry) === '') {
-        continue;
-      }
-
-      $selected[] = $this->assertOptionKey($parameter, $label, $entry, $options);
-    }
-
-    return array_values(array_unique($selected));
-  }
-
-  /**
-   * Rejects a multiselect answer order that is not known.
-   *
-   * @param string|\Closure $order
-   *   The order to check. A closure is always accepted.
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   *
-   * @throws \InvalidArgumentException
-   *   When $order is a string other than 'options', 'default' or 'selection'.
-   */
-  protected function assertOrder(string|\Closure $order, string $label): void {
-    if (is_string($order) && !in_array($order, ['options', 'default', 'selection'], TRUE)) {
-      throw new \InvalidArgumentException($this->printable(sprintf('Order "%s" for "%s" is not valid. Use "options", "default" or "selection".', $order, $label)));
-    }
-  }
-
-  /**
-   * Arranges selected multiselect keys in an answer order.
-   *
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   * @param list<string> $keys
-   *   The selected option keys, in the order they were selected.
-   * @param string|\Closure $order
-   *   One of 'options', 'default' or 'selection', or a comparator closure.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
-   * @param list<string> $default_keys
-   *   The default option keys, in default order.
-   *
-   * @return list<string>
-   *   The selected keys in $order.
-   *
-   * @throws \UnexpectedValueException
-   *   When a comparator returns anything other than an int.
-   */
-  protected function orderKeys(string $label, array $keys, string|\Closure $order, array $options, array $default_keys): array {
-    if ($order instanceof \Closure) {
-      // usort() is stable, so keys the comparator ranks equal keep the order
-      // they were selected in.
-      usort($keys, function (string $a, string $b) use ($label, $order): int {
-        $result = $order($a, $b);
-
-        if (!is_int($result)) {
-          $this->teardownTty();
-
-          throw new \UnexpectedValueException($this->printable(sprintf('Order for "%s" returned %s. An order closure compares 2 option keys and returns an int, as for usort().', $label, get_debug_type($result))));
-        }
-
-        return $result;
-      });
-
-      return $keys;
-    }
-
-    $in_options = array_values(array_filter($this->optionKeys($options), fn(string $key): bool => in_array($key, $keys, TRUE)));
-
-    return match ($order) {
-      'selection' => $keys,
-      'default' => [
-        ...array_values(array_filter($default_keys, fn(string $key): bool => in_array($key, $keys, TRUE))),
-        ...array_values(array_filter($in_options, fn(string $key): bool => !in_array($key, $default_keys, TRUE))),
-      ],
-      default => $in_options,
-    };
-  }
-
-  /**
-   * Lists a widget's option keys as strings.
-   *
-   * PHP casts a canonical decimal-integer string array key to an int, so
-   * array_keys() over options such as ['10' => 'Table 10'] yields ints.
-   *
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
-   *
-   * @return list<string>
-   *   The option keys in declaration order.
-   */
-  protected function optionKeys(array $options): array {
-    return array_map(strval(...), array_keys($options));
-  }
-
-  /**
-   * Returns the text the completed line shows for a single answer key.
-   *
-   * @param string $key
-   *   The answer key.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
-   *
-   * @return string
-   *   The option label for a key of $options, or the key itself.
-   */
-  protected function optionDisplay(string $key, array $options): string {
-    return array_key_exists($key, $options) ? $options[$key] : $key;
-  }
-
-  /**
-   * Returns the text the completed line shows for a list of answer keys.
-   *
-   * @param list<string> $keys
-   *   The answer keys.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
-   *
-   * @return string
-   *   The comma-separated labels, or the 'none' label for an empty list.
-   */
-  protected function optionsDisplay(array $keys, array $options): string {
-    if ($keys === []) {
-      return $this->label('none');
-    }
-
-    return implode(', ', array_map(fn(string $key): string => $this->optionDisplay($key, $options), $keys));
-  }
-
-  /**
-   * Resolves how many of a widget's options are drawn at once.
-   *
-   * @param string $label
-   *   The widget label, used to identify the widget in the error message.
-   * @param int|null $scroll
-   *   The widget's scroll size, or NULL to use the configured one.
-   * @param int $count
-   *   The number of declared options.
-   *
-   * @return int
-   *   The number of options to draw, at most $count.
-   *
-   * @throws \InvalidArgumentException
-   *   When the scroll size is negative.
-   */
-  protected function visibleOptions(string $label, ?int $scroll, int $count): int {
-    $scroll ??= $this->cfgScroll;
-    $this->assertScroll($scroll, $label);
-
-    return $scroll === 0 ? $count : min($scroll, $count);
-  }
-
-  /**
-   * Moves a window of options so that it contains the focused option.
-   *
-   * @param int $first
-   *   Index of the first option in the window.
-   * @param int $focused
-   *   Index of the focused option.
-   * @param int $visible
-   *   The number of options in the window.
-   *
-   * @return int
-   *   Index of the first option in the moved window. It changes only when the
-   *   focused option is outside the window.
-   */
-  protected function scrollWindow(int $first, int $focused, int $visible): int {
-    if ($focused < $first) {
-      return $focused;
-    }
-
-    if ($focused >= $first + $visible) {
-      return $focused - $visible + 1;
-    }
-
-    return $first;
-  }
-
-  /**
-   * Lists the suggestions for the typed text.
-   *
-   * @param array<int|string, string>|\Closure $options
-   *   The suggestions, or a closure returning them for the typed text.
-   * @param string $typed
-   *   The text in the input buffer.
-   *
-   * @return list<string>
-   *   The matching suggestions as printable text, in the order given.
-   */
-  protected function suggestMatches(array|\Closure $options, string $typed): array {
-    $typed = $this->printable($typed);
-
-    if ($options instanceof \Closure) {
-      $found = $options($typed);
-
-      return is_array($found) ? array_values(array_map(fn(string|int|float|bool $entry): string => $this->printable((string) $entry), array_filter($found, is_scalar(...)))) : [];
-    }
-
-    $candidates = array_values(array_map($this->printable(...), $options));
-
-    if ($typed === '') {
-      return $candidates;
-    }
-
-    // A UTF-8 character typed 1 byte at a time leaves the buffer invalid until
-    // its last byte arrives, and a /u pattern cannot be built from it.
-    $pattern = preg_match('//u', $typed) === 1 ? '/' . preg_quote($typed, '/') . '/iu' : NULL;
-
-    // Text that is not valid UTF-8 is compared byte by byte, folding ASCII
-    // case only.
-    return array_values(array_filter($candidates, function (string $candidate) use ($pattern, $typed): bool {
-      $matched = $pattern === NULL ? FALSE : preg_match($pattern, $candidate);
-
-      return $matched === FALSE ? stripos($candidate, $typed) !== FALSE : $matched === 1;
-    }));
   }
 
   /**
@@ -5289,23 +3687,6 @@ abstract class PromptyBase {
   }
 
   /**
-   * Returns the pointer gutter shown before an option's indicator.
-   *
-   * Marks the focused row independently of the selection state, so it stays
-   * distinguishable even when it is already checked.
-   *
-   * @param bool $is_focused
-   *   Whether this option is the focused one.
-   *
-   * @return string
-   *   The styled pointer when focused, or equal-width padding when not,
-   *   followed by a separating space.
-   */
-  protected function pointer(bool $is_focused): string {
-    return ($is_focused ? $this->color($this->cfgSymbols['pointer'], 'cyan') : ' ') . ' ';
-  }
-
-  /**
    * Returns the indentation prefix for a widget label at the given depth.
    *
    * @param int $depth
@@ -5634,46 +4015,6 @@ abstract class PromptyBase {
     $marker = $this->cfgSymbols['error'] . ' ';
 
     return $this->wrap($gutter, $this->color($marker . $this->printable($error), 'red'), $gutter . $this->pad($marker));
-  }
-
-  /**
-   * Frames a window of option rows with the count hidden on each side.
-   *
-   * Both indicator rows are drawn while the list is windowed, blank on a side
-   * with nothing hidden, so the widget keeps its height as the window moves.
-   *
-   * @param array<int, string> $rows
-   *   The rendered rows of the options in the window, hints included.
-   * @param int $first
-   *   Index of the first option in the window.
-   * @param int $visible
-   *   The number of options in the window.
-   * @param int $count
-   *   The number of declared options.
-   * @param int $depth
-   *   The current nesting depth.
-   * @param array<int, bool> $open
-   *   Tracks which depth levels have continuing siblings.
-   *
-   * @return array<int, string>
-   *   The rows between the indicators, or the rows alone when every option is
-   *   in the window.
-   */
-  protected function renderScrollWindow(array $rows, int $first, int $visible, int $count, int $depth = 0, array $open = []): array {
-    if ($visible >= $count) {
-      return $rows;
-    }
-
-    $prefix = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : '');
-    $indicator = fn(string $symbol, int $hidden): string => $hidden > 0
-      ? $prefix . $this->pointer(FALSE) . $this->color($this->cfgSymbols[$symbol] . ' ' . $hidden . ' ' . $this->label('more'), 'dim')
-      : $prefix;
-
-    return [
-      $indicator('scroll_up', $first),
-      ...$rows,
-      $indicator('scroll_down', $count - $first - $visible),
-    ];
   }
 
   /**
@@ -7799,6 +6140,1715 @@ trait PromptyTasksTrait {
     $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->cfgSpacing['indent']) . $this->cfgSpacing['indent'];
 
     return $this->wrapIndented($gutter, $this->styled($line, 'dim'), $gutter);
+  }
+
+}
+
+/**
+ * Asks for text, and suggests the options that match it.
+ */
+trait PromptySuggestTrait {
+
+  /**
+   * Renders a text input that suggests matching options as the user types.
+   *
+   * @param string $label
+   *   The widget label shown to the user.
+   * @param array<int|string, string>|\Closure $options
+   *   The suggestions, or a closure that receives the typed text and returns
+   *   the suggestions for it. A list is filtered to the entries that contain
+   *   the typed text, ignoring case; its keys are ignored. A closure's return
+   *   value is drawn as given: a value that is not an array suggests nothing,
+   *   and entries that are not scalar are skipped. A list must not be empty.
+   * @param string $default
+   *   Pre-filled value seeded into the input buffer. The first printable key
+   *   replaces it, and any other key leaves it in the buffer to edit. It is
+   *   the answer when it is submitted unedited or no input is read.
+   * @param string $placeholder
+   *   Placeholder text shown when the input is empty. It is never the answer.
+   * @param string $description
+   *   Optional description rendered below the label.
+   * @param int|null $scroll
+   *   Suggestions drawn at once; the window shifts to keep the focused one in
+   *   view. 0 draws every suggestion, and NULL uses the configured value.
+   * @param string $help
+   *   Optional help rendered below the suggestions while the widget is active.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input. It is trimmed, and an
+   *   empty result resolves to $default. It need not be one of the
+   *   suggestions.
+   * @param callable|null $transform
+   *   Optional transform. Receives the answer string and returns the string
+   *   the widget answers with.
+   * @param bool|string $required
+   *   TRUE to reject a blank answer with the 'required' label, or the message
+   *   to reject it with.
+   * @param callable|null $validate
+   *   Optional validator. Receives the answer string and the flow results
+   *   collected so far, and returns NULL when the answer is valid or an error
+   *   message when it is not.
+   * @param array<string, mixed>|null $ctx
+   *   Flow context passed by the flow walker.
+   *
+   * @return string|null
+   *   The focused suggestion, or the typed text when no suggestion is focused,
+   *   or NULL when the widget is cancelled.
+   *
+   * @throws \InvalidArgumentException
+   *   When $options is an empty list, $scroll is negative, or the answer
+   *   resolved without input is blank while $required is set or fails
+   *   $validate.
+   * @throws \UnexpectedValueException
+   *   When $transform returns anything other than a string, or $validate
+   *   returns neither NULL nor a string.
+   */
+  public static function suggest(
+    string $label,
+    array|\Closure $options = [],
+    string $default = '',
+    string $placeholder = '',
+    string $description = '',
+    ?int $scroll = NULL,
+    string $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+    ?array $ctx = NULL,
+  ): ?string {
+    $p = static::instance();
+    $ctx ??= [
+      'depth' => 0,
+      'is_last' => FALSE,
+      'open' => [],
+    ];
+    $is_standalone = !static::$isInFlow;
+    /** @var array<string, mixed> $results */
+    $results = $ctx['results'] ?? [];
+    $plain_label = $label;
+
+    // Validate before raw mode is entered, so a rejected call cannot leave
+    // the terminal unrestored.
+    if (is_array($options)) {
+      $p->assertDeclaredOptions($label, $options);
+    }
+
+    $p->assertScroll($scroll ?? $p->cfgScroll, $label);
+
+    /** @var string $default */
+    $default = $p->previousAnswer($ctx, $default, is_string(...));
+    $default = $p->printable($default);
+    $placeholder = $p->printable($placeholder);
+    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
+    $resolved_display = NULL;
+    /** @var int $depth */
+    $depth = $ctx['depth'] ?? 0;
+    /** @var array<int, bool> $open */
+    $open = $ctx['open'] ?? [];
+    $label = $p->numberLabel($label, $ctx);
+
+    if ($resolved !== NULL || !$p->cfgIsInteractive) {
+      /** @var int|float|string|bool|null $resolved */
+      $resolved_display = trim($p->printable((string) $resolved));
+
+      if ($resolved_display === '') {
+        $resolved_display = $default;
+      }
+
+      $resolved_display = $p->printable($p->transformString($plain_label, $transform, $resolved_display));
+      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $resolved_display, $results, fn(string $error): array => $p->renderFailed($label, $resolved_display, $error, $depth, $open));
+    }
+
+    if ($is_standalone && $p->cfgIsInteractive) {
+      $p->setupTty();
+    }
+
+    if ($resolved_display !== NULL) {
+      $open = $p->settleOpen($resolved_display, $open);
+      $p->printLines($p->renderCompleted($label, $resolved_display, $depth, $open));
+
+      if ($is_standalone) {
+        // @codeCoverageIgnoreStart
+        $p->teardownTty();
+        // @codeCoverageIgnoreEnd
+      }
+
+      return $resolved_display;
+    }
+
+    $render_active = function (string $before, string $after, bool $is_default_untouched, array $matches, ?int $focused, int $first, int $visible, ?string $error) use ($p, $label, $placeholder, $description, $help, $depth, $open): array {
+      $display = $p->renderInput($before, $after, $is_default_untouched, $placeholder);
+      $body_prefix = $depth > 0 ? $p->bodyPrefix($depth, $open) : '';
+      $rows = [];
+
+      foreach (array_slice($matches, $first, $visible, TRUE) as $index => $match) {
+        $is_focused = $index === $focused;
+        $gutter = $p->bar() . $body_prefix . $p->pointer($is_focused);
+        $rows = array_merge($rows, $p->wrap($gutter, $is_focused ? $match : $p->color($match, 'dim'), $p->bar() . $body_prefix . $p->pad($p->pointer(FALSE))));
+      }
+
+      if ($depth === 0) {
+        $lines = $p->renderLabel($label, 'active', 'cyan');
+        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
+        $lines = array_merge($lines, $p->wrap($p->bar() . $p->cfgSpacing['indent'], $display, $p->bar() . $p->cfgSpacing['indent']));
+        $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($matches)));
+        $lines = array_merge($lines, $p->renderError($error));
+        $lines = array_merge($lines, $p->renderHelp($help));
+        $lines = array_merge($lines, $p->renderLegend('suggest'));
+        $lines[] = $p->bar();
+
+        return $lines;
+      }
+
+      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
+      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
+      $lines = array_merge($lines, $p->wrap($p->bar() . $body_prefix, $display, $p->bar() . $body_prefix));
+      $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($matches), $depth, $open));
+      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
+      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
+      $lines = array_merge($lines, $p->renderLegend('suggest', $depth, $open));
+      $lines[] = $p->bar() . $body_prefix;
+
+      return $lines;
+    };
+
+    $before = $default;
+    $after = '';
+    // An answer replayed by stepping back is edited, not replaced.
+    $is_default_untouched = $default !== '' && !is_string($ctx['previous'] ?? NULL);
+    $matches = $p->suggestMatches($options, $before);
+    $visible = $p->visibleOptions($label, $scroll, count($matches));
+    $focused = NULL;
+    $first = 0;
+    $error = NULL;
+    $line_count = $p->printLines($render_active($before, $after, $is_default_untouched, $matches, $focused, $first, $visible, $error));
+
+    while (TRUE) {
+      $key = $p->readKey();
+
+      if ($p->requestBack($key)) {
+        return NULL;
+      }
+
+      if ($p->isCancelKey($key)) {
+        $p->redraw($line_count, $p->renderCancelled($label, $focused !== NULL ? $matches[$focused] : $before . $after, $depth, $open));
+
+        if ($is_standalone) {
+          // @codeCoverageIgnoreStart
+          $p->teardownTty();
+          // @codeCoverageIgnoreEnd
+        }
+
+        return NULL;
+      }
+
+      if ($key === 'enter') {
+        $value = $p->printable($before . $after);
+        $display = $focused !== NULL ? $matches[$focused] : $value;
+        $display = $p->printable($p->transformString($plain_label, $transform, $display));
+        $error = $p->validateAnswer($plain_label, $required, $validate, $display, $results);
+
+        if ($error === NULL) {
+          $p->recordInput($focused !== NULL ? $matches[$focused] : $value);
+          $open = $p->settleOpen($display, $open);
+          $p->redraw($line_count, $p->renderCompleted($label, $display, $depth, $open));
+
+          if ($is_standalone) {
+            // @codeCoverageIgnoreStart
+            $p->teardownTty();
+            // @codeCoverageIgnoreEnd
+          }
+
+          return $display;
+        }
+
+        $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $matches, $focused, $first, $visible, $error));
+
+        continue;
+      }
+
+      $typed = $before . $after;
+      $previous_focus = $focused;
+
+      // Focus steps through the matches and then back to none, so the typed
+      // text can still be submitted as is.
+      if ($key === 'down' && $matches !== []) {
+        $focused = $focused === NULL ? 0 : ($focused + 1 < count($matches) ? $focused + 1 : NULL);
+      }
+      elseif ($key === 'up' && $matches !== []) {
+        $focused = $focused === NULL ? count($matches) - 1 : ($focused > 0 ? $focused - 1 : NULL);
+      }
+      else {
+        [$before, $after] = $p->editInput($key, $before, $after, $is_default_untouched);
+      }
+
+      if ($p->isEditKey($key)) {
+        $is_default_untouched = FALSE;
+      }
+
+      $value = $before . $after;
+
+      // A typed character can replace a default with the same text, so it
+      // counts as a change even when $value is unchanged.
+      if ($value !== $typed || $p->typedCharacter($key) !== NULL) {
+        $matches = $p->suggestMatches($options, $value);
+        $visible = $p->visibleOptions($label, $scroll, count($matches));
+        $focused = NULL;
+        $first = 0;
+      }
+      elseif ($focused !== NULL) {
+        $first = $p->scrollWindow($first, $focused, $visible);
+      }
+
+      if ($value !== $typed || $focused !== $previous_focus) {
+        $error = NULL;
+      }
+
+      $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $matches, $focused, $first, $visible, $error));
+    }
+  }
+
+  /**
+   * Lists the suggestions for the typed text.
+   *
+   * @param array<int|string, string>|\Closure $options
+   *   The suggestions, or a closure returning them for the typed text.
+   * @param string $typed
+   *   The text in the input buffer.
+   *
+   * @return list<string>
+   *   The matching suggestions as printable text, in the order given.
+   */
+  protected function suggestMatches(array|\Closure $options, string $typed): array {
+    $typed = $this->printable($typed);
+
+    if ($options instanceof \Closure) {
+      $found = $options($typed);
+
+      return is_array($found) ? array_values(array_map(fn(string|int|float|bool $entry): string => $this->printable((string) $entry), array_filter($found, is_scalar(...)))) : [];
+    }
+
+    $candidates = array_values(array_map($this->printable(...), $options));
+
+    if ($typed === '') {
+      return $candidates;
+    }
+
+    // A UTF-8 character typed 1 byte at a time leaves the buffer invalid until
+    // its last byte arrives, and a /u pattern cannot be built from it.
+    $pattern = preg_match('//u', $typed) === 1 ? '/' . preg_quote($typed, '/') . '/iu' : NULL;
+
+    // Text that is not valid UTF-8 is compared byte by byte, folding ASCII
+    // case only.
+    return array_values(array_filter($candidates, function (string $candidate) use ($pattern, $typed): bool {
+      $matched = $pattern === NULL ? FALSE : preg_match($pattern, $candidate);
+
+      return $matched === FALSE ? stripos($candidate, (string) $typed) !== FALSE : $matched === 1;
+    }));
+  }
+
+}
+
+/**
+ * Asks for any number of options, and orders the answer.
+ */
+trait PromptyMultiselectTrait {
+
+  /**
+   * Renders a multi-select widget, returning an array of chosen option keys.
+   *
+   * @param string $label
+   *   The widget label shown to the user.
+   * @param array<int|string, string> $options
+   *   Map of option key to display label. Must not be empty.
+   * @param list<int|string> $default
+   *   Option keys pre-checked when the widget is rendered interactively, and
+   *   the answer when it is not. Every entry must be a key of $options; an
+   *   empty list pre-checks nothing.
+   * @param string $description
+   *   Optional description rendered below the label.
+   * @param array<int|string, string> $hints
+   *   Map of option key to hint text.
+   * @param int|null $scroll
+   *   Options drawn at once; the window shifts to keep the focused option in
+   *   view, and opens on the first pre-checked option. 0 draws every option,
+   *   and NULL uses the configured value.
+   * @param string|\Closure $order
+   *   The order of the answered keys. 'options' follows $options. 'default'
+   *   puts the keys of $default first, in $default order, then the rest in
+   *   option order. 'selection' follows the order the keys were checked, with
+   *   $default checked first; a discovered value keeps the order it gives.
+   *   A closure is a comparator, as for usort(): it receives 2 option keys
+   *   and returns an int. Keys it ranks equal keep the 'selection' order.
+   * @param string $help
+   *   Optional help rendered below the options while the widget is active.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input. Every entry must be a
+   *   key of $options. A blank value selects nothing.
+   * @param callable|null $transform
+   *   Optional transform. Receives the list of selected option keys and
+   *   returns the list of strings the widget answers with. The completed line
+   *   shows the option label for each key of $options, and the string itself
+   *   for any other entry.
+   * @param bool|string $required
+   *   TRUE to reject an empty selection with the 'required' label, or the
+   *   message to reject it with. Checked after $transform and before
+   *   $validate.
+   * @param callable|null $validate
+   *   Optional validator. Receives the list of selected option keys and the
+   *   flow results collected so far, and returns NULL when the answer is valid
+   *   or an error message when it is not.
+   * @param array<string, mixed>|null $ctx
+   *   Flow context passed by the flow walker.
+   *
+   * @return list<string>|null
+   *   The selected option keys, deduplicated and in $order, or NULL when the
+   *   widget is cancelled.
+   *
+   * @throws \InvalidArgumentException
+   *   When $options is empty, a default or discovered entry is not a key of
+   *   $options, $scroll is negative, $order is not a known order, or the
+   *   answer resolved without input is empty while $required is set, or fails
+   *   $validate.
+   * @throws \UnexpectedValueException
+   *   When $transform returns anything other than a list of strings, an
+   *   $order closure returns anything other than an int, or $validate returns
+   *   neither NULL nor a string.
+   */
+  public static function multiselect(
+    string $label,
+    array $options = [],
+    array $default = [],
+    string $description = '',
+    array $hints = [],
+    ?int $scroll = NULL,
+    string|\Closure $order = 'options',
+    string $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+    ?array $ctx = NULL,
+  ): ?array {
+    $p = static::instance();
+    $ctx ??= [
+      'depth' => 0,
+      'is_last' => FALSE,
+      'open' => [],
+    ];
+    $is_standalone = !static::$isInFlow;
+    $plain_label = $label;
+
+    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
+
+    // An environment variable holds 1 string, so several answers arrive
+    // comma-separated, and a scalar from either source is split the same way.
+    // A list is taken as given, so it can select an option key with a comma.
+    if (is_scalar($resolved)) {
+      $resolved = explode(',', (string) $resolved);
+    }
+
+    // Validate before raw mode is entered, so a rejected call cannot leave
+    // the terminal unrestored.
+    $p->assertDeclaredOptions($label, $options);
+    /** @var list<int|string> $default */
+    $default = $p->previousAnswer($ctx, $default, fn(mixed $answer): bool => is_array($answer) && array_is_list($answer) && $answer === array_values(array_filter($answer, fn(mixed $key): bool => is_string($key) && array_key_exists($key, $options))));
+    $default_keys = $p->assertOptionKeys('Default', $label, $default, $options);
+    $resolved_keys = $resolved === NULL ? NULL : $p->assertOptionKeys('Discovered', $label, $resolved, $options);
+    $visible = $p->visibleOptions($label, $scroll, count($options));
+    $p->assertOrder($order, $label);
+    /** @var array<string, mixed> $results */
+    $results = $ctx['results'] ?? [];
+
+    if ($resolved_keys === NULL && !$p->cfgIsInteractive) {
+      $resolved_keys = $default_keys;
+    }
+
+    /** @var int $depth */
+    $depth = $ctx['depth'] ?? 0;
+    /** @var array<int, bool> $open */
+    $open = $ctx['open'] ?? [];
+    $label = $p->numberLabel($label, $ctx);
+
+    if ($resolved_keys !== NULL) {
+      $resolved_keys = $p->orderKeys($plain_label, $resolved_keys, $order, $options, $default_keys);
+      $resolved_keys = $p->transformKeys($plain_label, $transform, $resolved_keys);
+      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $resolved_keys, $results, fn(string $error): array => $p->renderFailed($label, $p->optionsDisplay($resolved_keys, $options), $error, $depth, $open));
+    }
+
+    if ($is_standalone && $p->cfgIsInteractive) {
+      $p->setupTty();
+    }
+
+    $option_keys = $p->optionKeys($options);
+    $option_labels = array_map($p->printable(...), array_values($options));
+    $ordered_hints = array_map(fn(string $key) => $hints[$key] ?? '', $option_keys);
+
+    if ($resolved_keys !== NULL) {
+      $open = $p->settleOpen($resolved_keys, $open);
+      $p->printLines($p->renderCompleted($label, $p->optionsDisplay($resolved_keys, $options), $depth, $open));
+
+      if ($is_standalone) {
+        // @codeCoverageIgnoreStart
+        $p->teardownTty();
+        // @codeCoverageIgnoreEnd
+      }
+
+      return $resolved_keys;
+    }
+
+    $render_active = function (int $focused, array $checked, int $first, ?string $error) use ($p, $label, $option_labels, $description, $ordered_hints, $help, $visible, $depth, $open): array {
+      $window = array_slice($option_labels, $first, $visible, TRUE);
+      $rows = [];
+
+      if ($depth === 0) {
+        $lines = $p->renderLabel($label, 'active', 'cyan');
+        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
+
+        foreach ($window as $index => $option) {
+          $is_checked = $checked[$index] ?? FALSE;
+          $is_focused = $index === $focused;
+          $check = $p->color($p->cfgSymbols[$is_checked ? 'check_on' : 'check_off'], $is_focused || $is_checked ? 'green' : 'dim');
+          $text = $is_focused || $is_checked ? $option : $p->color($option, 'dim');
+
+          $rows = array_merge($rows, $p->wrap($p->bar() . $p->pointer($is_focused) . $check . ' ', $text, $p->bar() . $p->pad($p->pointer(FALSE) . $check . ' ')));
+
+          if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
+            $rows = array_merge($rows, $p->renderHint($ordered_hints[$index]));
+          }
+        }
+
+        $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($option_labels)));
+        $lines = array_merge($lines, $p->renderError($error));
+        $lines = array_merge($lines, $p->renderHelp($help));
+        $lines = array_merge($lines, $p->renderLegend('multiselect'));
+        $lines[] = $p->bar();
+
+        return $lines;
+      }
+
+      $body_prefix = $p->bodyPrefix($depth, $open);
+
+      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
+      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
+
+      foreach ($window as $index => $option) {
+        $is_checked = $checked[$index] ?? FALSE;
+        $is_focused = $index === $focused;
+        $check = $p->color($p->cfgSymbols[$is_checked ? 'check_on' : 'check_off'], $is_focused || $is_checked ? 'green' : 'dim');
+        $text = $is_focused || $is_checked ? $option : $p->color($option, 'dim');
+
+        $rows = array_merge($rows, $p->wrap($p->bar() . $body_prefix . $p->pointer($is_focused) . $check . ' ', $text, $p->bar() . $body_prefix . $p->pad($p->pointer(FALSE) . $check . ' ')));
+
+        if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
+          $rows = array_merge($rows, $p->renderHint($ordered_hints[$index], $depth, $open));
+        }
+      }
+
+      $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($option_labels), $depth, $open));
+      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
+      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
+      $lines = array_merge($lines, $p->renderLegend('multiselect', $depth, $open));
+      $lines[] = $p->bar() . $body_prefix;
+
+      return $lines;
+    };
+
+    $focused = 0;
+
+    // A window that opened at the top could hide every pre-checked option, so
+    // it opens on the first one. A list drawn in full keeps focus at the top.
+    if ($visible < count($option_keys) && $default_keys !== []) {
+      $focused = (int) array_search($p->orderKeys($plain_label, $default_keys, 'options', $options, [])[0], $option_keys, TRUE);
+    }
+
+    $checked = array_map(fn(string $key): bool => in_array($key, $default_keys, TRUE), $option_keys);
+    // Checked keys in the order they were checked, with the default first.
+    $selection = $default_keys;
+    $error = NULL;
+    $first = $p->scrollWindow(0, $focused, $visible);
+    $line_count = $p->printLines($render_active($focused, $checked, $first, $error));
+
+    while (TRUE) {
+      $key = $p->readKey();
+
+      if ($p->requestBack($key)) {
+        return NULL;
+      }
+
+      if ($p->isCancelKey($key)) {
+        $p->redraw($line_count, $p->renderCancelled($label, '', $depth, $open));
+
+        if ($is_standalone) {
+          // @codeCoverageIgnoreStart
+          $p->teardownTty();
+          // @codeCoverageIgnoreEnd
+        }
+
+        return NULL;
+      }
+
+      if ($key === 'enter') {
+        $ordered_keys = $p->orderKeys($plain_label, $selection, $order, $options, $default_keys);
+        $selected_keys = $p->transformKeys($plain_label, $transform, $ordered_keys);
+        $error = $p->validateAnswer($plain_label, $required, $validate, $selected_keys, $results);
+
+        if ($error === NULL) {
+          $p->recordInput($ordered_keys);
+          $open = $p->settleOpen($selected_keys, $open);
+          $p->redraw($line_count, $p->renderCompleted($label, $p->optionsDisplay($selected_keys, $options), $depth, $open));
+
+          if ($is_standalone) {
+            // @codeCoverageIgnoreStart
+            $p->teardownTty();
+            // @codeCoverageIgnoreEnd
+          }
+
+          return $selected_keys;
+        }
+
+        $line_count = $p->redraw($line_count, $render_active($focused, $checked, $first, $error));
+
+        continue;
+      }
+
+      $previous = $checked;
+
+      if ($key === 'space') {
+        $checked[$focused] = !$checked[$focused];
+        $selection = array_values(array_diff($selection, [$option_keys[$focused]]));
+
+        if ($checked[$focused]) {
+          $selection[] = $option_keys[$focused];
+        }
+      }
+      elseif ($key === 'up' || $key === 'left') {
+        $focused = ($focused - 1 + count($option_labels)) % count($option_labels);
+      }
+      elseif ($key === 'down' || $key === 'right') {
+        $focused = ($focused + 1) % count($option_labels);
+      }
+
+      if ($checked !== $previous) {
+        $error = NULL;
+      }
+
+      $first = $p->scrollWindow($first, $focused, $visible);
+      $line_count = $p->redraw($line_count, $render_active($focused, $checked, $first, $error));
+    }
+  }
+
+  /**
+   * Validates supplied multiselect values against the declared options.
+   *
+   * Entries that are empty after trimming are dropped, so an empty value and a
+   * trailing comma both mean "nothing selected". Surviving entries are checked
+   * for membership and returned in the order given, each at its first
+   * position.
+   *
+   * @param string $parameter
+   *   The parameter that supplied the value, capitalized, opening the error
+   *   message: 'Discovered' or 'Default'.
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   * @param mixed $value
+   *   The supplied value: a list of option keys, or a single option key.
+   * @param array<int|string, string> $options
+   *   Map of option key to display label.
+   *
+   * @return list<string>
+   *   The selected option keys, deduplicated and in the order given.
+   *
+   * @throws \InvalidArgumentException
+   *   When any entry is not a key of $options.
+   */
+  protected function assertOptionKeys(string $parameter, string $label, mixed $value, array $options): array {
+    $entries = is_array($value) ? $value : [$value];
+    $selected = [];
+
+    foreach ($entries as $entry) {
+      if (is_scalar($entry) && trim((string) $entry) === '') {
+        continue;
+      }
+
+      $selected[] = $this->assertOptionKey($parameter, $label, $entry, $options);
+    }
+
+    return array_values(array_unique($selected));
+  }
+
+  /**
+   * Rejects a multiselect answer order that is not known.
+   *
+   * @param string|\Closure $order
+   *   The order to check. A closure is always accepted.
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   *
+   * @throws \InvalidArgumentException
+   *   When $order is a string other than 'options', 'default' or 'selection'.
+   */
+  protected function assertOrder(string|\Closure $order, string $label): void {
+    if (is_string($order) && !in_array($order, ['options', 'default', 'selection'], TRUE)) {
+      throw new \InvalidArgumentException($this->printable(sprintf('Order "%s" for "%s" is not valid. Use "options", "default" or "selection".', $order, $label)));
+    }
+  }
+
+  /**
+   * Arranges selected multiselect keys in an answer order.
+   *
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   * @param list<string> $keys
+   *   The selected option keys, in the order they were selected.
+   * @param string|\Closure $order
+   *   One of 'options', 'default' or 'selection', or a comparator closure.
+   * @param array<int|string, string> $options
+   *   Map of option key to display label.
+   * @param list<string> $default_keys
+   *   The default option keys, in default order.
+   *
+   * @return list<string>
+   *   The selected keys in $order.
+   *
+   * @throws \UnexpectedValueException
+   *   When a comparator returns anything other than an int.
+   */
+  protected function orderKeys(string $label, array $keys, string|\Closure $order, array $options, array $default_keys): array {
+    if ($order instanceof \Closure) {
+      // usort() is stable, so keys the comparator ranks equal keep the order
+      // they were selected in.
+      usort($keys, function (string $a, string $b) use ($label, $order): int {
+        $result = $order($a, $b);
+
+        if (!is_int($result)) {
+          $this->teardownTty();
+
+          throw new \UnexpectedValueException($this->printable(sprintf('Order for "%s" returned %s. An order closure compares 2 option keys and returns an int, as for usort().', $label, get_debug_type($result))));
+        }
+
+        return $result;
+      });
+
+      return $keys;
+    }
+
+    $in_options = array_values(array_filter($this->optionKeys($options), fn(string $key): bool => in_array($key, $keys, TRUE)));
+
+    return match ($order) {
+      'selection' => $keys,
+      'default' => [
+        ...array_values(array_filter($default_keys, fn(string $key): bool => in_array($key, $keys, TRUE))),
+        ...array_values(array_filter($in_options, fn(string $key): bool => !in_array($key, $default_keys, TRUE))),
+      ],
+      default => $in_options,
+    };
+  }
+
+  /**
+   * Returns the text the completed line shows for a list of answer keys.
+   *
+   * @param list<string> $keys
+   *   The answer keys.
+   * @param array<int|string, string> $options
+   *   Map of option key to display label.
+   *
+   * @return string
+   *   The comma-separated labels, or the 'none' label for an empty list.
+   */
+  protected function optionsDisplay(array $keys, array $options): string {
+    if ($keys === []) {
+      return $this->label('none');
+    }
+
+    return implode(', ', array_map(fn(string $key): string => $this->optionDisplay($key, $options), $keys));
+  }
+
+}
+
+/**
+ * Asks for 1 option.
+ *
+ * Holds the option checks and the scrolling every option list draws with.
+ */
+trait PromptySelectTrait {
+
+  /**
+   * Renders a single-select widget, returning the chosen option key.
+   *
+   * @param string $label
+   *   The widget label shown to the user.
+   * @param array<int|string, string> $options
+   *   Map of option key to display label. Must not be empty.
+   * @param string $default
+   *   Option key to focus initially. An empty string focuses the first option;
+   *   anything else must be a key of $options.
+   * @param string $description
+   *   Optional description rendered below the label.
+   * @param array<int|string, string> $hints
+   *   Map of option key to hint text.
+   * @param int|null $scroll
+   *   Options drawn at once; the window shifts to keep the focused option in
+   *   view. 0 draws every option, and NULL uses the configured value.
+   * @param string $help
+   *   Optional help rendered below the options while the widget is active.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input. Must be a key of
+   *   $options. A blank value is rejected: a single choice has no answer that
+   *   means "nothing chosen".
+   * @param callable|null $transform
+   *   Optional transform. Receives the selected option key and returns the
+   *   string the widget answers with. The completed line shows the option
+   *   label for a key of $options, and the string itself for any other value.
+   * @param bool|string $required
+   *   TRUE to reject a blank answer with the 'required' label, or the message
+   *   to reject it with. Checked after $transform and before $validate. A
+   *   selected key is never blank, so only a transformed answer can fail.
+   * @param callable|null $validate
+   *   Optional validator. Receives the selected option key and the flow
+   *   results collected so far, and returns NULL when the answer is valid or
+   *   an error message when it is not.
+   * @param array<string, mixed>|null $ctx
+   *   Flow context passed by the flow walker.
+   *
+   * @return string|null
+   *   The selected option key, or NULL when the widget is cancelled.
+   *
+   * @throws \InvalidArgumentException
+   *   When $options is empty, a default or discovered value is not a key of
+   *   $options, $scroll is negative, or the answer resolved without input is
+   *   blank while $required is set, or fails $validate.
+   * @throws \UnexpectedValueException
+   *   When $transform returns anything other than a string, or $validate
+   *   returns neither NULL nor a string.
+   */
+  public static function select(
+    string $label,
+    array $options = [],
+    string $default = '',
+    string $description = '',
+    array $hints = [],
+    ?int $scroll = NULL,
+    string $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+    ?array $ctx = NULL,
+  ): ?string {
+    $p = static::instance();
+    $ctx ??= [
+      'depth' => 0,
+      'is_last' => FALSE,
+      'open' => [],
+    ];
+    $is_standalone = !static::$isInFlow;
+    $plain_label = $label;
+
+    // Validate before raw mode is entered, so a rejected call cannot leave
+    // the terminal unrestored.
+    $p->assertDeclaredOptions($label, $options);
+    /** @var string $default */
+    $default = $p->previousAnswer($ctx, $default, fn(mixed $answer): bool => is_string($answer) && array_key_exists($answer, $options));
+    $default_key = $default === '' ? NULL : $p->assertOptionKey('Default', $label, $default, $options);
+    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
+    $resolved_key = $resolved === NULL ? NULL : $p->assertOptionKey('Discovered', $label, $resolved, $options);
+    $visible = $p->visibleOptions($label, $scroll, count($options));
+    /** @var array<string, mixed> $results */
+    $results = $ctx['results'] ?? [];
+
+    if ($resolved_key === NULL && !$p->cfgIsInteractive) {
+      $resolved_key = $default_key ?? $p->optionKeys($options)[0];
+    }
+
+    /** @var int $depth */
+    $depth = $ctx['depth'] ?? 0;
+    /** @var array<int, bool> $open */
+    $open = $ctx['open'] ?? [];
+    $label = $p->numberLabel($label, $ctx);
+
+    if ($resolved_key !== NULL) {
+      $resolved_key = $p->transformString($plain_label, $transform, $resolved_key);
+      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $resolved_key, $results, fn(string $error): array => $p->renderFailed($label, $p->optionDisplay($resolved_key, $options), $error, $depth, $open));
+    }
+
+    if ($is_standalone && $p->cfgIsInteractive) {
+      $p->setupTty();
+    }
+
+    $option_keys = $p->optionKeys($options);
+    $option_labels = array_map($p->printable(...), array_values($options));
+    $ordered_hints = array_map(fn(string $key) => $hints[$key] ?? '', $option_keys);
+
+    if ($resolved_key !== NULL) {
+      $open = $p->settleOpen($resolved_key, $open);
+      $p->printLines($p->renderCompleted($label, $p->optionDisplay($resolved_key, $options), $depth, $open));
+
+      if ($is_standalone) {
+        // @codeCoverageIgnoreStart
+        $p->teardownTty();
+        // @codeCoverageIgnoreEnd
+      }
+
+      return $resolved_key;
+    }
+
+    $render_active = function (int $focused, int $first, ?string $error) use ($p, $label, $option_labels, $description, $ordered_hints, $help, $visible, $depth, $open): array {
+      $window = array_slice($option_labels, $first, $visible, TRUE);
+      $rows = [];
+
+      if ($depth === 0) {
+        $lines = $p->renderLabel($label, 'active', 'cyan');
+        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
+
+        foreach ($window as $index => $option) {
+          $is_focused = $index === $focused;
+          $radio = $p->color($p->cfgSymbols[$is_focused ? 'radio_on' : 'radio_off'], $is_focused ? 'green' : 'dim');
+          $text = $is_focused ? $option : $p->color($option, 'dim');
+
+          $rows = array_merge($rows, $p->wrap($p->bar() . $p->pointer($is_focused) . $radio . ' ', $text, $p->bar() . $p->pad($p->pointer(FALSE) . $radio . ' ')));
+
+          if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
+            $rows = array_merge($rows, $p->renderHint($ordered_hints[$index]));
+          }
+        }
+
+        $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($option_labels)));
+        $lines = array_merge($lines, $p->renderError($error));
+        $lines = array_merge($lines, $p->renderHelp($help));
+        $lines = array_merge($lines, $p->renderLegend('select'));
+        $lines[] = $p->bar();
+
+        return $lines;
+      }
+
+      $body_prefix = $p->bodyPrefix($depth, $open);
+
+      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
+      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
+
+      foreach ($window as $index => $option) {
+        $is_focused = $index === $focused;
+        $radio = $p->color($p->cfgSymbols[$is_focused ? 'radio_on' : 'radio_off'], $is_focused ? 'green' : 'dim');
+        $text = $is_focused ? $option : $p->color($option, 'dim');
+
+        $rows = array_merge($rows, $p->wrap($p->bar() . $body_prefix . $p->pointer($is_focused) . $radio . ' ', $text, $p->bar() . $body_prefix . $p->pad($p->pointer(FALSE) . $radio . ' ')));
+
+        if ($is_focused && ($ordered_hints[$index] ?? '') !== '') {
+          $rows = array_merge($rows, $p->renderHint($ordered_hints[$index], $depth, $open));
+        }
+      }
+
+      $lines = array_merge($lines, $p->renderScrollWindow($rows, $first, $visible, count($option_labels), $depth, $open));
+      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
+      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
+      $lines = array_merge($lines, $p->renderLegend('select', $depth, $open));
+      $lines[] = $p->bar() . $body_prefix;
+
+      return $lines;
+    };
+
+    $focused = 0;
+
+    if ($default_key !== NULL) {
+      // The default was checked against the same keys, so it is always found.
+      $focused = (int) array_search($default_key, $option_keys, TRUE);
+    }
+
+    $error = NULL;
+    $first = $p->scrollWindow(0, $focused, $visible);
+    $line_count = $p->printLines($render_active($focused, $first, $error));
+
+    while (TRUE) {
+      $key = $p->readKey();
+
+      if ($p->requestBack($key)) {
+        return NULL;
+      }
+
+      if ($p->isCancelKey($key)) {
+        $p->redraw($line_count, $p->renderCancelled($label, $option_labels[$focused], $depth, $open));
+
+        if ($is_standalone) {
+          // @codeCoverageIgnoreStart
+          $p->teardownTty();
+          // @codeCoverageIgnoreEnd
+        }
+
+        return NULL;
+      }
+
+      if ($key === 'enter') {
+        $selected_key = $p->transformString($plain_label, $transform, $option_keys[$focused]);
+        $error = $p->validateAnswer($plain_label, $required, $validate, $selected_key, $results);
+
+        if ($error === NULL) {
+          $p->recordInput($option_keys[$focused]);
+          $open = $p->settleOpen($selected_key, $open);
+          $p->redraw($line_count, $p->renderCompleted($label, $p->optionDisplay($selected_key, $options), $depth, $open));
+
+          if ($is_standalone) {
+            // @codeCoverageIgnoreStart
+            $p->teardownTty();
+            // @codeCoverageIgnoreEnd
+          }
+
+          return $selected_key;
+        }
+
+        $line_count = $p->redraw($line_count, $render_active($focused, $first, $error));
+
+        continue;
+      }
+
+      $previous = $focused;
+
+      if ($key === 'up' || $key === 'left') {
+        $focused = ($focused - 1 + count($option_labels)) % count($option_labels);
+      }
+      elseif ($key === 'down' || $key === 'right') {
+        $focused = ($focused + 1) % count($option_labels);
+      }
+
+      if ($focused !== $previous) {
+        $error = NULL;
+      }
+
+      $first = $p->scrollWindow($first, $focused, $visible);
+      $line_count = $p->redraw($line_count, $render_active($focused, $first, $error));
+    }
+  }
+
+  /**
+   * Rejects a widget declared without options.
+   *
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   * @param array<int|string, string> $options
+   *   Map of option key to display label.
+   *
+   * @throws \InvalidArgumentException
+   *   When $options is empty.
+   */
+  protected function assertDeclaredOptions(string $label, array $options): void {
+    if ($options === []) {
+      throw new \InvalidArgumentException($this->printable(sprintf('No options declared for "%s". Provide at least one option.', $label)));
+    }
+  }
+
+  /**
+   * Validates a supplied value against a widget's declared options.
+   *
+   * @param string $parameter
+   *   The parameter that supplied the value, capitalized, opening the error
+   *   message: 'Discovered' or 'Default'.
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   * @param mixed $value
+   *   The supplied value.
+   * @param array<int|string, string> $options
+   *   Map of option key to display label.
+   *
+   * @return string
+   *   The supplied value as a trimmed option key.
+   *
+   * @throws \InvalidArgumentException
+   *   When the value is not a key of $options.
+   */
+  protected function assertOptionKey(string $parameter, string $label, mixed $value, array $options): string {
+    $key = is_scalar($value) ? trim((string) $value) : get_debug_type($value);
+
+    if (!array_key_exists($key, $options)) {
+      $available = $options === [] ? 'none' : implode(', ', $this->optionKeys($options));
+
+      throw new \InvalidArgumentException($this->printable(sprintf('%s value "%s" for "%s" is not a valid option. Available options: %s.', $parameter, $key, $label, $available)));
+    }
+
+    return $key;
+  }
+
+  /**
+   * Lists a widget's option keys as strings.
+   *
+   * PHP casts a canonical decimal-integer string array key to an int, so
+   * array_keys() over options such as ['10' => 'Table 10'] yields ints.
+   *
+   * @param array<int|string, string> $options
+   *   Map of option key to display label.
+   *
+   * @return list<string>
+   *   The option keys in declaration order.
+   */
+  protected function optionKeys(array $options): array {
+    return array_map(strval(...), array_keys($options));
+  }
+
+  /**
+   * Returns the text the completed line shows for a single answer key.
+   *
+   * @param string $key
+   *   The answer key.
+   * @param array<int|string, string> $options
+   *   Map of option key to display label.
+   *
+   * @return string
+   *   The option label for a key of $options, or the key itself.
+   */
+  protected function optionDisplay(string $key, array $options): string {
+    return array_key_exists($key, $options) ? $options[$key] : $key;
+  }
+
+  /**
+   * Resolves how many of a widget's options are drawn at once.
+   *
+   * @param string $label
+   *   The widget label, used to identify the widget in the error message.
+   * @param int|null $scroll
+   *   The widget's scroll size, or NULL to use the configured one.
+   * @param int $count
+   *   The number of declared options.
+   *
+   * @return int
+   *   The number of options to draw, at most $count.
+   *
+   * @throws \InvalidArgumentException
+   *   When the scroll size is negative.
+   */
+  protected function visibleOptions(string $label, ?int $scroll, int $count): int {
+    $scroll ??= $this->cfgScroll;
+    $this->assertScroll($scroll, $label);
+
+    return $scroll === 0 ? $count : min($scroll, $count);
+  }
+
+  /**
+   * Moves a window of options so that it contains the focused option.
+   *
+   * @param int $first
+   *   Index of the first option in the window.
+   * @param int $focused
+   *   Index of the focused option.
+   * @param int $visible
+   *   The number of options in the window.
+   *
+   * @return int
+   *   Index of the first option in the moved window. It changes only when the
+   *   focused option is outside the window.
+   */
+  protected function scrollWindow(int $first, int $focused, int $visible): int {
+    if ($focused < $first) {
+      return $focused;
+    }
+
+    if ($focused >= $first + $visible) {
+      return $focused - $visible + 1;
+    }
+
+    return $first;
+  }
+
+  /**
+   * Returns the pointer gutter shown before an option's indicator.
+   *
+   * Marks the focused row independently of the selection state, so it stays
+   * distinguishable even when it is already checked.
+   *
+   * @param bool $is_focused
+   *   Whether this option is the focused one.
+   *
+   * @return string
+   *   The styled pointer when focused, or equal-width padding when not,
+   *   followed by a separating space.
+   */
+  protected function pointer(bool $is_focused): string {
+    return ($is_focused ? $this->color($this->cfgSymbols['pointer'], 'cyan') : ' ') . ' ';
+  }
+
+  /**
+   * Frames a window of option rows with the count hidden on each side.
+   *
+   * Both indicator rows are drawn while the list is windowed, blank on a side
+   * with nothing hidden, so the widget keeps its height as the window moves.
+   *
+   * @param array<int, string> $rows
+   *   The rendered rows of the options in the window, hints included.
+   * @param int $first
+   *   Index of the first option in the window.
+   * @param int $visible
+   *   The number of options in the window.
+   * @param int $count
+   *   The number of declared options.
+   * @param int $depth
+   *   The current nesting depth.
+   * @param array<int, bool> $open
+   *   Tracks which depth levels have continuing siblings.
+   *
+   * @return array<int, string>
+   *   The rows between the indicators, or the rows alone when every option is
+   *   in the window.
+   */
+  protected function renderScrollWindow(array $rows, int $first, int $visible, int $count, int $depth = 0, array $open = []): array {
+    if ($visible >= $count) {
+      return $rows;
+    }
+
+    $prefix = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : '');
+    $indicator = fn(string $symbol, int $hidden): string => $hidden > 0
+      ? $prefix . $this->pointer(FALSE) . $this->color($this->cfgSymbols[$symbol] . ' ' . $hidden . ' ' . $this->label('more'), 'dim')
+      : $prefix;
+
+    return [
+      $indicator('scroll_up', $first),
+      ...$rows,
+      $indicator('scroll_down', $count - $first - $visible),
+    ];
+  }
+
+}
+
+/**
+ * Asks a yes or no question.
+ */
+trait PromptyConfirmTrait {
+
+  /**
+   * Renders a yes/no confirm widget, returning TRUE for yes and FALSE for no.
+   *
+   * @param string $label
+   *   The widget label shown to the user.
+   * @param bool $default
+   *   The default selection (TRUE for yes, FALSE for no).
+   * @param string $description
+   *   Optional description rendered below the label.
+   * @param bool $cancel_on_no
+   *   Answer NULL instead of FALSE once the answer settles on no, after
+   *   $transform and $validate. The widget draws its completed line, and a
+   *   flow ends as cancelled.
+   * @param string $help
+   *   Optional help rendered below the answers while the widget is active.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input. A boolean is taken as
+   *   is; anything else must appear in the truthy or falsy list. A blank value
+   *   is rejected: yes and no are the only answers.
+   * @param callable|null $transform
+   *   Optional transform. Receives the boolean answer and returns the boolean
+   *   the widget answers with.
+   * @param bool|string $required
+   *   Accepted so every widget shares 1 signature. A boolean answer is never
+   *   empty, so it has no effect.
+   * @param callable|null $validate
+   *   Optional validator. Receives the boolean answer and the flow results
+   *   collected so far, and returns NULL when the answer is valid or an error
+   *   message when it is not.
+   * @param array<string, mixed>|null $ctx
+   *   Flow context passed by the flow walker.
+   *
+   * @return bool|null
+   *   TRUE for yes and FALSE for no, or NULL when the widget is cancelled or
+   *   answered no with $cancel_on_no.
+   *
+   * @throws \InvalidArgumentException
+   *   When a discovered value appears in neither the truthy nor falsy list,
+   *   or the answer resolved without input fails $validate.
+   * @throws \UnexpectedValueException
+   *   When $transform returns anything other than a boolean, or $validate
+   *   returns neither NULL nor a string.
+   */
+  public static function confirm(
+    string $label,
+    bool $default = TRUE,
+    string $description = '',
+    bool $cancel_on_no = FALSE,
+    string $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+    ?array $ctx = NULL,
+  ): ?bool {
+    $p = static::instance();
+    $ctx ??= [
+      'depth' => 0,
+      'is_last' => FALSE,
+      'open' => [],
+    ];
+    $is_standalone = !static::$isInFlow;
+    $plain_label = $label;
+
+    /** @var list<string> $truthy */
+    $truthy = $ctx['truthy'] ?? $p->cfgTruthy;
+    /** @var list<string> $falsy */
+    $falsy = $ctx['falsy'] ?? $p->cfgFalsy;
+    /** @var bool $default */
+    $default = $p->previousAnswer($ctx, $default, is_bool(...));
+
+    // Validate before raw mode is entered, so a rejected value cannot leave
+    // the terminal unrestored.
+    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
+    $is_resolved_yes = $resolved === NULL ? NULL : $p->assertDiscoveredBool($label, $resolved, $truthy, $falsy);
+    /** @var array<string, mixed> $results */
+    $results = $ctx['results'] ?? [];
+
+    if ($is_resolved_yes === NULL && !$p->cfgIsInteractive) {
+      $is_resolved_yes = $default;
+    }
+
+    /** @var int $depth */
+    $depth = $ctx['depth'] ?? 0;
+    /** @var array<int, bool> $open */
+    $open = $ctx['open'] ?? [];
+    $label = $p->numberLabel($label, $ctx);
+
+    if ($is_resolved_yes !== NULL) {
+      $is_resolved_yes = $p->transformBool($plain_label, $transform, $is_resolved_yes);
+      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $is_resolved_yes, $results, fn(string $error): array => $p->renderFailed($label, $is_resolved_yes ? $p->label('yes') : $p->label('no'), $error, $depth, $open));
+    }
+
+    if ($is_standalone && $p->cfgIsInteractive) {
+      $p->setupTty();
+    }
+
+    if ($is_resolved_yes !== NULL) {
+      $is_cancelling = $cancel_on_no && !$is_resolved_yes;
+      // A cancelling answer ends the flow, so later steps' conditions stay
+      // unevaluated.
+      $open = $is_cancelling ? $open : $p->settleOpen($is_resolved_yes, $open);
+      $p->printLines($p->renderCompleted($label, $is_resolved_yes ? $p->label('yes') : $p->label('no'), $depth, $open));
+
+      if ($is_standalone) {
+        // @codeCoverageIgnoreStart
+        $p->teardownTty();
+        // @codeCoverageIgnoreEnd
+      }
+
+      return $is_cancelling ? NULL : $is_resolved_yes;
+    }
+
+    $render_active = function (bool $is_yes_focused, ?string $error) use ($p, $label, $description, $help, $depth, $open): array {
+      $options_display = $is_yes_focused
+        ? $p->color($p->cfgSymbols['radio_on'], 'green') . ' ' . $p->label('yes') . ' ' . $p->color($p->label('separator'), 'dim')
+          . ' ' . $p->color($p->cfgSymbols['radio_off'], 'dim') . ' ' . $p->color($p->label('no'), 'dim')
+        : $p->color($p->cfgSymbols['radio_off'], 'dim') . ' ' . $p->color($p->label('yes'), 'dim') . ' ' . $p->color($p->label('separator'), 'dim')
+          . ' ' . $p->color($p->cfgSymbols['radio_on'], 'green') . ' ' . $p->label('no');
+
+      if ($depth === 0) {
+        $lines = $p->renderLabel($label, 'active', 'cyan');
+        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
+        $lines = array_merge($lines, $p->wrap($p->bar() . $p->cfgSpacing['indent'], $options_display, $p->bar() . $p->cfgSpacing['indent']));
+        $lines = array_merge($lines, $p->renderError($error));
+        $lines = array_merge($lines, $p->renderHelp($help));
+        $lines = array_merge($lines, $p->renderLegend('confirm'));
+        $lines[] = $p->bar();
+
+        return $lines;
+      }
+
+      $body_prefix = $p->bodyPrefix($depth, $open);
+
+      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
+      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
+      $lines = array_merge($lines, $p->wrap($p->bar() . $body_prefix, $options_display, $p->bar() . $body_prefix));
+      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
+      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
+      $lines = array_merge($lines, $p->renderLegend('confirm', $depth, $open));
+      $lines[] = $p->bar() . $body_prefix;
+
+      return $lines;
+    };
+
+    $is_yes = $default;
+    $error = NULL;
+    $line_count = $p->printLines($render_active($is_yes, $error));
+
+    while (TRUE) {
+      $key = $p->readKey();
+
+      if ($p->requestBack($key)) {
+        return NULL;
+      }
+
+      if ($p->isCancelKey($key)) {
+        $p->redraw($line_count, $p->renderCancelled($label, $is_yes ? $p->label('yes') : $p->label('no'), $depth, $open));
+
+        if ($is_standalone) {
+          // @codeCoverageIgnoreStart
+          $p->teardownTty();
+          // @codeCoverageIgnoreEnd
+        }
+
+        return NULL;
+      }
+
+      if ($key === 'enter') {
+        $answer = $p->transformBool($plain_label, $transform, $is_yes);
+        $error = $p->validateAnswer($plain_label, $required, $validate, $answer, $results);
+
+        if ($error === NULL) {
+          $p->recordInput($is_yes);
+          $is_cancelling = $cancel_on_no && !$answer;
+          $open = $is_cancelling ? $open : $p->settleOpen($answer, $open);
+          $p->redraw($line_count, $p->renderCompleted($label, $answer ? $p->label('yes') : $p->label('no'), $depth, $open));
+
+          if ($is_standalone) {
+            // @codeCoverageIgnoreStart
+            $p->teardownTty();
+            // @codeCoverageIgnoreEnd
+          }
+
+          return $is_cancelling ? NULL : $answer;
+        }
+
+        $line_count = $p->redraw($line_count, $render_active($is_yes, $error));
+
+        continue;
+      }
+
+      $was_yes = $is_yes;
+
+      if (in_array($key, ['left', 'right', 'up', 'down', 'tab'], TRUE)) {
+        $is_yes = !$is_yes;
+      }
+      elseif ($key === 'y' || $key === 'Y') {
+        $is_yes = TRUE;
+      }
+      elseif ($key === 'n' || $key === 'N') {
+        $is_yes = FALSE;
+      }
+
+      if ($is_yes !== $was_yes) {
+        $error = NULL;
+      }
+
+      $line_count = $p->redraw($line_count, $render_active($is_yes, $error));
+    }
+  }
+
+}
+
+/**
+ * Asks for a line of text.
+ */
+trait PromptyTextTrait {
+
+  /**
+   * Renders a text input widget, returning the user's input string.
+   *
+   * @param string $label
+   *   The widget label shown to the user.
+   * @param string $default
+   *   Pre-filled value seeded into the input buffer. The first printable key
+   *   replaces it, and any other key leaves it in the buffer to edit. It is
+   *   the answer when it is submitted unedited or no input is read.
+   * @param string $placeholder
+   *   Placeholder text shown when the input is empty. It is never the answer.
+   * @param string $description
+   *   Optional description rendered below the label.
+   * @param string $help
+   *   Optional help rendered below the input while the widget is active.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input. It is trimmed, and an
+   *   empty result resolves to $default.
+   * @param callable|null $transform
+   *   Optional transform. Receives the answer string and returns the string
+   *   the widget answers with.
+   * @param bool|string $required
+   *   TRUE to reject a blank answer with the 'required' label, or the message
+   *   to reject it with. Checked after $transform and before $validate.
+   * @param callable|null $validate
+   *   Optional validator. Receives the answer string and the flow results
+   *   collected so far, and returns NULL when the answer is valid or an error
+   *   message when it is not.
+   * @param array<string, mixed>|null $ctx
+   *   Flow context passed by the flow walker.
+   *
+   * @return string|null
+   *   The entered string, or NULL when the widget is cancelled.
+   *
+   * @throws \InvalidArgumentException
+   *   When a discovered value, or the default answered without input, is
+   *   blank while $required is set, or fails $validate.
+   * @throws \UnexpectedValueException
+   *   When $transform returns anything other than a string, or $validate
+   *   returns neither NULL nor a string.
+   */
+  public static function text(
+    string $label,
+    string $default = '',
+    string $placeholder = '',
+    string $description = '',
+    string $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+    ?array $ctx = NULL,
+  ): ?string {
+    $p = static::instance();
+    $ctx ??= [
+      'depth' => 0,
+      'is_last' => FALSE,
+      'open' => [],
+    ];
+    $is_standalone = !static::$isInFlow;
+    /** @var array<string, mixed> $results */
+    $results = $ctx['results'] ?? [];
+    $plain_label = $label;
+
+    /** @var string $default */
+    $default = $p->previousAnswer($ctx, $default, is_string(...));
+    $default = $p->printable($default);
+    $placeholder = $p->printable($placeholder);
+    $resolved = $discovered ?? $ctx['discovered'] ?? NULL;
+    $resolved_display = NULL;
+    /** @var int $depth */
+    $depth = $ctx['depth'] ?? 0;
+    /** @var array<int, bool> $open */
+    $open = $ctx['open'] ?? [];
+    $label = $p->numberLabel($label, $ctx);
+
+    if ($resolved !== NULL || !$p->cfgIsInteractive) {
+      /** @var int|float|string|bool|null $resolved */
+      $resolved_display = trim($p->printable((string) $resolved));
+
+      if ($resolved_display === '') {
+        $resolved_display = $default;
+      }
+
+      // Transform and validate before raw mode is entered, so a rejected value
+      // cannot leave the terminal unrestored.
+      $resolved_display = $p->printable($p->transformString($plain_label, $transform, $resolved_display));
+      $p->assertResolvedValid($resolved !== NULL ? 'Discovered' : 'Default', $plain_label, $required, $validate, $resolved_display, $results, fn(string $error): array => $p->renderFailed($label, $resolved_display, $error, $depth, $open));
+    }
+
+    if ($is_standalone && $p->cfgIsInteractive) {
+      $p->setupTty();
+    }
+
+    if ($resolved_display !== NULL) {
+      $open = $p->settleOpen($resolved_display, $open);
+      $p->printLines($p->renderCompleted($label, $resolved_display, $depth, $open));
+
+      if ($is_standalone) {
+        // @codeCoverageIgnoreStart
+        $p->teardownTty();
+        // @codeCoverageIgnoreEnd
+      }
+
+      return $resolved_display;
+    }
+
+    $render_active = function (string $before, string $after, bool $is_default_untouched, ?string $error) use ($p, $label, $placeholder, $description, $help, $depth, $open): array {
+      $display = $p->renderInput($before, $after, $is_default_untouched, $placeholder);
+
+      if ($depth === 0) {
+        $lines = $p->renderLabel($label, 'active', 'cyan');
+        $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description) : [$p->bar()]);
+        $lines = array_merge($lines, $p->wrap($p->bar() . $p->cfgSpacing['indent'], $display, $p->bar() . $p->cfgSpacing['indent']));
+        $lines = array_merge($lines, $p->renderError($error));
+        $lines = array_merge($lines, $p->renderHelp($help));
+        $lines = array_merge($lines, $p->renderLegend('text'));
+        $lines[] = $p->bar();
+
+        return $lines;
+      }
+
+      $body_prefix = $p->bodyPrefix($depth, $open);
+
+      $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
+      $lines = array_merge($lines, $description !== '' ? $p->renderDescription($description, $depth, $open) : [$p->bar() . $body_prefix]);
+      $lines = array_merge($lines, $p->wrap($p->bar() . $body_prefix, $display, $p->bar() . $body_prefix));
+      $lines = array_merge($lines, $p->renderError($error, $depth, $open));
+      $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
+      $lines = array_merge($lines, $p->renderLegend('text', $depth, $open));
+      $lines[] = $p->bar() . $body_prefix;
+
+      return $lines;
+    };
+
+    $before = $default;
+    $after = '';
+    // An answer replayed by stepping back is edited, not replaced.
+    $is_default_untouched = $default !== '' && !is_string($ctx['previous'] ?? NULL);
+    $error = NULL;
+    $line_count = $p->printLines($render_active($before, $after, $is_default_untouched, $error));
+
+    while (TRUE) {
+      $key = $p->readKey();
+
+      if ($p->requestBack($key)) {
+        return NULL;
+      }
+
+      if ($p->isCancelKey($key)) {
+        $p->redraw($line_count, $p->renderCancelled($label, $before . $after, $depth, $open));
+
+        if ($is_standalone) {
+          // @codeCoverageIgnoreStart
+          $p->teardownTty();
+          // @codeCoverageIgnoreEnd
+        }
+
+        return NULL;
+      }
+
+      if ($key === 'enter') {
+        $value = $p->printable($before . $after);
+        $display = $p->printable($p->transformString($plain_label, $transform, $value));
+        $error = $p->validateAnswer($plain_label, $required, $validate, $display, $results);
+
+        if ($error === NULL) {
+          $p->recordInput($value);
+          $open = $p->settleOpen($display, $open);
+          $p->redraw($line_count, $p->renderCompleted($label, $display, $depth, $open));
+
+          if ($is_standalone) {
+            // @codeCoverageIgnoreStart
+            $p->teardownTty();
+            // @codeCoverageIgnoreEnd
+          }
+
+          return $display;
+        }
+
+        $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $error));
+
+        continue;
+      }
+
+      $previous = $before . $after;
+      [$before, $after] = $p->editInput($key, $before, $after, $is_default_untouched);
+
+      if ($p->isEditKey($key)) {
+        $is_default_untouched = FALSE;
+      }
+
+      if ($before . $after !== $previous) {
+        $error = NULL;
+      }
+
+      $line_count = $p->redraw($line_count, $render_active($before, $after, $is_default_untouched, $error));
+    }
+  }
+
+}
+
+/**
+ * Waits for a key.
+ */
+trait PromptyPauseTrait {
+
+  /**
+   * Draws a message and waits for a key before continuing.
+   *
+   * Any key continues, unless $enter_only is set. Escape and Ctrl+C cancel.
+   * In non-interactive mode the widget continues without reading input.
+   *
+   * @param string $label
+   *   The message shown to the user, such as "Press any key to continue".
+   * @param string $description
+   *   Optional description rendered below the message.
+   * @param string $help
+   *   Optional help rendered below the description while the widget waits.
+   * @param bool $enter_only
+   *   Continue only on Enter and ignore every other key.
+   * @param bool $erase
+   *   Erase the message once a key continues, instead of replacing it with a
+   *   completed line.
+   * @param array<string, mixed>|null $ctx
+   *   Flow context passed by the flow walker.
+   *
+   * @return bool|null
+   *   TRUE once a key continues, or NULL when the widget is cancelled.
+   */
+  public static function pause(
+    string $label,
+    string $description = '',
+    string $help = '',
+    bool $enter_only = FALSE,
+    bool $erase = FALSE,
+    ?array $ctx = NULL,
+  ): ?bool {
+    $p = static::instance();
+    $ctx ??= [
+      'depth' => 0,
+      'is_last' => FALSE,
+      'open' => [],
+    ];
+    $is_standalone = !static::$isInFlow;
+
+    /** @var int $depth */
+    $depth = $ctx['depth'] ?? 0;
+    /** @var array<int, bool> $open */
+    $open = $ctx['open'] ?? [];
+    $label = $p->numberLabel($label, $ctx);
+
+    $finish = function (int $line_count) use ($p, $label, $erase, $depth, $open): bool {
+      $open = $p->settleOpen(TRUE, $open);
+
+      if ($erase) {
+        $p->clearRows($line_count);
+
+        return TRUE;
+      }
+
+      $completed = $p->renderLabel($label, 'completed', 'cyan', $depth, $open);
+      $completed[] = $p->bar() . ($depth > 0 ? $p->bodyPrefix($depth, $open) : '');
+      $p->redraw($line_count, $completed);
+
+      return TRUE;
+    };
+
+    if (!$p->cfgIsInteractive) {
+      return $finish(0);
+    }
+
+    if ($is_standalone) {
+      $p->setupTty();
+    }
+
+    $body_prefix = $depth > 0 ? $p->bodyPrefix($depth, $open) : '';
+    $gutter = $p->bar() . ($depth > 0 ? $body_prefix : $p->cfgSpacing['indent']);
+    $lines = $p->renderLabel($label, 'active', 'cyan', $depth, $open);
+
+    // The description ends with a separator for an input line, which a pause
+    // does not draw.
+    $lines = array_merge($lines, $description !== '' ? array_slice($p->renderDescription($description, $depth, $open), 0, -1) : []);
+    $lines = array_merge($lines, $p->renderHelp($help, $depth, $open));
+    $lines = array_merge($lines, $p->renderLegend($enter_only ? 'pause_enter' : 'pause', $depth, $open));
+    $lines[] = $p->bar() . $body_prefix;
+    $line_count = $p->printLines($lines);
+
+    try {
+      while (TRUE) {
+        // A pause asks nothing, so stepping back passes over it.
+        $key = $p->readKey(is_asking: FALSE);
+
+        if ($p->requestBack($key)) {
+          return NULL;
+        }
+
+        if ($p->isCancelKey($key)) {
+          $p->redraw($line_count, [
+            ...$p->renderLabel($label, 'active', 'red', $depth, $open),
+            $gutter . $p->color($p->label('cancelled'), 'red'),
+            $p->bar() . $body_prefix,
+          ]);
+
+          return NULL;
+        }
+
+        if ($key === 'enter' || !$enter_only) {
+          $p->readCharacterRest($key);
+
+          return $finish($line_count);
+        }
+      }
+    }
+    finally {
+      if ($is_standalone) {
+        $p->teardownTty();
+      }
+    }
   }
 
 }

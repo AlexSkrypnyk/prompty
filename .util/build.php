@@ -44,6 +44,12 @@ define('COMPOSED', [
     'PromptyTableBoxTrait',
     'PromptyLegendTrait',
     'PromptyTasksTrait',
+    'PromptySuggestTrait',
+    'PromptyMultiselectTrait',
+    'PromptySelectTrait',
+    'PromptyConfirmTrait',
+    'PromptyTextTrait',
+    'PromptyPauseTrait',
   ],
 ]);
 
