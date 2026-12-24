@@ -1,7 +1,7 @@
 # Runs Renovate on demand, outside the schedule of the Renovate GitHub app.
 #
-# Requires the RENOVATE_TOKEN repository secret. Set the RENOVATE_GIT_AUTHOR
-# repository variable to commit as a different author.
+# Requires the RENOVATE_TOKEN secret of the 'renovate' environment. Set the
+# RENOVATE_GIT_AUTHOR repository variable to commit as a different author.
 name: Update dependencies
 
 on:
@@ -29,6 +29,10 @@ jobs:
     name: Update dependencies
     runs-on: ubuntu-latest
 
+    # The token is a secret of this environment, so its deployment policy
+    # applies before the job can read it.
+    environment: renovate
+
     permissions:
       contents: read
 
@@ -36,7 +40,7 @@ jobs:
       - name: Check requirements
         run: |
           if [ -z "${RENOVATE_TOKEN}" ]; then
-            echo "::error::Add a RENOVATE_TOKEN repository secret to run this workflow."
+            echo "::error::Add a RENOVATE_TOKEN secret to the 'renovate' environment to run this workflow."
             exit 1
           fi
         env:

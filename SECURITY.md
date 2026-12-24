@@ -51,11 +51,13 @@ After `Good signature`, `gpg --verify` warns that the key `is not certified with
 
 Before it signs anything, the release workflow fetches the key that keys.openpgp.org has confirmed for <alex+prompty@drevops.com>. The release stops when that key isn't the workflow's signing key. The workflow checks the signature against the keyserver's copy with `gpgv` and runs `sha256sum`, before it uploads the assets and again on the uploaded copies.
 
-Every PHP file, every payload and `SHA256SUMS` also have a build attestation from GitHub Actions. To check that an asset was built by the release workflow, run the [GitHub CLI](https://cli.github.com) instead of GPG:
+Every PHP file, every payload and `SHA256SUMS` also have a build attestation from GitHub Actions. To check that an asset was built by the release workflow, run the [GitHub CLI](https://cli.github.com) instead of GPG. It passes only for a file that the release workflow built from the release's tag:
 
 ```bash
-gh attestation verify Prompty.php --repo AlexSkrypnyk/prompty --signer-workflow AlexSkrypnyk/prompty/.github/workflows/release.yml
+gh attestation verify Prompty.php --repo AlexSkrypnyk/prompty --cert-identity-regex '^https://github\.com/(?i:alexskrypnyk/prompty)/\.github/workflows/release\.yml@refs/tags/\QTAG\E$'
 ```
+
+Replace `TAG` with the release's tag. The attestation names the repository with its exact case, so `(?i:...)` matches the repository in any case. `\Q...\E` matches the tag literally.
 
 The command checks the attestation through GitHub's attestation API. Releases after `1.3.0` also attach `Prompty.intoto.jsonl`, the attestation bundle for those files. To check against that file instead, add `--bundle Prompty.intoto.jsonl` to the command.
 

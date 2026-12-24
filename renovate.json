@@ -5,7 +5,7 @@
     "dependencyDashboard": true,
     "pinDigests": true,
     "branchPrefix": "deps/",
-    "minimumReleaseAge": "7 days",
+    "minimumReleaseAge": "3 days",
     "internalChecksFilter": "strict",
     "enabledManagers": ["github-actions", "custom.regex"],
     "customManagers": [

@@ -121,7 +121,7 @@ composer reset         # rm vendor/, composer.lock
 
 ## Code Quality
 
-1. **PHPCS** - Drupal standard + strict types (`phpcs.xml`)
+1. **PHPCS** - Drupal standard, DrevOps standard + strict types (`phpcs.xml`)
 2. **PHPStan** - Level 9 (`phpstan.neon`)
 3. **Rector** - PHP 8.3 modernization (`rector.php`)
 
@@ -148,6 +148,10 @@ the assets `release.yml` publishes and the environment and secrets it needs.
 When asked to release a version, follow it. Update it in the same change as
 any release workflow.
 
+Every job that publishes a release uses the `release` environment, which only
+version tags can deploy to and a reviewer must approve. Keep it that way in any
+new or changed release workflow.
+
 ## Updating from the template
 
 This project was generated from the
@@ -162,16 +166,24 @@ skill into the local `.claude/skills/` directory, then invoke it:
    mkdir -p .claude/skills/update-consumer-scaffold
    ```
 
-2. Download the skill:
+2. Find the tag of the latest template release:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/AlexSkrypnyk/scaffold/main/.scaffold/skills/update-consumer-scaffold/SKILL.md -o .claude/skills/update-consumer-scaffold/SKILL.md
+   gh release view --repo AlexSkrypnyk/scaffold --json tagName --jq .tagName
+   ```
+
+3. Download the skill of that release, with `TAG` replaced by the tag from
+   step 2. A published release can't change, so the skill is the one that
+   release shipped:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/AlexSkrypnyk/scaffold/refs/tags/TAG/.scaffold/skills/update-consumer-scaffold/SKILL.md -o .claude/skills/update-consumer-scaffold/SKILL.md
    ```
 
    The `-f` flag makes curl fail on an HTTP error instead of writing the error
    body into `SKILL.md`. If the download fails, stop; do not invoke the skill.
 
-3. Invoke the `update-consumer-scaffold` skill and follow its steps.
+4. Invoke the `update-consumer-scaffold` skill and follow its steps.
 
 The skill directory is fetched on demand and is git-ignored; it is not committed
 to the project.

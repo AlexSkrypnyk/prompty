@@ -2,8 +2,9 @@ name-template: '$RESOLVED_VERSION'
 tag-template: '$RESOLVED_VERSION'
 change-template: '- $TITLE @$AUTHOR (#$NUMBER)'
 change-title-escapes: '\<*_&@`[]' # '@' disables mentions, '`' code spans, '[' and ']' links and images.
-version-resolver:
-  default: minor
+categories:
+  - type: 'version-resolver'
+    semver-increment: 'minor'
 template: |
   ## What's new since $PREVIOUS_TAG
 
