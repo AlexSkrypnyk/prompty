@@ -111,7 +111,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for asset in Prompty.php Prompty.min.php Prompty.compact.php Prompty.min.payload Prompty.compact.payload PromptyTestTrait.php starter.php embed.php SHA256SUMS; do
-            gh attestation verify "${asset}" --repo "${GITHUB_REPOSITORY}" --bundle Prompty.intoto.jsonl --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/release.yml"
+            gh attestation verify "${asset}" --repo "${GITHUB_REPOSITORY}" --bundle Prompty.intoto.jsonl --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/release.yml" --source-ref "${GITHUB_REF}"
           done
 
       - name: Upload release assets as an artifact
@@ -271,8 +271,8 @@ jobs:
           gpgv --keyring "${RUNNER_TEMP}/release-key.gpg" SHA256SUMS.asc SHA256SUMS
           sha256sum --check SHA256SUMS
           for asset in Prompty.php Prompty.min.php Prompty.compact.php Prompty.min.payload Prompty.compact.payload PromptyTestTrait.php starter.php embed.php SHA256SUMS; do
-            gh attestation verify "${asset}" --repo "${GH_REPO}" --signer-workflow "${GH_REPO}/.github/workflows/release.yml"
-            gh attestation verify "${asset}" --repo "${GH_REPO}" --bundle Prompty.intoto.jsonl
+            gh attestation verify "${asset}" --repo "${GH_REPO}" --signer-workflow "${GH_REPO}/.github/workflows/release.yml" --source-ref "${GITHUB_REF}"
+            gh attestation verify "${asset}" --repo "${GH_REPO}" --bundle Prompty.intoto.jsonl --signer-workflow "${GH_REPO}/.github/workflows/release.yml" --source-ref "${GITHUB_REF}"
           done
 
       # Embeds the downloaded class with the downloaded embedder, as a
@@ -314,5 +314,12 @@ jobs:
             notes="${notes//"...${guess}"/"...${TAG}"}"
           fi
           printf '%s\n' "${notes}" > "${RUNNER_TEMP}/notes.md"
+
+          # The tag can move after the assets are attached.
+          tag_sha="$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq .sha)"
+          if [ "${tag_sha}" != "${GITHUB_SHA}" ]; then
+            echo "::error::Tag '${TAG}' now points to ${tag_sha}, not to ${GITHUB_SHA}, which the assets were built from."
+            exit 1
+          fi
 
           gh release edit "${TAG}" --notes-file "${RUNNER_TEMP}/notes.md" --draft=false --prerelease="${prerelease}" --latest="${latest}" --verify-tag

@@ -23,9 +23,9 @@ A version tag is 3 numbers with an optional suffix, such as `1.2.3` or `1.2.3-rc
 
 ## Set up the release workflow
 
-The publishing job runs in the `release` environment. Set up the environment before the first release, under **Settings > Environments**:
+The publishing job runs in the `release` environment. Set up the environment before the first release:
 
-1. Create the `release` environment and add a required reviewer. The job reads the signing key only after a reviewer approves the run.
+1. Create the `release` environment, as [Release approval](#release-approval) describes. The job reads the signing key only after a reviewer approves the run.
 2. Add these environment secrets:
 
    | Secret | Value |
@@ -37,6 +37,22 @@ The publishing job runs in the `release` environment. Set up the environment bef
 3. Upload the public signing key to keys.openpgp.org and confirm the `RELEASE_GPG_KEY_EMAIL` address from its mailbox. The workflow stops when the key confirmed for that address isn't the signing key.
 
 Turn on release immutability under **Settings > General > Releases**. An immutable release accepts no assets after it's published, so the workflow attaches every asset to a draft first.
+
+### Release approval
+
+The publishing job waits until a required reviewer of the `release` environment approves it, so a pushed tag publishes nothing by itself. Only version tags can deploy to the environment, and only its jobs read its secrets.
+
+To create the environment, run the following command in the project's root directory:
+
+```bash
+curl -fsSL https://getscaffold.dev/install.sh | bash -s -- github
+```
+
+The command needs [GitHub CLI](https://cli.github.com) and a GitHub token in `SCAFFOLD_GITHUB_TOKEN`. It applies every section of [GitHub repository setup](https://getscaffold.dev/github), including the `tags` ruleset, which lets only the Maintain and Admin roles create, move or delete tags. When the environment has no reviewers, the command makes the token's user its reviewer. To pick the reviewers, add `--github-release-reviewers=LOGIN1,LOGIN2` to the command. Any option turns off the prompts, so the command also deletes the labels that aren't in its list. To keep them, add `--no-github-labels-prune` too.
+
+Confirm that the output has a `Release environment: created`, `updated` or `unchanged` line before you store a secret in the environment. An environment with deployment rules from before keeps them. Under **Settings > Environments > release**, add a `*.*.*` tag rule when no rule matches your version tags. Then delete every branch rule and every tag rule that matches more than your version tags, such as `*`. Then check that **Required reviewers** lists at least 1 maintainer.
+
+A job reads the environment's secrets only when it runs from a version tag. Without this policy, a collaborator with write access can push a branch whose workflow uses the environment and read its secrets.
 
 ## Release a version
 
@@ -57,7 +73,7 @@ Only maintainers can create tags. Release Drafter keeps 1 draft release and adds
    git push origin 1.2.3
    ```
 
-4. On the **Actions** tab, approve the run of `release.yml` for the `release` environment.
+4. On the **Actions** tab, open the run of `release.yml` for the tag. Click **Review deployments**, select `release` and click **Approve and deploy**.
 5. Confirm that the run passes and that the release lists every asset in [What a release publishes](#what-a-release-publishes).
 
 Release runs queue behind each other, so tags pushed together release 1 at a time. When you push 3 or more tags together, GitHub cancels every waiting run except the newest. Re-run each canceled release from the **Actions** tab.
@@ -83,7 +99,7 @@ The `publish` job runs in the `release` environment, after a reviewer approves i
 4. Uploads every asset to the draft.
 5. Downloads the assets again and verifies the signature, the checksums and the attestations.
 6. Runs `.util/check-embed-release.php` on the downloaded assets.
-7. Fixes the version in the notes' compare link and publishes the release. A release becomes the latest GitHub release only when no published release has a higher version.
+7. Fixes the version in the notes' compare link, stops when the tag has moved since the assets were attached and publishes the release. A release becomes the latest GitHub release only when no published release has a higher version.
 
 The `Check embed release, ubuntu-latest` job in [`test-php.yml`](.github/workflows/test-php.yml) builds the same payloads and an unsigned `SHA256SUMS` on every pull request, and runs the same script against them.
 
