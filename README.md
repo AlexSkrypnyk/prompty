@@ -25,6 +25,9 @@
   <img src=".util/assets/flow-nested.svg" height="400" alt="Nested flow">
 </p>
 
+> [!WARNING]
+> Prompty 1.x gets security fixes until 28 February 2027, and no new features. Use [Prompty 2.x](https://github.com/AlexSkrypnyk/prompty) for new scripts. To move a script, follow [Upgrade from 1.x to 2.x](https://github.com/AlexSkrypnyk/prompty/blob/main/UPGRADING.md).
+
 Prompty asks questions in the terminal for PHP command-line scripts, from a single text prompt to a multi-step wizard. It's 1 file with no dependencies, so you can require it, install it with Composer or embed it in your script. This README is for PHP developers and covers installing Prompty, building prompts and flows, testing them and shipping the script that uses them.
 
 ## Features
@@ -80,7 +83,7 @@ Prompty is a single PHP file with no dependencies. It requires PHP 8.3 or later.
 <details>
 <summary><a name="download-from-releases"></a><strong>Download from releases:</strong> the 3 class variants and the payload files</summary>
 
-Download `Prompty.php` from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) assets.
+Download `Prompty.php` from the assets of the newest 1.x [release](https://github.com/AlexSkrypnyk/prompty/releases).
 
 The release has 3 variants of the class:
 
@@ -109,7 +112,7 @@ Every release ships a `SHA256SUMS` file signed with the maintainer's GPG key, an
 <summary><a name="composer"></a><strong>Composer:</strong> install the package with Composer</summary>
 
 ```bash
-composer require alexskrypnyk/prompty
+composer require 'alexskrypnyk/prompty:^1'
 ```
 
 `PromptyTestTrait` is included in the package.
@@ -2100,7 +2103,7 @@ Prompty comes with 3 tools for the script that uses it:
 
 [`embed.php`](embed.php) minifies `Prompty.php` and writes it into your script, so the script ships as 1 file with no `require_once`. Minifying strips every comment except the license header, drops the static analysis tags from that header, drops blank lines and puts the class body on 1 line.
 
-Download `embed.php` with `Prompty.php` from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) assets.
+Download `embed.php` with `Prompty.php` from the assets of the newest 1.x [release](https://github.com/AlexSkrypnyk/prompty/releases).
 
 <details>
 <summary><a name="setup"></a><strong>Setup:</strong> put the embed markers in your script</summary>
@@ -2425,7 +2428,8 @@ The job passes only for a script embedded from a release. Re-embed from the rele
 <summary>Embed into starter script</summary>
 
 ```bash
-BASE=https://github.com/AlexSkrypnyk/prompty/releases/latest/download
+# Replace 1.6.2 with the newest 1.x version.
+BASE=https://github.com/AlexSkrypnyk/prompty/releases/download/1.6.2
 
 # Download Prompty.php, embed.php, and the starter template.
 curl -LO $BASE/Prompty.php
@@ -2445,7 +2449,8 @@ php embed.php my-script.php
 <summary>Embed into custom script</summary>
 
 ```bash
-BASE=https://github.com/AlexSkrypnyk/prompty/releases/latest/download
+# Replace 1.6.2 with the newest 1.x version.
+BASE=https://github.com/AlexSkrypnyk/prompty/releases/download/1.6.2
 
 # Download Prompty.php and embed.php.
 curl -LO $BASE/Prompty.php
@@ -2472,7 +2477,8 @@ php embed.php my-script.php
 <summary>Update Prompty</summary>
 
 ```bash
-BASE=https://github.com/AlexSkrypnyk/prompty/releases/latest/download
+# Replace 1.6.2 with the newest 1.x version.
+BASE=https://github.com/AlexSkrypnyk/prompty/releases/download/1.6.2
 
 # Download the new Prompty.php and embed.php, overwriting the old ones.
 curl -LO $BASE/Prompty.php

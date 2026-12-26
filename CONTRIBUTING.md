@@ -203,13 +203,13 @@ Recordings run a few at a time. Running every session at once stalls them enough
 
 Report a bug or request a feature in [GitHub issues](https://github.com/AlexSkrypnyk/prompty/issues). Report a vulnerability privately instead, as [`SECURITY.md`](SECURITY.md) describes.
 
-To submit a change, open a pull request against `main`. A pull request merges after it meets these requirements:
+The `1.x` branch gets security fixes only, until 28 February 2027. Open a pull request with a security fix for 1.x against `1.x`, and any other change against [`main`](https://github.com/AlexSkrypnyk/prompty/blob/main/CONTRIBUTING.md). A pull request merges after it meets these requirements:
 
 - `composer lint` reports no errors.
 - `composer test` passes, and coverage stays at or above the threshold in [Code quality](#code-quality).
 - New behavior and every bug fix come with a test.
 
-The `default-branch` ruleset requires every **PHP** test job in [`test-php.yml`](.github/workflows/test-php.yml), plus the **Lint, ubuntu-latest** and **Check embed release, ubuntu-latest** checks. It also requires the **Audit** and **Security** checks from [`audit.yml`](.github/workflows/audit.yml). **Security** runs CodeQL on the workflows and Semgrep on the PHP code, and a new high or critical alert from either blocks the merge. **Audit** runs OpenSSF Scorecard on pushes to `main` and every week, and skips pull requests.
+The `1.x` ruleset requires every **PHP** test job in [`test-php.yml`](.github/workflows/test-php.yml), plus the **Lint, ubuntu-latest** and **Check embed release, ubuntu-latest** checks. It also requires the **Audit** and **Security** checks from [`audit.yml`](.github/workflows/audit.yml). **Security** runs CodeQL on the workflows and Semgrep on the PHP code, and a new high or critical alert from either blocks the merge. **Audit** runs OpenSSF Scorecard on the default branch only, so it's skipped on `1.x`.
 
 ## Releases
 
