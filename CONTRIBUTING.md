@@ -304,7 +304,7 @@ To submit a change, open a pull request against `main`. A pull request merges af
 - `composer test` passes, and coverage stays at or above the threshold in [Code quality](#code-quality).
 - New behavior and every bug fix come with a test.
 
-The `main` ruleset requires every **PHP** test job in [`test-php.yml`](.github/workflows/test-php.yml), plus the **Lint, ubuntu-latest** and **Check embed release, ubuntu-latest** checks. **Test editions and modules, ubuntu-latest** runs `composer test-builds` in the same workflow. It also requires the **Audit** and **Security** checks from [`audit.yml`](.github/workflows/audit.yml). **Security** runs CodeQL on the workflows and Semgrep on the PHP code, and a new high or critical alert from either blocks the merge. **Audit** runs OpenSSF Scorecard on pushes to `main` and every week, and skips pull requests.
+The `default-branch` ruleset requires every **PHP** test job in [`test-php.yml`](.github/workflows/test-php.yml), plus the **Lint, ubuntu-latest** and **Check embed release, ubuntu-latest** checks. **Test editions and modules, ubuntu-latest** runs `composer test-builds` in the same workflow. It also requires the **Audit** and **Security** checks from [`audit.yml`](.github/workflows/audit.yml). **Security** runs CodeQL on the workflows and Semgrep on the PHP code, and a new high or critical alert from either blocks the merge. **Audit** runs OpenSSF Scorecard on pushes to `main` and every week, and skips pull requests.
 
 ## Releases
 

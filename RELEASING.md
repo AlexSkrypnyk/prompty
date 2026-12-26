@@ -29,9 +29,9 @@ To build the same files locally into `build/`, run `composer build`. To add an a
 
 ## Set up the release workflow
 
-The publishing job runs in the `release` environment. Set up the environment before the first release, under **Settings > Environments**:
+The publishing job runs in the `release` environment. Set up the environment before the first release:
 
-1. Create the `release` environment and add a required reviewer. The job reads the signing key only after a reviewer approves the run.
+1. Create the `release` environment, as [Release approval](#release-approval) describes. The job reads the signing key only after a reviewer approves the run.
 2. Add these environment secrets:
 
    | Secret | Value |
@@ -44,11 +44,34 @@ The publishing job runs in the `release` environment. Set up the environment bef
 
 Turn on release immutability under **Settings > General > Releases**. An immutable release accepts no assets after it's published, so the workflow attaches every asset to a draft first.
 
+### Release approval
+
+The publishing job waits until a required reviewer of the `release` environment approves it, so a pushed tag publishes nothing by itself. Only version tags can deploy to the environment, and only its jobs read its secrets.
+
+The approval covers only the release workflow. Anyone with write access to the repository can publish a GitHub release for an existing tag, so give write access only to people you trust to release.
+
+To create the environment, run the following command in the project's root directory:
+
+```bash
+curl -fsSL https://getscaffold.dev/install.sh | bash -s -- github --no-github-ruleset --no-github-labels-prune
+```
+
+The command needs [GitHub CLI](https://cli.github.com) and a GitHub token in `SCAFFOLD_GITHUB_TOKEN`. It runs without prompts and applies every section of [GitHub repository setup](https://getscaffold.dev/github) except the default branch ruleset. The `tags` ruleset it applies lets only the Maintain and Admin roles create, move or delete tags. When the environment has no reviewers, the command makes the token's user its reviewer. To pick the reviewers, add `--github-release-reviewers=LOGIN1,LOGIN2` to the command.
+
+Keep both options in the command, because they protect settings this repository already has:
+
+- `--no-github-ruleset` leaves the `default-branch` ruleset and its required checks unchanged. Without it, the command replaces the required GitHub Actions checks with the ones from the latest commit on `main`, so a job canceled or skipped there is no longer required.
+- `--no-github-labels-prune` keeps the labels that aren't in the command's list. Without it, the command deletes them.
+
+Confirm that the output has a `Release environment: created`, `updated` or `unchanged` line before you store a secret in the environment. An environment with deployment rules from before keeps them. Under **Settings > Environments > release**, add a `*.*.*` tag rule when it's missing. Then delete every branch rule and every tag rule that matches more than your version tags, such as `*`. Then check that **Required reviewers** lists at least 1 maintainer.
+
+A job reads the environment's secrets only when it runs from a version tag. Without this policy, a collaborator with write access can push a branch whose workflow uses the environment and read its secrets.
+
 ## Release a version
 
 Release only by pushing the tag. Never click **Publish release** on the draft: a release published before the workflow runs can never get its assets, and the only fix is a new version.
 
-Only maintainers can create tags. Release Drafter keeps 1 draft release and adds every pull request merged into `main` to its notes. To publish a release:
+Only maintainers can create tags. Release Drafter keeps 1 draft release. Its notes list every pull request merged into `main` and every commit pushed there without one. To publish a release:
 
 1. Open the draft release on GitHub and edit its notes, if they need it. The draft's version is Release Drafter's guess, and the tag you push replaces it.
 2. On an up-to-date `main` with no uncommitted changes, tag the last commit:
@@ -63,7 +86,7 @@ Only maintainers can create tags. Release Drafter keeps 1 draft release and adds
    git push origin 1.2.3
    ```
 
-4. On the **Actions** tab, approve the run of `release.yml` for the `release` environment.
+4. On the **Actions** tab, open the run of `release.yml` for the tag. Click **Review deployments**, select `release` and click **Approve and deploy**.
 5. Confirm that the run passes and that the release lists every asset in [What a release publishes](#what-a-release-publishes).
 
 Release runs queue behind each other, so tags pushed together release 1 at a time. When you push 3 or more tags together, GitHub cancels every waiting run except the newest. Re-run each canceled release from the **Actions** tab.
@@ -94,7 +117,9 @@ The `publish` job runs in the `release` environment, after a reviewer approves i
 4. Uploads every asset to the draft.
 5. Downloads the assets again and verifies the signature, the checksums and the attestation of `SHA256SUMS` and every asset it names.
 6. Runs `.util/check-embed-release.php` on the downloaded assets, so a missing or unexpected asset stops the release.
-7. Fixes the version in the notes' compare link and publishes the release. A release becomes the latest GitHub release only when no published release has a higher version.
+7. Fixes the version in the notes' compare link, and stops when the tag has moved since the assets were attached.
+8. Compares the name and SHA-256 digest of every asset on the draft with the files the run built and signed, and stops on any difference. To recover, delete the assets that the error output marks with `>` from the draft, then re-run the failed jobs.
+9. Publishes the release. A release becomes the latest GitHub release only when no published release has a higher version.
 
 The `Check embed release, ubuntu-latest` job in [`test-php.yml`](.github/workflows/test-php.yml) runs steps 2 to 6 of the `build` job on every pull request, with `0.0.0-ci` as the version. Signing, attesting and publishing run only for a tag.
 
