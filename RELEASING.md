@@ -4,7 +4,7 @@ Follow this guide to release a new version of Prompty 2.x. It's for maintainers 
 
 ## What a release publishes
 
-A version tag is 3 numbers with an optional suffix, such as `1.2.3` or `1.2.3-rc.1`, with no `v`. Pushing a version tag starts [`release.yml`](.github/workflows/release.yml), which attaches these assets to the release:
+A version tag is 3 numbers with an optional suffix, such as `2.3.4` or `2.3.4-rc.1`, with no `v`. Pushing a version tag starts [`release.yml`](.github/workflows/release.yml), which attaches these assets to the release:
 
 | Asset | Contents |
 |-------|----------|
@@ -77,13 +77,13 @@ Only maintainers can create tags. Release Drafter keeps 1 draft release. Its not
 2. On an up-to-date `main` with no uncommitted changes, tag the last commit:
 
    ```bash
-   git tag 1.2.3
+   git tag 2.3.4
    ```
 
 3. Push the tag:
 
    ```bash
-   git push origin 1.2.3
+   git push origin 2.3.4
    ```
 
 4. On the **Actions** tab, open the run of `release.yml` for the tag. Click **Review deployments**, select `release` and click **Approve and deploy**.
@@ -95,7 +95,7 @@ Release runs queue behind each other, so tags pushed together release 1 at a tim
 
 The `build` job has read-only access to the repository and no access to the signing key. It runs these steps:
 
-1. Checks that the tag is a version and points to a commit on the default branch.
+1. Checks that the tag is a version, isn't a 1.x version and points to a commit on the default branch.
 2. Builds `Prompty.php` from `src/` at the tag with [`.util/build.php --version=<tag>`](.util/build.php), so `Prompty::version()` reports the release instead of `development`. The repository doesn't track the file, so the release publishes only this build.
 
    The script then runs [`.util/build-release.php`](.util/build-release.php), which builds the assets and `SHA256SUMS` in `build/`. It takes the code of every edition from the built `Prompty.php`, so all of them carry the same version. `embed.php --stdout` writes the minified and compact files, and `embed.php --payload` writes the payloads.
@@ -113,7 +113,7 @@ The `publish` job runs in the `release` environment, after a reviewer approves i
 
 1. Signs `SHA256SUMS` with the key from `GPG_PRIVATE_KEY`, after checking that keys.openpgp.org confirms the same key for `RELEASE_GPG_KEY_EMAIL`. It checks the signature against the keyserver's copy with `gpgv`.
 2. Stops when the tag no longer points to the commit the assets were built from.
-3. Renames Release Drafter's draft to the tag's version, or creates a draft with generated notes when none exists. A prerelease tag, such as `1.2.3-rc.1`, always gets its own draft.
+3. Renames Release Drafter's draft to the tag's version, or creates a draft with generated notes when none exists. A prerelease tag, such as `2.3.4-rc.1`, always gets its own draft.
 4. Uploads every asset to the draft.
 5. Downloads the assets again and verifies the signature, the checksums and the attestation of `SHA256SUMS` and every asset it names.
 6. Runs `.util/check-embed-release.php` on the downloaded assets, so a missing or unexpected asset stops the release.

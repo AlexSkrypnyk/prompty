@@ -11,9 +11,9 @@ Find how your script gets Prompty, then make the change:
 | Your script | What to change |
 |-------------|----------------|
 | Embeds Prompty with `embed.php` | [Embed the new version](#upgrade-an-embedded-script) |
-| Requires a downloaded `Prompty.php` | Replace the file with `Prompty.php` from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) |
+| Requires a downloaded `Prompty.php` | Replace the file with `Prompty.php` from the newest 2.x [release](https://github.com/AlexSkrypnyk/prompty/releases) |
 | Uses Composer's autoloader | Run `composer require 'alexskrypnyk/prompty:^2'` |
-| Requires `vendor/alexskrypnyk/prompty/Prompty.php` | Load `vendor/autoload.php` in its place, because the package has no `Prompty.php` in 2.x |
+| Requires `vendor/alexskrypnyk/prompty/Prompty.php` | Run `composer require 'alexskrypnyk/prompty:^2'`, then load `vendor/autoload.php` in place of that file, because the 2.x package doesn't have it |
 | Downloads `Prompty.php` from the `main` branch | Download it from a [release](https://github.com/AlexSkrypnyk/prompty/releases), because the repository has no copy in 2.x |
 
 The Composer package also leaves out `starter.php` and `playground/`. Download `starter.php` from a release, and find the playground scripts [on GitHub](https://github.com/AlexSkrypnyk/prompty/tree/main/playground).
@@ -22,15 +22,15 @@ The Composer package also leaves out `starter.php` and `playground/`. Download `
 
 A script embedded with 1.x keeps every feature when you embed 2.x into it. To upgrade the script:
 
-1. Replace `embed.php` and `Prompty.php` with the files from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest).
-2. Embed the new version:
+1. Replace `embed.php` and `Prompty.php` with the files from the newest 2.x [release](https://github.com/AlexSkrypnyk/prompty/releases).
+2. Embed the new version. `--no-verify` stops `embed.php` from [running your script](README.md#verification-run) after it writes the file:
 
    ```bash
-   php embed.php my-script.php
+   php embed.php --no-verify my-script.php
    ```
 
 3. If a CI job checks your embedded script against a release, replace the job with the one that `embed.php` prints. The check in 2.x also needs `Prompty.php`, which the 1.x job doesn't download.
-4. Confirm that the embedded code matches its marker:
+4. Confirm that the output names a 2.x version and reports `OK`:
 
    ```bash
    php embed.php --check my-script.php
