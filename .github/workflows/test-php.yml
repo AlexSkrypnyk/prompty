@@ -6,11 +6,9 @@ on:
   push:
     branches:
       - main
-      - '2.x'
   pull_request:
     branches:
       - main
-      - '2.x'
       - 'feature/**'
   workflow_dispatch:
 

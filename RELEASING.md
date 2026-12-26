@@ -1,6 +1,6 @@
 # Releasing
 
-Follow this guide to release a new version of Prompty. It's for maintainers with write access to the repository. It covers what a release publishes, the settings the release workflow needs and the steps to publish a version. To change the code, follow [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Follow this guide to release a new version of Prompty 2.x. It's for maintainers with write access to the repository. To release a security fix for 1.x, follow [the guide on the `1.x` branch](https://github.com/AlexSkrypnyk/prompty/blob/1.x/RELEASING.md). This guide covers what a release publishes, the settings the release workflow needs and the steps to publish a version. To change the code, follow [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## What a release publishes
 

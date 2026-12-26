@@ -8,6 +8,9 @@ declaration per file, in 1 folder per module), `Prompty.php` (the
 single file consumers download from a release, assembled from `src/` and
 git-ignored), `PromptyTestTrait.php` (test helper).
 
+`main` holds 2.x. The `1.x` branch gets security fixes only, until
+28 February 2027, and has its own `CLAUDE.md` and release workflow.
+
 ## Architecture
 
 - **Source layout** - `src/Prompty.php` is the composed class. Every other file
