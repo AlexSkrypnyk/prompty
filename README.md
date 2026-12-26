@@ -75,7 +75,7 @@ Prompty asks questions in the terminal for PHP command-line scripts, from a sing
 
 ## Installation
 
-Prompty is a single PHP file with no dependencies. It requires PHP 8.3 or later.
+Prompty is a single PHP file with no dependencies. It requires PHP 8.3 or later. To move a script from 1.x, follow [Upgrade from 1.x to 2.x](UPGRADING.md).
 
 <details>
 <summary><a name="download-from-releases"></a><strong>Download from releases:</strong> the editions, their minified copies and the payload files</summary>

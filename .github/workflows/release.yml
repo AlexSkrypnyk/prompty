@@ -42,6 +42,11 @@ jobs:
             exit 1
           fi
 
+          if [[ "${TAG}" == 1.* ]]; then
+            echo "::error::Tag '${TAG}' is a 1.x version. Release it from the '1.x' branch."
+            exit 1
+          fi
+
           if ! git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${DEFAULT_BRANCH}"; then
             echo "::error::Tag '${TAG}' points to a commit that is not on '${DEFAULT_BRANCH}'."
             exit 1

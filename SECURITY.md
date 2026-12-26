@@ -2,7 +2,15 @@
 
 ## Supported versions
 
-Security fixes go into the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) only. Fixes aren't backported, so upgrade to the latest release before you report an issue.
+Security fixes go into the newest [release](https://github.com/AlexSkrypnyk/prompty/releases) of each supported version, so upgrade to it before you report an issue:
+
+| Version | Security fixes |
+|---------|----------------|
+| 2.x | Yes |
+| 1.x | Until 28 February 2027 |
+| Earlier than 1.0 | No |
+
+To move from 1.x, follow [Upgrade from 1.x to 2.x](UPGRADING.md).
 
 ## Reporting a vulnerability
 
