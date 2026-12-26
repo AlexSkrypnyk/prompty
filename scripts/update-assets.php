@@ -93,6 +93,10 @@ define('MAX_IDLE_TIME', 3);
  *   When a dependency is missing or a recording fails.
  */
 function main(array $argv): void {
+  if (!is_dir(CASTS_DIR)) {
+    mkdir(CASTS_DIR, 0700, TRUE);
+  }
+
   $record_index = array_search('--record', $argv, TRUE);
 
   if ($record_index !== FALSE && isset($argv[$record_index + 1])) {
@@ -248,10 +252,6 @@ function record_asset(string $name): void {
   $cast_file = CASTS_DIR . '/' . $name . '.cast';
   $at = $job['at'] ?? NULL;
 
-  if (!is_dir(CASTS_DIR) && !mkdir(CASTS_DIR, 0700, TRUE) && !is_dir(CASTS_DIR)) {
-    throw new \RuntimeException('Could not create ' . CASTS_DIR);
-  }
-
   if ($job['script'] === EMBEDDED_SCRIPT) {
     build_embedded_script();
   }
@@ -276,14 +276,10 @@ function record_asset(string $name): void {
  *   Number of terminal columns.
  *
  * @throws \RuntimeException
- *   When asciinema writes no file.
+ *   When asciinema fails.
  */
 function record_session(string $command, string $cast_file, int $rows, int $cols): void {
-  $output = shell_exec(shell_command('asciinema', 'rec', '--command=' . $command, sprintf('--window-size=%dx%d', $cols, $rows), '--idle-time-limit=' . MAX_IDLE_TIME, '--overwrite', $cast_file) . ' 2>&1');
-
-  if (!is_file($cast_file)) {
-    throw new \RuntimeException('Failed to record session: ' . $cast_file . PHP_EOL . ($output ?? ''));
-  }
+  run('asciinema', 'rec', '--command=' . $command, sprintf('--window-size=%dx%d', $cols, $rows), '--idle-time-limit=' . MAX_IDLE_TIME, '--overwrite', $cast_file);
 }
 
 /**
@@ -298,15 +294,11 @@ function record_session(string $command, string $cast_file, int $rows, int $cols
  *   animation of the full recording.
  *
  * @throws \RuntimeException
- *   When the renderer writes nothing.
+ *   When the renderer fails.
  */
 function render_svg(string $cast_file, string $svg_file, ?int $at = NULL): void {
   $flags = ['--line-height', '1.1', ...($at !== NULL ? ['--at', (string) $at] : [])];
-  $output = shell_exec(shell_command('node', RECORDER_DIR . '/svg-term-render.js', $cast_file, $svg_file, ...$flags) . ' 2>&1');
-
-  if (!is_file($svg_file) || filesize($svg_file) === 0) {
-    throw new \RuntimeException('Failed to convert cast to SVG: ' . $cast_file . PHP_EOL . ($output ?? ''));
-  }
+  run('node', RECORDER_DIR . '/svg-term-render.js', $cast_file, $svg_file, ...$flags);
 }
 
 /**
@@ -319,13 +311,7 @@ function render_svg(string $cast_file, string $svg_file, ?int $at = NULL): void 
  *   When the build fails.
  */
 function build_library(): void {
-  $output = [];
-  $exit = 0;
-  exec(shell_command('php', __DIR__ . '/build.php', PROJECT_DIR . '/src', PROJECT_DIR . '/Prompty.php') . ' 2>&1', $output, $exit);
-
-  if ($exit !== 0) {
-    throw new \RuntimeException('Could not build Prompty.php: ' . implode(PHP_EOL, $output));
-  }
+  run('php', __DIR__ . '/build.php', PROJECT_DIR . '/src', PROJECT_DIR . '/Prompty.php');
 }
 
 /**
@@ -338,13 +324,7 @@ function build_library(): void {
  *   When the embedder fails.
  */
 function build_embedded_script(): void {
-  $output = [];
-  $exit = 0;
-  exec(shell_command('php', PROJECT_DIR . '/embed.php', '--no-verify', '--no-payload-file', PROJECT_DIR . '/playground/05-flows-embed.php', PROJECT_DIR . '/playground/' . EMBEDDED_SCRIPT) . ' 2>&1', $output, $exit);
-
-  if ($exit !== 0) {
-    throw new \RuntimeException('Could not build the embedded playground: ' . implode(PHP_EOL, $output));
-  }
+  run('php', PROJECT_DIR . '/embed.php', '--no-verify', '--no-payload-file', PROJECT_DIR . '/playground/05-flows-embed.php', PROJECT_DIR . '/playground/' . EMBEDDED_SCRIPT);
 }
 
 /**
@@ -387,6 +367,26 @@ function install_node_dependencies(): void {
   }
 
   info('svg-term installed.');
+}
+
+/**
+ * Run a command that has to pass.
+ *
+ * @param string ...$parts
+ *   The command, then its arguments.
+ *
+ * @throws \RuntimeException
+ *   When the command fails.
+ */
+function run(string ...$parts): void {
+  $command = shell_command(...$parts);
+  $output = [];
+  $exit = 0;
+  exec($command . ' 2>&1', $output, $exit);
+
+  if ($exit !== 0) {
+    throw new \RuntimeException(sprintf('%s exited with code %d:%s%s', $command, $exit, PHP_EOL, implode(PHP_EOL, $output)));
+  }
 }
 
 /**

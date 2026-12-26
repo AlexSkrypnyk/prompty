@@ -121,7 +121,7 @@ function canonicalize_cast(array $lines, float $lead = 0.0): array {
   foreach (split_redraws($stream) as $index => $frame) {
     $arrival = arrival_at($arrivals, $offset);
     $delay = $arrival - $previous < MERGE_WINDOW ? FRAME_DELAY : STEP_DELAY;
-    $canonical[] = json_encode([$index === 0 ? $lead : $delay, 'o', $frame]);
+    $canonical[] = json_encode([$index === 0 ? $lead : $delay, 'o', $frame], JSON_UNESCAPED_SLASHES);
     $previous = $arrival;
     $offset += strlen($frame);
   }
