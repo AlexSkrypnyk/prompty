@@ -7,6 +7,10 @@ Namespace: `AlexSkrypnyk\Prompty`. Key files: `Prompty.php` (library: the
 `Prompty` class, the `PromptyStepInterface` interface and the `PromptyFlow`
 builder), `PromptyTestTrait.php` (test helper).
 
+This is the `1.x` branch. It gets security fixes only, until 28 February 2027.
+Open its pull requests against `1.x`. New features go to `main`, which holds 2.x.
+Renovate doesn't run on this branch, so update its dependencies by hand.
+
 ## Architecture
 
 - **Singleton** - `static::$instance`, never `new Prompty()`.

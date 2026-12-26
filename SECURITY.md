@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes go into the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) only. Fixes aren't backported, so upgrade to the latest release before you report an issue.
+Prompty 1.x gets security fixes until 28 February 2027, and no new features. Fixes go into the newest 1.x [release](https://github.com/AlexSkrypnyk/prompty/releases) only, so upgrade to it before you report an issue. To move to 2.x, follow [Upgrade from 1.x to 2.x](https://github.com/AlexSkrypnyk/prompty/blob/main/UPGRADING.md).
 
 ## Reporting a vulnerability
 
@@ -30,10 +30,10 @@ The signing key is on [keys.openpgp.org](https://keys.openpgp.org/search?q=755E8
 755E 824E 80F8 4913 5F5F  4043 E71E DB25 C4F6 D89D
 ```
 
-Prompty ends up copied or embedded in your own script, so verify a download before you use it. To download `Prompty.php` and verify it:
+Prompty ends up copied or embedded in your own script, so verify a download before you use it. To download `Prompty.php` and verify it, run the following commands with `1.6.2` replaced by the newest 1.x version:
 
 ```bash
-BASE=https://github.com/AlexSkrypnyk/prompty/releases/latest/download
+BASE=https://github.com/AlexSkrypnyk/prompty/releases/download/1.6.2
 KEY=755E824E80F849135F5F4043E71EDB25C4F6D89D
 
 curl -LO $BASE/Prompty.php

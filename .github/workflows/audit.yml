@@ -5,10 +5,10 @@ on:
     - cron: '37 5 * * 1'
   push:
     branches:
-      - main
+      - '1.x'
   pull_request:
     branches:
-      - main
+      - '1.x'
       - 'feature/**'
   branch_protection_rule:
 

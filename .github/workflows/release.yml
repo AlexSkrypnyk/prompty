@@ -3,12 +3,13 @@ name: Release assets
 on:
   push:
     tags:
-      - '[0-9]+.[0-9]+.[0-9]+'
-      - '[0-9]+.[0-9]+.[0-9]+-*'
+      - '1.[0-9]+.[0-9]+'
+      - '1.[0-9]+.[0-9]+-*'
 
 permissions: {}
 
-# Releases share Release Drafter's single draft, so 2 runs must not overlap.
+# Each run compares its tag with the published releases, so 2 runs must not
+# overlap.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -35,15 +36,15 @@ jobs:
       - name: Check the tag
         env:
           TAG: ${{ github.ref_name }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          RELEASE_BRANCH: '1.x'
         run: |
-          if [[ ! "${TAG}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Tag '${TAG}' is not a version."
+          if [[ ! "${TAG}" =~ ^1\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag '${TAG}' is not a 1.x version."
             exit 1
           fi
 
-          if ! git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${DEFAULT_BRANCH}"; then
-            echo "::error::Tag '${TAG}' points to a commit that is not on '${DEFAULT_BRANCH}'."
+          if ! git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${RELEASE_BRANCH}"; then
+            echo "::error::Tag '${TAG}' points to a commit that is not on '${RELEASE_BRANCH}'."
             exit 1
           fi
 
@@ -133,7 +134,6 @@ jobs:
     environment: release
 
     permissions:
-      actions: read # Wait for Release Drafter to finish.
       attestations: read # Verify the uploaded assets against their attestations.
       contents: write # Upload the assets and publish the release.
 
@@ -222,14 +222,6 @@ jobs:
             exit 1
           fi
 
-          # The merge that precedes the tag and the tag push both start Release
-          # Drafter, which sets its draft's tag back to its own guess. Only the
-          # runs for the tagged commit matter, and a run GitHub never starts
-          # stays queued forever.
-          for run in $(gh run list --workflow draft-release-notes.yml --commit "${GITHUB_SHA}" --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId'); do
-            timeout 600 gh run watch "${run}" > /dev/null || true
-          done
-
           state="$(gh release view "${TAG}" --json isDraft --jq 'if .isDraft then "draft" else "published" end' || echo 'none')"
 
           if [ "${state}" = 'published' ]; then
@@ -237,24 +229,20 @@ jobs:
             exit 1
           fi
 
-          # Release Drafter names its draft after the version it guesses, which
-          # can differ from the pushed tag. A draft whose tag exists already
-          # belongs to another release, and a prerelease leaves the draft for
-          # the final release.
-          draft=''
-          if [ "${state}" = 'none' ] && [[ "${TAG}" != *-* ]]; then
-            for candidate in $(gh release list --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName'); do
-              if ! gh api "repos/${GH_REPO}/git/ref/tags/${candidate}" > /dev/null 2>&1; then
-                draft="${candidate}"
-                break
-              fi
-            done
-          fi
+          if [ "${state}" = 'none' ]; then
+            # GitHub can pick a release of another major version as the previous
+            # one, so name the highest 1.x release below the tag.
+            if ! tags="$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName')"; then
+              echo '::error::Could not list the published releases.'
+              exit 1
+            fi
+            previous="$(printf '%s\n%s\n' "${tags}" "${TAG%%-*}" | grep -E '^1\.[0-9]+\.[0-9]+$' | sort -uV | grep -Fx -B 1 "${TAG%%-*}" | head -n 1)"
+            if [ "${previous}" = "${TAG%%-*}" ]; then
+              echo "::error::No published 1.x release is older than '${TAG}'."
+              exit 1
+            fi
 
-          if [ -n "${draft}" ]; then
-            gh release edit "${draft}" --tag "${TAG}" --title "${TAG}"
-          elif [ "${state}" = 'none' ]; then
-            gh release create "${TAG}" --title "${TAG}" --generate-notes --draft --verify-tag
+            gh release create "${TAG}" --title "${TAG}" --generate-notes --notes-start-tag "${previous}" --draft --verify-tag
           fi
 
           gh release upload "${TAG}" .release/* --clobber
@@ -306,15 +294,6 @@ jobs:
             fi
           fi
 
-          # The compare link ends on Release Drafter's guess. Read the guess from
-          # the body, because a re-run doesn't know which draft it renamed.
-          notes="$(gh release view "${TAG}" --json body --jq .body)"
-          if [[ "${notes}" =~ /compare/[0-9A-Za-z.-]+\.\.\.([0-9A-Za-z.-]+) ]]; then
-            guess="${BASH_REMATCH[1]}"
-            notes="${notes//"...${guess}"/"...${TAG}"}"
-          fi
-          printf '%s\n' "${notes}" > "${RUNNER_TEMP}/notes.md"
-
           # The tag can move after the assets are attached.
           tag_sha="$(gh api "repos/${GH_REPO}/commits/refs/tags/${TAG}" --jq .sha)"
           if [ "${tag_sha}" != "${GITHUB_SHA}" ]; then
@@ -332,4 +311,4 @@ jobs:
             exit 1
           fi
 
-          gh release edit "${TAG}" --notes-file "${RUNNER_TEMP}/notes.md" --draft=false --prerelease="${prerelease}" --latest="${latest}" --verify-tag
+          gh release edit "${TAG}" --draft=false --prerelease="${prerelease}" --latest="${latest}" --verify-tag
