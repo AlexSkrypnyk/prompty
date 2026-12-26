@@ -63,7 +63,7 @@ Keep both options in the command, because they protect settings this repository 
 - `--no-github-ruleset` leaves the `default-branch` ruleset and its required checks unchanged. Without it, the command replaces the required GitHub Actions checks with the ones from the latest commit on `main`, so a job canceled or skipped there is no longer required.
 - `--no-github-labels-prune` keeps the labels that aren't in the command's list. Without it, the command deletes them.
 
-Confirm that the output has a `Release environment: created`, `updated` or `unchanged` line before you store a secret in the environment. An environment with deployment rules from before keeps them. Under **Settings > Environments > release**, add a `*.*.*` tag rule when no rule matches your version tags. Then delete every branch rule and every tag rule that matches more than your version tags, such as `*`. Then check that **Required reviewers** lists at least 1 maintainer.
+Confirm that the output has a `Release environment: created`, `updated` or `unchanged` line before you store a secret in the environment. An environment with deployment rules from before keeps them. Under **Settings > Environments > release**, add a `*.*.*` tag rule when it's missing. Then delete every branch rule and every tag rule that matches more than your version tags, such as `*`. Then check that **Required reviewers** lists at least 1 maintainer.
 
 A job reads the environment's secrets only when it runs from a version tag. Without this policy, a collaborator with write access can push a branch whose workflow uses the environment and read its secrets.
 
