@@ -1,0 +1,21 @@
+# Answers playground/02-widgets-suggest.php.
+
+source [file join [file dirname [info script]] common.exp]
+
+spawn php {*}$argv
+
+# Suggest: Dish from a list - type "a" and press enter.
+expect "Dish" {
+    sleep $prompt_delay
+    type_text "a"
+    wait_and_enter
+}
+
+# Suggest: Dish from a closure - type "p" and press enter.
+expect "start with" {
+    sleep $prompt_delay
+    type_text "p"
+    wait_and_enter
+}
+
+expect eof

@@ -1,0 +1,50 @@
+# Answers playground/02-widgets-multiselect.php.
+
+source [file join [file dirname [info script]] common.exp]
+
+spawn php {*}$argv
+
+# Multiselect: Extras - select first, press enter.
+expect "Extras" {
+    sleep $prompt_delay
+    toggle_space
+    wait_and_enter
+}
+
+# Multiselect: Drinks - select first, press enter.
+expect "Drinks" {
+    sleep $prompt_delay
+    toggle_space
+    wait_and_enter
+}
+
+# Multiselect: Finishes - select first, press enter.
+expect "Finishes" {
+    sleep $prompt_delay
+    toggle_space
+    wait_and_enter
+}
+
+# Multiselect: Extras opt-out - press enter (all pre-checked).
+expect "Extras" {
+    wait_and_enter
+}
+
+# Multiselect: Seats - press enter (pre-checked by an integer default).
+expect "Seats" {
+    wait_and_enter
+}
+
+# Multiselect: Extras in default order - press enter (herbs, bread).
+expect "Extras" {
+    wait_and_enter
+}
+
+# Multiselect: Drinks in selection order - select first, press enter.
+expect "Drinks" {
+    sleep $prompt_delay
+    toggle_space
+    wait_and_enter
+}
+
+expect eof

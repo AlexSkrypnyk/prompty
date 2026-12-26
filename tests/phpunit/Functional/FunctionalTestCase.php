@@ -44,7 +44,7 @@ abstract class FunctionalTestCase extends TestCase {
     $exit = 0;
     $root = dirname(__DIR__, 3);
     // The paths leave out build/, which these tests do not read.
-    exec(sprintf('php %s %s %s 2>&1', escapeshellarg($root . '/.util/build.php'), escapeshellarg($root . '/src'), escapeshellarg($root . '/Prompty.php')), $output, $exit);
+    exec(sprintf('php %s %s %s 2>&1', escapeshellarg($root . '/scripts/build.php'), escapeshellarg($root . '/src'), escapeshellarg($root . '/Prompty.php')), $output, $exit);
 
     if ($exit !== 0) {
       throw new \RuntimeException('Could not build Prompty.php: ' . implode(PHP_EOL, $output));
@@ -61,6 +61,21 @@ abstract class FunctionalTestCase extends TestCase {
   protected function tearDown(): void {
     $this->locationsTearDown();
     parent::tearDown();
+  }
+
+  /**
+   * Copy the scripts and the root files they read into another project.
+   *
+   * @param string $project_dir
+   *   Path to the project. It does not have to exist.
+   */
+  protected function copyScripts(string $project_dir): void {
+    $root = dirname(__DIR__, 3);
+    mkdir($project_dir . '/scripts/lib', 0755, TRUE);
+
+    foreach ([...(glob($root . '/scripts/{*,lib/*}.php', GLOB_BRACE) ?: []), $root . '/embed.php', $root . '/starter.php', $root . '/PromptyTestTrait.php'] as $path) {
+      copy($path, $project_dir . substr($path, strlen($root)));
+    }
   }
 
   /**

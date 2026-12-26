@@ -1,0 +1,8 @@
+# Answers playground/04-tasks.php.
+
+source [file join [file dirname [info script]] common.exp]
+
+spawn php {*}$argv
+
+# Tasks ask nothing, so the session runs to the end on its own.
+expect eof

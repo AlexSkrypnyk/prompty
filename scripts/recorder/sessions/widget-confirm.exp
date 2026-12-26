@@ -1,0 +1,28 @@
+# Answers playground/02-widgets-confirm.php.
+
+source [file join [file dirname [info script]] common.exp]
+
+spawn php {*}$argv
+
+# Confirm: Send order - type "y".
+expect "Send order" {
+    sleep $prompt_delay
+    type_text "y"
+    wait_and_enter
+}
+
+# Confirm: Add garnish - type "n".
+expect "garnish" {
+    sleep $prompt_delay
+    type_text "n"
+    wait_and_enter
+}
+
+# Confirm: Fire the mains - type "y".
+expect "Fire the mains" {
+    sleep $prompt_delay
+    type_text "y"
+    wait_and_enter
+}
+
+expect eof

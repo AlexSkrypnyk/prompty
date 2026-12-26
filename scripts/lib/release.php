@@ -4,17 +4,15 @@
  * @file
  * The files of a release, for the scripts that build and check them.
  *
- * This is the only list of the assets. .util/build-release.php writes them and
- * a SHA256SUMS that names each one, and .util/check-embed-release.php compares
+ * This is the only list of the assets. scripts/build-release.php writes them
+ * and a SHA256SUMS that names each one, and scripts/check-release.php compares
  * a directory with the list. The release workflow reads the names from
  * SHA256SUMS.
  */
 
 declare(strict_types=1);
 
-// Loads the functions of embed.php without running it.
-define('EMBED_LIBRARY', TRUE);
-require_once dirname(__DIR__) . '/embed.php';
+require_once __DIR__ . '/embed-library.php';
 
 // Where a build puts the files, relative to the project. Git ignores it.
 define('RELEASE_DIR', 'build');

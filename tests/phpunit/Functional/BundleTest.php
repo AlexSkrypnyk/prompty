@@ -33,21 +33,21 @@ final class BundleTest extends EmbedTestCase {
     $this->assertSame('// Bundle: Prompty ' . $expected, $this->readLine($content));
     $this->assertStringStartsWith("<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n// Bundle: ", $content);
 
-    $this->assertSame($content, $this->readFile($this->buildSource('second', ...$this->readRebuildFlags($content, 'php .util/build.php '))));
+    $this->assertSame($content, $this->readFile($this->buildSource('second', ...$this->readRebuildFlags($content, 'php scripts/build.php '))));
   }
 
   public static function dataProviderClassFileLine(): \Iterator {
-    yield 'full' => [[], 'development, full edition, with comments. Modules: ' . self::ALL_MODULES . '. Rebuild: php .util/build.php --edition=full'];
+    yield 'full' => [[], 'development, full edition, with comments. Modules: ' . self::ALL_MODULES . '. Rebuild: php scripts/build.php --edition=full'];
 
-    yield 'full, released' => [['--version=1.2.3-rc.1'], '1.2.3-rc.1, full edition, with comments. Modules: ' . self::ALL_MODULES . '. Rebuild: php .util/build.php --edition=full --version=1.2.3-rc.1'];
+    yield 'full, released' => [['--version=1.2.3-rc.1'], '1.2.3-rc.1, full edition, with comments. Modules: ' . self::ALL_MODULES . '. Rebuild: php scripts/build.php --edition=full --version=1.2.3-rc.1'];
 
-    yield 'slim, released' => [['--edition=slim', '--version=1.2.3'], '1.2.3, slim edition, with comments. Modules: base,input,text,select,multiselect,confirm,flow. Rebuild: php .util/build.php --edition=slim --version=1.2.3'];
+    yield 'slim, released' => [['--edition=slim', '--version=1.2.3'], '1.2.3, slim edition, with comments. Modules: base,input,text,select,multiselect,confirm,flow. Rebuild: php scripts/build.php --edition=slim --version=1.2.3'];
 
-    yield 'output' => [['--edition=output'], 'development, output edition, with comments. Modules: base,tasks,table-box. Rebuild: php .util/build.php --edition=output'];
+    yield 'output' => [['--edition=output'], 'development, output edition, with comments. Modules: base,tasks,table-box. Rebuild: php scripts/build.php --edition=output'];
 
-    yield 'custom' => [['--modules=text,input'], 'development, custom modules, with comments. Modules: base,input,text. Rebuild: php .util/build.php --modules=base,input,text'];
+    yield 'custom' => [['--modules=text,input'], 'development, custom modules, with comments. Modules: base,input,text. Rebuild: php scripts/build.php --modules=base,input,text'];
 
-    yield 'modules of an edition' => [['--modules=table-box,tasks'], 'development, output edition, with comments. Modules: base,tasks,table-box. Rebuild: php .util/build.php --edition=output'];
+    yield 'modules of an edition' => [['--modules=table-box,tasks'], 'development, output edition, with comments. Modules: base,tasks,table-box. Rebuild: php scripts/build.php --edition=output'];
   }
 
   /**
@@ -119,7 +119,7 @@ final class BundleTest extends EmbedTestCase {
     mkdir($project_dir . '/build');
     file_put_contents($project_dir . '/build/Prompty.soup.php', '<?php');
 
-    $this->processRun('php', [$project_dir . '/.util/build.php', '--version=1.2.3'], [], [], 120, 120);
+    $this->processRun('php', [$project_dir . '/scripts/build.php', '--version=1.2.3'], [], [], 120, 120);
 
     $this->assertProcessSuccessful();
     $this->assertFileEquals($project_dir . '/Prompty.php', $project_dir . '/build/Prompty.php');
@@ -127,7 +127,7 @@ final class BundleTest extends EmbedTestCase {
     $this->assertStringContainsString("VERSION = '1.2.3'", $this->readFile($project_dir . '/build/Prompty.php'));
     $this->assertStringContainsString("VERSION='1.2.3'", $this->readFile($project_dir . '/build/Prompty.output.compact.php'));
 
-    $this->processRun('php', [$project_dir . '/.util/check-embed-release.php', $project_dir . '/build'], [], [], 120, 120);
+    $this->processRun('php', [$project_dir . '/scripts/check-release.php', $project_dir . '/build'], [], [], 120, 120);
     $this->assertProcessSuccessful();
   }
 
@@ -136,7 +136,7 @@ final class BundleTest extends EmbedTestCase {
     mkdir($project_dir . '/build');
     file_put_contents($project_dir . '/build/Prompty.soup.php', '<?php');
 
-    $this->processRun('php', [$project_dir . '/.util/build.php', '--edition=slim']);
+    $this->processRun('php', [$project_dir . '/scripts/build.php', '--edition=slim']);
 
     $this->assertProcessSuccessful();
     $this->assertFileExists($project_dir . '/build/Prompty.soup.php');
@@ -148,7 +148,7 @@ final class BundleTest extends EmbedTestCase {
     mkdir($project_dir . '/build/soup', 0755, TRUE);
     file_put_contents($project_dir . '/build/Prompty.soup.php', '<?php');
 
-    $this->processRun('php', [$project_dir . '/.util/build.php']);
+    $this->processRun('php', [$project_dir . '/scripts/build.php']);
 
     $this->assertProcessFailed();
     $this->assertProcessErrorOutputContains('is a directory, which no build writes.');
@@ -221,7 +221,7 @@ final class BundleTest extends EmbedTestCase {
     $this->assertSame(1, $result['exit_code']);
     $this->assertStringContainsString('build/ holds no bundles. Run "composer build" first.', $result['stderr']);
 
-    $this->processRun('php', [$project_dir . '/.util/build.php'], [], [], 120, 120);
+    $this->processRun('php', [$project_dir . '/scripts/build.php'], [], [], 120, 120);
     $this->assertProcessSuccessful();
 
     $result = $this->runWithKeystrokes($command, "\n");
@@ -241,11 +241,7 @@ final class BundleTest extends EmbedTestCase {
    */
   protected function copyProject(): string {
     $project_dir = self::$tmp . '/project';
-    mkdir($project_dir . '/.util', 0755, TRUE);
-
-    foreach (['.util/build.php', '.util/release.php', '.util/build-release.php', '.util/check-embed-release.php', 'embed.php', 'starter.php', 'PromptyTestTrait.php'] as $file) {
-      copy(self::$root . '/' . $file, $project_dir . '/' . $file);
-    }
+    $this->copyScripts($project_dir);
 
     foreach (glob(self::$root . '/src/{*,*/*}.php', GLOB_BRACE) ?: [] as $path) {
       $target = $project_dir . substr($path, strlen(self::$root));

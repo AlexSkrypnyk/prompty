@@ -7,7 +7,7 @@ namespace AlexSkrypnyk\Prompty;
 /**
  * Declares what a build says about itself: its version and its modules.
  *
- * The modules come from the MODULES constant of the class. .util/build.php
+ * The modules come from the MODULES constant of the class. scripts/build.php
  * checks it against the @prompty-module tags in the source.
  */
 interface PromptyManifestInterface {

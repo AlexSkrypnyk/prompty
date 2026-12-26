@@ -110,13 +110,13 @@ The library makes no network requests, writes no files and runs no input as code
 
 The last command runs your script, so point `embed.php` only at scripts you trust. `embed.php` runs the embedded script only when the script has a [kill switch](README.md#kill-switch). The kill switch returns before the real work unless the `SHOULD_PROCEED` environment variable is set. Without a kill switch, `embed.php` prints a warning and skips the run. `--check` only reads the script, `SHA256SUMS`, `Prompty.php` and `embed.php` itself, and runs nothing.
 
-Everything under `.util/` is maintainer tooling, outside the library. It holds these scripts:
+Everything under `scripts/` is maintainer tooling, outside the library. It holds these scripts:
 
 - The drift check that `composer lint`, CI and the release workflow run against the embedded playground demos
 - The scripts that build and check the release assets, which CI and the release workflow run
 - The bundler that assembles `Prompty.php`, and the script that tests each edition and module
 - The scripts that record and render the README demos
 
-`.gitattributes` marks `.util/` as `export-ignore`, so source archives and Composer's default dist installs leave it out. They also leave out `starter.php` and `playground/`. A `--prefer-source` install clones the whole repository and includes all 3.
+`.gitattributes` marks `scripts/` as `export-ignore`, so source archives and Composer's default dist installs leave it out. They also leave out `starter.php` and `playground/`. A `--prefer-source` install clones the whole repository and includes all 3.
 
-The `.util/` scripts run `php`, and the recording scripts also run `asciinema`, `expect` and `node`. When `.util/node_modules/svg-term` is missing, the recorder runs `npm install svg-term@1.3.1`, which downloads the package and runs its install scripts. Shell commands get only paths built from each script's own location or named on its command line, and job names checked against a fixed list, each through `escapeshellarg()`. The generated `expect` scripts put the playground script's path in a `spawn` line without Tcl escaping, so record only from a checkout path with no spaces or Tcl special characters.
+The scripts run `php`, and the recording scripts also run `asciinema`, `expect` and `node`. When `scripts/recorder/node_modules/svg-term` is missing, the recorder runs `npm install svg-term@1.3.1`, which downloads the package and runs its install scripts. Shell commands get only paths built from each script's own location or named on its command line, and job names checked against a fixed list, each through `escapeshellarg()`. The `expect` sessions in `scripts/recorder/sessions/` get the playground script's path as an argument.

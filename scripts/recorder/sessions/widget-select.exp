@@ -1,0 +1,32 @@
+# Answers playground/02-widgets-select.php.
+
+source [file join [file dirname [info script]] common.exp]
+
+spawn php {*}$argv
+
+# Select: Course - press enter (Starter).
+expect "Course" {
+    wait_and_enter
+}
+
+# Select: Dish - press enter (Pear Tart).
+expect "Dish" {
+    wait_and_enter
+}
+
+# Select: Method - press enter (Baked).
+expect "Method" {
+    wait_and_enter
+}
+
+# Select: Course with default - press enter (Main, pre-focused).
+expect "Course" {
+    wait_and_enter
+}
+
+# Select: Table - press enter (Table 7, pre-focused by a numeric default).
+expect "Table" {
+    wait_and_enter
+}
+
+expect eof

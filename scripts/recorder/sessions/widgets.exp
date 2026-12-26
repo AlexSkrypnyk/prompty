@@ -1,0 +1,38 @@
+# Answers playground/01-widgets.php.
+
+source [file join [file dirname [info script]] common.exp]
+
+spawn php {*}$argv
+
+# Text: Dish name - type "apple crumble" and press enter.
+expect "Dish name" {
+    sleep $prompt_delay
+    type_text "apple crumble"
+    wait_and_enter
+}
+
+# Select: Course - arrow down to Main, press enter.
+expect "Course" {
+    sleep $prompt_delay
+    arrow_down
+    wait_and_enter
+}
+
+# Multiselect: Extras - select Olives and Herbs.
+expect "Extras" {
+    sleep $prompt_delay
+    arrow_down
+    toggle_space
+    arrow_down
+    toggle_space
+    wait_and_enter
+}
+
+# Confirm: Send order - type "y".
+expect "Send order" {
+    sleep $prompt_delay
+    type_text "y"
+    wait_and_enter
+}
+
+expect eof

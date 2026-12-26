@@ -7,14 +7,14 @@
  *
  * Copies the class file, which must have its version imprinted, and derives
  * every other class file and payload from that copy, so all of them carry the
- * same version. .util/release.php lists the assets.
+ * same version. scripts/lib/release.php lists the assets.
  *
  * Environment variables:
  * - SCRIPT_QUIET: Set to '1' to suppress informational messages.
  *
  * Usage:
  * @code
- * php .util/build-release.php [<directory> [<class file>]]
+ * php scripts/build-release.php [<directory> [<class file>]]
  * @endcode
  *
  * The directory defaults to build/ in the project, which is emptied first. Any
@@ -24,7 +24,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/release.php';
+require_once __DIR__ . '/lib/script.php';
+require_once __DIR__ . '/lib/release.php';
 
 /**
  * Build the assets into a directory.
@@ -38,7 +39,7 @@ require_once __DIR__ . '/release.php';
  */
 function main(array $argv): void {
   if (!in_array(count($argv), [1, 2, 3], TRUE)) {
-    throw new \RuntimeException('Usage: php .util/build-release.php [<directory> [<class file>]]');
+    throw new \RuntimeException('Usage: php scripts/build-release.php [<directory> [<class file>]]');
   }
 
   $project_dir = dirname(__DIR__);
@@ -103,50 +104,4 @@ function empty_directory(string $dir): void {
   array_map(unlink(...), $paths);
 }
 
-/**
- * Print an informational message.
- *
- * @param string $message
- *   The message to print.
- */
-function info(string $message): void {
-  if (getenv('SCRIPT_QUIET') === '1') {
-    return;
-  }
-
-  print $message . PHP_EOL;
-}
-
-/**
- * Print an error message to STDERR.
- *
- * Not silenced by SCRIPT_QUIET, so failures surface in quiet runs.
- *
- * @param string $message
- *   The message to print.
- */
-function error(string $message): void {
-  fwrite(STDERR, $message . PHP_EOL);
-}
-
-ini_set('display_errors', '1');
-
-if (PHP_SAPI !== 'cli' || !empty($_SERVER['REMOTE_ADDR'])) {
-  die('This script can be only ran from the command line.');
-}
-
-set_error_handler(function (int $severity, string $message, string $file, int $line): bool {
-  if ((error_reporting() & $severity) === 0) {
-    return FALSE;
-  }
-  throw new \ErrorException($message, 0, $severity, $file, $line);
-});
-
-try {
-  main($argv);
-}
-catch (\Exception $exception) {
-  error('');
-  error('ERROR: ' . $exception->getMessage());
-  exit(1);
-}
+run_script(main(...), $argv);

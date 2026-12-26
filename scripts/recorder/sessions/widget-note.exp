@@ -1,0 +1,22 @@
+# Answers playground/03-output.php.
+
+source [file join [file dirname [info script]] common.exp]
+
+spawn php {*}$argv
+
+# Select: Course - press enter (Dessert, pre-focused).
+expect "Course" {
+    wait_and_enter
+}
+
+# Confirm: Serve warm - press enter (Yes).
+expect "Serve warm" {
+    wait_and_enter
+}
+
+# Confirm: Send order - press enter (Yes).
+expect "Send order" {
+    wait_and_enter
+}
+
+expect eof

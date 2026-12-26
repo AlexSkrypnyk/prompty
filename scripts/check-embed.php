@@ -14,22 +14,21 @@
  * embed mode, runs it and the source with the same answers supplied through
  * the environment, and compares the output.
  *
- * Both read the root Prompty.php, so build it first with .util/build.php.
+ * Both read the root Prompty.php, so build it first with scripts/build.php.
  *
  * Environment variables:
  * - SCRIPT_QUIET: Set to '1' to suppress informational messages.
  *
  * Usage:
  * @code
- * php .util/check-embed.php
+ * php scripts/check-embed.php
  * @endcode
  */
 
 declare(strict_types=1);
 
-// Loads the functions of embed.php without running it.
-define('EMBED_LIBRARY', TRUE);
-require_once dirname(__DIR__) . '/embed.php';
+require_once __DIR__ . '/lib/script.php';
+require_once __DIR__ . '/lib/embed-library.php';
 
 // The script each edition runs. The slim edition draws no step numbers, and the
 // output edition has no flow to ask with.
@@ -156,50 +155,4 @@ function run(string $script_path): string {
   return implode(PHP_EOL, $output);
 }
 
-/**
- * Print an informational message.
- *
- * @param string $message
- *   The message to print.
- */
-function info(string $message): void {
-  if (getenv('SCRIPT_QUIET') === '1') {
-    return;
-  }
-
-  print $message . PHP_EOL;
-}
-
-/**
- * Print an error message to STDERR.
- *
- * Not silenced by SCRIPT_QUIET, so failures surface in quiet runs.
- *
- * @param string $message
- *   The message to print.
- */
-function error(string $message): void {
-  fwrite(STDERR, $message . PHP_EOL);
-}
-
-ini_set('display_errors', '1');
-
-if (PHP_SAPI !== 'cli' || !empty($_SERVER['REMOTE_ADDR'])) {
-  die('This script can be only ran from the command line.');
-}
-
-set_error_handler(function (int $severity, string $message, string $file, int $line): bool {
-  if ((error_reporting() & $severity) === 0) {
-    return FALSE;
-  }
-  throw new \ErrorException($message, 0, $severity, $file, $line);
-});
-
-try {
-  main();
-}
-catch (\Exception $exception) {
-  error('');
-  error('ERROR: ' . $exception->getMessage());
-  exit(1);
-}
+run_script(main(...), $argv);

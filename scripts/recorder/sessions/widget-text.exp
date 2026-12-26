@@ -1,0 +1,33 @@
+# Answers playground/02-widgets-text.php.
+
+source [file join [file dirname [info script]] common.exp]
+
+spawn php {*}$argv
+
+# Text: Dish name - type dish and press enter.
+expect "Dish name" {
+    sleep $prompt_delay
+    type_text "onion soup"
+    wait_and_enter
+}
+
+# Text: Guest name - type name and press enter.
+expect "Guest name" {
+    sleep $prompt_delay
+    type_text "Jane Doe"
+    wait_and_enter
+}
+
+# Text: Allergy note - type note and press enter.
+expect "Allergy note" {
+    sleep $prompt_delay
+    type_text "no nuts"
+    wait_and_enter
+}
+
+# Text: Dish name with editable default - press enter (pear tart).
+expect "Dish name" {
+    wait_and_enter
+}
+
+expect eof

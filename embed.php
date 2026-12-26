@@ -64,8 +64,8 @@ define('EMBED_MODULES_PATTERN', '/\bconst\s+array\s+MODULES\s*=\s*\[([^\]]*)\]/'
 // whitespace before each name, the names, and the opening brace.
 define('EMBED_IMPLEMENTS_PATTERN', '/^((?:abstract |final )?class \w+(?: extends \w+)?) implements(\s+)(\w+(?:,\s*\w+)*)(\s*\{)/m');
 
-// The line that names a build. .util/build.php writes the first one, so a class
-// file without it stays without it.
+// The line that names a build. scripts/build.php writes the first one, so a
+// class file without it stays without it.
 define('EMBED_BUNDLE_PATTERN', '/^\/\/ Bundle: .*$/m');
 
 define('EMBED_RELEASE_REPO', 'AlexSkrypnyk/prompty');
@@ -1309,7 +1309,7 @@ function embed_bundle_line(array $identity, array $modules, bool $is_full, ?stri
   }
 
   if ($mode === NULL) {
-    $command = 'php .util/build.php ' . ($edition === NULL ? '--modules=' . implode(',', $modules) : '--edition=' . $edition);
+    $command = 'php scripts/build.php ' . ($edition === NULL ? '--modules=' . implode(',', $modules) : '--edition=' . $edition);
 
     if (!in_array($identity['version'], ['development', 'unknown'], TRUE)) {
       $command .= ' --version=' . $identity['version'];
