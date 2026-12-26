@@ -201,7 +201,7 @@ jobs:
         run: |
           # The tag can move while the job waits for approval, and the assets
           # must match the commit the tag points to.
-          tag_sha="$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq .sha)"
+          tag_sha="$(gh api "repos/${GH_REPO}/commits/refs/tags/${TAG}" --jq .sha)"
           if [ "${tag_sha}" != "${GITHUB_SHA}" ]; then
             echo "::error::Tag '${TAG}' now points to ${tag_sha}, not to ${GITHUB_SHA}, which the assets were built from."
             exit 1
@@ -303,9 +303,19 @@ jobs:
           printf '%s\n' "${notes}" > "${RUNNER_TEMP}/notes.md"
 
           # The tag can move after the assets are attached.
-          tag_sha="$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq .sha)"
+          tag_sha="$(gh api "repos/${GH_REPO}/commits/refs/tags/${TAG}" --jq .sha)"
           if [ "${tag_sha}" != "${GITHUB_SHA}" ]; then
             echo "::error::Tag '${TAG}' now points to ${tag_sha}, not to ${GITHUB_SHA}, which the assets were built from."
+            exit 1
+          fi
+
+          # Write access is enough to change the assets of a draft, so only the
+          # files that this run built and signed are published.
+          expected="$(cd build && sha256sum -- * | sed 's/^/sha256:/' | sort)"
+          attached="$(gh release view "${TAG}" --json assets --jq '.assets[] | "\(.digest)  \(.name)"' | sort)"
+          if [ "${attached}" != "${expected}" ]; then
+            diff <(echo "${expected}") <(echo "${attached}") || true
+            echo "::error::The assets of draft release '${TAG}' differ from the files this run built. Delete the assets marked '>' from the draft, then re-run the failed jobs."
             exit 1
           fi
 

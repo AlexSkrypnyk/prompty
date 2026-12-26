@@ -11,6 +11,7 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
 - P4 Local user: types at the terminal. Controls: keystrokes and pasted text. Trusted for: their own session.
 - P5 Application developer: calls the library. Controls: configuration, callbacks such as transform, validate, order and task actions, the environment, `env_prefix`, step keys, section titles and the output target. Trusted for: everything their process can already do.
 - P6 Maintainer: cuts releases. Controls: tags, the `release` environment approval and the signing key. Trusted for: releases.
+- P7 Collaborator with write access: pushes branches and commits. Controls: the assets and notes of a draft release, and the titles of merged pull requests and direct commits. Trusted for: repository content, but not for changing the assets of a release. (assumed)
 
 ## Assets
 - A1 Terminal integrity: the prompts, answers and results that the local user reads. A forged or hidden line makes the user answer a question they didn't see.
@@ -59,16 +60,17 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
 - sinks: `exec()`, `passthru()` and `proc_open()` of `php` and `git`; the workflow snippets that consumers copy.
 
 ### S3 Release and dependency pipeline
-- paths: `.github/workflows/*.yml`, `.util/build.php`, `.util/release.php`, `.util/build-release.php`, `.util/check-embed.php`, `.util/check-embed-release.php`, `embed.php`, which `.util/build.php`, `.util/release.php`, `.util/check-embed.php` and `.util/test-builds.php` load for its functions, `renovate.json`
-- reached by: P2, P3, P6
-- input: pull request code and titles; new action tags and image digests; release tags.
+- paths: `.github/workflows/*.yml`, `.github/release-drafter.yml`, `.util/build.php`, `.util/release.php`, `.util/build-release.php`, `.util/check-embed.php`, `.util/check-embed-release.php`, `embed.php`, which `.util/build.php`, `.util/release.php`, `.util/check-embed.php` and `.util/test-builds.php` load for its functions, `renovate.json`
+- reached by: P2, P3, P6, P7
+- input: pull request code and titles; titles and author names of direct commits; assets attached to a draft release; new action tags and image digests; release tags.
 - invariants:
   - I11 The build job has read-only repository access and no access to the signing key. Enforced: `.github/workflows/release.yml` build job `permissions`.
   - I12 The publish job runs in the `release` environment. It signs only after the key that keys.openpgp.org confirms for the release address matches the signing key. Enforced: `.github/workflows/release.yml` `Sign checksums`.
-  - I13 The workflow checks the uploaded assets with `gpgv`, `sha256sum` and the attestation before it publishes the release. Enforced: `.github/workflows/release.yml` `Verify uploaded assets`.
-  - I14 A maintainer merges every GitHub Actions update. Updates to Docker digests in workflows and to the action versions that `embed.php` prints still merge automatically. Enforced: `renovate.json` `packageRules`.
+  - I13 The workflow checks the uploaded assets with `gpgv`, `sha256sum` and the attestation before it publishes the release. It publishes only when the names and digests of the draft's assets match the files the run built and signed. Enforced: `.github/workflows/release.yml` `Verify uploaded assets`, `Publish the release`.
+  - I14 A maintainer merges every GitHub Actions update, major update and security update. Minor, patch and digest updates to Docker images in workflows still merge automatically. Enforced: `renovate.json` `packageRules`, `vulnerabilityAlerts`.
   - I16 The build job builds the released `Prompty.php` from `src/` at the tag, after it checks that the tag is on the default branch. The build overwrites a `Prompty.php` in the checkout and empties `build/`, the directory that the workflow publishes. It writes the version into the assembled code itself, and accepts only letters, digits and `.+_-` in it. It runs before the checksums and the attestation, and installs no dependencies. Every other edition, minified copy and payload is built from that `Prompty.php`, and matches a rebuild from the released `Prompty.php` byte for byte. Enforced: `.github/workflows/release.yml` `Build the release assets and their checksums from src/`; `.util/build.php` `main`; `.util/build-release.php` `main`, `empty_directory`; `.util/check-embed-release.php` `check_content`.
   - I19 Every released file is in the signed `SHA256SUMS` and has an attestation, except `SHA256SUMS.asc` and `Prompty.intoto.jsonl`. `SHA256SUMS` has an attestation and a signature. `.util/release.php` is the only list of the assets. The build job, before it attests, and the publish job, on the downloaded assets, fail when the directory or `SHA256SUMS` lacks a listed asset or holds another file. The workflow reads the names it verifies from `SHA256SUMS`. Enforced: `.util/check-embed-release.php` `check_list`; `.github/workflows/release.yml` `Attest build provenance`, `Verify the attestation`, `Verify uploaded assets`, `Check embedding from the uploaded assets`.
+  - I20 Pull request and commit titles reach the draft release notes with the characters that form Markdown links, images, mentions, code spans, HTML tags and bare URLs escaped. Enforced: `.github/release-drafter.yml` `change-title-escapes`.
 - sinks: the signing key, `SHA256SUMS.asc`, the attestation and the published release.
 
 ## Global invariants

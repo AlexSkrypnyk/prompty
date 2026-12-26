@@ -48,6 +48,8 @@ Turn on release immutability under **Settings > General > Releases**. An immutab
 
 The publishing job waits until a required reviewer of the `release` environment approves it, so a pushed tag publishes nothing by itself. Only version tags can deploy to the environment, and only its jobs read its secrets.
 
+The approval covers only the release workflow. Anyone with write access to the repository can publish a GitHub release for an existing tag, so give write access only to people you trust to release.
+
 To create the environment, run the following command in the project's root directory:
 
 ```bash
@@ -69,7 +71,7 @@ A job reads the environment's secrets only when it runs from a version tag. With
 
 Release only by pushing the tag. Never click **Publish release** on the draft: a release published before the workflow runs can never get its assets, and the only fix is a new version.
 
-Only maintainers can create tags. Release Drafter keeps 1 draft release and adds every pull request merged into `main` to its notes. To publish a release:
+Only maintainers can create tags. Release Drafter keeps 1 draft release. Its notes list every pull request merged into `main` and every commit pushed there without one. To publish a release:
 
 1. Open the draft release on GitHub and edit its notes, if they need it. The draft's version is Release Drafter's guess, and the tag you push replaces it.
 2. On an up-to-date `main` with no uncommitted changes, tag the last commit:
@@ -115,7 +117,9 @@ The `publish` job runs in the `release` environment, after a reviewer approves i
 4. Uploads every asset to the draft.
 5. Downloads the assets again and verifies the signature, the checksums and the attestation of `SHA256SUMS` and every asset it names.
 6. Runs `.util/check-embed-release.php` on the downloaded assets, so a missing or unexpected asset stops the release.
-7. Fixes the version in the notes' compare link, stops when the tag has moved since the assets were attached and publishes the release. A release becomes the latest GitHub release only when no published release has a higher version.
+7. Fixes the version in the notes' compare link, and stops when the tag has moved since the assets were attached.
+8. Compares the name and SHA-256 digest of every asset on the draft with the files the run built and signed, and stops on any difference. To recover, delete the assets that the error output marks with `>` from the draft, then re-run the failed jobs.
+9. Publishes the release. A release becomes the latest GitHub release only when no published release has a higher version.
 
 The `Check embed release, ubuntu-latest` job in [`test-php.yml`](.github/workflows/test-php.yml) runs steps 2 to 6 of the `build` job on every pull request, with `0.0.0-ci` as the version. Signing, attesting and publishing run only for a tag.
 
