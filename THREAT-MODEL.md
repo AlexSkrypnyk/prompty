@@ -62,8 +62,8 @@ Prompty is a zero-dependency, single-file PHP library for interactive CLI prompt
 - invariants:
   - I11 The build job has read-only repository access and no access to the signing key. Enforced: `.github/workflows/release.yml` build job `permissions`.
   - I12 The publish job runs in the `release` environment. It signs only after the key that keys.openpgp.org confirms for the release address matches the signing key. Enforced: `.github/workflows/release.yml` `Sign checksums`.
-  - I13 The workflow checks the uploaded assets with `gpgv`, `sha256sum` and the attestation before it publishes the release. Enforced: `.github/workflows/release.yml` `Verify uploaded assets`.
-  - I14 A maintainer merges every GitHub Actions update. Updates to Docker digests in workflows and to the action versions that `embed.php` prints still merge automatically. Enforced: `renovate.json` `packageRules`.
+  - I13 The workflow checks the uploaded assets with `gpgv`, `sha256sum` and the attestation before it publishes the release. It publishes only when the names and digests of the draft's assets match the files the run built and signed. Enforced: `.github/workflows/release.yml` `Verify uploaded assets`, `Publish the release`.
+  - I14 A maintainer merges every GitHub Actions update, major update and security update. Minor, patch and digest updates to Docker images in workflows still merge automatically. Enforced: `renovate.json` `packageRules`.
 - sinks: the signing key, `SHA256SUMS.asc`, the attestation and the published release.
 
 ## Global invariants

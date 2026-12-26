@@ -7,6 +7,9 @@
     "branchPrefix": "deps/",
     "minimumReleaseAge": "3 days",
     "internalChecksFilter": "strict",
+    "vulnerabilityAlerts": {
+        "automerge": false
+    },
     "enabledManagers": ["github-actions", "custom.regex"],
     "customManagers": [
         {
@@ -31,6 +34,11 @@
             "matchPackageNames": ["*"],
             "groupName": "all dependencies",
             "groupSlug": "all"
+        },
+        {
+            "matchPackageNames": ["*"],
+            "matchUpdateTypes": ["major"],
+            "automerge": false
         },
         {
             "description": "Actions run in the release job that signs the assets, so a maintainer merges their updates.",
