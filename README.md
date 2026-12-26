@@ -22,7 +22,7 @@
 ---
 
 <p align="center">
-  <img src=".util/assets/flow-nested.svg" height="400" alt="Nested flow">
+  <img src="scripts/assets/flow-nested.svg" height="400" alt="Nested flow">
 </p>
 
 Prompty asks questions in the terminal for PHP command-line scripts, from a single text prompt to a multi-step wizard. It's 1 file with no dependencies, so you can require it, install it with Composer or embed it in your script. This README is for PHP developers and covers installing Prompty, building prompts and flows, testing them and shipping the script that uses them.
@@ -106,7 +106,7 @@ A minified copy has no blank lines, no comments except the bundle line and the l
 // Bundle: Prompty 2.0.0, slim edition, min. Modules: base,input,text,select,multiselect,confirm,flow. Rebuild: php embed.php --edition=slim --stdout Prompty.slim.min.php
 ```
 
-To run a command that starts with `php embed.php`, put `embed.php` and `Prompty.php` of the same release in 1 directory. For a payload file, replace `--stdout` with `--payload`. Run a command that starts with `php .util/build.php` in a clone of the repository, at the tag of the version. It writes to the `.artifacts/build/` directory.
+To run a command that starts with `php embed.php`, put `embed.php` and `Prompty.php` of the same release in 1 directory. For a payload file, replace `--stdout` with `--payload`. Run a command that starts with `php scripts/build.php` in a clone of the repository, at the tag of the version. It writes to the `.artifacts/build/` directory.
 
 For testing, also download `PromptyTestTrait.php` from the same release.
 
@@ -188,12 +188,12 @@ Prompty has 5 widgets that ask a question, and `pause`, which waits for a key. E
 Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Prompty removes escape sequences such as colors, cursor moves and window titles, and drops every other control character, so a value can't break the tree or control the terminal. `text` and `suggest` return the same printable text they drew. A [description](#descriptions-hints-and-help) also keeps its text styling.
 
 <p align="center">
-  <img src=".util/assets/widgets.svg" width="100%" alt="Text, select, multiselect and confirm widgets in sequence">
+  <img src="scripts/assets/widgets.svg" width="100%" alt="Text, select, multiselect and confirm widgets in sequence">
 </p>
 
 ### Text
 
-<img src=".util/assets/widget-text.svg" alt="Text: Unicode + ANSI">
+<img src="scripts/assets/widget-text.svg" alt="Text: Unicode + ANSI">
 
 Free-form text input, with an optional `default` and `placeholder`.
 
@@ -257,13 +257,13 @@ In a flow with a `dish` step, an empty `PROMPTY_DISH=` takes the default without
   </tr>
   <tr>
     <td align="right"><strong>Unicode</strong></td>
-    <td><img src=".util/assets/widget-text.svg" alt="Text: Unicode + ANSI"></td>
-    <td><img src=".util/assets/widget-text-no-ansi.svg" alt="Text: Unicode + No ANSI"></td>
+    <td><img src="scripts/assets/widget-text.svg" alt="Text: Unicode + ANSI"></td>
+    <td><img src="scripts/assets/widget-text-no-ansi.svg" alt="Text: Unicode + No ANSI"></td>
   </tr>
   <tr>
     <td align="right"><strong>ASCII</strong></td>
-    <td><img src=".util/assets/widget-text-ascii.svg" alt="Text: ASCII + ANSI"></td>
-    <td><img src=".util/assets/widget-text-ascii-no-ansi.svg" alt="Text: ASCII + No ANSI"></td>
+    <td><img src="scripts/assets/widget-text-ascii.svg" alt="Text: ASCII + ANSI"></td>
+    <td><img src="scripts/assets/widget-text-ascii-no-ansi.svg" alt="Text: ASCII + No ANSI"></td>
   </tr>
 </table>
 
@@ -271,7 +271,7 @@ In a flow with a `dish` step, an empty `PROMPTY_DISH=` takes the default without
 
 ### Select
 
-<img src=".util/assets/widget-select.svg" alt="Select: Unicode + ANSI">
+<img src="scripts/assets/widget-select.svg" alt="Select: Unicode + ANSI">
 
 Pick 1 option from a list. Press the arrow keys to move and <kbd>Enter</kbd> to confirm. To focus an option other than the first, pass its key as `default`.
 
@@ -314,13 +314,13 @@ No options declared for "Course". Provide at least one option.
   </tr>
   <tr>
     <td align="right"><strong>Unicode</strong></td>
-    <td><img src=".util/assets/widget-select.svg" alt="Select: Unicode + ANSI"></td>
-    <td><img src=".util/assets/widget-select-no-ansi.svg" alt="Select: Unicode + No ANSI"></td>
+    <td><img src="scripts/assets/widget-select.svg" alt="Select: Unicode + ANSI"></td>
+    <td><img src="scripts/assets/widget-select-no-ansi.svg" alt="Select: Unicode + No ANSI"></td>
   </tr>
   <tr>
     <td align="right"><strong>ASCII</strong></td>
-    <td><img src=".util/assets/widget-select-ascii.svg" alt="Select: ASCII + ANSI"></td>
-    <td><img src=".util/assets/widget-select-ascii-no-ansi.svg" alt="Select: ASCII + No ANSI"></td>
+    <td><img src="scripts/assets/widget-select-ascii.svg" alt="Select: ASCII + ANSI"></td>
+    <td><img src="scripts/assets/widget-select-ascii-no-ansi.svg" alt="Select: ASCII + No ANSI"></td>
   </tr>
 </table>
 
@@ -328,7 +328,7 @@ No options declared for "Course". Provide at least one option.
 
 ### Multiselect
 
-<img src=".util/assets/widget-multiselect.svg" alt="Multiselect: Unicode + ANSI">
+<img src="scripts/assets/widget-multiselect.svg" alt="Multiselect: Unicode + ANSI">
 
 Pick any number of options from a list. Press <kbd>Space</kbd> to toggle an option and <kbd>Enter</kbd> to confirm. To pre-check options, pass a list of their keys as `default`. Pre-checking every option makes an opt-out list.
 
@@ -403,13 +403,13 @@ The same `order` applies to a [discovered](#environment-variable-discovery) valu
   </tr>
   <tr>
     <td align="right"><strong>Unicode</strong></td>
-    <td><img src=".util/assets/widget-multiselect.svg" alt="Multiselect: Unicode + ANSI"></td>
-    <td><img src=".util/assets/widget-multiselect-no-ansi.svg" alt="Multiselect: Unicode + No ANSI"></td>
+    <td><img src="scripts/assets/widget-multiselect.svg" alt="Multiselect: Unicode + ANSI"></td>
+    <td><img src="scripts/assets/widget-multiselect-no-ansi.svg" alt="Multiselect: Unicode + No ANSI"></td>
   </tr>
   <tr>
     <td align="right"><strong>ASCII</strong></td>
-    <td><img src=".util/assets/widget-multiselect-ascii.svg" alt="Multiselect: ASCII + ANSI"></td>
-    <td><img src=".util/assets/widget-multiselect-ascii-no-ansi.svg" alt="Multiselect: ASCII + No ANSI"></td>
+    <td><img src="scripts/assets/widget-multiselect-ascii.svg" alt="Multiselect: ASCII + ANSI"></td>
+    <td><img src="scripts/assets/widget-multiselect-ascii-no-ansi.svg" alt="Multiselect: ASCII + No ANSI"></td>
   </tr>
 </table>
 
@@ -417,7 +417,7 @@ The same `order` applies to a [discovered](#environment-variable-discovery) valu
 
 ### Suggest
 
-<img src=".util/assets/widget-suggest.svg" alt="Suggest: Unicode + ANSI">
+<img src="scripts/assets/widget-suggest.svg" alt="Suggest: Unicode + ANSI">
 
 Free-form text input with suggestions. As you type, the options that contain the typed text show under the input, ignoring case. Press <kbd>↑</kbd> or <kbd>↓</kbd> to focus a suggestion and <kbd>Enter</kbd> to take it. With no suggestion focused, <kbd>Enter</kbd> takes the typed text as is, so the answer can be anything.
 
@@ -491,13 +491,13 @@ $dish = Prompty::suggest('Dish', options: $starts_with);
   </tr>
   <tr>
     <td align="right"><strong>Unicode</strong></td>
-    <td><img src=".util/assets/widget-suggest.svg" alt="Suggest: Unicode + ANSI"></td>
-    <td><img src=".util/assets/widget-suggest-no-ansi.svg" alt="Suggest: Unicode + No ANSI"></td>
+    <td><img src="scripts/assets/widget-suggest.svg" alt="Suggest: Unicode + ANSI"></td>
+    <td><img src="scripts/assets/widget-suggest-no-ansi.svg" alt="Suggest: Unicode + No ANSI"></td>
   </tr>
   <tr>
     <td align="right"><strong>ASCII</strong></td>
-    <td><img src=".util/assets/widget-suggest-ascii.svg" alt="Suggest: ASCII + ANSI"></td>
-    <td><img src=".util/assets/widget-suggest-ascii-no-ansi.svg" alt="Suggest: ASCII + No ANSI"></td>
+    <td><img src="scripts/assets/widget-suggest-ascii.svg" alt="Suggest: ASCII + ANSI"></td>
+    <td><img src="scripts/assets/widget-suggest-ascii-no-ansi.svg" alt="Suggest: ASCII + No ANSI"></td>
   </tr>
 </table>
 
@@ -505,7 +505,7 @@ $dish = Prompty::suggest('Dish', options: $starts_with);
 
 ### Confirm
 
-<img src=".util/assets/widget-confirm.svg" alt="Confirm: Unicode + ANSI">
+<img src="scripts/assets/widget-confirm.svg" alt="Confirm: Unicode + ANSI">
 
 A yes/no toggle. Press the arrow keys or <kbd>Tab</kbd> to switch, <kbd>y</kbd> or <kbd>n</kbd> to pick directly and <kbd>Enter</kbd> to confirm.
 
@@ -533,13 +533,13 @@ To end a flow when the answer is No, pass `cancel_on_no: TRUE`. A No then draws 
   </tr>
   <tr>
     <td align="right"><strong>Unicode</strong></td>
-    <td><img src=".util/assets/widget-confirm.svg" alt="Confirm: Unicode + ANSI"></td>
-    <td><img src=".util/assets/widget-confirm-no-ansi.svg" alt="Confirm: Unicode + No ANSI"></td>
+    <td><img src="scripts/assets/widget-confirm.svg" alt="Confirm: Unicode + ANSI"></td>
+    <td><img src="scripts/assets/widget-confirm-no-ansi.svg" alt="Confirm: Unicode + No ANSI"></td>
   </tr>
   <tr>
     <td align="right"><strong>ASCII</strong></td>
-    <td><img src=".util/assets/widget-confirm-ascii.svg" alt="Confirm: ASCII + ANSI"></td>
-    <td><img src=".util/assets/widget-confirm-ascii-no-ansi.svg" alt="Confirm: ASCII + No ANSI"></td>
+    <td><img src="scripts/assets/widget-confirm-ascii.svg" alt="Confirm: ASCII + ANSI"></td>
+    <td><img src="scripts/assets/widget-confirm-ascii-no-ansi.svg" alt="Confirm: ASCII + No ANSI"></td>
   </tr>
 </table>
 
@@ -547,7 +547,7 @@ To end a flow when the answer is No, pass `cancel_on_no: TRUE`. A No then draws 
 
 ### Pause
 
-<img src=".util/assets/widget-pause.svg" alt="Pause: Unicode + ANSI">
+<img src="scripts/assets/widget-pause.svg" alt="Pause: Unicode + ANSI">
 
 A message that waits for a key, such as "Press any key to continue" after a welcome screen. Any key continues and returns `true`.
 
@@ -577,13 +577,13 @@ In [non-interactive mode](#non-interactive-mode), `pause()` returns `true` witho
   </tr>
   <tr>
     <td align="right"><strong>Unicode</strong></td>
-    <td><img src=".util/assets/widget-pause.svg" alt="Pause: Unicode + ANSI"></td>
-    <td><img src=".util/assets/widget-pause-no-ansi.svg" alt="Pause: Unicode + No ANSI"></td>
+    <td><img src="scripts/assets/widget-pause.svg" alt="Pause: Unicode + ANSI"></td>
+    <td><img src="scripts/assets/widget-pause-no-ansi.svg" alt="Pause: Unicode + No ANSI"></td>
   </tr>
   <tr>
     <td align="right"><strong>ASCII</strong></td>
-    <td><img src=".util/assets/widget-pause-ascii.svg" alt="Pause: ASCII + ANSI"></td>
-    <td><img src=".util/assets/widget-pause-ascii-no-ansi.svg" alt="Pause: ASCII + No ANSI"></td>
+    <td><img src="scripts/assets/widget-pause-ascii.svg" alt="Pause: ASCII + ANSI"></td>
+    <td><img src="scripts/assets/widget-pause-ascii-no-ansi.svg" alt="Pause: ASCII + No ANSI"></td>
   </tr>
 </table>
 
@@ -695,7 +695,7 @@ Between questions, Prompty prints notes, tables, boxes and lines you style yours
 
 ### Notes
 
-<img src=".util/assets/widget-note.svg" alt="Notes: Unicode + ANSI">
+<img src="scripts/assets/widget-note.svg" alt="Notes: Unicode + ANSI">
 
 `note()` prints a message between your questions: an informational note, a success, a warning or an error. The type's symbol takes the place of the bar, and the message is drawn in the type's color.
 
@@ -761,13 +761,13 @@ A closure that returns anything other than a string throws an `UnexpectedValueEx
   </tr>
   <tr>
     <td align="right"><strong>Unicode</strong></td>
-    <td><img src=".util/assets/widget-note.svg" alt="Notes: Unicode + ANSI"></td>
-    <td><img src=".util/assets/widget-note-no-ansi.svg" alt="Notes: Unicode + No ANSI"></td>
+    <td><img src="scripts/assets/widget-note.svg" alt="Notes: Unicode + ANSI"></td>
+    <td><img src="scripts/assets/widget-note-no-ansi.svg" alt="Notes: Unicode + No ANSI"></td>
   </tr>
   <tr>
     <td align="right"><strong>ASCII</strong></td>
-    <td><img src=".util/assets/widget-note-ascii.svg" alt="Notes: ASCII + ANSI"></td>
-    <td><img src=".util/assets/widget-note-ascii-no-ansi.svg" alt="Notes: ASCII + No ANSI"></td>
+    <td><img src="scripts/assets/widget-note-ascii.svg" alt="Notes: ASCII + ANSI"></td>
+    <td><img src="scripts/assets/widget-note-ascii-no-ansi.svg" alt="Notes: ASCII + No ANSI"></td>
   </tr>
 </table>
 
@@ -867,7 +867,7 @@ The class has 4 helpers:
 
 ### Tasks
 
-<img src=".util/assets/widget-task.svg" alt="Tasks: Unicode + ANSI">
+<img src="scripts/assets/widget-task.svg" alt="Tasks: Unicode + ANSI">
 
 `task()` runs work between your questions, such as preheating the oven, and reports the result. While the action runs, the label shows a spinner. After the action returns, the label, the `hint` and a result line replace the spinner.
 
@@ -1053,13 +1053,13 @@ Without a live terminal, the tasks print:
   </tr>
   <tr>
     <td align="right"><strong>Unicode</strong></td>
-    <td><img src=".util/assets/widget-task.svg" alt="Tasks: Unicode + ANSI"></td>
-    <td><img src=".util/assets/widget-task-no-ansi.svg" alt="Tasks: Unicode + No ANSI"></td>
+    <td><img src="scripts/assets/widget-task.svg" alt="Tasks: Unicode + ANSI"></td>
+    <td><img src="scripts/assets/widget-task-no-ansi.svg" alt="Tasks: Unicode + No ANSI"></td>
   </tr>
   <tr>
     <td align="right"><strong>ASCII</strong></td>
-    <td><img src=".util/assets/widget-task-ascii.svg" alt="Tasks: ASCII + ANSI"></td>
-    <td><img src=".util/assets/widget-task-ascii-no-ansi.svg" alt="Tasks: ASCII + No ANSI"></td>
+    <td><img src="scripts/assets/widget-task-ascii.svg" alt="Tasks: ASCII + ANSI"></td>
+    <td><img src="scripts/assets/widget-task-ascii-no-ansi.svg" alt="Tasks: ASCII + No ANSI"></td>
   </tr>
 </table>
 
@@ -1899,13 +1899,13 @@ Prompty detects Unicode support, ANSI colors and the terminal width from the env
   </tr>
   <tr>
     <td align="right"><strong>Unicode</strong></td>
-    <td><img src=".util/assets/flow.svg" width="100%" alt="Unicode + ANSI"></td>
-    <td><img src=".util/assets/flow-no-ansi.svg" width="100%" alt="Unicode + No ANSI"></td>
+    <td><img src="scripts/assets/flow.svg" width="100%" alt="Unicode + ANSI"></td>
+    <td><img src="scripts/assets/flow-no-ansi.svg" width="100%" alt="Unicode + No ANSI"></td>
   </tr>
   <tr>
     <td align="right"><strong>ASCII</strong></td>
-    <td><img src=".util/assets/flow-ascii.svg" width="100%" alt="ASCII + ANSI"></td>
-    <td><img src=".util/assets/flow-ascii-no-ansi.svg" width="100%" alt="ASCII + No ANSI"></td>
+    <td><img src="scripts/assets/flow-ascii.svg" width="100%" alt="ASCII + ANSI"></td>
+    <td><img src="scripts/assets/flow-ascii-no-ansi.svg" width="100%" alt="ASCII + No ANSI"></td>
   </tr>
 </table>
 
@@ -1943,13 +1943,13 @@ The following table shows a nested flow in each mode:
   </tr>
   <tr>
     <td align="right"><strong>Unicode</strong></td>
-    <td><img src=".util/assets/flow-nested.svg" width="100%" alt="Nested Unicode + ANSI"></td>
-    <td><img src=".util/assets/flow-nested-no-ansi.svg" width="100%" alt="Nested Unicode + No ANSI"></td>
+    <td><img src="scripts/assets/flow-nested.svg" width="100%" alt="Nested Unicode + ANSI"></td>
+    <td><img src="scripts/assets/flow-nested-no-ansi.svg" width="100%" alt="Nested Unicode + No ANSI"></td>
   </tr>
   <tr>
     <td align="right"><strong>ASCII</strong></td>
-    <td><img src=".util/assets/flow-nested-ascii.svg" width="100%" alt="Nested ASCII + ANSI"></td>
-    <td><img src=".util/assets/flow-nested-ascii-no-ansi.svg" width="100%" alt="Nested ASCII + No ANSI"></td>
+    <td><img src="scripts/assets/flow-nested-ascii.svg" width="100%" alt="Nested ASCII + ANSI"></td>
+    <td><img src="scripts/assets/flow-nested-ascii-no-ansi.svg" width="100%" alt="Nested ASCII + No ANSI"></td>
   </tr>
 </table>
 

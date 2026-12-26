@@ -57,12 +57,12 @@ jobs:
         with:
           php-version: '8.3'
 
-      # .util/release.php holds the only list of the assets. SHA256SUMS names each
-      # of them, and the steps after this one read the names from there.
+      # scripts/lib/release.php holds the only list of the assets. SHA256SUMS
+      # names each of them, and the steps after this one read the names from there.
       - name: Build the release assets and their checksums from src/
         env:
           TAG: ${{ github.ref_name }}
-        run: php .util/build.php --version="${TAG}"
+        run: php scripts/build.php --version="${TAG}"
 
       - name: Verify starter script
         run: |
@@ -71,7 +71,7 @@ jobs:
 
       # Embeds the demos with each edition, and compares what they print.
       - name: Check embedding each edition
-        run: php .util/check-embed.php
+        run: php scripts/check-embed.php
 
       - name: Verify checksums
         working-directory: build
@@ -81,7 +81,7 @@ jobs:
       # file. Then embeds the built class with the built embedder, as a consumer
       # does, and checks the result against the built sums.
       - name: Check embedding from the built assets
-        run: php .util/check-embed-release.php build
+        run: php scripts/check-release.php build
 
       - name: Attest build provenance
         id: attest
@@ -270,7 +270,7 @@ jobs:
       # file. Then embeds the downloaded class with the downloaded embedder, as a
       # consumer does, and checks the result against the downloaded sums.
       - name: Check embedding from the uploaded assets
-        run: php .util/check-embed-release.php verify
+        run: php scripts/check-release.php verify
 
       - name: Publish the release
         env:

@@ -1,0 +1,50 @@
+# The settings and the keys of every session.
+#
+# A session gets the playground script and its flags as arguments.
+
+set timeout 60
+log_user 1
+
+# Seconds before interacting with a prompt.
+set prompt_delay 1
+
+# Seconds between typed characters. Fixed rather than humanized, so the
+# recording splits into the same frames on every run.
+set type_delay 0.02
+
+# Seconds before a keypress that moves within a widget. Longer than
+# MERGE_WINDOW in cast.php by a clear margin; the rendered pacing does not
+# depend on it.
+set step_delay 0.7
+
+proc safe_send {s} {
+    if {[exp_pid] > 0} {
+        send -- $s
+    }
+}
+
+proc wait_and_enter {} {
+    global prompt_delay
+    sleep $prompt_delay
+    safe_send "\r"
+}
+
+proc type_text {text} {
+    global type_delay
+    foreach ch [split $text ""] {
+        safe_send $ch
+        sleep $type_delay
+    }
+}
+
+proc arrow_down {} {
+    global step_delay
+    sleep $step_delay
+    safe_send "\033\[B"
+}
+
+proc toggle_space {} {
+    global step_delay
+    sleep $step_delay
+    safe_send " "
+}

@@ -65,13 +65,13 @@
         "sort-packages": true
     },
     "scripts": {
-        "build": "php .util/build.php",
+        "build": "php scripts/build.php",
         "lint": [
             "@build",
             "phpcs",
             "phpstan",
             "rector --dry-run",
-            "php .util/check-embed.php"
+            "php scripts/check-embed.php"
         ],
         "lint-fix": [
             "rector",
@@ -79,7 +79,7 @@
         ],
         "reset": "rm -Rf vendor composer.lock",
         "test": "phpunit --no-coverage",
-        "test-builds": "php .util/test-builds.php",
+        "test-builds": "php scripts/test-builds.php",
         "test-coverage": "phpunit"
     }
 }

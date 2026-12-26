@@ -1,0 +1,82 @@
+# Answers playground/05-flows-nested.php.
+
+source [file join [file dirname [info script]] common.exp]
+
+spawn php {*}$argv
+
+# Select: Course - arrow down to Main, press enter.
+expect "Course" {
+    sleep $prompt_delay
+    arrow_down
+    wait_and_enter
+}
+
+# Select: Method - press enter (Baked).
+expect "Method" {
+    wait_and_enter
+}
+
+# Select: Temperature - arrow down to Moderate, press enter.
+expect "Temperature" {
+    sleep $prompt_delay
+    arrow_down
+    wait_and_enter
+}
+
+# Confirm: Rest before serving - type "y".
+expect "Rest before serving" {
+    sleep $prompt_delay
+    type_text "y"
+    wait_and_enter
+}
+
+# Confirm: Sauce on the side - type "y".
+expect "Sauce on the side" {
+    sleep $prompt_delay
+    type_text "y"
+    wait_and_enter
+}
+
+# Multiselect: Extras - select Bread and Olives.
+expect "Extras" {
+    sleep $prompt_delay
+    toggle_space
+    arrow_down
+    toggle_space
+    wait_and_enter
+}
+
+# Confirm: Toast the bread - type "y".
+expect "Toast the bread" {
+    sleep $prompt_delay
+    type_text "y"
+    wait_and_enter
+}
+
+# Select: Marinade - down to Chilli, press enter.
+expect "Marinade" {
+    sleep $prompt_delay
+    arrow_down
+    wait_and_enter
+}
+
+# Multiselect: Drinks - select Tea and Coffee.
+expect "Drinks" {
+    sleep $prompt_delay
+    toggle_space
+    arrow_down
+    toggle_space
+    wait_and_enter
+}
+
+# Select: Brew - press enter (Black).
+expect "Brew" {
+    wait_and_enter
+}
+
+# Select: Roast - press enter (Light).
+expect "Roast" {
+    wait_and_enter
+}
+
+expect eof

@@ -15,7 +15,7 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 
 - **Source layout** - `src/Prompty.php` is the composed class. Every other file
   is in the folder of its module: `src/FlowTree/` for `flow-tree`, and
-  `src/Base/` for a file with no module tag. `.util/build.php` rejects a file
+  `src/Base/` for a file with no module tag. `scripts/build.php` rejects a file
   in another folder. Folders are not namespaces: every file stays in
   `AlexSkrypnyk\Prompty`, because `embed.php` handles 1 namespace.
 
@@ -164,9 +164,9 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 Edit `src/`, never the root `Prompty.php`. The root file is a git-ignored build
 output of `composer build`: never commit it, and never tell a consumer to fetch
 it from the repository. `release.yml` builds it from `src/` at the tag.
-`.util/build.php` joins the files its `SOURCES` constant lists,
-in that order, then the interfaces and the traits the classes name. It fails when
-`src/` holds a file neither names, when a file is in the wrong folder, or when
+`scripts/build.php` joins the files its `SOURCES` constant lists, in that
+order, then the interfaces and the traits the classes name. It fails when `src/`
+holds a file neither names, when a file is in the wrong folder, or when
 `MODULES` and the tags differ.
 `Prompty` comes first, because `embed.php` takes the license header from the
 first class. `PromptySeams` comes before `PromptyBase`, because PHP declares a
@@ -174,10 +174,10 @@ class early only after its parent. Run `composer dump-autoload` after you add or
 move a file.
 
 `composer build` also writes every release file to the git-ignored `build/`,
-through `.util/build-release.php`, which empties the directory first. The release
-workflow publishes from there. A call of `.util/build.php` with paths, or with
-`--edition` or `--modules`, leaves `build/` alone, so the tests and the recorder
-pass paths. `--version` is the only way to imprint a version.
+through `scripts/build-release.php`, which empties the directory first. The
+release workflow publishes from there. A call of `scripts/build.php` with paths,
+or with `--edition` or `--modules`, leaves `build/` alone, so the tests and the
+recorder pass paths. `--version` is the only way to imprint a version.
 
 Each class file and payload has a `// Bundle:` line with its version, edition,
 modules and rebuild command. `embed_bundle_line()` in `embed.php` is the only
@@ -186,7 +186,7 @@ code that writes it, from the class file, the modules and the mode alone, so
 
 A local root file can be stale, so whatever loads it rebuilds it first:
 `composer lint`, `FunctionalTestCase::setUpBeforeClass()` and
-`.util/update-assets.php`. Run `composer build` yourself before `embed.php`,
+`scripts/update-assets.php`. Run `composer build` yourself before `embed.php`,
 `starter.php`, a playground script or `update-assets.php --record`. Extend
 `FunctionalTestCase` in a test that loads the root file.
 
@@ -194,9 +194,9 @@ A local root file can be stale, so whatever loads it rebuilds it first:
 modules into `.artifacts/build/`, which is git-ignored. The `--` is required:
 Composer drops an option before it. `embed.php` holds the 1 resolver
 (`embed_modules_resolve()`), the code that removes modules
-(`embed_source_reduce()`) and the editions (`EMBED_EDITIONS`). `.util/build.php`
-and `.util/test-builds.php` define `EMBED_LIBRARY` and load it, which gives them
-the functions without running the embedder. Never copy that logic.
+(`embed_source_reduce()`) and the editions (`EMBED_EDITIONS`). A script that needs
+them loads `scripts/lib/embed-library.php`, which gives it the functions without
+running the embedder. Never copy that logic.
 
 A re-embed keeps the modules the marker lists. When the script has a method that
 is now in a module the marker does not list, `embed_modules_dropped()` finds it
@@ -209,10 +209,10 @@ compares the bytes. Read `THREAT-MODEL.md` S2 before changing it.
 
 ### Release assets
 
-`.util/release.php` is the only list of the assets. `.util/build-release.php`
-builds them and `SHA256SUMS`, `.util/check-embed-release.php` rejects a missing
-or extra one, and `release.yml` reads the names from `SHA256SUMS`. Never write
-asset names into the workflow. The `Check embed release` job in `test-php.yml`
+`scripts/lib/release.php` is the only list of the assets.
+`scripts/build-release.php` builds them and `SHA256SUMS`,
+`scripts/check-release.php` rejects a missing or extra one, and `release.yml`
+reads the names from `SHA256SUMS`. Never write asset names into the workflow. The `Check embed release` job in `test-php.yml`
 runs the same steps up to the attestation, so change both together.
 
 `PayloadSizeTest::CEILINGS` holds the most bytes each edition's payloads can
@@ -225,6 +225,14 @@ Composer autoloads `src/`, and unit tests, coverage and linting use it.
 release use the root `Prompty.php`. The classmap leaves that file out, because
 it declares the same classes. The Composer package has no root file, so
 `.gitattributes` leaves `starter.php` and `playground/` out of it too.
+
+### Scripts
+
+Every file directly in `scripts/` is a script to run, listed in
+`scripts/README.md`. `scripts/lib/` holds what several scripts load, and
+`scripts/recorder/` what only `update-assets.php` uses. A new script loads
+`lib/script.php` and ends with `run_script(main(...), $argv)`. To change what a
+recording types, edit its file in `scripts/recorder/sessions/`.
 
 ### Playground
 
@@ -294,7 +302,7 @@ composer reset         # rm vendor/, composer.lock
 - PHPUnit 12: `#[CoversClass()]`, `#[DataProvider()]`
 - Unit tests in `tests/phpunit/Unit/Prompty/`
 - Tag each unit test class with the modules it calls, `#[Group('module:<name>')]`, and a method that needs more than its class. `module:base` marks a test that calls no module, `source` one that reads `src/`. `composer test-builds` skips the groups a build leaves out, through `tests/phpunit/bootstrap-build.php`. A data row that needs 1 more module than its test goes inside `if (Prompty::has('<name>'))` in the provider
-- Functional tests in `tests/phpunit/Functional/` - these run `.util/build.php`, `embed.php`, `starter.php` and the scripts in `tests/phpunit/Fixtures/` in real subprocesses, the fixtures in a pseudo-terminal
+- Functional tests in `tests/phpunit/Functional/` - these run `scripts/build.php`, `embed.php`, `starter.php` and the scripts in `tests/phpunit/Fixtures/` in real subprocesses, the fixtures in a pseudo-terminal
 - Autoload: classmap (no PSR-4)
 
 ## Releasing

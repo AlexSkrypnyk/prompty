@@ -71,7 +71,7 @@ final class ReleaseAssetsTest extends EmbedTestCase {
     file_put_contents($this->releaseDir . '/Prompty.intoto.jsonl', '{}');
     $before = $this->listRelease();
 
-    $this->processRun('php', [self::$root . '/.util/check-embed-release.php', $this->releaseDir], [], [], 120, 120);
+    $this->processRun('php', [self::$root . '/scripts/check-release.php', $this->releaseDir], [], [], 120, 120);
 
     $this->assertProcessSuccessful();
     $this->assertSame($before, $this->listRelease());
@@ -135,7 +135,7 @@ final class ReleaseAssetsTest extends EmbedTestCase {
       file_put_contents($this->releaseDir . '/SHA256SUMS', $this->hashAssets());
     }
 
-    $this->processRun('php', [self::$root . '/.util/check-embed-release.php', $this->releaseDir]);
+    $this->processRun('php', [self::$root . '/scripts/check-release.php', $this->releaseDir]);
 
     $this->assertProcessFailed();
     $this->assertProcessErrorOutputContains($expected);
@@ -148,7 +148,7 @@ final class ReleaseAssetsTest extends EmbedTestCase {
 
     yield 'file that is not an asset' => ['Prompty.soup.php', '<?php', FALSE, 'Prompty.soup.php is in "'];
 
-    yield 'checksum of a file that is not an asset' => ['SHA256SUMS', "0000000000000000000000000000000000000000000000000000000000000000  Prompty.soup.php\n", FALSE, 'Prompty.soup.php is in SHA256SUMS, and .util/release.php does not list it.'];
+    yield 'checksum of a file that is not an asset' => ['SHA256SUMS', "0000000000000000000000000000000000000000000000000000000000000000  Prompty.soup.php\n", FALSE, 'Prompty.soup.php is in SHA256SUMS, and scripts/lib/release.php does not list it.'];
 
     yield 'changed class file' => ['Prompty.output.php', "\n", TRUE, 'Prompty.output.php is not what embed.php writes from Prompty.php.'];
 
@@ -162,7 +162,7 @@ final class ReleaseAssetsTest extends EmbedTestCase {
     $sums = $this->releaseDir . '/SHA256SUMS';
     file_put_contents($sums, (string) preg_replace('/^.*  Prompty\.slim\.min\.payload\n/m', '', $this->readFile($sums)));
 
-    $this->processRun('php', [self::$root . '/.util/check-embed-release.php', $this->releaseDir]);
+    $this->processRun('php', [self::$root . '/scripts/check-release.php', $this->releaseDir]);
 
     $this->assertProcessFailed();
     $this->assertProcessErrorOutputContains('Prompty.slim.min.payload is missing from SHA256SUMS.');
@@ -172,7 +172,7 @@ final class ReleaseAssetsTest extends EmbedTestCase {
     mkdir($this->releaseDir);
     file_put_contents($this->releaseDir . '/.notes', '');
 
-    $this->processRun('php', [self::$root . '/.util/build-release.php', $this->releaseDir]);
+    $this->processRun('php', [self::$root . '/scripts/build-release.php', $this->releaseDir]);
 
     $this->assertProcessFailed();
     $this->assertProcessErrorOutputContains('is not empty, and every file in it would be released.');
@@ -180,10 +180,10 @@ final class ReleaseAssetsTest extends EmbedTestCase {
   }
 
   public function testBuildRejectsTooManyArguments(): void {
-    $this->processRun('php', [self::$root . '/.util/build-release.php', $this->releaseDir, 'Prompty.php', 'extra']);
+    $this->processRun('php', [self::$root . '/scripts/build-release.php', $this->releaseDir, 'Prompty.php', 'extra']);
 
     $this->assertProcessFailed();
-    $this->assertProcessErrorOutputContains('Usage: php .util/build-release.php');
+    $this->assertProcessErrorOutputContains('Usage: php scripts/build-release.php');
   }
 
   /**
@@ -218,7 +218,7 @@ final class ReleaseAssetsTest extends EmbedTestCase {
       return;
     }
 
-    $this->processRun('php', [self::$root . '/.util/build-release.php', $this->releaseDir, $this->buildSource('source', '--version=1.2.3')]);
+    $this->processRun('php', [self::$root . '/scripts/build-release.php', $this->releaseDir, $this->buildSource('source', '--version=1.2.3')]);
     $this->assertProcessSuccessful();
 
     foreach ($this->listRelease() as $file) {

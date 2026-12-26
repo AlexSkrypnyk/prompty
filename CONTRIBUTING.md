@@ -87,7 +87,7 @@ Each trait and each interface of a module names the module in its docblock with 
 
 To change the library:
 
-1. Edit the files in `src/`. If you add a trait or an interface, tag it and add it to the class that uses or implements it. If you add a module, put its files in their own folder and add the module to `Prompty::MODULES`. Add its public methods to `METHOD_MODULES` in `PromptyBase` and `STEP_MODULES` in `PromptyFlowBase`. List any other new file in the `SOURCES` constant of [`.util/build.php`](.util/build.php), which sets the order of the declarations.
+1. Edit the files in `src/`. If you add a trait or an interface, tag it and add it to the class that uses or implements it. If you add a module, put its files in their own folder and add the module to `Prompty::MODULES`. Add its public methods to `METHOD_MODULES` in `PromptyBase` and `STEP_MODULES` in `PromptyFlowBase`. List any other new file in the `SOURCES` constant of [`scripts/build.php`](scripts/build.php), which sets the order of the declarations.
 2. If you added or moved a file, update the autoloader:
 
    ```bash
@@ -112,7 +112,7 @@ A local build reports the version `development`. To build the files of a version
 composer build -- --version=2.0.0
 ```
 
-Every class file and payload has a `// Bundle:` line that names its version, edition, modules and the command that builds it again. `.util/build.php` writes the line into `Prompty.php`, and `embed.php` writes it into every file it derives from `Prompty.php`. To compare the bundles on screen, run [`playground/09-bundles.php`](playground/09-bundles.php).
+Every class file and payload has a `// Bundle:` line that names its version, edition, modules and the command that builds it again. `scripts/build.php` writes the line into `Prompty.php`, and `embed.php` writes it into every file it derives from `Prompty.php`. To compare the bundles on screen, run [`playground/09-bundles.php`](playground/09-bundles.php).
 
 ### Editions and other builds
 
@@ -125,7 +125,7 @@ composer build -- --modules=input,text,legend
 
 Composer drops an option that comes before `--` without a message, and `composer build` then builds every module. These builds go to `.artifacts/build/slim/Prompty.php` and `.artifacts/build/custom/Prompty.php`, which are git-ignored. To write elsewhere, add the source directory and an output path. None of these builds change `build/`.
 
-The functions that resolve modules are in `embed.php`, because it ships as 1 file. `.util/build.php` loads them from there, so a build and an embed of the same modules hold the same code. The editions are in the `EMBED_EDITIONS` constant of `embed.php`.
+The functions that resolve modules are in `embed.php`, because it ships as 1 file. `scripts/build.php` loads them from there, so a build and an embed of the same modules hold the same code. The editions are in the `EMBED_EDITIONS` constant of `embed.php`.
 
 Unit tests load `src/`. The functional tests, `embed.php`, `starter.php` and the playground load the root `Prompty.php`. `composer lint` and the functional tests build it again on each run, so they never use an old copy. Before you run `embed.php`, `starter.php` or a playground script yourself, run `composer build`.
 
@@ -239,8 +239,8 @@ Both versions render the same flow, so any difference between them is an embedde
 
 2 things catch a difference between the pair:
 
-- `composer lint` runs [`.util/check-embed.php`](.util/check-embed.php). For each edition, it embeds the script into a temporary path in both modes, `min` and `compact`. It runs each copy and the original with every answer set through the environment and fails if their output differs. The failure prints both outputs.
-- The asset recorder captures the embedded copy answering its prompts in `.util/assets/flow-embed.svg`. The README doesn't show that SVG. A change in what the embedded script draws shows up as a diff in its frames, and a text comparison can't catch that kind of change.
+- `composer lint` runs [`scripts/check-embed.php`](scripts/check-embed.php). For each edition, it embeds the script into a temporary path in both modes, `min` and `compact`. It runs each copy and the original with every answer set through the environment and fails if their output differs. The failure prints both outputs.
+- The asset recorder captures the embedded copy answering its prompts in `scripts/assets/flow-embed.svg`. The README doesn't show that SVG. A change in what the embedded script draws shows up as a diff in its frames, and a text comparison can't catch that kind of change.
 
 ## Demo content
 
@@ -271,18 +271,20 @@ In every toggle, leave a blank line after `<summary>` and before `</details>`, s
 
 ## Regenerating the README assets
 
-The SVGs under `.util/assets/` are recorded from the playground scripts. Regenerate them after any change to rendering:
+The SVGs under `scripts/assets/` are recorded from the playground scripts. Regenerate them after any change to rendering:
 
 ```bash
-php .util/update-assets.php
+php scripts/update-assets.php
 ```
 
 The command builds `Prompty.php`, then records 11 scripts in 4 flag variants each, plus the embedded copy of the flow. It runs a few recordings at a time. To record 1 asset again, build `Prompty.php` and pass the asset's filename without `.svg`:
 
 ```bash
 composer build
-php .util/update-assets.php --record widgets
+php scripts/update-assets.php --record widgets
 ```
+
+The keys each recording presses are in [`scripts/recorder/sessions/`](scripts/recorder/sessions). When you change the prompts of a recorded demo, update its session.
 
 The recorder needs `asciinema`, `expect`, `node` and `npm` on your `PATH`. To hide progress output, set `SCRIPT_QUIET=1`. To keep the recordings in `.artifacts/tmp/asciinema` for inspection, set `SCRIPT_KEEP_CASTS=1`.
 

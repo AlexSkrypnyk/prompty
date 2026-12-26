@@ -72,7 +72,7 @@ jobs:
       # These steps run what the release workflow runs up to the attestation, so
       # change both together.
       - name: Build the release assets and their checksums from src/
-        run: php .util/build.php --version=0.0.0-ci
+        run: php scripts/build.php --version=0.0.0-ci
 
       - name: Verify starter script
         run: |
@@ -80,14 +80,14 @@ jobs:
           echo "Starter script verified."
 
       - name: Check embedding each edition
-        run: php .util/check-embed.php
+        run: php scripts/check-embed.php
 
       - name: Verify checksums
         working-directory: build
         run: sha256sum --check SHA256SUMS
 
       - name: Check embedding from the built assets
-        run: php .util/check-embed-release.php build
+        run: php scripts/check-release.php build
 
   # Which modules a build holds doesn't depend on the PHP version or the OS, so
   # 1 of each is enough.

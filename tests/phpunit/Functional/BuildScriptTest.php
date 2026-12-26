@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Functional tests for .util/build.php.
+ * Functional tests for scripts/build.php.
  */
 #[CoversNothing]
 #[Group('functional')]
@@ -65,17 +65,11 @@ final class BuildScriptTest extends FunctionalTestCase {
     // The script builds into the project that holds it, so a copy of the
     // project keeps the stale file away from the other tests.
     $project_dir = self::$tmp . '/project';
-    mkdir($project_dir . '/.util', 0755, TRUE);
-    copy(self::$root . '/.util/build.php', $project_dir . '/.util/build.php');
-
-    foreach (['.util/release.php', '.util/build-release.php', 'embed.php', 'starter.php', 'PromptyTestTrait.php'] as $file) {
-      copy(self::$root . '/' . $file, $project_dir . '/' . $file);
-    }
-
+    $this->copyScripts($project_dir);
     rename($this->sourceDir, $project_dir . '/src');
     file_put_contents($project_dir . '/Prompty.php', "<?php\n// Stale.\n");
 
-    $this->processRun('php', [$project_dir . '/.util/build.php']);
+    $this->processRun('php', [$project_dir . '/scripts/build.php']);
 
     $this->assertProcessSuccessful();
     $this->assertFileEquals($this->output, $project_dir . '/Prompty.php');
@@ -146,7 +140,7 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     yield 'class that implements an unknown interface' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase implements PromptyExtraInterface {\n\n}\n", 'has no PromptyExtraInterface.php'];
 
-    yield 'class that uses no trait' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase {\n\n}\n", 'which no class names and .util/build.php does not list'];
+    yield 'class that uses no trait' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase {\n\n}\n", 'which no class names and scripts/build.php does not list'];
 
     yield 'unlisted file' => ['Base/PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyExtra {}\n", 'holds PromptyExtra.php'];
 
@@ -363,7 +357,7 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->runBuild(...$args);
 
     $this->assertProcessFailed();
-    $this->assertProcessErrorOutputContains('Usage: php .util/build.php');
+    $this->assertProcessErrorOutputContains('Usage: php scripts/build.php');
   }
 
   public static function dataProviderBuildRejectsArguments(): \Iterator {
@@ -429,7 +423,7 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   protected function runBuild(string ...$args): void {
-    $this->processRun('php', [self::$root . '/.util/build.php', ...$args]);
+    $this->processRun('php', [self::$root . '/scripts/build.php', ...$args]);
   }
 
 }

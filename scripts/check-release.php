@@ -5,7 +5,7 @@
  * @file
  * Check that a set of release assets is complete and embeds into a script.
  *
- * The directory must hold the assets that .util/release.php lists and a
+ * The directory must hold the assets that scripts/lib/release.php lists and a
  * SHA256SUMS that names each of them, and nothing else but the signature and
  * the attestation bundle.
  *
@@ -20,13 +20,14 @@
  *
  * Usage:
  * @code
- * php .util/check-embed-release.php <directory>
+ * php scripts/check-release.php <directory>
  * @endcode
  */
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/release.php';
+require_once __DIR__ . '/lib/script.php';
+require_once __DIR__ . '/lib/release.php';
 
 /**
  * Check the assets in a directory.
@@ -90,7 +91,7 @@ function check_list(string $dir): void {
     }
 
     if ($unknown !== []) {
-      throw new \RuntimeException(sprintf('%s is in %s, and .util/release.php does not list it.', implode(', ', $unknown), $name));
+      throw new \RuntimeException(sprintf('%s is in %s, and scripts/lib/release.php does not list it.', implode(', ', $unknown), $name));
     }
   }
 
@@ -162,50 +163,4 @@ function check_embed(string $dir, string $name, array $flags): void {
   info(sprintf('The %s embed verifies against %s, and a changed copy does not.', $name, RELEASE_SUMS));
 }
 
-/**
- * Print an informational message.
- *
- * @param string $message
- *   The message to print.
- */
-function info(string $message): void {
-  if (getenv('SCRIPT_QUIET') === '1') {
-    return;
-  }
-
-  print $message . PHP_EOL;
-}
-
-/**
- * Print an error message to STDERR.
- *
- * Not silenced by SCRIPT_QUIET, so failures surface in quiet runs.
- *
- * @param string $message
- *   The message to print.
- */
-function error(string $message): void {
-  fwrite(STDERR, $message . PHP_EOL);
-}
-
-ini_set('display_errors', '1');
-
-if (PHP_SAPI !== 'cli' || !empty($_SERVER['REMOTE_ADDR'])) {
-  die('This script can be only ran from the command line.');
-}
-
-set_error_handler(function (int $severity, string $message, string $file, int $line): bool {
-  if ((error_reporting() & $severity) === 0) {
-    return FALSE;
-  }
-  throw new \ErrorException($message, 0, $severity, $file, $line);
-});
-
-try {
-  main($argv);
-}
-catch (\Exception $exception) {
-  error('');
-  error('ERROR: ' . $exception->getMessage());
-  exit(1);
-}
+run_script(main(...), $argv);

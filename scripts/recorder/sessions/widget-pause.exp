@@ -1,0 +1,27 @@
+# Answers playground/02-widgets-pause.php.
+
+source [file join [file dirname [info script]] common.exp]
+
+spawn php {*}$argv
+
+# Pause: any key - press enter.
+expect "Pause: any key" {
+    wait_and_enter
+}
+
+# Pause: with description and help - press enter.
+expect "noon" {
+    wait_and_enter
+}
+
+# Pause: Enter only - press enter.
+expect "Press Enter" {
+    wait_and_enter
+}
+
+# Pause: erased after the key - press enter.
+expect "erased" {
+    wait_and_enter
+}
+
+expect eof

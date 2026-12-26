@@ -24,8 +24,8 @@
  * derives from this one.
  *
  * Without paths, a build with every module goes to Prompty.php, and
- * .util/build-release.php then writes the files of a release to build/. A build
- * that --edition or --modules names goes to
+ * scripts/build-release.php then writes the files of a release to build/. A
+ * build that --edition or --modules names goes to
  * .artifacts/build/<name>/Prompty.php, where <name> is the edition, or 'custom'
  * for --modules. Git ignores all of them.
  *
@@ -37,15 +37,14 @@
  *
  * Usage:
  * @code
- * php .util/build.php [--edition=<name> | --modules=<list>] [--version=<version>] [<source directory> <output file>]
+ * php scripts/build.php [--edition=<name> | --modules=<list>] [--version=<version>] [<source directory> <output file>]
  * @endcode
  */
 
 declare(strict_types=1);
 
-// Loads the functions of embed.php without running it.
-define('EMBED_LIBRARY', TRUE);
-require_once dirname(__DIR__) . '/embed.php';
+require_once __DIR__ . '/lib/script.php';
+require_once __DIR__ . '/lib/embed-library.php';
 
 // embed.php reads the license header, the class name and the version from the
 // first class, so Prompty.php comes first. PHP has to declare its parent before
@@ -64,7 +63,7 @@ define('VERSION_TOKEN', '__PROMPTY_VERSION__');
 
 define('PREAMBLE', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n");
 
-define('USAGE', 'Usage: php .util/build.php [--edition=<name> | --modules=<list>] [--version=<version>] [<source directory> <output file>]');
+define('USAGE', 'Usage: php scripts/build.php [--edition=<name> | --modules=<list>] [--version=<version>] [<source directory> <output file>]');
 
 /**
  * Build the assembled file, and the files of a release from it.
@@ -190,7 +189,7 @@ function assemble(string $source_dir): string {
     }
 
     if (!str_starts_with($content, PREAMBLE)) {
-      throw new \RuntimeException(sprintf('%s/%s does not open with the preamble that .util/build.php removes.', $source_dir, $path));
+      throw new \RuntimeException(sprintf('%s/%s does not open with the preamble that scripts/build.php removes.', $source_dir, $path));
     }
 
     $contents[$file] = $content;
@@ -218,7 +217,7 @@ function assemble(string $source_dir): string {
   }
 
   if ($unlisted !== []) {
-    throw new \RuntimeException(sprintf('%s holds %s, which no class names and .util/build.php does not list.', $source_dir, implode(', ', $unlisted)));
+    throw new \RuntimeException(sprintf('%s holds %s, which no class names and scripts/build.php does not list.', $source_dir, implode(', ', $unlisted)));
   }
 
   $assembled = PREAMBLE . implode("\n", array_map(static fn(string $file): string => $code[$file], $sources));
@@ -304,50 +303,4 @@ function assert_folder(string $path, string $content): void {
   }
 }
 
-/**
- * Print an informational message.
- *
- * @param string $message
- *   The message to print.
- */
-function info(string $message): void {
-  if (getenv('SCRIPT_QUIET') === '1') {
-    return;
-  }
-
-  print $message . PHP_EOL;
-}
-
-/**
- * Print an error message to STDERR.
- *
- * Not silenced by SCRIPT_QUIET, so failures surface in quiet runs.
- *
- * @param string $message
- *   The message to print.
- */
-function error(string $message): void {
-  fwrite(STDERR, $message . PHP_EOL);
-}
-
-ini_set('display_errors', '1');
-
-if (PHP_SAPI !== 'cli' || !empty($_SERVER['REMOTE_ADDR'])) {
-  die('This script can be only ran from the command line.');
-}
-
-set_error_handler(function (int $severity, string $message, string $file, int $line): bool {
-  if ((error_reporting() & $severity) === 0) {
-    return FALSE;
-  }
-  throw new \ErrorException($message, 0, $severity, $file, $line);
-});
-
-try {
-  main($argv);
-}
-catch (\Exception $exception) {
-  error('');
-  error('ERROR: ' . $exception->getMessage());
-  exit(1);
-}
+run_script(main(...), $argv);

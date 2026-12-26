@@ -17,15 +17,14 @@
  *
  * Usage:
  * @code
- * php .util/test-builds.php [<edition or module> ...]
+ * php scripts/test-builds.php [<edition or module> ...]
  * @endcode
  */
 
 declare(strict_types=1);
 
-// Loads the functions of embed.php without running it.
-define('EMBED_LIBRARY', TRUE);
-require_once dirname(__DIR__) . '/embed.php';
+require_once __DIR__ . '/lib/script.php';
+require_once __DIR__ . '/lib/embed-library.php';
 
 /**
  * Build and test the named editions and modules, or all of them.
@@ -39,7 +38,7 @@ require_once dirname(__DIR__) . '/embed.php';
 function main(array $argv): void {
   $project_dir = dirname(__DIR__);
   $full_path = $project_dir . '/.artifacts/build/full/Prompty.php';
-  run(['php', $project_dir . '/.util/build.php', '--edition=full']);
+  run(['php', $project_dir . '/scripts/build.php', '--edition=full']);
 
   $declarations = embed_declarations((string) file_get_contents($full_path));
   $available = embed_source_modules((string) file_get_contents($full_path)) ?? [];
@@ -71,7 +70,7 @@ function main(array $argv): void {
       throw new \RuntimeException(sprintf('Could not create %s.', dirname($path)));
     }
 
-    run(['php', $project_dir . '/.util/build.php', $builds[$name]['flag'], $project_dir . '/src', $path]);
+    run(['php', $project_dir . '/scripts/build.php', $builds[$name]['flag'], $project_dir . '/src', $path]);
 
     if (!test($project_dir, $path, array_values(array_diff($available, $builds[$name]['modules'])))) {
       $failed[] = $name;
@@ -164,50 +163,4 @@ function run(array $command): void {
   }
 }
 
-/**
- * Print an informational message.
- *
- * @param string $message
- *   The message to print.
- */
-function info(string $message): void {
-  if (getenv('SCRIPT_QUIET') === '1') {
-    return;
-  }
-
-  print $message . PHP_EOL;
-}
-
-/**
- * Print an error message to STDERR.
- *
- * Not silenced by SCRIPT_QUIET, so failures surface in quiet runs.
- *
- * @param string $message
- *   The message to print.
- */
-function error(string $message): void {
-  fwrite(STDERR, $message . PHP_EOL);
-}
-
-ini_set('display_errors', '1');
-
-if (PHP_SAPI !== 'cli' || !empty($_SERVER['REMOTE_ADDR'])) {
-  die('This script can be only ran from the command line.');
-}
-
-set_error_handler(function (int $severity, string $message, string $file, int $line): bool {
-  if ((error_reporting() & $severity) === 0) {
-    return FALSE;
-  }
-  throw new \ErrorException($message, 0, $severity, $file, $line);
-});
-
-try {
-  main($argv);
-}
-catch (\Exception $exception) {
-  error('');
-  error('ERROR: ' . $exception->getMessage());
-  exit(1);
-}
+run_script(main(...), $argv);

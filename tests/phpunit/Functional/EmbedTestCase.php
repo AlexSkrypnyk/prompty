@@ -116,7 +116,7 @@ abstract class EmbedTestCase extends FunctionalTestCase {
       mkdir(dirname($path), 0755, TRUE);
     }
 
-    $this->processRun('php', [self::$root . '/.util/build.php', ...$flags, ...[self::$root . '/src', $path]]);
+    $this->processRun('php', [self::$root . '/scripts/build.php', ...$flags, ...[self::$root . '/src', $path]]);
     $this->assertProcessSuccessful();
 
     return $path;
