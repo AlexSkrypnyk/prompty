@@ -63,7 +63,7 @@ trait PromptyStepBackTrait {
    *   TRUE when the widget ends so the flow can reopen an earlier step.
    */
   #[\Override]
-  protected function requestBack(string $key): bool {
+  public function requestBack(string $key): bool {
     if ($this->cfgBackKey === '' || $key !== $this->cfgBackKey || $this->pending === NULL) {
       return FALSE;
     }
@@ -213,7 +213,7 @@ trait PromptyStepBackTrait {
    *   option key, the checked option keys or the focused answer.
    */
   #[\Override]
-  protected function recordInput(mixed $input): void {
+  public function recordInput(mixed $input): void {
     if ($this->pending !== NULL) {
       $this->inputs[(string) $this->pending['key']] = $input;
     }
@@ -236,7 +236,7 @@ trait PromptyStepBackTrait {
    *   suit the widget.
    */
   #[\Override]
-  protected function previousAnswer(array $ctx, mixed $default, \Closure $accepts): mixed {
+  public function previousAnswer(array $ctx, mixed $default, \Closure $accepts): mixed {
     if (!array_key_exists('previous', $ctx) || !$accepts($ctx['previous'])) {
       return $default;
     }

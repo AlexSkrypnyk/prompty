@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AlexSkrypnyk\Prompty;
+
+/**
+ * Asks for 1 option.
+ *
+ * @prompty-module select
+ *
+ * @extends \AlexSkrypnyk\Prompty\PromptyOptionsControl<string>
+ */
+class PromptySelectControl extends PromptyOptionsControl {
+
+  /**
+   * Asks the question.
+   *
+   * @param array<int|string, string> $options
+   *   Map of option key to display label.
+   * @param string $default
+   *   The key of the option to focus, or '' for the first one.
+   * @param array<int|string, string> $hints
+   *   Map of option key to hint.
+   * @param int|null $scroll
+   *   The options to draw at once, or NULL for the configured number.
+   *
+   * @return string|null
+   *   The key of the option, or NULL when the user cancels or steps back.
+   */
+  public function ask(array $options, string $default, array $hints, ?int $scroll): ?string {
+    $this->assertDeclaredOptions($options);
+    $this->options = $options;
+    /** @var string $default */
+    $default = $this->prompty->previousAnswer($this->ctx, $default, static fn(mixed $answer): bool => is_string($answer) && array_key_exists($answer, $options));
+    $default_key = $default === '' ? $this->optionKeys()[0] : $this->assertOptionKey('Default', $default);
+    $given = $this->discovered === NULL ? NULL : $this->assertOptionKey('Discovered', $this->discovered);
+    $this->setOptions($options, $hints, $scroll);
+
+    // The default was checked against the same keys, so it is always found.
+    $this->focused = (int) array_search($default_key, $this->optionKeys(), TRUE);
+    $this->scrollToFocus();
+
+    return $this->answer($given ?? ($this->prompty->isInteractive() ? NULL : $default_key));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function input(): string {
+    return $this->optionKeys()[(int) $this->focused];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function press(string $key): bool {
+    if ($this->moveFocus($key)) {
+      $this->error = NULL;
+    }
+
+    return TRUE;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * @param string $input
+   *   The input.
+   */
+  #[\Override]
+  protected function transformed(mixed $input): string {
+    return $this->transformString($input);
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * @param string $answer
+   *   The answer.
+   */
+  #[\Override]
+  protected function display(mixed $answer): string {
+    return $this->optionDisplay($answer);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function marker(int $index): string {
+    $is_focused = $index === $this->focused;
+
+    return $this->prompty->color($this->prompty->symbol($is_focused ? 'radio_on' : 'radio_off'), $is_focused ? 'green' : 'dim') . ' ';
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function legendName(): string {
+    return 'select';
+  }
+
+}

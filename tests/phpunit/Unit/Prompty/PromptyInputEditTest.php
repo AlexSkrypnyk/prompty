@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyControl;
+use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -13,6 +16,9 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests for editing the text and suggest input at a movable cursor.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyControl::class)]
+#[CoversClass(PromptyInputBuffer::class)]
+#[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:base')]
 final class PromptyInputEditTest extends PromptyTestCase {
@@ -20,17 +26,21 @@ final class PromptyInputEditTest extends PromptyTestCase {
   #[DataProvider('dataProviderEditInput')]
   #[Group('module:input')]
   public function testEditInput(string $key, string $before, string $after, array $expected): void {
-    $p = $this->createInstance();
+    $buffer = $this->createBuffer($before, $after);
 
-    $this->assertSame($expected, $this->callProtected($p, 'editInput', $key, $before, $after));
+    $buffer->edit($key);
+
+    $this->assertSame($expected, [$this->getProperty($buffer, 'before'), $this->getProperty($buffer, 'after')]);
   }
 
   #[DataProvider('dataProviderEditInputReplacing')]
   #[Group('module:input')]
   public function testEditInputReplacing(string $key, array $expected): void {
-    $p = $this->createInstance();
+    $buffer = $this->createBuffer('pe', 'ar', TRUE);
 
-    $this->assertSame($expected, $this->callProtected($p, 'editInput', $key, 'pe', 'ar', TRUE));
+    $buffer->edit($key);
+
+    $this->assertSame($expected, [$this->getProperty($buffer, 'before'), $this->getProperty($buffer, 'after')]);
   }
 
   public static function dataProviderEditInputReplacing(): \Iterator {
@@ -45,9 +55,10 @@ final class PromptyInputEditTest extends PromptyTestCase {
   #[DataProvider('dataProviderTypedCharacter')]
   #[Group('module:input')]
   public function testTypedCharacter(string $key, ?string $expected): void {
-    $p = $this->createInstance();
+    $buffer = $this->createBuffer('pe', 'ar');
 
-    $this->assertSame($expected, $this->callProtected($p, 'typedCharacter', $key));
+    $this->assertSame($expected, $this->callProtected($buffer, 'typedCharacter', $key));
+    $this->assertSame($expected !== NULL, $buffer->edit($key));
   }
 
   public static function dataProviderTypedCharacter(): \Iterator {
@@ -58,15 +69,17 @@ final class PromptyInputEditTest extends PromptyTestCase {
     yield 'named key' => ['left', NULL];
   }
 
-  #[DataProvider('dataProviderIsEditKey')]
+  #[DataProvider('dataProviderEditTouchesDefault')]
   #[Group('module:input')]
-  public function testIsEditKey(string $key, bool $expected): void {
-    $p = $this->createInstance();
+  public function testEditTouchesDefault(string $key, bool $expected): void {
+    $buffer = $this->createBuffer('pe', 'ar', TRUE);
 
-    $this->assertSame($expected, $this->callProtected($p, 'isEditKey', $key));
+    $buffer->edit($key);
+
+    $this->assertSame(!$expected, $this->getProperty($buffer, 'isDefaultUntouched'));
   }
 
-  public static function dataProviderIsEditKey(): \Iterator {
+  public static function dataProviderEditTouchesDefault(): \Iterator {
     yield 'character' => ['x', TRUE];
     yield 'utf8 byte' => ["\xC4", TRUE];
     yield 'space' => ['space', TRUE];
@@ -111,9 +124,9 @@ final class PromptyInputEditTest extends PromptyTestCase {
   #[DataProvider('dataProviderRenderInput')]
   #[Group('module:input')]
   public function testRenderInput(bool $is_ansi, string $before, string $after, bool $is_default_untouched, string $placeholder, string $expected): void {
-    $p = $this->createInstance(['ansi' => $is_ansi]);
+    $buffer = $this->createBuffer($before, $after, $is_default_untouched, $placeholder, ['ansi' => $is_ansi]);
 
-    $this->assertSame($expected, $this->callProtected($p, 'renderInput', $before, $after, $is_default_untouched, $placeholder));
+    $this->assertSame($expected, $buffer->rendered());
   }
 
   public static function dataProviderRenderInput(): \Iterator {
@@ -132,12 +145,27 @@ final class PromptyInputEditTest extends PromptyTestCase {
 
   #[Group('module:input')]
   public function testRenderInputDrawsTheBlockWhenTheCursorStyleIsEmpty(): void {
-    $p = $this->createInstance(['ansi' => TRUE]);
+    $buffer = $this->createBuffer('ta', 'rt', FALSE, '', ['ansi' => TRUE]);
+    $p = $this->getStaticProperty('instance');
+    $this->assertInstanceOf(Prompty::class, $p);
     /** @var array<string, string> $colors */
     $colors = $this->getProperty($p, 'cfgColors');
     $this->setProperty($p, 'cfgColors', ['input_cursor' => ''] + $colors);
 
-    $this->assertSame("\033[37mta\033[0m\033[36m█\033[0mr\033[37mt\033[0m", $this->callProtected($p, 'renderInput', 'ta', 'rt', '', ''));
+    $this->assertSame("\033[37mta\033[0m\033[36m█\033[0mr\033[37mt\033[0m", $buffer->rendered());
+  }
+
+  /**
+   * Create a buffer with its cursor at a position.
+   */
+  protected function createBuffer(string $before, string $after, bool $is_default = FALSE, string $placeholder = '', array $config = []): PromptyInputBuffer {
+    $p = $this->createInstance($config);
+    $this->setStaticProperty('instance', $p);
+    $buffer = new PromptyInputBuffer($p, $before . $after, $placeholder, $is_default);
+    $this->setProperty($buffer, 'before', $before);
+    $this->setProperty($buffer, 'after', $after);
+
+    return $buffer;
   }
 
   #[DataProvider('dataProviderTextEdit')]

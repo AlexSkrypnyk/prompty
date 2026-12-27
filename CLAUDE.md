@@ -27,18 +27,37 @@ git-ignored), `PromptyTestTrait.php` (test helper).
                                their interfaces.
   src/FlowTree/                The tree traits, their interface and
                                PromptyStepInterface.
-  src/<Widget>/, src/Tasks/    Prompty<Module>Trait, Prompty<Module>StepTrait and
-                               an interface for each.
+  src/Control/                 PromptyControl, PromptyInputBuffer and
+                               PromptyInputTrait, all of the `input` module.
+  src/Control/<Name>/          Prompty<Name>Control, Prompty<Name>Trait and
+                               Prompty<Name>StepTrait. Select/ also has
+                               PromptyOptionsControl.
+  src/Tasks/                   PromptyTasksTrait, PromptyTasksStepTrait and an
+                               interface for each.
   src/TableBox/                PromptyTableBoxTrait and its interface.
-  src/Input/, src/Legend/,     1 trait. These modules add no public method.
-  src/StepBack/
+  src/Legend/, src/StepBack/   1 trait. These modules add no public method.
   ```
 
-- **Interfaces** - each public method of `Prompty` and `PromptyFlow` is declared
-  by exactly 1 interface, which `PromptyModulesTest` checks along with the
-  parameter names. `Prompty<Module>Interface` declares what a module adds to
-  `Prompty`, `Prompty<Module>StepInterface` what it adds to `PromptyFlow`. The
-  interface holds the documentation, and the trait has `{@inheritdoc}`.
+- **Controls** - `text`, `select`, `multiselect`, `suggest`, `confirm` and
+  `pause` are controls: 1 class each, extending the abstract `PromptyControl`.
+  It owns the lifecycle in `answer()` and `readAnswer()`: transform, required
+  and validate checks, key loop, frame, cancel, step back and tty. A control
+  adds `ask()` with its own arguments and overrides the hooks (`input()`,
+  `press()`, `transformed()`, `display()`, `inputLines()`, ...).
+  `PromptyOptionsControl` adds the scrolling list for the 3 list controls. The
+  trait creates the control and calls `ask()`. A task reads no input, so it is
+  not a control.
+- **Instance methods** - a control draws through the `Prompty` instance, so the
+  methods it calls there are public. The API of an application is static, and
+  `instance()` stays protected. `embed.php --compact` keeps public names, so
+  make a method public only when a control calls it. It also renames by name
+  alone, so never give a protected method the name of a public one.
+- **Interfaces** - controls have none, and their traits hold the documentation.
+  Each other public static method of `Prompty` and public method of
+  `PromptyFlow` is declared by exactly 1 interface, which `PromptyModulesTest`
+  checks along with the parameter names. `Prompty<Module>Interface` declares
+  what a module adds to `Prompty`, `Prompty<Module>StepInterface` what it adds
+  to `PromptyFlow`. The interface holds the documentation, and the trait has `{@inheritdoc}`.
   `PromptyFlowBase` implements `PromptyFlowBuilderInterface`. `PromptyInterface`
   and `PromptyManifestInterface` declare the methods of `PromptyBase`, but
   `Prompty` implements them and `PromptyBase` keeps its full docblocks: PHP
@@ -47,7 +66,7 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   interface an application implements.
 - **Interfaces in payloads** - `embed_payload()` drops an interface that only
   the library's own classes name (`embed_source_without_contracts()`), because
-  they would add up to 10% to a payload. An interface used as a type stays.
+  a payload runs the same without them. An interface used as a type stays.
 - **Modules** - `Prompty` is `PromptyBase` plus 1 trait per module: `input`,
   `text`, `select`, `multiselect`, `suggest`, `confirm`, `pause`, `legend`,
   `flow`, `flow-tree`, `step-back`, `tasks` and `table-box`, in
@@ -66,12 +85,11 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   `METHOD_MODULES` and `STEP_MODULES`. `configure()` accepts the options of
   every module in every build.
 - **Seams** - `PromptyBase` never calls a module method; PHPStan fails when it
-  does. It calls a seam instead: a protected method of `PromptySeams`, the
+  does. It calls a seam instead: a method of `PromptySeams`, the
   parent of `PromptyBase`, that exactly 1 module overrides. `PromptySeams`
   returns a neutral result, or declares the seam abstract when the result needs
-  the state of `PromptyBase`. It is a class because an interface cannot declare
-  a protected method. Every override has `#[\Override]`. Tasks
-  override `outputTarget()`, `captureWrite()` and `isCapturedByStream()`;
+  the state of `PromptyBase`. A seam that a control calls is
+  public. Every override has `#[\Override]`. Tasks override `outputTarget()`, `captureWrite()` and `isCapturedByStream()`;
   the legend `renderLegend()`; the flow tree `numberLabel()`, `settleOpen()`
   and the seams under "Flow tree"; step back `previousAnswer()`, `requestBack()`, `recordAsked()`,
   `recordInput()`, `isReplaying()`, `backTarget()`, `openStep()`,
@@ -118,13 +136,13 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 - **Failed flows** - `runFlow()` catches an exception from the walk, draws the
   `failed` banner when the flow has printed rows, and rethrows.
 - **Drawn failures** - a discovered or default answer that fails `required` or
-  `validate` draws `renderFailed()` in `assertResolvedValid()`, then throws.
+  `validate` draws `renderFailed()` in `assertAnswer()`, then throws.
   That exception and a task's rethrown one go through `throwDrawn()`, which
   records them in the `drawnFailures` WeakMap that `isDrawn()` reads.
 - **Defaults** - a widget's `default` is what it shows pre-filled, what
   <kbd>Enter</kbd> accepts and its non-interactive answer. In `text` and
   `suggest`, the first printable key replaces an untouched default
-  (`isEditKey()`, `editInput()`); an answer replayed by stepping back is
+  (`PromptyInputBuffer::edit()`); an answer replayed by stepping back is
   edited, not replaced. `placeholder` is a hint and never an answer.
 - **Step providers** - `PromptyFlow::add()` takes a `PromptyStepInterface`;
   its `widget()` and `arguments()` are asked when the step is reached.
@@ -255,7 +273,10 @@ Add a method to its group. A boolean method about state is named `is*`.
 ### Where new code goes
 
 - **A public method** - in the trait of its module, declared and documented in
-  the module's interface, and listed in `METHOD_MODULES` or `STEP_MODULES`.
+  the module's interface (a control documents it in the trait), and listed in
+  `METHOD_MODULES` or `STEP_MODULES`.
+- **A control** - a module in `src/Control/<Name>/` with a class that extends
+  `PromptyControl`, listed in `SOURCES` and `FOLDERS` in `scripts/build.php`.
 - **A module** - a folder named after it, its traits and interfaces tagged, each
   added to the `use` and `implements` lists of the composed class, and its name
   in `Prompty::MODULES`.

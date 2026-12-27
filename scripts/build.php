@@ -12,7 +12,7 @@
  *
  * Prompty.php is in src/ itself. Every other file is in the folder of its
  * module, such as src/FlowTree/ for 'flow-tree', and a file that names no
- * module is in src/Base/.
+ * module is in src/Base/. The controls are in src/Control/, 1 folder each.
  *
  * A build holds every module, or the ones --edition or --modules names. A
  * trait names its module and the modules it needs in its docblock. The
@@ -57,6 +57,27 @@ define('SOURCES', [
   'PromptyFlowBase.php',
   'PromptyFlow.php',
   'PromptyStepInterface.php',
+  'PromptyControl.php',
+  'PromptyInputBuffer.php',
+  'PromptyTextControl.php',
+  'PromptyOptionsControl.php',
+  'PromptySelectControl.php',
+  'PromptyMultiselectControl.php',
+  'PromptySuggestControl.php',
+  'PromptyConfirmControl.php',
+  'PromptyPauseControl.php',
+]);
+
+// The modules whose folder is not named after them. Each control has a folder
+// in Control/, which holds what they share.
+define('FOLDERS', [
+  'input' => 'Control',
+  'text' => 'Control/Text',
+  'select' => 'Control/Select',
+  'multiselect' => 'Control/Multiselect',
+  'suggest' => 'Control/Suggest',
+  'confirm' => 'Control/Confirm',
+  'pause' => 'Control/Pause',
 ]);
 
 define('VERSION_TOKEN', '__PROMPTY_VERSION__');
@@ -296,7 +317,7 @@ function assert_folder(string $path, string $content): void {
   }
 
   $module = embed_declarations($content)[0]['module'] ?? EMBED_BASE_MODULE;
-  $folder = str_replace('-', '', ucwords($module, '-'));
+  $folder = FOLDERS[$module] ?? str_replace('-', '', ucwords($module, '-'));
 
   if (dirname($path) !== $folder) {
     throw new \RuntimeException(sprintf('%s is in the "%s" module, so it belongs in %s/.', $path, $module, $folder));

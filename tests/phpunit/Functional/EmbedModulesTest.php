@@ -237,9 +237,9 @@ final class EmbedModulesTest extends EmbedTestCase {
   public static function dataProviderPayloadInterfaces(): \Iterator {
     // A type that names an interface needs the interface.
     $types = [
-      'short name' => 'PromptyTextStepInterface',
-      'other case' => 'promptytextstepinterface',
-      'relative name' => 'namespace\PromptyTextStepInterface',
+      'short name' => 'PromptyFlowInterface',
+      'other case' => 'promptyflowinterface',
+      'relative name' => 'namespace\PromptyFlowInterface',
     ];
 
     foreach (['min' => FALSE, 'compact' => TRUE] as $mode => $is_compact) {
@@ -250,7 +250,7 @@ final class EmbedModulesTest extends EmbedTestCase {
       yield 'output, ' . $mode => ['output', $is_compact, '', []];
 
       foreach ($types as $form => $type) {
-        yield 'interface used as a type, ' . $form . ', ' . $mode => ['slim', $is_compact, sprintf("\n  public function soup(%s \$soup): void {\n  }\n\n", $type), ['PromptyTextStepInterface']];
+        yield 'interface used as a type, ' . $form . ', ' . $mode => ['slim', $is_compact, sprintf("\n  public function soup(%s \$soup): void {\n  }\n\n", $type), ['PromptyFlowInterface']];
       }
     }
   }

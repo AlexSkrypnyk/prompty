@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty;
 
 /**
- * Declares the pause widget the pause module adds to Prompty.
+ * Waits for a key.
  *
  * @prompty-module pause
+ * @prompty-requires input
  */
-interface PromptyPauseInterface {
+trait PromptyPauseTrait {
 
   /**
    * Draws a message and waits for a key before continuing.
@@ -41,6 +42,8 @@ interface PromptyPauseInterface {
     bool $enter_only = FALSE,
     bool $erase = FALSE,
     ?array $ctx = NULL,
-  ): ?bool;
+  ): ?bool {
+    return (new PromptyPauseControl(static::instance(), $label, $description, $help, ctx: $ctx))->ask($enter_only, $erase);
+  }
 
 }

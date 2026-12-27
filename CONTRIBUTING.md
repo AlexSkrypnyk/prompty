@@ -63,31 +63,35 @@ The source lives in `src/`, with 1 class, interface or trait per file. `src/Prom
 
 `Prompty` is composed: `PromptyBase` holds what every build needs, and each module adds its feature with a trait. `PromptyFlow` is composed the same way, from `PromptyFlowBase`, 1 step trait per widget module and the step trait of `flow-tree`:
 
-| Module        | Folder             | Trait in `Prompty`        | Trait in `PromptyFlow`        |
-|---------------|--------------------|---------------------------|-------------------------------|
-| `input`       | `src/Input/`       | `PromptyInputTrait`       | None                          |
-| `text`        | `src/Text/`        | `PromptyTextTrait`        | `PromptyTextStepTrait`        |
-| `select`      | `src/Select/`      | `PromptySelectTrait`      | `PromptySelectStepTrait`      |
-| `multiselect` | `src/Multiselect/` | `PromptyMultiselectTrait` | `PromptyMultiselectStepTrait` |
-| `suggest`     | `src/Suggest/`     | `PromptySuggestTrait`     | `PromptySuggestStepTrait`     |
-| `confirm`     | `src/Confirm/`     | `PromptyConfirmTrait`     | `PromptyConfirmStepTrait`     |
-| `pause`       | `src/Pause/`       | `PromptyPauseTrait`       | `PromptyPauseStepTrait`       |
-| `legend`      | `src/Legend/`      | `PromptyLegendTrait`      | None                          |
-| `flow`        | `src/Flow/`        | `PromptyFlowTrait`        | None                          |
-| `flow-tree`   | `src/FlowTree/`    | `PromptyFlowTreeTrait`    | `PromptyFlowTreeStepTrait`    |
-| `step-back`   | `src/StepBack/`    | `PromptyStepBackTrait`    | None                          |
-| `tasks`       | `src/Tasks/`       | `PromptyTasksTrait`       | `PromptyTasksStepTrait`       |
-| `table-box`   | `src/TableBox/`    | `PromptyTableBoxTrait`    | None                          |
+| Module        | Folder                     | Trait in `Prompty`        | Trait in `PromptyFlow`        |
+|---------------|----------------------------|---------------------------|-------------------------------|
+| `input`       | `src/Control/`             | `PromptyInputTrait`       | None                          |
+| `text`        | `src/Control/Text/`        | `PromptyTextTrait`        | `PromptyTextStepTrait`        |
+| `select`      | `src/Control/Select/`      | `PromptySelectTrait`      | `PromptySelectStepTrait`      |
+| `multiselect` | `src/Control/Multiselect/` | `PromptyMultiselectTrait` | `PromptyMultiselectStepTrait` |
+| `suggest`     | `src/Control/Suggest/`     | `PromptySuggestTrait`     | `PromptySuggestStepTrait`     |
+| `confirm`     | `src/Control/Confirm/`     | `PromptyConfirmTrait`     | `PromptyConfirmStepTrait`     |
+| `pause`       | `src/Control/Pause/`       | `PromptyPauseTrait`       | `PromptyPauseStepTrait`       |
+| `legend`      | `src/Legend/`              | `PromptyLegendTrait`      | None                          |
+| `flow`        | `src/Flow/`                | `PromptyFlowTrait`        | None                          |
+| `flow-tree`   | `src/FlowTree/`            | `PromptyFlowTreeTrait`    | `PromptyFlowTreeStepTrait`    |
+| `step-back`   | `src/StepBack/`            | `PromptyStepBackTrait`    | None                          |
+| `tasks`       | `src/Tasks/`               | `PromptyTasksTrait`       | `PromptyTasksStepTrait`       |
+| `table-box`   | `src/TableBox/`            | `PromptyTableBoxTrait`    | None                          |
 
-Each public method is declared by 1 interface, which also holds its documentation. A trait that adds public methods has an interface with a matching name in the same folder, as `PromptyTextTrait` has `PromptyTextInterface`. `Prompty` and `PromptyFlow` implement the interfaces of the traits they use. `src/Base/` holds `PromptyInterface`, for the methods every build has, and `PromptyManifestInterface`, for `version()` and `has()`. In `src/Flow/`, `PromptyFlowBuilderInterface` declares `intro()`, `when()` and `run()`. Applications implement 1 interface, `PromptyStepInterface` in `src/FlowTree/`.
+A control is a widget that waits for a key: `text`, `select`, `multiselect`, `suggest`, `confirm` and `pause`. Each control has its own class in `src/Control/`, such as `PromptyTextControl`. Every control extends the abstract `PromptyControl`, which checks the answer, reads the keys and draws the lines around the input. `select`, `multiselect` and `suggest` extend it through `PromptyOptionsControl`, which adds the scrolling list. `PromptyInputBuffer` holds the text typed into `text` and `suggest`. The trait of a control creates the control and calls its `ask()` method.
 
-`PromptyBase` calls no module directly. Where it needs one, it calls a seam: a protected method that 1 module overrides. `PromptySeams`, the parent of `PromptyBase`, declares them with the result a build without the module needs. An override carries `#[\Override]`, so PHP rejects one that matches no seam. The `flow` module reaches `flow-tree` through seams too, and `PromptyFlowBase` declares the 2 seams of the builder.
+A control draws through the `Prompty` instance, so the methods it calls there are public. Applications call the static methods only, because they can't get the instance.
+
+The trait of a control holds the documentation of its public method. Each other public method is declared by 1 interface, which holds its documentation. That interface is in the folder of the trait and has a matching name, as `PromptyTasksTrait` has `PromptyTasksInterface`. `Prompty` and `PromptyFlow` implement the interfaces of the traits they use. `src/Base/` holds `PromptyInterface`, for the methods every build has, and `PromptyManifestInterface`, for `version()` and `has()`. In `src/Flow/`, `PromptyFlowBuilderInterface` declares `intro()`, `when()` and `run()`. Applications implement 1 interface, `PromptyStepInterface` in `src/FlowTree/`.
+
+`PromptyBase` calls no module directly. Where it needs one, it calls a seam: a method that 1 module overrides. `PromptySeams`, the parent of `PromptyBase`, declares them with the result a build without the module needs. An override carries `#[\Override]`, so PHP rejects one that matches no seam. The `flow` module reaches `flow-tree` through seams too, and `PromptyFlowBase` declares the 2 seams of the builder.
 
 Each trait and each interface of a module names the module in its docblock with `@prompty-module`. A module that calls another one lists it with `@prompty-requires` in its trait. A step trait needs no `@prompty-requires`, because a build leaves out a trait or an interface when it leaves out the class that names it. `Prompty::MODULES` lists every module in order.
 
 To change the library:
 
-1. Edit the files in `src/`. If you add a trait or an interface, tag it and add it to the class that uses or implements it. If you add a module, put its files in their own folder and add the module to `Prompty::MODULES`. Add its public methods to `METHOD_MODULES` in `PromptyBase` and `STEP_MODULES` in `PromptyFlowBase`. List any other new file in the `SOURCES` constant of [`scripts/build.php`](scripts/build.php), which sets the order of the declarations.
+1. Edit the files in `src/`. If you add a trait or an interface, tag it and add it to the class that uses or implements it. If you add a module, put its files in their own folder and add the module to `Prompty::MODULES`. If you add a control, extend `PromptyControl`, put its files in `src/Control/<Name>/` and add the folder to the `FOLDERS` constant of [`scripts/build.php`](scripts/build.php). Add its public methods to `METHOD_MODULES` in `PromptyBase` and `STEP_MODULES` in `PromptyFlowBase`. List any other new file in the `SOURCES` constant of [`scripts/build.php`](scripts/build.php), which sets the order of the declarations.
 2. If you added or moved a file, update the autoloader:
 
    ```bash

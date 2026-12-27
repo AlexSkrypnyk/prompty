@@ -70,9 +70,22 @@ final class PromptyModulesTest extends PromptyTestCase {
     $this->assertOnlySeamsAreOverridden(PromptyFlowBase::class, PromptyFlow::class, self::FLOW_SEAMS);
   }
 
+  /**
+   * Tests that a script cannot obtain the instance the controls draw through.
+   */
+  public function testInstanceIsNotPublic(): void {
+    $this->assertFalse((new \ReflectionMethod(Prompty::class, 'instance'))->isPublic());
+    $this->assertFalse((new \ReflectionMethod(Prompty::class, '__construct'))->isPublic());
+  }
+
   public function testEverySeamIsDeclaredInOneClass(): void {
     $this->assertEqualsCanonicalizing(array_keys(self::SEAMS), $this->declaredMethods(PromptySeams::class));
   }
+
+  /**
+   * The modules of the controls, which have no interface.
+   */
+  protected const array CONTROLS = ['text', 'select', 'multiselect', 'suggest', 'confirm', 'pause'];
 
   /**
    * Tests that the contract of a module declares what the module adds.
@@ -87,7 +100,10 @@ final class PromptyModulesTest extends PromptyTestCase {
   }
 
   /**
-   * Assert that exactly 1 interface declares each public method of a class.
+   * Assert that each public method of a class is documented in 1 place.
+   *
+   * Exactly 1 interface declares the method, except that of a control, which
+   * the trait documents.
    *
    * PHP does not compare parameter names, and callers pass arguments by name,
    * so the names are compared here.
@@ -102,7 +118,7 @@ final class PromptyModulesTest extends PromptyTestCase {
     $modules = (array) $reflection->getConstant($constant);
     $names = static fn(\ReflectionMethod $method): array => array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), $method->getParameters());
 
-    foreach ($reflection->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+    foreach ($this->publicApi($reflection) as $method) {
       $name = $method->getName();
 
       if (str_starts_with($name, '__')) {
@@ -110,6 +126,14 @@ final class PromptyModulesTest extends PromptyTestCase {
       }
 
       $contracts = array_values(array_filter($reflection->getInterfaces(), static fn(\ReflectionClass $interface): bool => $interface->hasMethod($name)));
+
+      if (in_array($modules[$name] ?? NULL, self::CONTROLS, TRUE)) {
+        $this->assertSame([], $contracts, sprintf('An interface declares %s::%s().', $class, $name));
+        $this->assertMatchesRegularExpression('/@param \S+ \$label\n/', (string) $method->getDocComment(), sprintf('%s::%s() is not documented.', $class, $name));
+
+        continue;
+      }
+
       $this->assertCount(1, $contracts, sprintf('%s::%s() is not declared by exactly 1 interface.', $class, $name));
       $this->assertSame($names($method), $names($contracts[0]->getMethod($name)), sprintf('%s::%s() and its interface name the parameters differently.', $class, $name));
 
@@ -117,6 +141,23 @@ final class PromptyModulesTest extends PromptyTestCase {
         $this->assertSame($modules[$name], $this->moduleOf($contracts[0]->getName()));
       }
     }
+  }
+
+  /**
+   * List the public methods an application calls.
+   *
+   * Those of Prompty are static. The controls call its other public methods.
+   *
+   * @param \ReflectionClass<object> $class
+   *   The class or the trait.
+   *
+   * @return list<\ReflectionMethod>
+   *   The methods.
+   */
+  protected function publicApi(\ReflectionClass $class): array {
+    $is_flow = $class->getName() === PromptyFlow::class || str_ends_with($class->getName(), 'StepTrait');
+
+    return array_values(array_filter($class->getMethods(\ReflectionMethod::IS_PUBLIC), static fn(\ReflectionMethod $method): bool => $is_flow || $method->isStatic()));
   }
 
   /**
@@ -413,7 +454,7 @@ final class PromptyModulesTest extends PromptyTestCase {
     $methods = [];
 
     foreach (class_uses($class) ?: [] as $trait) {
-      foreach ((new \ReflectionClass($trait))->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+      foreach ($this->publicApi(new \ReflectionClass($trait)) as $method) {
         $methods[$method->getName()] = $this->moduleOf($trait);
       }
     }

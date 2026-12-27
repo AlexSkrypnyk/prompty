@@ -1,0 +1,580 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AlexSkrypnyk\Prompty;
+
+/**
+ * Asks the user for 1 answer.
+ *
+ * Holds what every control shares: the answer given without input, the
+ * transform, required and validate checks, the key loop, and the lines around
+ * the control's own input. A control adds an ask() method, which takes its own
+ * arguments and ends with answer().
+ *
+ * A control draws and reads through the Prompty instance, which keeps the
+ * configuration, the terminal and the state of the running flow.
+ *
+ * @template T of string|bool|list<string>
+ *
+ * @prompty-module input
+ */
+abstract class PromptyControl {
+
+  /**
+   * The instance the control draws and reads through.
+   */
+  protected Prompty $prompty;
+
+  /**
+   * The label as given, which error messages name the control by.
+   */
+  protected string $label;
+
+  /**
+   * The label as drawn, printable and with the step number.
+   */
+  protected string $drawnLabel;
+
+  /**
+   * The description drawn below the label, or '' for none.
+   */
+  protected string $description;
+
+  /**
+   * The help drawn below the input, or '' for none.
+   */
+  protected string $help;
+
+  /**
+   * The value that answers without input, or NULL for none.
+   */
+  protected mixed $discovered;
+
+  /**
+   * Changes the answer before it is checked, or NULL.
+   */
+  protected ?\Closure $transform;
+
+  /**
+   * TRUE or a message to reject an empty answer, or FALSE to allow one.
+   */
+  protected bool|string $required;
+
+  /**
+   * Checks the answer, or NULL.
+   */
+  protected ?\Closure $validate;
+
+  /**
+   * The flow context, empty outside a flow.
+   *
+   * @var array<string, mixed>
+   */
+  protected array $ctx;
+
+  /**
+   * The nesting depth in the flow.
+   */
+  protected int $depth;
+
+  /**
+   * Tracks which depth levels have continuing siblings.
+   *
+   * @var array<int, bool>
+   */
+  protected array $open;
+
+  /**
+   * Why the last submitted answer was rejected, or NULL.
+   */
+  protected ?string $error = NULL;
+
+  /**
+   * Constructs a control.
+   *
+   * @param \AlexSkrypnyk\Prompty\Prompty $prompty
+   *   The instance to draw and read through.
+   * @param string $label
+   *   The label.
+   * @param string $description
+   *   The description, or '' for none.
+   * @param string $help
+   *   The help, or '' for none.
+   * @param mixed $discovered
+   *   The value that answers without input. NULL takes the one in $ctx.
+   * @param callable|null $transform
+   *   Receives the answer and returns the one to use.
+   * @param bool|string $required
+   *   TRUE or a message to reject an empty answer.
+   * @param callable|null $validate
+   *   Receives the answer and the flow results, and returns NULL or an error.
+   * @param array<string, mixed>|null $ctx
+   *   The flow context, or NULL outside a flow.
+   */
+  public function __construct(
+    Prompty $prompty,
+    string $label,
+    string $description = '',
+    string $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+    ?array $ctx = NULL,
+  ) {
+    $this->prompty = $prompty;
+    $this->ctx = $ctx ?? [];
+    $this->label = $label;
+    $this->drawnLabel = $prompty->numberLabel($label, $this->ctx);
+    $this->description = $description;
+    $this->help = $help;
+    $this->discovered = $discovered ?? $this->ctx['discovered'] ?? NULL;
+    $this->transform = $transform === NULL ? NULL : $transform(...);
+    $this->required = $required;
+    $this->validate = $validate === NULL ? NULL : $validate(...);
+
+    /** @var int $depth */
+    $depth = $this->ctx['depth'] ?? 0;
+    $this->depth = $depth;
+    /** @var array<int, bool> $open */
+    $open = $this->ctx['open'] ?? [];
+    $this->open = $open;
+  }
+
+  /**
+   * Returns the input the control holds now, before the transform.
+   *
+   * @return T
+   *   The input.
+   */
+  abstract protected function input(): string|bool|array;
+
+  /**
+   * Applies a key that does not submit the answer.
+   *
+   * @param string $key
+   *   A key name returned by readKey().
+   *
+   * @return bool
+   *   Whether the control has to be drawn again.
+   */
+  abstract protected function press(string $key): bool;
+
+  /**
+   * Applies the transform to an input.
+   *
+   * @param T $input
+   *   The input.
+   *
+   * @return T
+   *   The answer.
+   */
+  abstract protected function transformed(mixed $input): string|bool|array;
+
+  /**
+   * Returns the text that shows an answer.
+   *
+   * @param T $answer
+   *   The answer.
+   *
+   * @return string
+   *   The answer when it is text, or ''.
+   */
+  protected function display(mixed $answer): string {
+    return is_string($answer) ? $answer : '';
+  }
+
+  /**
+   * Returns the text that shows the input when the user cancels.
+   */
+  protected function displayInput(): string {
+    return $this->display($this->input());
+  }
+
+  /**
+   * Renders the lines the user edits, between the description and the error.
+   *
+   * @return array<int, string>
+   *   The lines.
+   */
+  abstract protected function inputLines(): array;
+
+  /**
+   * Returns the name the legend knows the control's keys by.
+   */
+  abstract protected function legendName(): string;
+
+  /**
+   * Returns the text that answers without input.
+   *
+   * @param string $default
+   *   The text that takes the place of a blank discovered value.
+   *
+   * @return string|null
+   *   The text, or NULL when the user is asked.
+   */
+  protected function givenText(string $default): ?string {
+    if ($this->discovered === NULL && $this->prompty->isInteractive()) {
+      return NULL;
+    }
+
+    /** @var int|float|string|bool|null $discovered */
+    $discovered = $this->discovered;
+    $text = trim($this->prompty->printable((string) $discovered));
+
+    return $text === '' ? $default : $text;
+  }
+
+  /**
+   * Answers with a value known upfront, or asks the user.
+   *
+   * @param T|null $input
+   *   The discovered value, or the default when no input is read. NULL asks.
+   *
+   * @return T|null
+   *   The answer, or NULL when the user cancels or steps back.
+   *
+   * @throws \InvalidArgumentException
+   *   When $input is not a valid answer.
+   */
+  protected function answer(mixed $input): string|bool|array|null {
+    $answer = NULL;
+
+    // Checked before raw mode is entered, so a rejected value cannot leave the
+    // terminal unrestored.
+    if ($input !== NULL) {
+      $answer = $this->transformed($input);
+      $this->assertAnswer($answer);
+    }
+
+    $is_standalone = !$this->prompty->isInFlow();
+
+    if ($is_standalone && $this->prompty->isInteractive()) {
+      $this->prompty->setupTty();
+    }
+
+    try {
+      return $answer === NULL ? $this->readAnswer() : $this->accept($answer, 0);
+    }
+    finally {
+      if ($is_standalone) {
+        $this->prompty->teardownTty();
+      }
+    }
+  }
+
+  /**
+   * Draws the control and reads keys until the user submits or leaves.
+   *
+   * @return T|null
+   *   The answer, or NULL when the user cancels or steps back.
+   */
+  protected function readAnswer(): string|bool|array|null {
+    $rows = $this->prompty->printLines($this->activeLines());
+
+    while (TRUE) {
+      $key = $this->prompty->readKey($this->isAsking());
+
+      if ($this->prompty->requestBack($key)) {
+        return NULL;
+      }
+
+      if (in_array($key, ['ctrl-c', 'escape', 'eof'], TRUE)) {
+        $this->prompty->redraw($rows, $this->cancelledLines());
+
+        return NULL;
+      }
+
+      if ($this->isSubmitted($key)) {
+        $input = $this->input();
+        $answer = $this->transformed($input);
+        $this->error = $this->check($answer);
+
+        if ($this->error === NULL) {
+          $this->prompty->recordInput($input);
+
+          return $this->accept($answer, $rows);
+        }
+      }
+      elseif (!$this->press($key)) {
+        continue;
+      }
+
+      $rows = $this->prompty->redraw($rows, $this->activeLines());
+    }
+  }
+
+  /**
+   * Draws a valid answer and returns it.
+   *
+   * @param T $answer
+   *   The answer.
+   * @param int $rows
+   *   The terminal rows the control occupies.
+   *
+   * @return T|null
+   *   The answer, or NULL when it cancels.
+   */
+  protected function accept(mixed $answer, int $rows): string|bool|array|null {
+    $is_cancelling = $this->isCancelling($answer);
+
+    // A cancelling answer ends the flow, so later steps' conditions stay
+    // unevaluated.
+    if (!$is_cancelling) {
+      $this->open = $this->prompty->settleOpen($answer, $this->open);
+    }
+
+    $this->prompty->redraw($rows, $this->completedLines($answer));
+
+    return $is_cancelling ? NULL : $answer;
+  }
+
+  /**
+   * Checks whether keys answer a question the step can be reopened for.
+   */
+  protected function isAsking(): bool {
+    return TRUE;
+  }
+
+  /**
+   * Checks whether a key submits the input.
+   *
+   * @param string $key
+   *   A key name returned by readKey().
+   *
+   * @return bool
+   *   TRUE for Enter.
+   */
+  protected function isSubmitted(string $key): bool {
+    return $key === 'enter';
+  }
+
+  /**
+   * Checks whether a valid answer cancels.
+   *
+   * @param T $answer
+   *   The answer.
+   *
+   * @return bool
+   *   FALSE, since an answer does not cancel by default.
+   */
+  protected function isCancelling(mixed $answer): bool {
+    return FALSE;
+  }
+
+  /**
+   * Returns the tree prefix of a line with no content.
+   */
+  protected function prefix(): string {
+    return $this->prompty->bar() . ($this->depth > 0 ? $this->prompty->bodyPrefix($this->depth, $this->open) : '');
+  }
+
+  /**
+   * Returns the tree prefix of a line with content.
+   */
+  protected function gutter(): string {
+    return $this->prompty->bar() . $this->prompty->bodyPrefix($this->depth, $this->open);
+  }
+
+  /**
+   * Renders the control while it waits for input.
+   *
+   * @return array<int, string>
+   *   The lines.
+   */
+  protected function activeLines(): array {
+    return [
+      ...$this->prompty->renderLabel($this->drawnLabel, 'active', 'cyan', $this->depth, $this->open),
+      ...$this->descriptionLines(),
+      ...$this->inputLines(),
+      ...$this->prompty->renderError($this->error, $this->depth, $this->open),
+      ...$this->prompty->renderHelp($this->help, $this->depth, $this->open),
+      ...$this->prompty->renderLegend($this->legendName(), $this->depth, $this->open),
+      $this->prefix(),
+    ];
+  }
+
+  /**
+   * Renders the description, or the line that takes its place.
+   *
+   * @return array<int, string>
+   *   The lines.
+   */
+  protected function descriptionLines(): array {
+    return $this->description === '' ? [$this->prefix()] : $this->prompty->renderDescription($this->description, $this->depth, $this->open);
+  }
+
+  /**
+   * Renders the control once it is answered.
+   *
+   * @param T $answer
+   *   The answer.
+   *
+   * @return array<int, string>
+   *   The lines.
+   */
+  protected function completedLines(mixed $answer): array {
+    return $this->prompty->renderCompleted($this->drawnLabel, $this->display($answer), $this->depth, $this->open);
+  }
+
+  /**
+   * Renders the control once the user cancels.
+   *
+   * @return array<int, string>
+   *   The lines.
+   */
+  protected function cancelledLines(): array {
+    return $this->prompty->renderCancelled($this->drawnLabel, $this->displayInput(), $this->depth, $this->open);
+  }
+
+  /**
+   * Calls the transform.
+   *
+   * The transform is caller code that can run while the terminal is in raw
+   * mode, so the terminal is restored before any exception leaves the control.
+   *
+   * @param T $input
+   *   The input.
+   *
+   * @return mixed
+   *   What the transform returns, or $input when there is no transform.
+   */
+  protected function runTransform(mixed $input): mixed {
+    if (!$this->transform instanceof \Closure) {
+      return $input;
+    }
+
+    try {
+      return ($this->transform)($input);
+    }
+    catch (\Throwable $throwable) {
+      $this->prompty->teardownTty();
+
+      throw $throwable;
+    }
+  }
+
+  /**
+   * Applies the transform to a string.
+   *
+   * @param T $input
+   *   The input.
+   *
+   * @return string
+   *   The transformed string.
+   *
+   * @throws \UnexpectedValueException
+   *   When the transform returns anything other than a string.
+   */
+  protected function transformString(mixed $input): string {
+    $answer = $this->runTransform($input);
+
+    if (!is_string($answer)) {
+      $this->rejectTransformed(get_debug_type($answer), 'a string');
+    }
+
+    return $answer;
+  }
+
+  /**
+   * Rejects a transformed answer of the wrong type.
+   *
+   * @param string $actual
+   *   A description of what the transform returned.
+   * @param string $expected
+   *   A description of the type the control answers with.
+   *
+   * @throws \UnexpectedValueException
+   *   Always.
+   */
+  protected function rejectTransformed(string $actual, string $expected): never {
+    $this->prompty->teardownTty();
+
+    throw new \UnexpectedValueException($this->prompty->printable(sprintf('Transform for "%s" returned %s. A transform returns %s, the type the widget answers with.', $this->label, $actual, $expected)));
+  }
+
+  /**
+   * Checks an answer against the required setting and the validator.
+   *
+   * The validator is caller code that can run while the terminal is in raw
+   * mode, so the terminal is restored before any exception leaves the control.
+   *
+   * An empty answer to a required control is rejected before the validator
+   * runs, so the validator only receives answers that are not empty.
+   *
+   * @param T $answer
+   *   The answer.
+   *
+   * @return string|null
+   *   The trimmed error message, or NULL when the answer is valid. A message
+   *   with no printable text counts as valid.
+   *
+   * @throws \UnexpectedValueException
+   *   When the validator returns neither NULL nor a string.
+   */
+  protected function check(mixed $answer): ?string {
+    $is_empty = is_array($answer) ? $answer === [] : is_string($answer) && trim($answer) === '';
+    $error = NULL;
+
+    try {
+      if ($this->required !== FALSE && $is_empty) {
+        // A blank message would read as no error, so it takes the label.
+        $error = is_string($this->required) && trim($this->prompty->printable($this->required)) !== '' ? trim($this->required) : $this->prompty->label('required');
+      }
+      elseif ($this->validate instanceof \Closure) {
+        $error = ($this->validate)($answer, $this->ctx['results'] ?? []);
+
+        if ($error !== NULL && !is_string($error)) {
+          throw new \UnexpectedValueException($this->prompty->printable(sprintf('Validator for "%s" returned %s. A validator returns NULL for a valid answer or an error message string.', $this->label, get_debug_type($error))));
+        }
+
+        $error = $error === NULL || trim($this->prompty->printable($error)) === '' ? NULL : trim($error);
+      }
+
+      if ($error !== NULL) {
+        $this->prompty->reportInvalid($this->label, $answer, $error);
+      }
+    }
+    catch (\Throwable $throwable) {
+      $this->prompty->teardownTty();
+
+      throw $throwable;
+    }
+
+    return $error;
+  }
+
+  /**
+   * Rejects an empty or invalid answer that was given without input.
+   *
+   * The rejected answer is drawn with its error message before the exception
+   * is thrown.
+   *
+   * @param T $answer
+   *   The answer.
+   *
+   * @throws \InvalidArgumentException
+   *   When the answer is required and empty, or the validator returns an
+   *   error message.
+   */
+  protected function assertAnswer(mixed $answer): void {
+    $error = $this->check($answer);
+
+    if ($error === NULL) {
+      return;
+    }
+
+    // A list is shown in the comma-separated form a variable supplies it in.
+    $value = match (TRUE) {
+      is_bool($answer) => $answer ? 'true' : 'false',
+      is_array($answer) => implode(',', $answer),
+      default => $answer,
+    };
+
+    $this->prompty->printLines($this->prompty->renderFailed($this->drawnLabel, $this->display($answer), $error, $this->depth, $this->open));
+
+    $this->prompty->throwDrawn(new \InvalidArgumentException($this->prompty->printable(sprintf('%s value "%s" for "%s" is not valid. %s', $this->discovered !== NULL ? 'Discovered' : 'Default', $value, $this->label, $error))));
+  }
+
+}

@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty;
 
 /**
- * Declares the multiple choice widget the multiselect module adds.
+ * Asks for any number of options, and orders the answer.
  *
  * @prompty-module multiselect
+ * @prompty-requires input select
  */
-interface PromptyMultiselectInterface {
+trait PromptyMultiselectTrait {
 
   /**
    * Renders a multi-select widget, returning an array of chosen option keys.
@@ -86,6 +87,8 @@ interface PromptyMultiselectInterface {
     bool|string $required = FALSE,
     ?callable $validate = NULL,
     ?array $ctx = NULL,
-  ): ?array;
+  ): ?array {
+    return (new PromptyMultiselectControl(static::instance(), $label, $description, $help, $discovered, $transform, $required, $validate, $ctx))->ask($options, $default, $hints, $scroll, $order);
+  }
 
 }

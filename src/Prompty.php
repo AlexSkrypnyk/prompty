@@ -72,12 +72,6 @@ namespace AlexSkrypnyk\Prompty;
 class Prompty extends PromptyBase implements
   PromptyInterface,
   PromptyManifestInterface,
-  PromptyTextInterface,
-  PromptySelectInterface,
-  PromptyMultiselectInterface,
-  PromptySuggestInterface,
-  PromptyConfirmInterface,
-  PromptyPauseInterface,
   PromptyFlowInterface,
   PromptyTasksInterface,
   PromptyTableBoxInterface {

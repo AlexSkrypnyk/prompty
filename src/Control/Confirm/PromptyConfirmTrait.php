@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty;
 
 /**
- * Declares the yes or no widget the confirm module adds to Prompty.
+ * Asks a yes or no question.
  *
  * @prompty-module confirm
+ * @prompty-requires input
  */
-interface PromptyConfirmInterface {
+trait PromptyConfirmTrait {
 
   /**
    * Renders a yes/no confirm widget, returning TRUE for yes and FALSE for no.
@@ -65,6 +66,8 @@ interface PromptyConfirmInterface {
     bool|string $required = FALSE,
     ?callable $validate = NULL,
     ?array $ctx = NULL,
-  ): ?bool;
+  ): ?bool {
+    return (new PromptyConfirmControl(static::instance(), $label, $description, $help, $discovered, $transform, $required, $validate, $ctx))->ask($default, $cancel_on_no);
+  }
 
 }

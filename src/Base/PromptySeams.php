@@ -12,8 +12,8 @@ namespace AlexSkrypnyk\Prompty;
  * whose result needs the state of the base is abstract, and PromptyBase
  * implements it.
  *
- * This is a class and not an interface because a seam is protected, and an
- * interface can declare only public methods.
+ * A seam that a control calls is public. The others are protected, so this is
+ * a class and not an interface, which can declare only public methods.
  */
 abstract class PromptySeams {
 
@@ -30,7 +30,7 @@ abstract class PromptySeams {
    * @return array<int, string>
    *   No lines.
    */
-  protected function renderLegend(string $widget, int $depth = 0, array $open = []): array {
+  public function renderLegend(string $widget, int $depth = 0, array $open = []): array {
     return [];
   }
 
@@ -81,7 +81,7 @@ abstract class PromptySeams {
    * @return mixed
    *   The default, since no step is reopened.
    */
-  protected function previousAnswer(array $ctx, mixed $default, \Closure $accepts): mixed {
+  public function previousAnswer(array $ctx, mixed $default, \Closure $accepts): mixed {
     return $default;
   }
 
@@ -94,7 +94,7 @@ abstract class PromptySeams {
    * @return bool
    *   FALSE, since no key steps back.
    */
-  protected function requestBack(string $key): bool {
+  public function requestBack(string $key): bool {
     return FALSE;
   }
 
@@ -114,7 +114,7 @@ abstract class PromptySeams {
    * @param mixed $input
    *   The input before the widget's transform.
    */
-  protected function recordInput(mixed $input): void {
+  public function recordInput(mixed $input): void {
   }
 
   /**
@@ -181,7 +181,7 @@ abstract class PromptySeams {
    * @return string
    *   The label as printable text.
    */
-  abstract protected function numberLabel(string $label, array $ctx): string;
+  abstract public function numberLabel(string $label, array $ctx): string;
 
   /**
    * Seam: settles the tree connector. The flow-tree module overrides it.
@@ -194,7 +194,7 @@ abstract class PromptySeams {
    * @return array<int, bool>
    *   The state as given.
    */
-  protected function settleOpen(mixed $value, array $open): array {
+  public function settleOpen(mixed $value, array $open): array {
     return $open;
   }
 

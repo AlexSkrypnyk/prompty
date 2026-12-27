@@ -30,7 +30,7 @@ trait PromptyLegendTrait {
    *   The rendered legend lines, or no lines when the legend is off.
    */
   #[\Override]
-  protected function renderLegend(string $widget, int $depth = 0, array $open = []): array {
+  public function renderLegend(string $widget, int $depth = 0, array $open = []): array {
     if (!$this->cfgShowLegend) {
       return [];
     }

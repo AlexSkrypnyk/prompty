@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyControl;
+use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -19,6 +22,9 @@ use PHPUnit\Framework\Attributes\Group;
  * instead of blocking.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyControl::class)]
+#[CoversClass(PromptyInputBuffer::class)]
+#[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:base')]
 final class PromptyInputTest extends PromptyTestCase {
@@ -389,21 +395,21 @@ final class PromptyInputTest extends PromptyTestCase {
     yield 'sequence cut short, then the rest' => [["\x1b[", 'A'], ['escape', 'A']];
   }
 
-  #[DataProvider('dataProviderIsCancelKey')]
-  #[Group('module:input')]
-  public function testIsCancelKey(string $key, bool $expected): void {
-    $p = $this->createInstance();
+  #[DataProvider('dataProviderCancelKey')]
+  #[Group('module:text')]
+  public function testCancelKey(string $keystrokes, ?string $expected): void {
+    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', default: 'tart', ctx: $this->defaultCtx()), $keystrokes);
 
-    $this->assertSame($expected, $this->callProtected($p, 'isCancelKey', $key));
+    $this->assertSame($expected, $r['result']);
   }
 
-  public static function dataProviderIsCancelKey(): \Iterator {
-    yield 'interrupt' => ['ctrl-c', TRUE];
-    yield 'escape' => ['escape', TRUE];
-    yield 'end of input' => ['eof', TRUE];
-    yield 'enter' => ['enter', FALSE];
-    yield 'space' => ['space', FALSE];
-    yield 'printable character' => ['x', FALSE];
+  public static function dataProviderCancelKey(): \Iterator {
+    yield 'interrupt' => ["\x03", NULL];
+    yield 'escape' => [self::KEY_ESCAPE, NULL];
+    yield 'end of input' => ['', NULL];
+    yield 'enter' => [self::KEY_ENTER, 'tart'];
+    yield 'space' => [self::KEY_SPACE . self::KEY_ENTER, ' '];
+    yield 'printable character' => ['x' . self::KEY_ENTER, 'x'];
   }
 
 }

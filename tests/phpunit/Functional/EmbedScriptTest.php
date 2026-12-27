@@ -97,8 +97,8 @@ final class EmbedScriptTest extends EmbedTestCase {
     $this->assertStringContainsString('function configure', $content);
 
     $this->assertStringNotContainsString('cfgSymbolsUnicode', $content);
-    $this->assertStringNotContainsString('renderCompleted', $content);
-    $this->assertStringNotContainsString('renderCancelled', $content);
+    $this->assertStringNotContainsString('renderMarkedLabel', $content);
+    $this->assertStringNotContainsString('wrapWithin', $content);
 
     $normal_target = self::$tmp . '/normal.php';
     copy(self::$root . '/starter.php', $normal_target);
@@ -221,7 +221,7 @@ final class EmbedScriptTest extends EmbedTestCase {
     $this->assertStringContainsString('function text', $content);
 
     $this->assertStringNotContainsString('cfgSymbolsUnicode', $content);
-    $this->assertStringNotContainsString('renderCompleted', $content);
+    $this->assertStringNotContainsString('renderMarkedLabel', $content);
   }
 
   #[DataProvider('dataProviderPayloadFile')]

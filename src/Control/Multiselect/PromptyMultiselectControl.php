@@ -1,0 +1,315 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AlexSkrypnyk\Prompty;
+
+/**
+ * Asks for any number of options, and orders the answer.
+ *
+ * @prompty-module multiselect
+ *
+ * @extends \AlexSkrypnyk\Prompty\PromptyOptionsControl<list<string>>
+ */
+class PromptyMultiselectControl extends PromptyOptionsControl {
+
+  /**
+   * The order of the answer.
+   */
+  protected string|\Closure $order = 'options';
+
+  /**
+   * The keys checked by default, in default order.
+   *
+   * @var list<string>
+   */
+  protected array $defaultKeys = [];
+
+  /**
+   * The checked keys in the order they were checked, with the default first.
+   *
+   * @var list<string>
+   */
+  protected array $selection = [];
+
+  /**
+   * Asks the question.
+   *
+   * @param array<int|string, string> $options
+   *   Map of option key to display label.
+   * @param array<mixed> $default
+   *   The keys to check first.
+   * @param array<int|string, string> $hints
+   *   Map of option key to hint.
+   * @param int|null $scroll
+   *   The options to draw at once, or NULL for the configured number.
+   * @param string|\Closure $order
+   *   One of 'options', 'default' or 'selection', or a comparator closure.
+   *
+   * @return list<string>|null
+   *   The keys of the options, or NULL when the user cancels or steps back.
+   */
+  public function ask(array $options, array $default, array $hints, ?int $scroll, string|\Closure $order): ?array {
+    $given = $this->discovered;
+
+    // An environment variable holds 1 string, so several answers arrive
+    // comma-separated, and a scalar from either source is split the same way.
+    // A list is taken as given, so it can select an option key with a comma.
+    if (is_scalar($given)) {
+      $given = explode(',', (string) $given);
+    }
+
+    $this->assertDeclaredOptions($options);
+    $this->options = $options;
+    $default = $this->prompty->previousAnswer($this->ctx, $default, static fn(mixed $answer): bool => is_array($answer) && array_is_list($answer) && $answer === array_values(array_filter($answer, static fn(mixed $key): bool => is_string($key) && array_key_exists($key, $options))));
+    $this->defaultKeys = $this->assertOptionKeys('Default', $default);
+    $this->selection = $this->defaultKeys;
+    $given_keys = $given === NULL ? NULL : $this->assertOptionKeys('Discovered', $given);
+    $this->setOptions($options, $hints, $scroll);
+    $this->assertOrder($order);
+    $this->order = $order;
+    $this->focused = 0;
+
+    // A window that opened at the top could hide every pre-checked option, so
+    // it opens on the first one. A list drawn in full keeps focus at the top.
+    if ($this->visibleCount() < count($options) && $this->defaultKeys !== []) {
+      $this->focused = (int) array_search($this->inOptionOrder($this->defaultKeys)[0], $this->optionKeys(), TRUE);
+    }
+
+    $this->scrollToFocus();
+    $given_keys ??= $this->prompty->isInteractive() ? NULL : $this->defaultKeys;
+
+    return $this->answer($given_keys === NULL ? NULL : $this->ordered($given_keys));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function input(): array {
+    return $this->ordered($this->selection);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function press(string $key): bool {
+    if ($key !== 'space') {
+      $this->moveFocus($key);
+
+      return TRUE;
+    }
+
+    $focused_key = $this->optionKeys()[(int) $this->focused];
+
+    if (in_array($focused_key, $this->selection, TRUE)) {
+      $this->selection = array_values(array_diff($this->selection, [$focused_key]));
+    }
+    else {
+      $this->selection[] = $focused_key;
+    }
+
+    $this->error = NULL;
+
+    return TRUE;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * @param list<string> $input
+   *   The input.
+   *
+   * @throws \UnexpectedValueException
+   *   When the transform returns anything other than a list of strings.
+   */
+  #[\Override]
+  protected function transformed(mixed $input): array {
+    $answer = $this->runTransform($input);
+
+    if (!is_array($answer) || !array_is_list($answer)) {
+      $this->rejectTransformed(get_debug_type($answer), 'a list of strings');
+    }
+
+    $keys = [];
+
+    foreach ($answer as $entry) {
+      if (!is_string($entry)) {
+        $this->rejectTransformed('a list holding ' . get_debug_type($entry), 'a list of strings');
+      }
+
+      $keys[] = $entry;
+    }
+
+    return $keys;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * @param list<string> $answer
+   *   The answer.
+   */
+  #[\Override]
+  protected function display(mixed $answer): string {
+    return $answer === [] ? $this->prompty->label('none') : implode(', ', array_map($this->optionDisplay(...), $answer));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function displayInput(): string {
+    return '';
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function marker(int $index): string {
+    return $this->prompty->color($this->prompty->symbol($this->isChecked($index) ? 'check_on' : 'check_off'), $this->isHighlighted($index) ? 'green' : 'dim') . ' ';
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function isHighlighted(int $index): bool {
+    return $index === $this->focused || $this->isChecked($index);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function legendName(): string {
+    return 'multiselect';
+  }
+
+  /**
+   * Checks whether an option is checked.
+   *
+   * @param int $index
+   *   The index of the option.
+   *
+   * @return bool
+   *   TRUE when it is.
+   */
+  protected function isChecked(int $index): bool {
+    return in_array($this->optionKeys()[$index], $this->selection, TRUE);
+  }
+
+  /**
+   * Validates supplied values against the declared options.
+   *
+   * Entries that are empty after trimming are dropped, so an empty value and a
+   * trailing comma both mean "nothing selected". Surviving entries are checked
+   * for membership and returned in the order given, each at its first
+   * position.
+   *
+   * @param string $parameter
+   *   The parameter that supplied the value, capitalized, opening the error
+   *   message: 'Discovered' or 'Default'.
+   * @param mixed $value
+   *   The supplied value: a list of option keys, or a single option key.
+   *
+   * @return list<string>
+   *   The selected option keys, deduplicated and in the order given.
+   *
+   * @throws \InvalidArgumentException
+   *   When any entry is not a key of the options.
+   */
+  protected function assertOptionKeys(string $parameter, mixed $value): array {
+    $entries = is_array($value) ? $value : [$value];
+    $selected = [];
+
+    foreach ($entries as $entry) {
+      if (is_scalar($entry) && trim((string) $entry) === '') {
+        continue;
+      }
+
+      $selected[] = $this->assertOptionKey($parameter, $entry);
+    }
+
+    return array_values(array_unique($selected));
+  }
+
+  /**
+   * Rejects an answer order that is not known.
+   *
+   * @param string|\Closure $order
+   *   The order to check. A closure is always accepted.
+   *
+   * @throws \InvalidArgumentException
+   *   When $order is a string other than 'options', 'default' or 'selection'.
+   */
+  protected function assertOrder(string|\Closure $order): void {
+    if (is_string($order) && !in_array($order, ['options', 'default', 'selection'], TRUE)) {
+      throw new \InvalidArgumentException($this->prompty->printable(sprintf('Order "%s" for "%s" is not valid. Use "options", "default" or "selection".', $order, $this->label)));
+    }
+  }
+
+  /**
+   * Arranges selected keys in the answer order.
+   *
+   * @param list<string> $keys
+   *   The selected option keys, in the order they were selected.
+   *
+   * @return list<string>
+   *   The selected keys in order.
+   *
+   * @throws \UnexpectedValueException
+   *   When a comparator returns anything other than an int.
+   */
+  protected function ordered(array $keys): array {
+    $order = $this->order;
+
+    if ($order instanceof \Closure) {
+      // usort() is stable, so keys the comparator ranks equal keep the order
+      // they were selected in.
+      usort($keys, function (string $a, string $b) use ($order): int {
+        $result = $order($a, $b);
+
+        if (!is_int($result)) {
+          $this->prompty->teardownTty();
+
+          throw new \UnexpectedValueException($this->prompty->printable(sprintf('Order for "%s" returned %s. An order closure compares 2 option keys and returns an int, as for usort().', $this->label, get_debug_type($result))));
+        }
+
+        return $result;
+      });
+
+      return $keys;
+    }
+
+    if ($order === 'selection') {
+      return $keys;
+    }
+
+    $in_option_order = $this->inOptionOrder($keys);
+
+    if ($order === 'options') {
+      return $in_option_order;
+    }
+
+    $from_default = array_values(array_intersect($this->defaultKeys, $keys));
+
+    return [...$from_default, ...array_values(array_diff($in_option_order, $this->defaultKeys))];
+  }
+
+  /**
+   * Arranges keys in the order the options are declared.
+   *
+   * @param list<string> $keys
+   *   The option keys.
+   *
+   * @return list<string>
+   *   The keys in order.
+   */
+  protected function inOptionOrder(array $keys): array {
+    return array_values(array_intersect($this->optionKeys(), $keys));
+  }
+
+}

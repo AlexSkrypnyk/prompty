@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
+use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -14,6 +17,9 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests that a flow's configuration arguments last only as long as the flow.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyControl::class)]
+#[CoversClass(PromptyInputBuffer::class)]
+#[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:text')]
 #[Group('module:flow')]

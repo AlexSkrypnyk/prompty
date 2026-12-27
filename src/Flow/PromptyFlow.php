@@ -20,12 +20,6 @@ namespace AlexSkrypnyk\Prompty;
  * @prompty-module flow
  */
 class PromptyFlow extends PromptyFlowBase implements
-  PromptyTextStepInterface,
-  PromptySelectStepInterface,
-  PromptyMultiselectStepInterface,
-  PromptySuggestStepInterface,
-  PromptyConfirmStepInterface,
-  PromptyPauseStepInterface,
   PromptyTasksStepInterface,
   PromptyFlowTreeStepInterface {
 
