@@ -141,7 +141,7 @@ class PromptyInputBuffer {
     $next = $this->prompty->firstCluster($after);
     $rest = $this->prompty->color(substr($after, strlen($next)), $style);
     /** @var array<string, string> $colors */
-    $colors = Prompty::config()['colors'];
+    $colors = $this->prompty::config()['colors'];
 
     return $before . ($colors['input_cursor'] === '' ? $block . $next : $this->prompty->color($next, 'input_cursor')) . $rest;
   }

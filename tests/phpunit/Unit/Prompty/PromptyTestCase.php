@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyBase;
 use AlexSkrypnyk\Prompty\PromptyTestTrait;
 use PHPUnit\Framework\TestCase;
 
@@ -60,6 +61,25 @@ abstract class PromptyTestCase extends TestCase {
     }
 
     return $p;
+  }
+
+  /**
+   * Create a Prompty subclass that keeps its own singleton.
+   */
+  protected function createSubclassInstance(): Prompty {
+    return new class() extends Prompty {
+
+      /**
+       * {@inheritdoc}
+       */
+      protected static ?PromptyBase $instance = NULL;
+
+      public function __construct() {
+        parent::__construct();
+        static::$instance = $this;
+      }
+
+    };
   }
 
   /**

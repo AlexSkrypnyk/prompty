@@ -33,6 +33,13 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
   protected array $selection = [];
 
   /**
+   * The checked keys as array keys, set for each frame.
+   *
+   * @var array<int|string, bool>
+   */
+  protected array $checked = [];
+
+  /**
    * Asks the question.
    *
    * @param array<int|string, string> $options
@@ -168,6 +175,16 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    * {@inheritdoc}
    */
   #[\Override]
+  protected function inputLines(): array {
+    $this->checked = array_fill_keys($this->selection, TRUE);
+
+    return parent::inputLines();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
   protected function marker(int $index): string {
     return $this->prompty->color($this->prompty->symbol($this->isChecked($index) ? 'check_on' : 'check_off'), $this->isHighlighted($index) ? 'green' : 'dim') . ' ';
   }
@@ -198,7 +215,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    *   TRUE when it is.
    */
   protected function isChecked(int $index): bool {
-    return in_array($this->optionKeys()[$index], $this->selection, TRUE);
+    return isset($this->checked[$this->optionKeys()[$index]]);
   }
 
   /**

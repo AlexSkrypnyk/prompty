@@ -155,6 +155,18 @@ final class PromptyInputEditTest extends PromptyTestCase {
     $this->assertSame("\033[37mta\033[0m\033[36m█\033[0mr\033[37mt\033[0m", $buffer->rendered());
   }
 
+  #[Group('module:input')]
+  public function testRenderInputUsesColorsOfSubclass(): void {
+    $this->createAndSetInstance(['ansi' => TRUE]);
+    $subclass = $this->createSubclassInstance();
+    $subclass::configure(ansi: FALSE);
+    $buffer = new PromptyInputBuffer($subclass, 'tart', '', FALSE);
+
+    $buffer->edit('left');
+
+    $this->assertSame('tar█t', $buffer->rendered());
+  }
+
   /**
    * Create a buffer with its cursor at a position.
    */

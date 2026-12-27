@@ -169,7 +169,7 @@ class PromptyConfirmControl extends PromptyControl {
     }
 
     /** @var array{truthy: list<string>, falsy: list<string>} $config */
-    $config = array_replace(Prompty::config(), $this->ctx);
+    $config = array_replace($this->prompty::config(), $this->ctx);
     $display = is_scalar($value) ? trim((string) $value) : get_debug_type($value);
     $normalize = static fn(string $token): string => strtolower(trim($token));
 

@@ -426,6 +426,18 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[Group('module:confirm')]
+  public function testConfirmStandaloneUsesTruthyFalsyOfSubclass(): void {
+    $this->setStaticProperty('isInFlow', FALSE);
+    $this->createAndSetInstance();
+    $subclass = $this->createSubclassInstance();
+    $subclass::configure(truthy: ['aye'], falsy: ['nay']);
+
+    $r = $this->runWidget(fn(): mixed => $subclass::confirm('OK?', discovered: 'nay'));
+
+    $this->assertFalse($r['result']);
+  }
+
+  #[Group('module:confirm')]
   public function testConfirmStandaloneRejectsValueOutsideConfiguredLists(): void {
     $this->setStaticProperty('isInFlow', FALSE);
     $this->createAndSetInstance(['truthy' => ['on'], 'falsy' => ['off']]);

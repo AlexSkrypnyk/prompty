@@ -25,6 +25,13 @@ abstract class PromptyOptionsControl extends PromptyControl {
   protected array $options = [];
 
   /**
+   * The option keys as strings, or NULL until optionKeys() lists them.
+   *
+   * @var list<string>|null
+   */
+  protected ?array $keys = NULL;
+
+  /**
    * The option labels as drawn, in order.
    *
    * @var list<string>
@@ -257,7 +264,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
    *   The option keys in declaration order.
    */
   protected function optionKeys(): array {
-    return array_map(strval(...), array_keys($this->options));
+    return $this->keys ??= array_map(strval(...), array_keys($this->options));
   }
 
   /**
