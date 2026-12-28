@@ -79,6 +79,28 @@ abstract class FunctionalTestCase extends TestCase {
   }
 
   /**
+   * List the files in src/, relative to it.
+   *
+   * @return list<string>
+   *   The paths, with '/' between folders.
+   */
+  protected function listSources(): array {
+    $root = dirname(__DIR__, 3) . '/src';
+    $paths = [];
+
+    /** @var \SplFileInfo $file */
+    foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS)) as $file) {
+      if ($file->getExtension() === 'php') {
+        $paths[] = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
+      }
+    }
+
+    sort($paths);
+
+    return $paths;
+  }
+
+  /**
    * Assertion suffix for ProcessTrait error messages.
    */
   protected function assertionSuffix(): string {

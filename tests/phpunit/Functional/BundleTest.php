@@ -243,14 +243,14 @@ final class BundleTest extends EmbedTestCase {
     $project_dir = self::$tmp . '/project';
     $this->copyScripts($project_dir);
 
-    foreach (glob(self::$root . '/src/{*,*/*}.php', GLOB_BRACE) ?: [] as $path) {
-      $target = $project_dir . substr($path, strlen(self::$root));
+    foreach ($this->listSources() as $path) {
+      $target = $project_dir . '/src/' . $path;
 
       if (!is_dir(dirname($target))) {
         mkdir(dirname($target), 0755, TRUE);
       }
 
-      copy($path, $target);
+      copy(self::$root . '/src/' . $path, $target);
     }
 
     return $project_dir;

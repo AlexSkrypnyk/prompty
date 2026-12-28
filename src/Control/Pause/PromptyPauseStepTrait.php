@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty;
 
 /**
- * Declares the pause step the pause module adds to a flow builder.
+ * Adds the pause step to a flow builder.
  *
  * @prompty-module pause
  */
-interface PromptyPauseStepInterface {
+trait PromptyPauseStepTrait {
 
   /**
    * Adds a step that waits for a key before the flow continues.
@@ -39,6 +39,16 @@ interface PromptyPauseStepInterface {
     string|\Closure $help = '',
     bool|\Closure $enter_only = FALSE,
     bool|\Closure $erase = FALSE,
-  ): static;
+  ): static {
+    $resolved = [
+      'label' => $label,
+      'description' => $description,
+      'help' => $help,
+      'enter_only' => $enter_only,
+      'erase' => $erase,
+    ];
+
+    return $this->addWidget($key, Prompty::pause(...), $resolved);
+  }
 
 }

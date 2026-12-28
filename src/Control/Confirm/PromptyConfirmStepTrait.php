@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty;
 
 /**
- * Declares the yes or no step the confirm module adds to a flow builder.
+ * Adds the yes/no step to a flow builder.
  *
  * @prompty-module confirm
  */
-interface PromptyConfirmStepInterface {
+trait PromptyConfirmStepTrait {
 
   /**
    * Adds a yes/no step.
@@ -51,6 +51,20 @@ interface PromptyConfirmStepInterface {
     ?callable $transform = NULL,
     bool|string|\Closure $required = FALSE,
     ?callable $validate = NULL,
-  ): static;
+  ): static {
+    $resolved = [
+      'label' => $label,
+      'default' => $default,
+      'description' => $description,
+      'cancel_on_no' => $cancel_on_no,
+      'help' => $help,
+      'discovered' => $discovered,
+      'required' => $required,
+    ];
+
+    $fixed = ['transform' => $transform, 'validate' => $validate];
+
+    return $this->addWidget($key, Prompty::confirm(...), $resolved, $fixed);
+  }
 
 }

@@ -24,7 +24,7 @@ trait PromptyFlowTreeTrait {
    *   The label with an optional step number suffix.
    */
   #[\Override]
-  protected function numberLabel(string $label, array $ctx): string {
+  public function numberLabel(string $label, array $ctx): string {
     $label = parent::numberLabel($label, $ctx);
 
     if (!isset($ctx['number'])) {
@@ -293,7 +293,7 @@ trait PromptyFlowTreeTrait {
    *   The connector state for the step's own lines.
    */
   #[\Override]
-  protected function settleOpen(mixed $value, array $open): array {
+  public function settleOpen(mixed $value, array $open): array {
     $pending = $this->pending;
 
     if ($pending === NULL) {

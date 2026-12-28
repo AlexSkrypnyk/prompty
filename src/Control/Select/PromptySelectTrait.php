@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty;
 
 /**
- * Declares the single choice widget the select module adds to Prompty.
+ * Asks for 1 option.
+ *
+ * Holds the option checks and the scrolling every option list draws with.
  *
  * @prompty-module select
+ * @prompty-requires input
  */
-interface PromptySelectInterface {
+trait PromptySelectTrait {
 
   /**
    * Renders a single-select widget, returning the chosen option key.
@@ -73,6 +76,8 @@ interface PromptySelectInterface {
     bool|string $required = FALSE,
     ?callable $validate = NULL,
     ?array $ctx = NULL,
-  ): ?string;
+  ): ?string {
+    return (new PromptySelectControl(static::instance(), $label, $description, $help, $discovered, $transform, $required, $validate, $ctx))->ask($options, $default, $hints, $scroll);
+  }
 
 }

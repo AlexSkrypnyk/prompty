@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty;
 
 /**
- * Declares the single choice step the select module adds to a flow builder.
+ * Adds the single-select step to a flow builder.
  *
  * @prompty-module select
  */
-interface PromptySelectStepInterface {
+trait PromptySelectStepTrait {
 
   /**
    * Adds a single-select step.
@@ -57,6 +57,22 @@ interface PromptySelectStepInterface {
     ?callable $transform = NULL,
     bool|string|\Closure $required = FALSE,
     ?callable $validate = NULL,
-  ): static;
+  ): static {
+    $resolved = [
+      'label' => $label,
+      'options' => $options,
+      'default' => $default,
+      'description' => $description,
+      'hints' => $hints,
+      'scroll' => $scroll,
+      'help' => $help,
+      'discovered' => $discovered,
+      'required' => $required,
+    ];
+
+    $fixed = ['transform' => $transform, 'validate' => $validate];
+
+    return $this->addWidget($key, Prompty::select(...), $resolved, $fixed);
+  }
 
 }

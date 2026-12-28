@@ -12,6 +12,10 @@ namespace AlexSkrypnyk\Prompty;
  *
  * PromptySeams declares the methods a module can override.
  *
+ * The public API is static. A public method that is not static is for the
+ * controls, which are objects of their own. Only the library holds an instance,
+ * so a script cannot call one.
+ *
  * @phpstan-import-type PromptyConfig from Prompty
  * @phpstan-import-type PromptyAnswers from Prompty
  */
@@ -1091,6 +1095,27 @@ abstract class PromptyBase extends PromptySeams {
   }
 
   /**
+   * Returns how many options to draw at once.
+   *
+   * @param int|null $scroll
+   *   The supplied scroll size, or NULL for the configured one.
+   * @param string $label
+   *   The control's label, which the error message names.
+   *
+   * @return int
+   *   The number of options, or 0 for every one.
+   *
+   * @throws \InvalidArgumentException
+   *   When the size is negative.
+   */
+  public function resolveScroll(?int $scroll, string $label): int {
+    $scroll ??= $this->cfgScroll;
+    $this->assertScroll($scroll, $label);
+
+    return $scroll;
+  }
+
+  /**
    * Validates an output target and returns it in the form write() uses.
    *
    * @param mixed $output
@@ -1118,6 +1143,36 @@ abstract class PromptyBase extends PromptySeams {
     }
 
     return $output;
+  }
+
+  /**
+   * Checks whether a flow is running.
+   */
+  public function isInFlow(): bool {
+    return static::$isInFlow;
+  }
+
+  /**
+   * Checks whether controls read input.
+   */
+  public function isInteractive(): bool {
+    return $this->cfgIsInteractive;
+  }
+
+  /**
+   * Reports an answer that a check rejected to the onInvalid handler.
+   *
+   * @param string $label
+   *   The control's label.
+   * @param string|bool|list<string> $answer
+   *   The rejected answer.
+   * @param string $error
+   *   The error message.
+   */
+  public function reportInvalid(string $label, string|bool|array $answer, string $error): void {
+    if (static::$onInvalid instanceof \Closure) {
+      (static::$onInvalid)($label, $answer, $error);
+    }
   }
 
   /**
@@ -1201,7 +1256,7 @@ abstract class PromptyBase extends PromptySeams {
    * @throws \Throwable
    *   Always.
    */
-  protected function throwDrawn(\Throwable $throwable): never {
+  public function throwDrawn(\Throwable $throwable): never {
     $this->drawnFailures[$throwable] = TRUE;
 
     throw $throwable;
@@ -1217,7 +1272,7 @@ abstract class PromptyBase extends PromptySeams {
    *   The number of terminal rows the lines occupy. A line wider than the
    *   terminal occupies 1 row per terminal width.
    */
-  protected function printLines(array $lines): int {
+  public function printLines(array $lines): int {
     // A replayed step is already on screen.
     if ($this->isReplaying()) {
       return 0;
@@ -1252,7 +1307,7 @@ abstract class PromptyBase extends PromptySeams {
    * @return int
    *   The number of terminal rows printed.
    */
-  protected function redraw(int $prev_line_count, array $lines): int {
+  public function redraw(int $prev_line_count, array $lines): int {
     $this->clearRows($prev_line_count);
 
     return $this->printLines($lines);
@@ -1264,7 +1319,7 @@ abstract class PromptyBase extends PromptySeams {
    * @param int $rows
    *   The number of terminal rows to erase.
    */
-  protected function clearRows(int $rows): void {
+  public function clearRows(int $rows): void {
     if ($rows <= 0) {
       return;
     }
@@ -1279,7 +1334,7 @@ abstract class PromptyBase extends PromptySeams {
   /**
    * Wraps text in an ANSI color sequence.
    */
-  protected function color(string $text, string $color): string {
+  public function color(string $text, string $color): string {
     return isset($this->cfgColors[$color]) ? $this->cfgColors[$color] . $text . $this->cfgColors['reset'] : $text;
   }
 
@@ -1373,7 +1428,7 @@ abstract class PromptyBase extends PromptySeams {
    * @return string
    *   Text safe to compose into a rendered line.
    */
-  protected function printable(string $text): string {
+  public function printable(string $text): string {
     $text = preg_replace(static::ESCAPE_PATTERN, '', $text) ?? $text;
     $text = preg_replace('/[\t\n\x0b\x0c\r]+/', ' ', $text) ?? $text;
     $text = preg_replace('/[\x00-\x1f\x7f]/', '', $text) ?? $text;
@@ -1538,7 +1593,7 @@ abstract class PromptyBase extends PromptySeams {
    *   The first cluster, the first byte of text that is not valid UTF-8, or
    *   '' for empty text.
    */
-  protected function firstCluster(string $text): string {
+  public function firstCluster(string $text): string {
     return $this->clusters($text)[0] ?? '';
   }
 
@@ -1552,7 +1607,7 @@ abstract class PromptyBase extends PromptySeams {
    *   The last cluster, the last byte of text that is not valid UTF-8, or ''
    *   for empty text.
    */
-  protected function lastCluster(string $text): string {
+  public function lastCluster(string $text): string {
     $clusters = $this->clusters($text);
 
     return $clusters === [] ? '' : $clusters[count($clusters) - 1];
@@ -1619,7 +1674,7 @@ abstract class PromptyBase extends PromptySeams {
    *   The rows. Content that fits, or a gutter that leaves no room, gives 1
    *   row holding the gutter and the content unchanged.
    */
-  protected function wrap(string $gutter, string $content, string $continuation): array {
+  public function wrap(string $gutter, string $content, string $continuation): array {
     $columns = $this->columns();
 
     return $this->wrapWithin($gutter, $content, $continuation, $columns - $this->displayWidth($gutter), $columns - $this->displayWidth($continuation));
@@ -1877,7 +1932,7 @@ abstract class PromptyBase extends PromptySeams {
    * @return string
    *   Spaces filling the columns $text draws.
    */
-  protected function pad(string $text): string {
+  public function pad(string $text): string {
     return str_repeat(' ', $this->displayWidth($text));
   }
 
@@ -1890,14 +1945,27 @@ abstract class PromptyBase extends PromptySeams {
    * @return string
    *   The label, safe to compose into a rendered line.
    */
-  protected function label(string $name): string {
+  public function label(string $name): string {
     return $this->printable($this->cfgLabels[$name] ?? '');
+  }
+
+  /**
+   * Returns a symbol of the active symbol set.
+   *
+   * @param string $name
+   *   The symbol to read.
+   *
+   * @return string
+   *   The symbol, unstyled.
+   */
+  public function symbol(string $name): string {
+    return $this->cfgSymbols[$name];
   }
 
   /**
    * Returns the styled vertical bar character for the tree connector.
    */
-  protected function bar(): string {
+  public function bar(): string {
     return $this->color($this->cfgSymbols['bar'], 'gray');
   }
 
@@ -1927,7 +1995,7 @@ abstract class PromptyBase extends PromptySeams {
    * @return string
    *   The body prefix string.
    */
-  protected function bodyPrefix(int $depth, array $open): string {
+  public function bodyPrefix(int $depth, array $open): string {
     $result = $this->cfgSpacing['indent'];
 
     for ($level = 1; $level <= $depth; $level++) {
@@ -2031,7 +2099,7 @@ abstract class PromptyBase extends PromptySeams {
    * @return list<string>
    *   The label rows. Continuation rows align with the widget's body lines.
    */
-  protected function renderLabel(string $label, string $symbol, string $color, int $depth = 0, array $open = []): array {
+  public function renderLabel(string $label, string $symbol, string $color, int $depth = 0, array $open = []): array {
     return $this->renderMarkedLabel($label, $this->color($this->cfgSymbols[$symbol], $color), $depth, $open);
   }
 
@@ -2069,7 +2137,7 @@ abstract class PromptyBase extends PromptySeams {
    * @return array<int, string>
    *   The rendered description lines.
    */
-  protected function renderDescription(string $description, int $depth = 0, array $open = []): array {
+  public function renderDescription(string $description, int $depth = 0, array $open = []): array {
     $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->cfgSpacing['indent']);
     $lines = [];
 
@@ -2095,7 +2163,7 @@ abstract class PromptyBase extends PromptySeams {
    * @return array<int, string>
    *   The rendered hint lines.
    */
-  protected function renderHint(string $hint, int $depth = 0, array $open = []): array {
+  public function renderHint(string $hint, int $depth = 0, array $open = []): array {
     $body_prefix = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : '');
     $continuation = $body_prefix . $this->cfgSpacing['hint_cont'];
     $gutter = $body_prefix . $this->cfgSpacing['hint_indent'] . $this->color($this->cfgSymbols['hint_arrow'], 'dim') . ' ';
@@ -2125,7 +2193,7 @@ abstract class PromptyBase extends PromptySeams {
    * @return array<int, string>
    *   The rendered help lines, or no lines when the help is empty.
    */
-  protected function renderHelp(string $help, int $depth = 0, array $open = []): array {
+  public function renderHelp(string $help, int $depth = 0, array $open = []): array {
     if ($help === '') {
       return [];
     }
@@ -2154,7 +2222,7 @@ abstract class PromptyBase extends PromptySeams {
    * @return array<int, string>
    *   The rendered error line, or no lines when $error is NULL.
    */
-  protected function renderError(?string $error, int $depth = 0, array $open = []): array {
+  public function renderError(?string $error, int $depth = 0, array $open = []): array {
     if ($error === NULL) {
       return [];
     }
@@ -2180,7 +2248,7 @@ abstract class PromptyBase extends PromptySeams {
    * @return array<int, string>
    *   The rendered completed-state lines.
    */
-  protected function renderCompleted(string $label, string $value, int $depth = 0, array $open = []): array {
+  public function renderCompleted(string $label, string $value, int $depth = 0, array $open = []): array {
     $label = $this->printable($label);
     $value = $this->printable($value);
 
@@ -2208,7 +2276,7 @@ abstract class PromptyBase extends PromptySeams {
    * @return array<int, string>
    *   The rendered cancelled-state lines.
    */
-  protected function renderCancelled(string $label, string $value, int $depth = 0, array $open = []): array {
+  public function renderCancelled(string $label, string $value, int $depth = 0, array $open = []): array {
     $label = $this->printable($label);
     $value = $this->printable($value);
 
@@ -2239,7 +2307,7 @@ abstract class PromptyBase extends PromptySeams {
    * @return array<int, string>
    *   The rendered failed-state lines.
    */
-  protected function renderFailed(string $label, string $value, string $error, int $depth = 0, array $open = []): array {
+  public function renderFailed(string $label, string $value, string $error, int $depth = 0, array $open = []): array {
     $label = $this->printable($label);
     $value = $this->printable($value);
 
@@ -2265,7 +2333,7 @@ abstract class PromptyBase extends PromptySeams {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function numberLabel(string $label, array $ctx): string {
+  public function numberLabel(string $label, array $ctx): string {
     return $this->printable($label);
   }
 

@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
+use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptySelectControl;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -18,6 +22,9 @@ use PHPUnit\Framework\Attributes\Group;
  * assert on the last active frame, the one drawn just before the answer.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyControl::class)]
+#[CoversClass(PromptyInputBuffer::class)]
+#[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:base')]
 final class PromptyWidgetScrollTest extends PromptyTestCase {
@@ -443,15 +450,21 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
     ];
   }
 
-  #[DataProvider('dataProviderScrollWindow')]
+  #[DataProvider('dataProviderScrollToFocus')]
   #[Group('module:select')]
-  public function testScrollWindow(int $first, int $focused, int $visible, int $expected): void {
-    $p = $this->createInstance();
+  public function testScrollToFocus(int $first, int $focused, int $visible, int $expected): void {
+    $control = new PromptySelectControl($this->createInstance(), 'Menu');
+    $this->setProperty($control, 'optionLabels', array_fill(0, 8, 'Tart'));
+    $this->setProperty($control, 'first', $first);
+    $this->setProperty($control, 'focused', $focused);
+    $this->setProperty($control, 'scroll', $visible);
 
-    $this->assertSame($expected, $this->callProtected($p, 'scrollWindow', $first, $focused, $visible));
+    $this->callProtected($control, 'scrollToFocus');
+
+    $this->assertSame($expected, $this->getProperty($control, 'first'));
   }
 
-  public static function dataProviderScrollWindow(): \Iterator {
+  public static function dataProviderScrollToFocus(): \Iterator {
     yield 'focus inside the window' => [2, 3, 3, 2];
     yield 'focus on the top edge' => [2, 2, 3, 2];
     yield 'focus on the bottom edge' => [2, 4, 3, 2];

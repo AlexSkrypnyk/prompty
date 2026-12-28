@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyControl;
+use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyMultiselectControl;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -17,20 +21,26 @@ use PHPUnit\Framework\Attributes\Group;
  * of an unknown order.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyControl::class)]
+#[CoversClass(PromptyInputBuffer::class)]
+#[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:multiselect')]
 final class PromptyMultiselectOrderTest extends PromptyTestCase {
 
   protected const array EXTRAS = ['bread' => 'Bread', 'olives' => 'Olives', 'herbs' => 'Herbs', 'butter' => 'Butter'];
 
-  #[DataProvider('dataProviderOrderKeys')]
-  public function testOrderKeys(array $keys, string|\Closure $order, array $options, array $default_keys, array $expected): void {
-    $p = $this->createInstance();
+  #[DataProvider('dataProviderOrdered')]
+  public function testOrdered(array $keys, string|\Closure $order, array $options, array $default_keys, array $expected): void {
+    $control = new PromptyMultiselectControl($this->createInstance(), 'Extras');
+    $this->setProperty($control, 'options', $options);
+    $this->setProperty($control, 'order', $order);
+    $this->setProperty($control, 'defaultKeys', $default_keys);
 
-    $this->assertSame($expected, $this->callProtected($p, 'orderKeys', 'Extras', $keys, $order, $options, $default_keys));
+    $this->assertSame($expected, $this->callProtected($control, 'ordered', $keys));
   }
 
-  public static function dataProviderOrderKeys(): \Iterator {
+  public static function dataProviderOrdered(): \Iterator {
     $keys = ['butter', 'herbs', 'bread'];
     $default = ['herbs', 'olives', 'bread'];
 

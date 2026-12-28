@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty;
 
 /**
- * Declares the multiple choice step the multiselect module adds.
+ * Adds the multi-select step to a flow builder.
  *
  * @prompty-module multiselect
  */
-interface PromptyMultiselectStepInterface {
+trait PromptyMultiselectStepTrait {
 
   /**
    * Adds a multi-select step.
@@ -60,6 +60,22 @@ interface PromptyMultiselectStepInterface {
     ?callable $transform = NULL,
     bool|string|\Closure $required = FALSE,
     ?callable $validate = NULL,
-  ): static;
+  ): static {
+    $resolved = [
+      'label' => $label,
+      'options' => $options,
+      'default' => $default,
+      'description' => $description,
+      'hints' => $hints,
+      'scroll' => $scroll,
+      'help' => $help,
+      'discovered' => $discovered,
+      'required' => $required,
+    ];
+
+    $fixed = ['order' => $order, 'transform' => $transform, 'validate' => $validate];
+
+    return $this->addWidget($key, Prompty::multiselect(...), $resolved, $fixed);
+  }
 
 }
