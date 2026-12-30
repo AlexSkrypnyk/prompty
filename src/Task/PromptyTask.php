@@ -427,17 +427,8 @@ class PromptyTask {
    */
   protected function renderResult(bool $has_succeeded, string $hint, array $details, string $message, string $note = ''): array {
     $gutter = $this->gutter();
-    $lines = [];
-
-    if ($hint !== '') {
-      foreach (explode("\n", $hint) as $text_line) {
-        $lines = array_merge($lines, $this->runtime->text->wrapIndented($gutter, $this->runtime->style->styled($text_line, 'dim'), $gutter));
-      }
-    }
-
-    foreach ($details as $detail) {
-      $lines = array_merge($lines, $this->renderLine($detail));
-    }
+    $lines = $hint === '' ? [] : $this->runtime->layout->body($hint, 'dim', $this->context->depth(), $this->context->open());
+    $lines = array_merge($lines, $this->renderLines($details));
 
     $marker = $this->runtime->style->symbol($has_succeeded ? 'success' : 'error') . ' ';
     $result = $this->runtime->style->color($marker . $this->runtime->text->printable($message), $has_succeeded ? 'green' : 'red') . ($note !== '' ? $this->runtime->style->color($note, 'dim') : '');

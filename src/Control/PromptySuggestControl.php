@@ -7,6 +7,8 @@ namespace AlexSkrypnyk\Prompty;
 /**
  * Asks for text, and suggests the options that match it.
  *
+ * @phpstan-import-type PromptySharedArguments from PromptyControl
+ *
  * @prompty-module suggest
  * @prompty-requires input select
  * @prompty-internal
@@ -42,20 +44,10 @@ class PromptySuggestControl extends PromptyOptionsControl {
    *   The text to start from, and the answer when no input is read.
    * @param string $placeholder
    *   The text shown while the input is empty.
-   * @param string $description
-   *   The description, or '' for none.
    * @param int|null $scroll
    *   The suggestions to draw at once, or NULL for the configured number.
-   * @param string $help
-   *   The help, or '' for none.
-   * @param mixed $discovered
-   *   The value that answers without input. NULL takes the one of the step.
-   * @param callable|null $transform
-   *   Receives the answer and returns the one to use.
-   * @param bool|string $required
-   *   TRUE or a message to reject an empty answer.
-   * @param callable|null $validate
-   *   Receives the answer and the flow results, and returns NULL or an error.
+   * @param mixed ...$shared
+   *   The arguments after the label that PromptyControl takes, by name.
    */
   public function __construct(
     PromptyRuntime $runtime,
@@ -64,15 +56,11 @@ class PromptySuggestControl extends PromptyOptionsControl {
     array|\Closure $options = [],
     string $default = '',
     string $placeholder = '',
-    string $description = '',
     ?int $scroll = NULL,
-    string $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string $required = FALSE,
-    ?callable $validate = NULL,
+    mixed ...$shared,
   ) {
-    parent::__construct($runtime, $context, $label, $description, $help, $discovered, $transform, $required, $validate);
+    /** @var PromptySharedArguments $shared */
+    parent::__construct($runtime, $context, $label, ...$shared);
 
     if (is_array($options)) {
       $this->assertDeclaredOptions($options);

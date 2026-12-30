@@ -147,16 +147,35 @@ class PromptyLayout {
    *   The rows, closed with a blank one.
    */
   public function description(string $description, int $depth = 0, array $open = []): array {
-    $gutter = $this->gutter($depth, $open);
-    $lines = [];
+    return [...$this->body($description, 'dim_italic', $depth, $open), $this->blank($depth, $open)];
+  }
 
-    foreach (explode("\n", $description) as $text_line) {
-      $lines = array_merge($lines, $this->text->wrapIndented($gutter, $this->style->styled($text_line, 'dim_italic'), $gutter));
+  /**
+   * Renders text below a label.
+   *
+   * @param string $text
+   *   The text. A newline starts another row.
+   * @param string $color
+   *   The color the text is drawn in.
+   * @param int $depth
+   *   The nesting depth.
+   * @param array<int, bool> $open
+   *   Tracks which depth levels have continuing siblings.
+   * @param bool $is_plain
+   *   Whether to remove the SGR styling of the text.
+   *
+   * @return list<string>
+   *   The rows. A wrapped row keeps the leading spaces of its line.
+   */
+  public function body(string $text, string $color, int $depth, array $open, bool $is_plain = FALSE): array {
+    $gutter = $this->gutter($depth, $open);
+    $rows = [];
+
+    foreach (explode("\n", $text) as $line) {
+      array_push($rows, ...$this->text->wrapIndented($gutter, $this->style->styled($is_plain ? $this->text->printable($line) : $line, $color), $gutter));
     }
 
-    $lines[] = $this->blank($depth, $open);
-
-    return $lines;
+    return $rows;
   }
 
   /**
@@ -208,14 +227,7 @@ class PromptyLayout {
       return [];
     }
 
-    $gutter = $this->gutter($depth, $open);
-    $lines = [$this->blank($depth, $open)];
-
-    foreach (explode("\n", $help) as $text_line) {
-      $lines = array_merge($lines, $this->text->wrapIndented($gutter, $this->style->color($this->text->printable($text_line), 'dim'), $gutter));
-    }
-
-    return $lines;
+    return [$this->blank($depth, $open), ...$this->body($help, 'dim', $depth, $open, TRUE)];
   }
 
   /**
@@ -258,16 +270,7 @@ class PromptyLayout {
    *   The rows, closed with a blank one.
    */
   public function completed(string $label, string $value, int $depth = 0, array $open = []): array {
-    $label = $this->text->printable($label);
-    $value = $this->text->printable($value);
-
-    $gutter = $this->gutter($depth, $open);
-
-    return [
-      ...$this->label($label, 'completed', 'cyan', $depth, $open),
-      ...$this->text->wrap($gutter, $this->style->color($value, 'dim'), $gutter),
-      $this->blank($depth, $open),
-    ];
+    return $this->settled($label, 'completed', 'cyan', $this->style->color($this->text->printable($value), 'dim'), $depth, $open);
   }
 
   /**
@@ -286,17 +289,10 @@ class PromptyLayout {
    *   The rows, closed with a blank one.
    */
   public function cancelled(string $label, string $value, int $depth = 0, array $open = []): array {
-    $label = $this->text->printable($label);
     $value = $this->text->printable($value);
-
-    $gutter = $this->gutter($depth, $open);
     $cancelled = $this->style->color($this->style->label('cancelled'), 'red');
 
-    return [
-      ...$this->label($label, 'active', 'red', $depth, $open),
-      ...$this->text->wrap($gutter, $value === '' ? $cancelled : $this->style->color($value, 'dim') . ' ' . $cancelled, $gutter),
-      $this->blank($depth, $open),
-    ];
+    return $this->settled($label, 'active', 'red', $value === '' ? $cancelled : $this->style->color($value, 'dim') . ' ' . $cancelled, $depth, $open);
   }
 
   /**
@@ -317,14 +313,38 @@ class PromptyLayout {
    *   The rows, closed with a blank one.
    */
   public function failed(string $label, string $value, string $error, int $depth = 0, array $open = []): array {
-    $label = $this->text->printable($label);
     $value = $this->text->printable($value);
 
+    return $this->settled($label, 'active', 'red', $value === '' ? NULL : $this->style->color($value, 'dim'), $depth, $open, $error);
+  }
+
+  /**
+   * Renders a control that asks no more.
+   *
+   * @param string $label
+   *   The label. Its styling is removed.
+   * @param string $symbol
+   *   The key of the symbol drawn before the label.
+   * @param string $color
+   *   The color of the symbol.
+   * @param string|null $content
+   *   The styled text below the label, or NULL for none.
+   * @param int $depth
+   *   The nesting depth.
+   * @param array<int, bool> $open
+   *   Tracks which depth levels have continuing siblings.
+   * @param string|null $error
+   *   The error message, or NULL for none.
+   *
+   * @return array<int, string>
+   *   The rows, closed with a blank one.
+   */
+  protected function settled(string $label, string $symbol, string $color, ?string $content, int $depth, array $open, ?string $error = NULL): array {
     $gutter = $this->gutter($depth, $open);
 
     return [
-      ...$this->label($label, 'active', 'red', $depth, $open),
-      ...($value === '' ? [] : $this->text->wrap($gutter, $this->style->color($value, 'dim'), $gutter)),
+      ...$this->label($this->text->printable($label), $symbol, $color, $depth, $open),
+      ...($content === NULL ? [] : $this->text->wrap($gutter, $content, $gutter)),
       ...$this->error($error, $depth, $open),
       $this->blank($depth, $open),
     ];

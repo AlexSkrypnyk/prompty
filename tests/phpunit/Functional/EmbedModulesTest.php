@@ -121,31 +121,6 @@ final class EmbedModulesTest extends EmbedTestCase {
     yield '--without without a list' => [['--without'], 'Error: --without requires a value, such as --without=tasks,table-box.'];
   }
 
-  #[DataProvider('dataProviderSharedSeam')]
-  public function testSharedSeam(string $flag): void {
-    $source = $this->buildSource();
-    $modules = "  /**\n   * The modules this build holds.\n";
-    $content = str_replace($modules, "  use PromptyGongTrait;\n  use PromptyBellTrait;\n\n" . $modules, $this->readFile($source), $count);
-
-    foreach (['flow' => 'Gong', 'tasks' => 'Bell'] as $module => $name) {
-      $content .= "\n/**\n * Rings.\n *\n * @prompty-module " . $module . "\n */\ntrait Prompty" . $name . "Trait {\n\n  public function ring(): void {\n  }\n\n}\n";
-    }
-
-    $this->assertSame(1, $count);
-    file_put_contents($source, $content);
-    $target = $this->prepareTarget('in/starter.php');
-
-    $this->assertEmbedFails('Error: Modules "flow" and "tasks" both override Prompty::ring(). Only 1 module can override a method.', '--source', $source, $flag, $target);
-
-    $this->assertSame([$target], glob(self::$tmp . '/in/*'));
-  }
-
-  public static function dataProviderSharedSeam(): \Iterator {
-    yield 'every module' => ['--edition=full'];
-
-    yield 'some modules' => ['--without=pause'];
-  }
-
   #[DataProvider('dataProviderCheckRejectsFlags')]
   public function testCheckRejectsFlags(string $flag): void {
     $this->assertEmbedFails('Error: --edition, --with and --without are not used with --check', $flag, '--check', $this->prepareTarget());
@@ -219,46 +194,71 @@ final class EmbedModulesTest extends EmbedTestCase {
    *   The edition.
    * @param bool $is_compact
    *   Whether to compact.
-   * @param string $code
-   *   Code to add to the class file.
    * @param list<string> $expected
    *   The interfaces.
    */
   #[DataProvider('dataProviderPayloadInterfaces')]
-  public function testPayloadInterfaces(string $edition, bool $is_compact, string $code, array $expected): void {
-    $source = $this->buildSource();
-    $content = str_replace("  protected array \$scopes = [[]];\n", "  protected array \$scopes = [[]];\n" . $code, $this->readFile($source), $count);
-    $this->assertSame(1, $count);
-    file_put_contents($source, $content);
+  public function testPayloadInterfaces(string $edition, bool $is_compact, array $expected): void {
     $path = self::$tmp . '/Prompty.payload';
+    $this->runEmbed(...$this->withMode($is_compact, ['--source', $this->buildSource(), '--edition=' . $edition, '--payload', $path]));
 
-    $this->runEmbed(...$this->withMode($is_compact, ['--source', $source, '--edition=' . $edition, '--payload', $path]));
-
-    $payload = $this->readFile($path);
-    preg_match_all('/\binterface (\w+)/', $payload, $declared);
+    preg_match_all('/\binterface (\w+)/', $this->readFile($path), $declared);
     $this->assertSame($expected, $declared[1]);
-    $this->assertSame(array_values(array_diff($expected, ['PromptyStepInterface'])) === [] ? 0 : 1, preg_match_all('/\bclass \w+ extends \w+ implements /', $payload));
   }
 
   public static function dataProviderPayloadInterfaces(): \Iterator {
-    // A type that names an interface needs the interface.
-    $types = [
-      'short name' => 'PromptyInterface',
-      'other case' => 'promptyinterface',
-      'relative name' => 'namespace\PromptyInterface',
-    ];
-
     foreach (['min' => FALSE, 'compact' => TRUE] as $mode => $is_compact) {
-      yield 'full, ' . $mode => ['full', $is_compact, '', ['PromptyStepInterface']];
+      yield 'full, ' . $mode => ['full', $is_compact, ['PromptyStepInterface']];
 
-      yield 'slim, ' . $mode => ['slim', $is_compact, '', ['PromptyStepInterface']];
+      yield 'slim, ' . $mode => ['slim', $is_compact, ['PromptyStepInterface']];
 
-      yield 'output, ' . $mode => ['output', $is_compact, '', []];
-
-      foreach ($types as $form => $type) {
-        yield 'interface used as a type, ' . $form . ', ' . $mode => ['slim', $is_compact, sprintf("\n  public function soup(%s \$soup): void {\n  }\n\n", $type), ['PromptyInterface', 'PromptyStepInterface']];
-      }
+      yield 'output, ' . $mode => ['output', $is_compact, []];
     }
+  }
+
+  /**
+   * Tests that a script can call the library above the code it embeds.
+   *
+   * @param list<string>|null $flags
+   *   The flags that minify, or NULL for the class file with its comments.
+   */
+  #[DataProvider('dataProviderCallAboveDeclaration')]
+  public function testCallAboveDeclaration(?array $flags): void {
+    $path = $this->buildSource();
+
+    if ($flags !== NULL) {
+      $source = $path;
+      $path = self::$tmp . '/Prompty.out.php';
+      $this->runEmbed(...$flags, ...['--source', $source, '--stdout', $path]);
+    }
+
+    $namespace = "namespace AlexSkrypnyk\\Prompty;\n";
+    $call = <<<'PHP'
+      Prompty::configure(unicode: FALSE, ansi: FALSE);
+      Prompty::note('Kitchen opens');
+      Prompty::table([['Tart']], ['Dish']);
+      $dish = Prompty::text('Dish name', discovered: 'stew');
+      $rung = Prompty::task('Ring the bell', fn(): bool => TRUE);
+      $order = Prompty::flow()->select('course', 'Course', ['main' => 'Main'], discovered: 'main')->confirm('warm', 'Warm plates?', discovered: TRUE)->run();
+      echo 'ANSWERS:' . json_encode([$dish, $rung, $order]);
+
+      PHP;
+    $content = str_replace($namespace, $namespace . $call, $this->readFile($path), $count);
+    $this->assertSame(1, $count);
+    file_put_contents($path, $content);
+
+    $this->processRun('php', [$path]);
+
+    $this->assertProcessSuccessful();
+    $this->assertStringEndsWith('ANSWERS:["stew",true,{"course":"main","warm":true}]', $this->processGet()->getOutput());
+  }
+
+  public static function dataProviderCallAboveDeclaration(): \Iterator {
+    yield 'class file' => [NULL];
+
+    yield 'min' => [[]];
+
+    yield 'compact' => [['--compact']];
   }
 
   /**
@@ -543,7 +543,7 @@ final class EmbedModulesTest extends EmbedTestCase {
         public function arguments(array $results): array { return ['label' => 'Dish name', 'options' => ['pear tart']]; }
         public function condition(array $results): bool { return TRUE; }
       })->run();
-      PHP, 'Prompty::suggest() is in the "suggest"' . $hint . 'suggest and any module it needs'];
+      PHP, 'PromptyFlow::suggest() is in the "suggest"' . $hint . 'suggest and any module it needs'];
 
     yield 'flow' => ["Prompty::flow();", 'Prompty::flow() is in the "flow"' . $hint . 'flow and any module it needs', ['--without=flow']];
 

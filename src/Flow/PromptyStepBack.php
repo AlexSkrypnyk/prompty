@@ -177,7 +177,7 @@ class PromptyStepBack {
    * @return int|null
    *   The index of the entry in the journal, or NULL when there is none.
    */
-  public function target(): ?int {
+  protected function target(): ?int {
     $earlier = $this->journal;
     $current = array_pop($earlier);
     $depth = $current['depth'] ?? 0;

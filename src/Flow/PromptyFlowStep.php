@@ -110,14 +110,6 @@ class PromptyFlowStep extends PromptyStepContext {
    * {@inheritdoc}
    */
   #[\Override]
-  public function isStandalone(): bool {
-    return FALSE;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  #[\Override]
   public function depth(): int {
     return $this->depth;
   }

@@ -16,6 +16,15 @@ namespace AlexSkrypnyk\Prompty;
  *
  * @template T of string|bool|list<string>
  *
+ * @phpstan-type PromptySharedArguments array{
+ *   description?: string,
+ *   help?: string,
+ *   discovered?: mixed,
+ *   transform?: callable|null,
+ *   required?: bool|string,
+ *   validate?: callable|null,
+ * }
+ *
  * @prompty-module input
  * @prompty-internal
  */

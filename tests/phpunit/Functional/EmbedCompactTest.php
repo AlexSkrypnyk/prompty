@@ -102,6 +102,119 @@ final class EmbedCompactTest extends EmbedTestCase {
       ['dish', 'side'], ['hire', 'serve', 'meal'],
     ];
 
+    yield 'constructors of internal classes, called in order' => [
+      sprintf($api, 'public static function order(): string { return (new Cook("soup", "bread"))->serve() . (new Baker("tart"))->serve(); }')
+      . sprintf($internal, 'class Cook', 'protected string $meal; public function __construct(string $dish, string $side) { $this->meal = $dish . $side; } public function serve(): string { return $this->meal; }')
+      . sprintf($internal, 'class Baker extends Cook', 'public function __construct(string $cake) { parent::__construct($cake, "cream"); }'),
+      '\Kitchen\Kitchen::order()', 'soupbreadtartcream',
+      ['order'], ['dish', 'side', 'cake', 'meal'],
+    ];
+
+    yield 'constructor that a child calls with names' => [
+      sprintf($api, 'public static function order(): string { return (new Baker("tart"))->serve() . (new Potwash("lid"))->scrub(); }')
+      . sprintf($internal, 'class Cook', 'protected string $meal; public function __construct(string $side, string $dish) { $this->meal = $dish . $side; } public function serve(): string { return $this->meal; }')
+      . sprintf($internal, 'class Baker extends Cook', 'public function __construct(string $cake) { parent::__construct(dish: $cake, side: "cream"); }')
+      . sprintf($internal, 'class Potwash', 'protected string $pot; public function __construct(string $pan) { $this->pot = $pan; } public function scrub(): string { return $this->pot; }'),
+      '\Kitchen\Kitchen::order()', 'tartcreamlid',
+      ['dish', 'side'], ['cake', 'pan', 'pot'],
+    ];
+
+    yield 'constructor of a class that a variable names' => [
+      sprintf($api, 'public static function order(): string { return self::hire(Baker::class, side: "cream", dish: "tart") . (new Potwash("lid"))->scrub(); } protected static function hire(string $cook, mixed ...$arguments): string { return (new $cook(...$arguments))->serve(); }')
+      . sprintf($internal, 'class Cook', 'protected string $meal; public function __construct(string $dish, string $side) { $this->meal = $dish . $side; } public function serve(): string { return $this->meal; }')
+      . sprintf($internal, 'class Baker extends Cook', '')
+      . sprintf($internal, 'class Potwash', 'protected string $pot; public function __construct(string $pan) { $this->pot = $pan; } public function scrub(): string { return $this->pot; }'),
+      '\Kitchen\Kitchen::order()', 'tartcreamlid',
+      ['dish', 'side'], ['meal', 'pan', 'pot'],
+    ];
+
+    yield 'constructor of a class that self::class names' => [
+      sprintf($api, 'public static function order(): string { return (new Cook("rice", "stew"))->again() . (new Potwash("lid"))->scrub(); }')
+      . sprintf($internal, 'class Cook', 'protected string $meal; public function __construct(string $side, string $dish) { $this->meal = $dish . $side; } public function again(): string { $cook = self::class; return (new $cook(dish: "soup", side: "bread"))->serve(); } public function serve(): string { return $this->meal; }')
+      . sprintf($internal, 'class Potwash', 'protected string $pot; public function __construct(string $pan) { $this->pot = $pan; } public function scrub(): string { return $this->pot; }'),
+      '\Kitchen\Kitchen::order()', 'soupbreadlid',
+      ['dish', 'side'], ['pan', 'meal', 'pot'],
+    ];
+    yield 'constructor of a class that a string names' => [
+      sprintf($api, 'public static function order(): string { return (new Cook("rice", "stew"))->again() . (new Potwash("lid"))->scrub(); }')
+      . sprintf($internal, 'class Cook', 'protected string $meal; public function __construct(string $side, string $dish) { $this->meal = $dish . $side; } public function again(): string { $cook = "Kitchen\\\\Cook"; return (new $cook(dish: "soup", side: "bread"))->serve(); } public function serve(): string { return $this->meal; }')
+      . sprintf($internal, 'class Potwash', 'protected string $pot; public function __construct(string $pan) { $this->pot = $pan; } public function scrub(): string { return $this->pot; }'),
+      '\Kitchen\Kitchen::order()', 'soupbreadlid',
+      ['dish', 'side'], ['pan', 'meal', 'pot'],
+    ];
+
+    yield 'constructor of a class that an object names' => [
+      sprintf($api, 'public static function order(): string { return (new Cook("rice", "stew"))->again() . (new Potwash("lid"))->scrub(); }')
+      . sprintf($internal, 'class Cook', 'protected string $meal; public function __construct(string $side, string $dish) { $this->meal = $dish . $side; } public function again(): string { $cook = $this::class; return (new $cook(dish: "soup", side: "bread"))->serve(); } public function serve(): string { return $this->meal; }')
+      . sprintf($internal, 'class Potwash', 'protected string $pot; public function __construct(string $pan) { $this->pot = $pan; } public function scrub(): string { return $this->pot; }'),
+      '\Kitchen\Kitchen::order()', 'soupbreadlid',
+      ['dish', 'side'], ['meal', 'pot'],
+    ];
+
+    yield 'constructor of a class that get_class() names' => [
+      sprintf($api, 'public static function order(): string { return (new Cook("rice", "stew"))->again() . (new Potwash("lid"))->scrub(); }')
+      . sprintf($internal, 'class Cook', 'protected string $meal; public function __construct(string $side, string $dish) { $this->meal = $dish . $side; } public function again(): string { $cook = \get_class($this); return (new $cook(dish: "soup", side: "bread"))->serve(); } public function serve(): string { return $this->meal; }')
+      . sprintf($internal, 'class Potwash', 'protected string $pot; public function __construct(string $pan) { $this->pot = $pan; } public function scrub(): string { return $this->pot; }'),
+      '\Kitchen\Kitchen::order()', 'soupbreadlid',
+      ['dish', 'side'], ['meal', 'pot'],
+    ];
+
+    yield 'constructor of a class that a property names' => [
+      sprintf($api, 'protected static string $cook = Cook::class; public static function order(): string { return (new self::$cook(dish: "soup", side: "bread"))->serve(); }')
+      . sprintf($internal, 'class Cook', 'protected string $meal; public function __construct(string $side, string $dish) { $this->meal = $dish . $side; } public function serve(): string { return $this->meal; }'),
+      '\Kitchen\Kitchen::order()', 'soupbread',
+      ['dish', 'side'], ['meal'],
+    ];
+
+    yield 'variables that a method reads by name' => [
+      sprintf($api, 'public static function order(string $dish, string $side = "rice"): string { return self::plate(get_defined_vars()); } protected static function plate(array $arguments): string { return (new Cook(...$arguments))->serve(); }')
+      . sprintf($internal, 'class Cook', 'protected string $meal; public function __construct(string $side, string $dish) { $this->meal = $dish . $side; } public function serve(): string { $sauce = "gravy"; $names = array_keys(\get_defined_vars()); return $this->meal . $this->meal . $this->meal . implode($names); } public function taste(): string { $spoon = "deep"; return $spoon; }'),
+      '\Kitchen\Kitchen::order(dish: "stew")', 'stewricestewricestewricesauce',
+      ['dish', 'side', 'sauce', 'names'], ['meal', 'spoon', 'plate'],
+    ];
+
+    yield 'constants of an internal class' => [
+      sprintf($api, 'public const string SOUP = "leek, "; protected const string STOCK = "bone, "; public static function order(): string { return self::SOUP . self::STOCK . Cook::SAUCE . (new Baker())->bake(); }')
+      . sprintf($internal, 'class Cook', 'public const string SAUCE = "gravy, "; protected const array HERBS = ["mint" => self::SAUCE, "dill" => PHP_INT_SIZE > 0]; public const string SOUP = "pea, "; const SALT = "sea, "; public function season(): string { return static::HERBS["mint"] . self::SOUP . self::SALT; }')
+      . sprintf($internal, 'class Baker extends Cook', 'protected const array HERBS = ["mint" => "sweet mint, "]; public function bake(): string { return parent::HERBS["mint"] . $this->season(); }'),
+      '\Kitchen\Kitchen::order() . \Kitchen\Kitchen::SOUP', 'leek, bone, gravy, gravy, sweet mint, pea, sea, leek, ',
+      ['SOUP', 'STOCK', 'PHP_INT_SIZE'], ['SAUCE', 'HERBS', 'SALT'],
+    ];
+
+    yield 'constant of a class that an expression names' => [
+      sprintf($api, 'public static function order(): string { $cook = new Cook(); return $cook::SAUCE . Cook::HERBS; }')
+      . sprintf($internal, 'class Cook', 'public const string SAUCE = "gravy"; public const string HERBS = "mint";'),
+      '\Kitchen\Kitchen::order()', 'gravymint',
+      ['SAUCE'], ['HERBS'],
+    ];
+
+    yield 'several constants in 1 declaration' => [
+      sprintf($api, 'public static function order(): string { return (new Cook())->season(); }')
+      . sprintf($internal, 'class Cook', 'public const SAUCE = "gravy", a = "mint", HERBS = ["dill", self::SAUCE], b = "salt"; public function season(): string { return self::SAUCE . self::a . self::HERBS[0] . self::HERBS[1] . self::b; }'),
+      '\Kitchen\Kitchen::order()', 'gravymintdillgravysalt',
+      ['order'], ['SAUCE', 'HERBS'],
+    ];
+
+    yield 'constant read by constant()' => [
+      sprintf($api, 'public static function order(): string { return (new Cook())->season(); }')
+      . sprintf($internal, 'class Cook', 'public const string SAUCE = "gravy"; public function season(): string { return constant(self::class . "::SAUCE"); }'),
+      '\Kitchen\Kitchen::order()', 'gravy',
+      ['SAUCE'], ['season'],
+    ];
+
+    yield 'constant read by a computed name' => [
+      sprintf($api, 'public static function order(): string { return (new Cook())->season("SAUCE"); }')
+      . sprintf($internal, 'class Cook', 'public const string SAUCE = "gravy"; public function season(string $kind): string { return self::{$kind}; }'),
+      '\Kitchen\Kitchen::order()', 'gravy',
+      ['SAUCE'], ['season', 'kind'],
+    ];
+
+    yield 'trailing commas' => [
+      sprintf($api, "public static function order(\n string \$dish,\n string \$side,\n ): array { [, \$second] = [\$dish, \$side,]; [\$first, , \$third,] = [1, 2, 3,]; return array_merge([\$second, \$first, \$third,], [match (TRUE) { \$dish === \"soup\", \$dish === \"stew\", => \"deep\", default => \"flat\", },],); }"),
+      '\Kitchen\Kitchen::order("soup", "bread")', ['bread', 1, 3, 'deep'],
+      ['order'], ['second'],
+    ];
+
     yield 'arguments passed by name and unpacked' => [
       sprintf($api, 'public static function order(): string { $cook = new Cook(); return $cook->serve(dish: "soup") . $cook->clear([...["a", "b"]]) . $cook->plate(...["meal" => "stew", "side" => "rice"]); }')
       . sprintf($internal, 'class Cook', 'public function serve(string $starter = "tea", string $dish = ""): string { return $starter . $dish; } public function plate(string $side, string $meal): string { return $meal . $side; } public function clear(array $dirty): int { return count($dirty); }'),

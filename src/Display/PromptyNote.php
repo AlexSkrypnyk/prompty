@@ -19,11 +19,6 @@ class PromptyNote {
   public const array TYPES = ['info', 'success', 'warning', 'error'];
 
   /**
-   * Wraps the message.
-   */
-  protected PromptyText $text;
-
-  /**
    * Applies the configured colors and symbols.
    */
   protected PromptyStyle $style;
@@ -36,15 +31,12 @@ class PromptyNote {
   /**
    * Constructs a note.
    *
-   * @param PromptyText $text
-   *   Wraps the message.
    * @param PromptyStyle $style
    *   Applies the configured colors and symbols.
    * @param PromptyLayout $layout
    *   Draws the gutter and the first row.
    */
-  public function __construct(PromptyText $text, PromptyStyle $style, PromptyLayout $layout) {
-    $this->text = $text;
+  public function __construct(PromptyStyle $style, PromptyLayout $layout) {
     $this->style = $style;
     $this->layout = $layout;
   }
@@ -81,18 +73,13 @@ class PromptyNote {
    */
   public function lines(string $message, string $type, int $depth = 0, array $open = []): array {
     $key = 'note_' . $type;
-    $body = $this->layout->gutter($depth, $open);
-    $text_lines = explode("\n", $message);
+    $parts = explode("\n", $message, 2);
 
-    $lines = $this->layout->label($this->style->styled(array_shift($text_lines), $key), $key, $key, $depth, $open);
-
-    foreach ($text_lines as $text_line) {
-      $lines = array_merge($lines, $this->text->wrapIndented($body, $this->style->styled($text_line, $key), $body));
-    }
-
-    $lines[] = $this->layout->blank($depth, $open);
-
-    return $lines;
+    return [
+      ...$this->layout->label($this->style->styled($parts[0], $key), $key, $key, $depth, $open),
+      ...(isset($parts[1]) ? $this->layout->body($parts[1], $key, $depth, $open) : []),
+      $this->layout->blank($depth, $open),
+    ];
   }
 
 }

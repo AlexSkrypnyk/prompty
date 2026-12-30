@@ -167,7 +167,7 @@ final class EmbedMethodsTest extends EmbedTestCase {
     }
 
     $this->assertPhpLintPasses($source);
-    $this->assertSame($expected, $this->readMissing($content, 'MenuBase'));
+    $this->assertSame($expected, $this->readMissing($content, 'Menu'));
     $this->assertSame($expected_steps, str_contains($content, 'class Order ') ? $this->readMissing($content, 'Order') : NULL);
     $this->assertDoesNotMatchRegularExpression('/\n\n\n/', $content);
   }
@@ -179,7 +179,7 @@ final class EmbedMethodsTest extends EmbedTestCase {
 
     yield 'every module' => [[['base', 'soup', 'bread', 'order']], [], []];
 
-    yield 'trait and method of 1 module' => [[['base', 'bread', 'order']], $soup, ['soup' => 'soup']];
+    yield 'class and methods of 1 module' => [[['base', 'bread', 'order']], $soup, ['soup' => 'soup']];
 
     yield 'method' => [[['base', 'soup', 'order']], $bread, ['toast' => 'bread']];
 
@@ -259,7 +259,11 @@ final class EmbedMethodsTest extends EmbedTestCase {
 
     yield 'method of the other API class' => ['public function __call(', 'public function toast(): void {} public function __call(', 'bread'];
 
-    yield 'trait of the API class' => ['trait SoupTrait {', 'trait SoupTrait { public static function slice(): void {}', 'bread'];
+    yield 'parent of the embedded API class' => ['class Menu {', 'class MenuBase { public static function slice(): void {} } class Menu extends MenuBase {', 'bread'];
+
+    yield 'trait of the embedded API class' => ['class Menu {', 'trait BreadTrait { public static function slice(): void {} } class Menu { use BreadTrait;', 'bread'];
+
+    yield 'class that the embedded API class does not use' => ['class Menu {', 'class MenuBase { public static function slice(): void {} } class Menu {', NULL];
   }
 
   /**
@@ -293,7 +297,7 @@ final class EmbedMethodsTest extends EmbedTestCase {
   }
 
   /**
-   * Tests every edition of a class file whose API classes are final.
+   * Tests that 'final' changes nothing else in the payload of an edition.
    */
   #[DataProvider('dataProviderFinalEdition')]
   public function testFinalEdition(string $edition, bool $is_compact): void {
@@ -301,18 +305,20 @@ final class EmbedMethodsTest extends EmbedTestCase {
     $before = self::$tmp . '/before.payload';
     $after = self::$tmp . '/after.payload';
     $args = ['--source', $source, '--edition=' . $edition, '--payload'];
-    $this->runEmbed(...$this->withMode($is_compact, [...$args, $before]));
+    $this->runEmbed(...$this->withMode($is_compact, [...$args, $after]));
 
-    $content = preg_replace('/^class Prompty /m', 'final class Prompty ', $this->readFile($source), -1, $count);
+    $released = $this->readFile($source);
+    $content = preg_replace('/^final class Prompty /m', 'class Prompty ', $released, -1, $count);
     $this->assertSame(1, $count);
     file_put_contents($source, $content);
-    $this->runEmbed(...$this->withMode($is_compact, [...$args, $after]));
+    $this->runEmbed(...$this->withMode($is_compact, [...$args, $before]));
+    file_put_contents($source, $released);
 
     $payload = $this->readFile($after);
     $this->assertStringStartsWith('// Bundle: Prompty 1.2.3, ' . $edition . ' edition, ', $payload);
     $this->assertStringContainsString("\n * @license MIT\n", $payload);
     $this->assertStringContainsString("\n * This notice must be included in all copies of this file, including when\n", $payload);
-    $this->assertStringContainsString("\n// @phpstan-ignore-next-line\nfinal class Prompty extends PromptyBase", $payload);
+    $this->assertStringContainsString("\n// @phpstan-ignore-next-line\nfinal class Prompty", $payload);
     $this->assertSame($this->readFile($before), preg_replace('/\bfinal (?=class Prompty\b)/', '', $payload));
 
     // An embedded copy still verifies against its release.
@@ -338,7 +344,6 @@ final class EmbedMethodsTest extends EmbedTestCase {
   #[DataProvider('dataProviderFinalRegionIsEmbedded')]
   public function testFinalRegionIsEmbedded(bool $is_compact): void {
     $source = $this->copyReleasedSource();
-    file_put_contents($source, str_replace("\nclass Prompty ", "\nfinal class Prompty ", $this->readFile($source)));
     $target = $this->prepareTargetWithoutKillswitch();
     $args = $this->withMode($is_compact, ['--source', $source, $target]);
 
@@ -396,9 +401,7 @@ final class EmbedMethodsTest extends EmbedTestCase {
       /**
        * Menu.
        */
-      class Menu extends MenuBase {
-
-        use SoupTrait;
+      class Menu {
 
         /**
          * The modules.
@@ -409,6 +412,15 @@ final class EmbedMethodsTest extends EmbedTestCase {
           'bread',
           'order',
         ];
+
+        /**
+         * The methods this build leaves out.
+         */
+        protected const array MISSING = [];
+
+        public static function __callStatic(string $name, array $arguments): never {
+          throw new \BadMethodCallException(self::MISSING[strtolower($name)] ?? $name);
+        }
 
         public static function menu(): string {
           return 'menu';
@@ -446,40 +458,27 @@ final class EmbedMethodsTest extends EmbedTestCase {
          * @prompty-module soup
          */
         public static function pourSoup(): string {
-          return static::ladle();
+          return self::ladle();
         }
-
-      }
-
-      /**
-       * Menu base.
-       */
-      abstract class MenuBase {
 
         /**
-         * The methods this build leaves out.
+         * @prompty-module soup
          */
-        protected const array MISSING = [];
-
-        public static function __callStatic(string $name, array $arguments): never {
-          throw new \BadMethodCallException(static::MISSING[strtolower($name)] ?? $name);
+        public static function ladle(): string {
+          return (new Pot())->stir();
         }
 
       }
 
       /**
-       * Soup.
+       * Pot.
        *
        * @prompty-module soup
        */
-      trait SoupTrait {
+      class Pot {
 
-        public static function ladle(): string {
+        public function stir(): string {
           return 'soup';
-        }
-
-        protected static function stir(): string {
-          return 'stirred';
         }
 
       }

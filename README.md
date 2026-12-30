@@ -98,7 +98,7 @@ Each edition also comes in 2 smaller copies that run the same way:
 | `slim`   | `Prompty.slim.min.php`  | `Prompty.slim.compact.php`  |
 | `output` | `Prompty.output.min.php` | `Prompty.output.compact.php` |
 
-A minified copy has no blank lines, no comments except the bundle line and the license header, and no interfaces except `PromptyStepInterface`. Its class body is on 1 line. A compact copy also has no optional whitespace, and its internal names, variables and parameters are shortened. Both copies keep the [Unicode symbols](#unicode-and-ascii), so save them as UTF-8.
+A minified copy has no blank lines, and no comments except the bundle line and the license header. Each class is on 1 line. A compact copy also has no optional whitespace, and its internal names, variables and parameters are shortened. Both copies keep the [Unicode symbols](#unicode-and-ascii), so save them as UTF-8.
 
 <a name="bundle-line"></a>Every edition, copy and payload file has a `// Bundle:` line near the top. The line names the version, the edition, the modules and the command that builds the file again:
 
@@ -2127,7 +2127,7 @@ Prompty comes with 3 tools for the script that uses it:
 
 ### Embedding
 
-[`embed.php`](embed.php) minifies `Prompty.php` and writes it into your script, so the script ships as 1 file with no `require_once`. Minifying strips every comment except the [bundle line](#bundle-line) and the license header, drops the static analysis tags from that header, drops blank lines and puts the class body on 1 line. It also drops the interfaces that describe Prompty's own classes, such as `PromptyInterface`, so use `Prompty` and `PromptyFlow` as types in a script that embeds the class. `PromptyStepInterface` stays, because your steps implement it. A script that calls only some of Prompty's features can embed only the [modules](#modules) it needs.
+[`embed.php`](embed.php) minifies `Prompty.php` and writes it into your script, so the script ships as 1 file with no `require_once`. Minifying strips every comment except the [bundle line](#bundle-line) and the license header, drops the static analysis tags from that header, drops blank lines and puts each class on 1 line. A script that calls only some of Prompty's features can embed only the [modules](#modules) it needs.
 
 Download `embed.php` with `Prompty.php` from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) assets.
 
@@ -2176,10 +2176,10 @@ After embedding, `embed.php` prints the embedded modules and the size of each fi
 
 ```text
 Sizes:
-  Target script before    1,799 bytes     50 lines  my-script.php
-  Prompty source        216,660 bytes  6,439 lines  /path/to/Prompty.php
-  Prompty embeddable    105,488 bytes     22 lines  Prompty.min.payload (48.7% of the source)
-  Target script after   107,278 bytes     68 lines  my-script.php (+105,479 bytes)
+  Target script before    1,749 bytes      50 lines  my-script.php
+  Prompty source        307,551 bytes  10,261 lines  /path/to/Prompty.php
+  Prompty embeddable    124,954 bytes      23 lines  Prompty.min.payload (40.6% of the source)
+  Target script after   126,780 bytes      69 lines  my-script.php (+125,031 bytes)
 ```
 
 To silence coding-standard warnings on the minified code, wrap the markers in `// phpcs:disable` and `// phpcs:enable`.
@@ -2195,9 +2195,9 @@ Prompty is made of modules, and a first embed takes all of them. To make the emb
 
 | Edition  | Modules                                                                 | Size    | With `--compact` |
 |----------|-------------------------------------------------------------------------|---------|------------------|
-| `full`   | Every module                                                            | 129 KB  | 89 KB            |
-| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 98 KB   | 69 KB            |
-| `output` | `base`, `tasks`, `table-box`                                            | 63 KB   | 43 KB            |
+| `full`   | Every module                                                            | 125 KB  | 85 KB            |
+| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 94 KB   | 65 KB            |
+| `output` | `base`, `tasks`, `table-box`                                            | 62 KB   | 41 KB            |
 
 For example, [`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) runs on `slim`:
 

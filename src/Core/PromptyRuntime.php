@@ -100,7 +100,7 @@ class PromptyRuntime {
     $this->output = new PromptyOutput($this->settings, $this->terminal, $this->text);
     $this->layout = new PromptyLayout($this->settings, $this->text, $this->style);
     $this->banner = new PromptyBanner($this->settings, $this->text, $this->style, $this->layout);
-    $this->note = new PromptyNote($this->text, $this->style, $this->layout);
+    $this->note = new PromptyNote($this->style, $this->layout);
     $this->drawnFailures = new \WeakMap();
   }
 
@@ -202,6 +202,33 @@ class PromptyRuntime {
    */
   public function isDrawn(\Throwable $throwable): bool {
     return isset($this->drawnFailures[$throwable]);
+  }
+
+  /**
+   * Rejects a call to a method of the public API that the build does not hold.
+   *
+   * @param string $class
+   *   The short name of the class called.
+   * @param string $method
+   *   The method name.
+   * @param array<string, string> $missing
+   *   The module of each method the build leaves out, keyed by the lowercase
+   *   method name.
+   *
+   * @throws \BadMethodCallException
+   *   When the method is in a module the build leaves out.
+   * @throws \Error
+   *   When no module has the method.
+   */
+  public static function rejectCall(string $class, string $method, array $missing): never {
+    // PHP matches method names without case.
+    $module = $missing[strtolower($method)] ?? NULL;
+
+    if ($module === NULL) {
+      throw new \Error(sprintf('Call to undefined method %s::%s().', $class, $method));
+    }
+
+    throw new \BadMethodCallException(sprintf('%s::%s() is in the "%s" module, which this build leaves out. To add it, embed again with --with=%3$s and any module it needs, or use the full Prompty.php.', $class, $method, $module));
   }
 
 }

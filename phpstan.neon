@@ -23,6 +23,7 @@ parameters:
 
   # embed.php writes the methods a reduced build leaves out into it.
   dynamicConstantNames:
+    - AlexSkrypnyk\Prompty\Prompty::MISSING
     - AlexSkrypnyk\Prompty\PromptyFlow::MISSING
 
   ignoreErrors:

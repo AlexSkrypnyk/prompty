@@ -5,92 +5,108 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
-use AlexSkrypnyk\Prompty\PromptyBase;
-use AlexSkrypnyk\Prompty\PromptyConfig;
 use AlexSkrypnyk\Prompty\PromptyFlow;
-use AlexSkrypnyk\Prompty\PromptyOutput;
 use AlexSkrypnyk\Prompty\PromptyRuntime;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests how the base class and the methods of the modules fit together.
+ * Tests how the classes and the methods of the modules fit together.
  */
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyFlow::class)]
+#[CoversClass(PromptyRuntime::class)]
 #[Group('unit')]
 #[Group('module:base')]
 final class PromptyModulesTest extends PromptyTestCase {
 
   /**
-   * Tests that a build without a module keeps every method of the base.
-   */
-  public function testModulesOverrideNothing(): void {
-    foreach ($this->declaredMethods(PromptyBase::class) as $method) {
-      $this->assertSame(PromptyBase::class, (new \ReflectionMethod(Prompty::class, $method))->getDeclaringClass()->getName(), sprintf('Prompty overrides %s().', $method));
-    }
-  }
-
-  /**
    * Tests that a script cannot obtain the instance.
    */
   public function testInstanceIsNotPublic(): void {
-    $this->assertFalse((new \ReflectionMethod(Prompty::class, 'instance'))->isPublic());
+    $this->assertFalse((new \ReflectionMethod(Prompty::class, 'runtime'))->isPublic());
     $this->assertFalse((new \ReflectionMethod(Prompty::class, '__construct'))->isPublic());
   }
 
   /**
-   * Tests that each public method is documented where it is declared.
+   * Tests that PHP can declare the classes before it runs the file.
    */
-  public function testEveryPublicMethodHasContract(): void {
-    $this->assertMethodsHaveContracts(Prompty::class);
-  }
-
   #[Group('module:flow')]
-  public function testEveryPublicStepHasContract(): void {
-    $this->assertMethodsHaveContracts(PromptyFlow::class);
+  public function testPublicClassesArePlain(): void {
+    foreach ([Prompty::class, PromptyFlow::class] as $class) {
+      $reflection = new \ReflectionClass($class);
+
+      $this->assertTrue($reflection->isFinal(), $class);
+      $this->assertFalse($reflection->getParentClass(), $class);
+      $this->assertSame([], $reflection->getInterfaceNames(), $class);
+    }
   }
 
   /**
-   * Assert that each public method of a class is documented in 1 place.
-   *
-   * An interface declares the method, or the method documents itself. A method
-   * with a module tag always documents itself.
-   *
-   * PHP does not compare parameter names, and callers pass arguments by name,
-   * so the names are compared here.
+   * Tests the rules that each file of the source follows.
+   */
+  #[Group('source')]
+  public function testSourceRules(): void {
+    $paths = [];
+
+    foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 4) . '/src', \FilesystemIterator::SKIP_DOTS)) as $file) {
+      $this->assertInstanceOf(\SplFileInfo::class, $file);
+      $paths[$file->getBasename('.php')] = $file->getPathname();
+    }
+
+    $this->assertArrayHasKey('Prompty', $paths);
+    $this->assertArrayHasKey('PromptyFlowRunner', $paths);
+    $public = ['Prompty', 'PromptyFlow', 'PromptyStepInterface'];
+    $interfaces = [];
+
+    foreach ($paths as $name => $path) {
+      $source = (string) file_get_contents($path);
+      $tokens = array_values(array_filter(\PhpToken::tokenize($source), static fn(\PhpToken $token): bool => !$token->isIgnorable()));
+
+      $this->assertSame(!in_array($name, $public, TRUE), str_contains($source, "\n * @prompty-internal\n"), $name . ' is either part of the public API or tagged as internal.');
+
+      foreach ($tokens as $index => $token) {
+        $this->assertFalse($token->is(T_TRAIT), $name . ' is a trait.');
+        $is_name = $token->is(['Prompty', '\Prompty', '\\' . Prompty::class]) && !$tokens[$index - 1]->is([T_NAMESPACE, T_OBJECT_OPERATOR]);
+        $this->assertFalse($is_name && $name !== 'Prompty', $name . ' names Prompty.');
+
+        if ($token->is(T_INTERFACE)) {
+          $interfaces[] = $name;
+        }
+      }
+    }
+
+    $this->assertSame(['PromptyStepInterface'], $interfaces);
+  }
+
+  /**
+   * Tests that each public method documents its parameters.
+   */
+  public function testEveryPublicMethodIsDocumented(): void {
+    $this->assertMethodsAreDocumented(Prompty::class);
+  }
+
+  #[Group('module:flow')]
+  public function testEveryPublicStepIsDocumented(): void {
+    $this->assertMethodsAreDocumented(PromptyFlow::class);
+  }
+
+  /**
+   * Assert that each public method of a class documents its parameters.
    *
    * @param class-string $class
-   *   The composed class.
+   *   The class.
    */
-  protected function assertMethodsHaveContracts(string $class): void {
-    $reflection = new \ReflectionClass($class);
-    $tagged = $this->taggedMethods($class);
-    $names = static fn(\ReflectionMethod $method): array => array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), $method->getParameters());
-
-    foreach ($this->publicApi($reflection) as $method) {
-      $name = $method->getName();
-
-      if (str_starts_with($name, '__')) {
+  protected function assertMethodsAreDocumented(string $class): void {
+    foreach ($this->publicApi(new \ReflectionClass($class)) as $method) {
+      if (str_starts_with($method->getName(), '__')) {
         continue;
       }
 
-      $contracts = array_values(array_filter($reflection->getInterfaces(), static fn(\ReflectionClass $interface): bool => $interface->hasMethod($name)));
-
-      if (isset($tagged[$name])) {
-        $this->assertSame([], $contracts, sprintf('An interface declares %s::%s().', $class, $name));
-      }
-
-      if ($contracts === []) {
-        preg_match_all('/@param [^$\n]+ \$(\w+)\n/', (string) $method->getDocComment(), $documented);
-        $this->assertSame($names($method), $documented[1], sprintf('%s::%s() does not document its parameters.', $class, $name));
-
-        continue;
-      }
-
-      $this->assertCount(1, $contracts, sprintf('More than 1 interface declares %s::%s().', $class, $name));
-      $this->assertSame($names($method), $names($contracts[0]->getMethod($name)), sprintf('%s::%s() and its interface name the parameters differently.', $class, $name));
+      $names = array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), $method->getParameters());
+      preg_match_all('/@param [^$\n]+ (?:\.{3})?\$(\w+)\n/', (string) $method->getDocComment(), $documented);
+      $this->assertSame($names, $documented[1], sprintf('%s::%s() does not document its parameters.', $class, $method->getName()));
     }
   }
 
@@ -109,18 +125,6 @@ final class PromptyModulesTest extends PromptyTestCase {
     $is_flow = $class->getName() === PromptyFlow::class;
 
     return array_values(array_filter($class->getMethods(\ReflectionMethod::IS_PUBLIC), static fn(\ReflectionMethod $method): bool => $is_flow || $method->isStatic()));
-  }
-
-  public function testBaseDrawsWithoutModules(): void {
-    $output = $this->getProperty($this->createBase(), 'output');
-    $this->assertInstanceOf(PromptyOutput::class, $output);
-
-    $drawn = $this->captureOutput(function () use ($output): void {
-      $output->clearRows($output->printLines(['soup', 'salad']));
-    });
-
-    $this->assertSame("soup\nsalad\n\r", $drawn);
-    $this->assertSame(0, $output->rows());
   }
 
   #[DataProvider('dataProviderHas')]
@@ -161,19 +165,15 @@ final class PromptyModulesTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderMissingMethod')]
   public function testMissingMethod(string $method, string $module): void {
-    // No build leaves out the module 'kitchen', so a class stands in for one.
-    $class = $module === 'kitchen' ? (new class() extends PromptyBase {
-
-      protected const array MISSING = ['soup' => 'kitchen'];
-
-      public function __construct() {}
-
-    })::class : Prompty::class;
-
     $this->expectException(\BadMethodCallException::class);
     $this->expectExceptionMessage(sprintf('Prompty::%s() is in the "%s" module, which this build leaves out. To add it, embed again with --with=%2$s and any module it needs, or use the full Prompty.php.', $method, $module));
 
-    $this->callStatic($class, $method);
+    // No build leaves out the module 'kitchen', so a list stands in for one.
+    if ($module === 'kitchen') {
+      PromptyRuntime::rejectCall('Prompty', $method, ['soup' => 'kitchen']);
+    }
+
+    $this->callStatic(Prompty::class, $method);
   }
 
   public static function dataProviderMissingMethod(): \Iterator {
@@ -334,32 +334,6 @@ final class PromptyModulesTest extends PromptyTestCase {
       $this->assertFalse(Prompty::has($module), sprintf('This build has the "%s" module, and lists %s() as missing.', $module, $method));
       $this->assertFalse(method_exists($class, (string) $method), sprintf('%s has %s(), and lists it as missing.', $class, $method));
     }
-  }
-
-  /**
-   * Create an instance of the base class with no module.
-   */
-  protected function createBase(): PromptyBase {
-    return new class() extends PromptyBase {
-
-      public function __construct() {
-        parent::__construct(new PromptyRuntime(new PromptyConfig(width: 80)));
-      }
-
-    };
-  }
-
-  /**
-   * List the methods of a class.
-   *
-   * @param class-string $name
-   *   The class.
-   *
-   * @return list<string>
-   *   The method names.
-   */
-  protected function declaredMethods(string $name): array {
-    return array_map(static fn(\ReflectionMethod $method): string => $method->getName(), (new \ReflectionClass($name))->getMethods());
   }
 
 }

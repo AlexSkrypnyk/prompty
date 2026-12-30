@@ -7,6 +7,8 @@ namespace AlexSkrypnyk\Prompty;
 /**
  * Asks for 1 option.
  *
+ * @phpstan-import-type PromptySharedArguments from PromptyControl
+ *
  * @prompty-module select
  * @prompty-requires input
  * @prompty-internal
@@ -28,22 +30,12 @@ class PromptySelectControl extends PromptyOptionsControl {
    *   Map of option key to display label.
    * @param string $default
    *   The key of the option to focus, or '' for the first one.
-   * @param string $description
-   *   The description, or '' for none.
    * @param array<int|string, string> $hints
    *   Map of option key to hint.
    * @param int|null $scroll
    *   The options to draw at once, or NULL for the configured number.
-   * @param string $help
-   *   The help, or '' for none.
-   * @param mixed $discovered
-   *   The value that answers without input. NULL takes the one of the step.
-   * @param callable|null $transform
-   *   Receives the answer and returns the one to use.
-   * @param bool|string $required
-   *   TRUE or a message to reject an empty answer.
-   * @param callable|null $validate
-   *   Receives the answer and the flow results, and returns NULL or an error.
+   * @param mixed ...$shared
+   *   The arguments after the label that PromptyControl takes, by name.
    */
   public function __construct(
     PromptyRuntime $runtime,
@@ -51,16 +43,12 @@ class PromptySelectControl extends PromptyOptionsControl {
     string $label,
     array $options = [],
     string $default = '',
-    string $description = '',
     array $hints = [],
     ?int $scroll = NULL,
-    string $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string $required = FALSE,
-    ?callable $validate = NULL,
+    mixed ...$shared,
   ) {
-    parent::__construct($runtime, $context, $label, $description, $help, $discovered, $transform, $required, $validate);
+    /** @var PromptySharedArguments $shared */
+    parent::__construct($runtime, $context, $label, ...$shared);
 
     $this->assertDeclaredOptions($options);
     $this->options = $options;

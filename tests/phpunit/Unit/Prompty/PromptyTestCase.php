@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
-use AlexSkrypnyk\Prompty\PromptyBase;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlowTree;
 use AlexSkrypnyk\Prompty\PromptyRunningTasks;
@@ -43,9 +42,7 @@ abstract class PromptyTestCase extends TestCase {
    *   The control.
    */
   protected static function createControl(array $step, string $widget, mixed ...$arguments): PromptyControl {
-    $p = (new \ReflectionMethod(Prompty::class, 'instance'))->invoke(NULL);
-    self::assertInstanceOf(Prompty::class, $p);
-    $runtime = (new \ReflectionProperty($p, 'runtime'))->getValue($p);
+    $runtime = (new \ReflectionMethod(Prompty::class, 'runtime'))->invoke(NULL);
     self::assertInstanceOf(PromptyRuntime::class, $runtime);
     /** @var class-string<\AlexSkrypnyk\Prompty\PromptyControl<string|bool|list<string>>> $control */
     $control = Prompty::class . ucfirst($widget) . 'Control';
@@ -143,25 +140,6 @@ abstract class PromptyTestCase extends TestCase {
     $p = $this->getStaticProperty('instance');
     $this->assertInstanceOf(Prompty::class, $p);
     $this->assertFalse($this->promptyRuntime($p)->terminal->isActive());
-  }
-
-  /**
-   * Create a Prompty subclass that keeps its own singleton.
-   */
-  protected function createSubclassInstance(): Prompty {
-    return new class() extends Prompty {
-
-      /**
-       * {@inheritdoc}
-       */
-      protected static ?PromptyBase $instance = NULL;
-
-      public function __construct() {
-        parent::__construct();
-        static::$instance = $this;
-      }
-
-    };
   }
 
   /**

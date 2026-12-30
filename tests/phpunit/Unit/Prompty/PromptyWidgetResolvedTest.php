@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyConfirmControl;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -420,12 +421,13 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   }
 
   #[Group('module:confirm')]
-  public function testConfirmStandaloneUsesTruthyFalsyOfSubclass(): void {
+  public function testConfirmStandaloneUsesTruthyFalsyOfItsInstance(): void {
     $this->createAndSetInstance();
-    $subclass = $this->createSubclassInstance();
-    $subclass::configure(truthy: ['aye'], falsy: ['nay']);
+    $p = $this->createInstance();
+    $this->configureInstance($p, truthy: ['aye'], falsy: ['nay']);
+    $runtime = $this->promptyRuntime($p);
 
-    $r = $this->runWidget(fn(): mixed => $subclass::confirm('OK?', discovered: 'nay'));
+    $r = $this->runWidget(fn(): mixed => (new PromptyConfirmControl($runtime, new PromptyStepContextStub($runtime->text, []), 'OK?', discovered: 'nay'))->ask());
 
     $this->assertFalse($r['result']);
   }
