@@ -144,6 +144,24 @@ final class PromptyTerminalTest extends PromptyTestCase {
     $this->assertSame([self::RAW], $this->log->getArrayCopy());
   }
 
+  #[Group('module:tasks')]
+  public function testNestedTaskLeavesTheTerminalSuspended(): void {
+    $p = $this->createAndSetInstance(['unicode' => FALSE]);
+    $terminal = $this->createTerminal('cooked');
+    $this->setProperty($p, 'terminal', $terminal);
+    $terminal->begin(TRUE);
+    $this->log->exchangeArray([]);
+
+    $this->captureOutput(function (): void {
+      Prompty::task('Preparing the order', action: function (): void {
+        Prompty::task('Preheating the oven', action: fn() => $this->log->append('inner action'));
+        $this->log->append('outer action');
+      });
+    });
+
+    $this->assertSame(['stty cooked', 'inner action', 'outer action', self::RAW], $this->log->getArrayCopy());
+  }
+
   public function testReleaseWhileSuspendedShowsTheCursor(): void {
     $terminal = $this->createTerminal('cooked');
     $terminal->begin(TRUE);
