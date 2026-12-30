@@ -88,18 +88,21 @@ final class PromptyTaskStreamsTest extends PromptyTestCase {
     $runtime = $this->promptyRuntime($this->createInstance());
     $streams = new PromptyTaskStreams($runtime->output);
     $lines = [];
+    $written = '';
 
-    $echoed = $this->captureOutput(function () use ($runtime, $streams, $is_echo, &$lines): void {
+    $this->captureOutput(function () use ($runtime, $streams, $is_echo, &$lines, &$written): void {
       $index = $streams->startStream($is_echo ? NULL : static fn(string $chunk): null => NULL, FALSE, static fn(string $line): null => NULL);
       $runtime->terminal->hideCursor();
       $runtime->output->write("Butter rubbed in\n");
       $runtime->terminal->showCursor();
       $lines = $streams->endStream($index);
-      $runtime->output->drawTo(NULL, $runtime->terminal->showCursor(...));
+      $runtime->output->drawTo(static function (string $chunk) use (&$written): void {
+        $written .= $chunk;
+      }, $runtime->terminal->showCursor(...));
     });
 
     $this->assertSame(['Butter rubbed in'], $lines);
-    $this->assertSame("\033[?25h", $echoed, 'The cursor is shown once no stream is open.');
+    $this->assertSame("\033[?25h", $written, 'The cursor is shown once no stream is open.');
   }
 
   /**
