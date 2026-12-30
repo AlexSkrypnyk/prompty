@@ -30,6 +30,17 @@ $note = function (string $point) use (&$modes): void {
 // next read.
 $settings = fn(): string => (string) preg_replace('/-?pendin/', '', (string) shell_exec('stty -a'));
 
+$error = 'none';
+$original = $settings();
+$finish = function () use (&$modes, &$error, $note, $settings, $original): void {
+  $note('end');
+
+  echo 'Modes: ' . implode(' ', $modes) . PHP_EOL;
+  echo 'Error: ' . $error . PHP_EOL;
+  echo 'Restored: ' . ($settings() === $original ? 'yes' : 'no') . PHP_EOL;
+  echo 'EXITED' . PHP_EOL;
+};
+
 $actions = [
   'flow' => fn(): ?array => Prompty::flow()->pause('start', 'Press any key to start the order...')->run(),
   'widget' => fn(): ?bool => Prompty::pause('Press any key to start the order...'),
@@ -51,12 +62,16 @@ $actions = [
       // The order goes on without the dish.
     }
   },
+  'exit' => function () use ($finish): never {
+    shell_exec('stty -echo');
+    // Runs after the shutdown function of the flow, which was registered first.
+    register_shutdown_function($finish);
+
+    exit(0);
+  },
 ];
 
 Prompty::configure(unicode: FALSE, width: 80);
-
-$original = $settings();
-$error = 'none';
 
 try {
   Prompty::flow()
@@ -78,9 +93,4 @@ catch (\RuntimeException $exception) {
   $error = $exception->getMessage();
 }
 
-$note('end');
-
-echo 'Modes: ' . implode(' ', $modes) . PHP_EOL;
-echo 'Error: ' . $error . PHP_EOL;
-echo 'Restored: ' . ($settings() === $original ? 'yes' : 'no') . PHP_EOL;
-echo 'EXITED' . PHP_EOL;
+$finish();

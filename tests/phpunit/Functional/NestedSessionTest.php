@@ -49,6 +49,7 @@ final class NestedSessionTest extends FunctionalTestCase {
     yield 'exception after a flow' => ['failed-flow', [$start], 'before=cooked end=cooked', 'The gas supply is off.'];
     yield 'exception inside a flow' => ['failed-inner-flow', [$start], 'before=cooked end=cooked', 'The gas supply is off.'];
     yield 'exception the action catches' => ['caught', [$send], $resumed, 'none'];
+    yield 'exit with changed settings' => ['exit', [], 'before=cooked end=cooked', 'none'];
   }
 
 }

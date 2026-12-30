@@ -286,7 +286,9 @@ class PromptyTerminal {
       return;
     }
 
-    $this->suspend();
+    // Also while suspended, because the code that runs then can change the
+    // settings.
+    $this->stty($this->saved);
     $this->saved = NULL;
     $this->isSuspended = FALSE;
     $this->showCursor();

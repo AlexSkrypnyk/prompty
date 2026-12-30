@@ -162,7 +162,7 @@ final class PromptyTerminalTest extends PromptyTestCase {
     $this->assertSame(['stty cooked', 'inner action', 'outer action', self::RAW], $this->log->getArrayCopy());
   }
 
-  public function testReleaseWhileSuspendedShowsTheCursor(): void {
+  public function testReleaseWhileSuspendedRestoresTheTerminal(): void {
     $terminal = $this->createTerminal('cooked');
     $terminal->begin(TRUE);
     $terminal->suspend();
@@ -171,7 +171,7 @@ final class PromptyTerminalTest extends PromptyTestCase {
     // What the shutdown function calls when the action ends the script.
     $this->callProtected($terminal, 'release');
 
-    $this->assertSame(["\033[?25h"], $this->log->getArrayCopy());
+    $this->assertSame(['stty cooked', "\033[?25h"], $this->log->getArrayCopy());
   }
 
   public function testRestoreKeepsTheSessionAndRunsOnce(): void {
