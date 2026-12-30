@@ -42,8 +42,6 @@ final class PromptyStepContextTest extends PromptyTestCase {
   public static function dataProviderNeutralAnswer(): \Iterator {
     $rejects = static fn(mixed $input): never => throw new \LogicException('There is no previous input to check.');
 
-    yield 'isStandalone' => ['isStandalone', [], TRUE];
-
     yield 'depth' => ['depth', [], 0];
 
     yield 'open' => ['open', [], []];

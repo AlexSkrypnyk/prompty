@@ -44,7 +44,7 @@ final class PromptyStepBackTest extends PromptyTestCase {
       }
     }
 
-    $this->assertSame($expected, $step_back->target());
+    $this->assertSame($expected, $this->callProtected($step_back, 'target'));
     $this->assertSame($expected !== NULL, $step_back->canStepBack());
     $this->assertSame($expected !== NULL, $step_back->request('ctrl-u'));
   }
@@ -121,7 +121,7 @@ final class PromptyStepBackTest extends PromptyTestCase {
     $this->assertFalse($step_back->isReplaying());
     $this->assertSame(1, $runtime->output->printLines(['Course']));
 
-    $this->assertSame(0, $step_back->target(), 'The journal keeps the steps before the reopened one.');
+    $this->assertSame(0, $this->callProtected($step_back, 'target'), 'The journal keeps the steps before the reopened one.');
   }
 
   public function testStepWithNoPreviousAnswerEndsTheReplay(): void {

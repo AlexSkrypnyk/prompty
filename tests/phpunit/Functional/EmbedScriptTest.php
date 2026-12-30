@@ -67,13 +67,13 @@ final class EmbedScriptTest extends EmbedTestCase {
     $this->assertStringNotContainsString('use AlexSkrypnyk\Prompty\Prompty', $content);
 
     // Every declaration is on 1 line.
-    $this->assertMatchesRegularExpression('/^(class Prompty extends PromptyBase \{.+\})$/m', $content);
+    $this->assertMatchesRegularExpression('/^(final class Prompty \{.+\})$/m', $content);
 
     $this->assertStringContainsString('\033[', $content);
 
     $this->assertDoesNotMatchRegularExpression('/^namespace\s+AlexSkrypnyk\\\\Prompty\s*;/m', $content);
 
-    $this->assertMatchesRegularExpression('/\/\/ @phpstan-ignore-next-line\nclass Prompty/', $content);
+    $this->assertMatchesRegularExpression('/\/\/ @phpstan-ignore-next-line\nfinal class Prompty/', $content);
 
     $this->assertStarterFlowWorks($target);
   }
@@ -328,7 +328,7 @@ final class EmbedScriptTest extends EmbedTestCase {
     $this->assertStringContainsString(" * Copyright (c) 2026 Alex Skrypnyk\n * https://github.com/AlexSkrypnyk/prompty\n", $content);
     $this->assertDoesNotMatchRegularExpression('/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/', $content);
     $this->assertStringContainsString('@license MIT', $content);
-    $this->assertStringContainsString(" * used as a part of other files.\n */\n// @phpstan-ignore-next-line\nclass Prompty", $content);
+    $this->assertStringContainsString(" * used as a part of other files.\n */\n// @phpstan-ignore-next-line\nfinal class Prompty", $content);
     $this->assertStringNotContainsString('PromptyFlowOptions', $content);
     $this->assertDoesNotMatchRegularExpression('/@(?:phpstan|psalm|phan)-/', str_replace('// @phpstan-ignore-next-line', '', $content));
   }

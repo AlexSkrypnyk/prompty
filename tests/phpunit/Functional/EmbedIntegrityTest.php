@@ -103,8 +103,6 @@ final class EmbedIntegrityTest extends EmbedTestCase {
 
     yield 'extract()' => ['public function dish(array $order): string { extract($order); return "stew"; }', 'The class uses extract(), which refers to variables by name'];
 
-    yield 'get_defined_vars()' => ['public function dish(string $dish): array { return \get_defined_vars(); }', 'The class uses get_defined_vars(), which refers to variables by name'];
-
     yield 'return by reference' => ['protected array $dishes = [];' . "\n" . 'public function &dishes(): array { return $this->dishes; }', 'The class has a method that returns by reference, which --compact does not support.'];
   }
 
@@ -250,7 +248,7 @@ final class EmbedIntegrityTest extends EmbedTestCase {
     $zeros = str_repeat('0', 64);
 
     $script_content = match ($mutation) {
-      'changed code' => str_replace('class Prompty extends', 'class Prompty  extends', $script_content),
+      'changed code' => str_replace('final class Prompty', 'final  class Prompty', $script_content),
       'changed marker hash' => (string) preg_replace('/ sha256=[0-9a-f]{64}/', ' sha256=' . $zeros, $script_content),
       'changed marker embedder' => (string) preg_replace('/ embedder=[0-9a-f]{64}/', ' embedder=' . $zeros, $script_content),
       'changed marker mode' => str_replace(' mode=min ', ' mode=compact ', $script_content),
@@ -525,8 +523,8 @@ final class EmbedIntegrityTest extends EmbedTestCase {
 
   protected function copySourceWithoutVersion(): string {
     $path = self::$tmp . '/Prompty.no-version.php';
-    $content = str_replace("  public const VERSION = '__PROMPTY_VERSION__';\n", '', $this->readFile(self::$root . '/Prompty.php'));
-    $this->assertStringNotContainsString('const VERSION', $content);
+    $content = str_replace("  public const string VERSION = '__PROMPTY_VERSION__';\n", '', $this->readFile(self::$root . '/Prompty.php'));
+    $this->assertStringNotContainsString(' VERSION =', $content);
     file_put_contents($path, $content);
 
     return $path;

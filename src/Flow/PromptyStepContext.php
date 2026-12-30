@@ -40,16 +40,6 @@ class PromptyStepContext {
   }
 
   /**
-   * Checks whether the call is outside a flow.
-   *
-   * @return bool
-   *   TRUE here, and FALSE for a step of a flow.
-   */
-  public function isStandalone(): bool {
-    return TRUE;
-  }
-
-  /**
    * Returns the nesting depth to draw at.
    *
    * @return int

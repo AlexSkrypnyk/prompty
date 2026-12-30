@@ -16,8 +16,8 @@
  * inserted code and the SHA-256 of this script.
  *
  * The class can be embedded with some of its modules only, and the start
- * marker then lists them. A class, a trait or a method names its module in its
- * docblock, so the list is read from the class file itself.
+ * marker then lists them. A class or a method names its module in its docblock,
+ * so the list is read from the class file itself.
  *
  * The same source, mode and modules always produce the same bytes, so the
  * inserted code can be compared with a rebuild from a release. On the first
@@ -61,7 +61,7 @@ define('EMBED_EDITIONS', [
 define('EMBED_MODULES_PATTERN', '/\bconst\s+array\s+MODULES\s*=\s*\[([^\]]*)\]/');
 
 // Group 1 is the methods the build lost, each with its module. A class with
-// this constant is part of the public API, and so is a class that extends it.
+// this constant is part of the public API.
 define('EMBED_MISSING_PATTERN', '/\bconst\s+array\s+MISSING\s*=\s*\[([^\]]*)\]/');
 
 // The start of a class at the start of a line, with its modifiers.
@@ -69,10 +69,6 @@ define('EMBED_CLASS_PATTERN', '/^(?:(?:abstract|final|readonly)\s+)*class\s+\w+/
 
 // The keywords that can stand between a docblock and 'class'.
 define('EMBED_CLASS_MODIFIERS', [T_ABSTRACT, T_FINAL, T_READONLY]);
-
-// A class header that implements interfaces: what comes before the keyword, the
-// whitespace before each name, the names, and the opening brace.
-define('EMBED_IMPLEMENTS_PATTERN', '/^((?:(?:abstract|final|readonly) )*class \w+(?: extends \w+)?) implements(\s+)(\w+(?:,\s*\w+)*)(\s*\{)/m');
 
 // The line that names a build. scripts/build.php writes the first one, so a
 // class file without it stays without it.
@@ -109,7 +105,7 @@ define('EMBED_RESERVED_WORDS', [
 ]);
 
 // These read or write variables by name, so renaming breaks them.
-define('EMBED_NAME_SENSITIVE_FUNCTIONS', ['compact', 'extract', 'get_defined_vars']);
+define('EMBED_NAME_SENSITIVE_FUNCTIONS', ['compact', 'extract']);
 
 // Tokens that can sit between a visibility keyword and the member it applies
 // to.
@@ -307,10 +303,12 @@ function embed_compact_assert_supported(array $tokens): void {
  *   Tokens of the class from token_get_all().
  * @param int $index
  *   The index of the method's 'function' token.
+ * @param string $class
+ *   The lowercase name of the class that declares the method.
  * @param bool $is_api
  *   Whether a script can call the method.
  *
- * @return array{name: string, is_api: bool, start: int, body: int|null, end: int, parameters: list<string>, references: list<string>}
+ * @return array{name: string, class: string, is_api: bool, start: int, body: int|null, end: int, parameters: list<string>, references: list<string>}
  *   The method, with the index of its 'function' token, of the '{' that opens
  *   its body or NULL when it has none, and of its last token. The
  *   parameters, and those of them passed by reference.
@@ -319,7 +317,7 @@ function embed_compact_assert_supported(array $tokens): void {
  *   When the method has no name, returns by reference, promotes a
  *   constructor parameter, or has no end.
  */
-function embed_compact_method(array $tokens, int $index, bool $is_api): array {
+function embed_compact_method(array $tokens, int $index, string $class, bool $is_api): array {
   $count = count($tokens);
   $name_index = find_significant_token($tokens, $index + 1, 1);
 
@@ -370,6 +368,7 @@ function embed_compact_method(array $tokens, int $index, bool $is_api): array {
 
   $method = [
     'name' => $name,
+    'class' => $class,
     'is_api' => $is_api,
     'start' => $index,
     'body' => NULL,
@@ -445,25 +444,28 @@ function embed_compact_internal_classes(string $source): array {
 }
 
 /**
- * Lists the properties and methods of the classes of a file.
+ * Lists the properties, constants and methods of the classes of a file.
  *
  * @param array<int, array{int, string, int}|string> $tokens
  *   Tokens of the classes from token_get_all().
  * @param list<string> $internal
  *   The classes from embed_compact_internal_classes().
  *
- * @return array{properties: array<string, bool>, methods: list<array{name: string, is_api: bool, start: int, body: int|null, end: int, parameters: list<string>, references: list<string>}>}
- *   Whether a script can read each property, keyed by name, and the methods
- *   in source order. A property name counts as readable when 1 class makes it
- *   so.
+ * @return array{properties: array<string, bool>, constants: array<string, bool>, methods: list<array{name: string, class: string, is_api: bool, start: int, body: int|null, end: int, parameters: list<string>, references: list<string>}>}
+ *   Whether each property and each constant keeps its name, keyed by name, and
+ *   the methods in source order. A name that 1 class has to keep is kept in
+ *   every class. A class that is not internal keeps every constant, because
+ *   this script reads some of them.
  *
  * @throws \RuntimeException
  *   When a method cannot be read.
  */
 function embed_compact_members(array $tokens, array $internal): array {
   $properties = [];
+  $constants = [];
   $methods = [];
   $visibility = NULL;
+  $class = '';
   $is_internal = FALSE;
   $count = count($tokens);
 
@@ -479,7 +481,8 @@ function embed_compact_members(array $tokens, array $internal): array {
 
       // A constant can hold Prompty::class, which declares nothing.
       if ($previous === NULL || !is_array($tokens[$previous]) || $tokens[$previous][0] !== T_DOUBLE_COLON) {
-        $is_internal = in_array(strtolower(embed_name_after($tokens, $i)), $internal, TRUE);
+        $class = strtolower(embed_name_after($tokens, $i));
+        $is_internal = in_array($class, $internal, TRUE);
       }
 
       $visibility = NULL;
@@ -501,9 +504,23 @@ function embed_compact_members(array $tokens, array $internal): array {
       continue;
     }
 
+    // Of several constants in 1 declaration, only the first is listed.
+    if ($token_type === T_CONST) {
+      $equals = $i;
+
+      while ($tokens[$equals] !== '=') {
+        $equals++;
+      }
+
+      $name = $tokens[(int) find_significant_token($tokens, $equals - 1, -1)][1];
+      $constants[$name] = !$is_internal || ($constants[$name] ?? FALSE);
+      $visibility = NULL;
+      continue;
+    }
+
     // Skipping the body leaves only class-level tokens for this loop.
     if ($token_type === T_FUNCTION) {
-      $method = embed_compact_method($tokens, $i, $is_api);
+      $method = embed_compact_method($tokens, $i, $class, $is_api);
       $methods[] = $method;
       $i = $method['end'];
       $visibility = NULL;
@@ -515,7 +532,7 @@ function embed_compact_members(array $tokens, array $internal): array {
     }
   }
 
-  return ['properties' => $properties, 'methods' => $methods];
+  return ['properties' => $properties, 'constants' => $constants, 'methods' => $methods];
 }
 
 /**
@@ -525,22 +542,26 @@ function embed_compact_members(array $tokens, array $internal): array {
  *   Tokens of the class from token_get_all().
  *
  * @return array<string, array<string, bool>>
- *   Argument names keyed by the lowercase name of the function or method
- *   called, '__construct' for a call with 'new', or '' when the callee has
- *   no name, such as a closure in a variable. The name '...' stands for an
- *   unpacked array, whose keys can name any parameter, and '(...)' for a
- *   closure made of the method.
+ *   Argument names keyed by what embed_compact_callee() returns for the
+ *   function, method or class called. The name '...' stands for an unpacked
+ *   array, whose keys can name any parameter, and '(...)' for a closure made of
+ *   the method.
  */
 function embed_compact_named_arguments(array $tokens): array {
   $named = [];
   $callees = [];
+  $class = '';
   $count = count($tokens);
 
   for ($i = 0; $i < $count; $i++) {
     $token = $tokens[$i];
 
+    if (is_array($token) && $token[0] === T_CLASS && !embed_compact_is_class_name($tokens, $i)) {
+      $class = strtolower(embed_name_after($tokens, $i));
+    }
+
     if ($token === '(') {
-      $callees[] = embed_compact_callee($tokens, $i);
+      $callees[] = embed_compact_callee($tokens, $i, $class);
       continue;
     }
 
@@ -585,18 +606,39 @@ function embed_compact_named_arguments(array $tokens): array {
 }
 
 /**
+ * Tells whether a 'class' token reads the name of a class.
+ *
+ * @param array<int, array{int, string, int}|string> $tokens
+ *   Tokens of the class from token_get_all().
+ * @param int $index
+ *   The index of the T_CLASS token.
+ *
+ * @return bool
+ *   TRUE for Prompty::class, and FALSE for the declaration of a class.
+ */
+function embed_compact_is_class_name(array $tokens, int $index): bool {
+  $previous = find_significant_token($tokens, $index - 1, -1);
+
+  return $previous !== NULL && is_array($tokens[$previous]) && $tokens[$previous][0] === T_DOUBLE_COLON;
+}
+
+/**
  * Names the function or method that an opening parenthesis calls.
  *
  * @param array<int, array{int, string, int}|string> $tokens
  *   Tokens of the class from token_get_all().
  * @param int $index
  *   The index of the '(' token.
+ * @param string $class
+ *   The lowercase name of the class that holds the call.
  *
  * @return string
- *   The lowercase name, '__construct' after 'new', or '' when there is no
- *   name or the parenthesis opens the parameters of a declaration.
+ *   The lowercase name, or '' when there is no name or the parenthesis opens
+ *   the parameters of a declaration. The call of a constructor gives 'new ' and
+ *   the lowercase name of its class. For 'self', 'static' and 'parent' the
+ *   class that holds the call follows, as in 'new parent promptytable'.
  */
-function embed_compact_callee(array $tokens, int $index): string {
+function embed_compact_callee(array $tokens, int $index, string $class): string {
   $name_index = find_significant_token($tokens, $index - 1, -1);
 
   if ($name_index === NULL || !is_array($tokens[$name_index])) {
@@ -607,11 +649,190 @@ function embed_compact_callee(array $tokens, int $index): string {
 
   $previous_type = $previous !== NULL && is_array($tokens[$previous]) ? $tokens[$previous][0] : NULL;
 
+  $name = strtolower($tokens[$name_index][1]);
+  $created = NULL;
+
   if ($previous_type === T_NEW) {
-    return '__construct';
+    $created = $name;
+  }
+  elseif ($name === '__construct' && $previous !== NULL && $previous_type === T_DOUBLE_COLON) {
+    $created = strtolower($tokens[(int) find_significant_token($tokens, $previous - 1, -1)][1]);
   }
 
-  return $tokens[$name_index][0] === T_STRING && $previous_type !== T_FUNCTION ? strtolower($tokens[$name_index][1]) : '';
+  if ($created !== NULL) {
+    $is_relative = in_array($created, ['self', 'static', 'parent'], TRUE);
+
+    return 'new ' . substr('\\' . $created, (int) strrpos('\\' . $created, '\\') + 1) . ($is_relative ? ' ' . $class : '');
+  }
+
+  return $tokens[$name_index][0] === T_STRING && $previous_type !== T_FUNCTION ? $name : '';
+}
+
+/**
+ * Lists the classes whose constructors can receive arguments by name.
+ *
+ * An expression can name the class to create, as in 'new $control(...)'. It can
+ * be any class that the file names with '::class', so those count as well. A
+ * script creates no internal class, so the calls in the file are the only ones.
+ *
+ * @param array<int, array{int, string, int}|string> $tokens
+ *   Tokens of the classes from token_get_all().
+ * @param array<string, array<string, bool>> $named
+ *   The argument names from embed_compact_named_arguments().
+ *
+ * @return list<string>
+ *   The lowercase class names, with the classes they extend.
+ */
+function embed_compact_named_constructors(array $tokens, array $named): array {
+  $parents = [];
+  $class_names = [];
+  $class = '';
+  $is_computed = FALSE;
+
+  foreach ($tokens as $index => $token) {
+    if (!is_array($token)) {
+      continue;
+    }
+
+    $next = find_significant_token($tokens, $index + 1, 1);
+
+    if ($token[0] === T_NEW && $next !== NULL) {
+      $is_computed = $is_computed || $tokens[$next] === '(' || $tokens[$next][0] === T_VARIABLE;
+    }
+    elseif ($token[0] === T_EXTENDS) {
+      $parents[$class] = strtolower(embed_name_after($tokens, $index));
+    }
+    elseif ($token[0] === T_CLASS && !embed_compact_is_class_name($tokens, $index)) {
+      $class = strtolower(embed_name_after($tokens, $index));
+    }
+    elseif ($token[0] === T_DOUBLE_COLON && $next !== NULL && is_array($tokens[$next]) && $tokens[$next][0] === T_CLASS) {
+      $named_class = $tokens[(int) find_significant_token($tokens, $index - 1, -1)];
+      $class_names[] = is_array($named_class) ? strtolower($named_class[1]) : '';
+    }
+  }
+
+  // What 'static' names depends on the call, so it stands for every class that
+  // extends another or is extended.
+  $related = [...array_keys($parents), ...array_values($parents)];
+  $classes = $is_computed ? $class_names : [];
+
+  if (array_intersect($classes, ['self', 'static', 'parent']) !== []) {
+    array_push($classes, ...$related);
+  }
+
+  foreach (array_keys($named) as $callee) {
+    if (!str_starts_with($callee, 'new ')) {
+      continue;
+    }
+
+    [$name, $caller] = [...explode(' ', substr($callee, 4)), ''];
+    array_push($classes, ...match ($name) {
+      'self' => [$caller],
+      'static' => [$caller, ...$related],
+      'parent' => [$parents[$caller] ?? ''],
+      default => [$name],
+    });
+  }
+
+  // The classes added here are visited too, and each class only once.
+  for ($index = 0; $index < count($classes); $index++) {
+    $parent = $parents[$classes[$index]] ?? NULL;
+
+    if ($parent !== NULL && !in_array($parent, $classes, TRUE)) {
+      $classes[] = $parent;
+    }
+  }
+
+  return array_values(array_unique($classes));
+}
+
+/**
+ * Finds the tokens that name a constant to rename.
+ *
+ * A constant is named where it is declared, and after 'self', 'static',
+ * 'parent' or a class of the file. When an expression or a qualified name names
+ * the class, the constant can belong to any class, so it keeps its name.
+ *
+ * @param array<int, array{int, string, int}|string> $tokens
+ *   Tokens of the classes from token_get_all().
+ * @param array<string, bool> $constants
+ *   The constants from embed_compact_members().
+ *
+ * @return array<int, string>
+ *   The constant names, keyed by token index.
+ */
+function embed_compact_constants(array $tokens, array $constants): array {
+  $classes = ['self', 'static', 'parent'];
+  $uses = [];
+  $kept = array_filter($constants);
+
+  foreach ($tokens as $index => $token) {
+    if (is_array($token) && in_array($token[0], EMBED_DECLARATION_TOKENS, TRUE)) {
+      $classes[] = strtolower(embed_name_after($tokens, $index));
+    }
+  }
+
+  foreach ($tokens as $index => $token) {
+    if (!is_array($token) || $token[0] !== T_STRING || !isset($constants[$token[1]])) {
+      continue;
+    }
+
+    $previous = find_significant_token($tokens, $index - 1, -1);
+    $next = find_significant_token($tokens, $index + 1, 1);
+    $previous_type = $previous !== NULL && is_array($tokens[$previous]) ? $tokens[$previous][0] : NULL;
+
+    // A type or the 'const' keyword comes before the name in a declaration.
+    if (in_array($previous_type, [T_CONST, T_ARRAY, T_STRING], TRUE) && $next !== NULL && $tokens[$next] === '=') {
+      $uses[$index] = $token[1];
+      continue;
+    }
+
+    if ($previous === NULL || $previous_type !== T_DOUBLE_COLON || ($next !== NULL && $tokens[$next] === '(')) {
+      continue;
+    }
+
+    $class = $tokens[(int) find_significant_token($tokens, $previous - 1, -1)];
+
+    if (!is_array($class) || !in_array($class[0], [T_STRING, T_STATIC], TRUE)) {
+      $kept[$token[1]] = TRUE;
+    }
+    elseif (in_array(strtolower($class[1]), $classes, TRUE)) {
+      $uses[$index] = $token[1];
+    }
+  }
+
+  return array_filter($uses, fn(string $name): bool => !isset($kept[$name]));
+}
+
+/**
+ * Lists the variables of a method that reads its variables by name.
+ *
+ * @param array<int, array{int, string, int}|string> $tokens
+ *   Tokens of the classes from token_get_all().
+ * @param array{start: int, end: int} $method
+ *   The method.
+ *
+ * @return array<string, bool>
+ *   The names as keys, or none when the method does not call
+ *   get_defined_vars().
+ */
+function embed_compact_variables_by_name(array $tokens, array $method): array {
+  $names = [];
+  $is_read = FALSE;
+
+  for ($i = $method['start']; $i <= $method['end']; $i++) {
+    if (!is_array($tokens[$i])) {
+      continue;
+    }
+
+    if ($tokens[$i][0] === T_VARIABLE) {
+      $names[substr($tokens[$i][1], 1)] = TRUE;
+    }
+
+    $is_read = $is_read || strtolower(ltrim($tokens[$i][1], '\\')) === 'get_defined_vars';
+  }
+
+  return $is_read ? $names : [];
 }
 
 /**
@@ -622,7 +843,7 @@ function embed_compact_callee(array $tokens, int $index): string {
  *
  * @param array<int, array{int, string, int}|string> $tokens
  *   Tokens of the class from token_get_all().
- * @param array{name: string, is_api: bool, start: int, body: int|null, end: int, parameters: list<string>, references: list<string>} $method
+ * @param array{name: string, class: string, is_api: bool, start: int, body: int|null, end: int, parameters: list<string>, references: list<string>} $method
  *   The method.
  * @param array<int, string> $candidates
  *   Parameters that keep their names in the signature.
@@ -751,12 +972,14 @@ function embed_compact_this_uses(array $tokens, array $method): array {
  * Protected properties and methods get short names, the shortest for the
  * most used, and so do the public ones of an internal class. A renamed member
  * is renamed in every class, because a call does not name the class it calls.
- * A name that a script can use therefore stays as it is in every class.
+ * A name that a script can use therefore stays as it is in every class. The
+ * constants of an internal class get short names too.
  *
  * Variables and parameters get short names per method, closures included, so
  * every method starts again from 'a'. Parameters keep their names in the
- * signature when the method keeps its name, and when a call passes them by
- * name. The body can use a short alias for them.
+ * signature when a script can call the method, and when a call can pass them by
+ * name. The body can use a short alias for them. A method that calls
+ * get_defined_vars() keeps all of its names.
  *
  * @param string $class_code
  *   The class declarations, without an opening tag.
@@ -775,6 +998,8 @@ function embed_compact(string $class_code, array $internal): string {
 
   $members = embed_compact_members($tokens, $internal);
   $named = embed_compact_named_arguments($tokens);
+  $named_constructors = embed_compact_named_constructors($tokens, $named);
+  $constants = embed_compact_constants($tokens, $members['constants']);
   $methods = $members['methods'];
 
   // PHP matches method names without case, so both lists are lowercase.
@@ -793,7 +1018,9 @@ function embed_compact(string $class_code, array $internal): string {
   }
 
   $renamed_methods = array_diff_key($renamed_methods, $kept_methods);
-  $reserved = ['m' => $kept_methods + array_fill_keys(EMBED_RESERVED_WORDS, TRUE), 'p' => []];
+  $words = array_fill_keys(EMBED_RESERVED_WORDS, TRUE);
+  $kept_constants = array_diff_key($members['constants'], array_flip($constants));
+  $reserved = ['m' => $kept_methods + $words, 'p' => [], 'c' => array_change_key_case($kept_constants) + $words];
   $renamed_properties = [];
 
   foreach ($members['properties'] as $property => $is_api) {
@@ -820,19 +1047,21 @@ function embed_compact(string $class_code, array $internal): string {
   $this_aliased = [];
 
   foreach ($methods as $scope => $method) {
-    $kept[$scope] = array_fill_keys(EMBED_RESERVED_VARIABLES, TRUE) + ($named[''] ?? []);
+    $read_by_name = embed_compact_variables_by_name($tokens, $method);
+    $kept[$scope] = array_fill_keys(EMBED_RESERVED_VARIABLES, TRUE) + ($named[''] ?? []) + $read_by_name;
     $method_name = strtolower($method['name']);
+    $is_called_by_name = $method_name === '__construct' ? $method['is_api'] || in_array($method['class'], $named_constructors, TRUE) : isset($kept_methods[$method_name]);
     // A call of a closure does not name the method, so an array unpacked into
     // any closure can hold the parameter names of every method made into one.
     $is_unpacked = isset($named[$method_name]['...']) || (isset($named[$method_name]['(...)']) && isset($named['']['...']));
-    $by_name = isset($kept_methods[$method_name]) || $is_unpacked ? $method['parameters'] : array_intersect($method['parameters'], array_keys($named[$method_name] ?? []));
+    $by_name = $is_called_by_name || $is_unpacked ? $method['parameters'] : array_intersect($method['parameters'], array_keys($named[$method_name] ?? []));
     $signature_kept[$scope] = array_fill_keys(array_diff($by_name, array_keys($kept[$scope])), TRUE);
     $aliases[$scope] = embed_compact_aliases($tokens, $method, array_diff(array_keys($signature_kept[$scope]), $method['references']));
     $reserved['s' . $scope] = array_change_key_case($kept[$scope] + $signature_kept[$scope]);
 
     $this_uses = embed_compact_this_uses($tokens, $method);
 
-    if (count($this_uses) * 3 > 9) {
+    if (count($this_uses) * 3 > 9 && $read_by_name === []) {
       $this_aliased[$scope] = TRUE;
 
       foreach ($this_uses as $this_use) {
@@ -842,7 +1071,8 @@ function embed_compact(string $class_code, array $internal): string {
   }
 
   // Each occurrence to rename, keyed by token index, with the group whose
-  // map renames it: 'm' methods, 'p' properties, 's<n>' variables of method n.
+  // map renames it: 'm' methods, 'p' properties, 'c' constants, 's<n>'
+  // variables of method n.
   $occurrences = [];
   $counts = [];
   $method_count = count($methods);
@@ -885,6 +1115,7 @@ function embed_compact(string $class_code, array $internal): string {
       $role = embed_compact_member_role($tokens, $index);
       $name = $role === 'method' ? strtolower($name) : $name;
       $group = match (TRUE) {
+        isset($constants[$index]) => 'c',
         $role === 'method' && isset($renamed_methods[$name]) => 'm',
         $role === 'property' && isset($renamed_properties[$name]) => 'p',
         default => NULL,
@@ -949,7 +1180,7 @@ function embed_compact(string $class_code, array $internal): string {
 }
 
 /**
- * Removes the whitespace that PHP does not need between tokens.
+ * Removes the whitespace and the trailing commas that PHP does not need.
  *
  * @param string $code
  *   Code without an opening tag.
@@ -964,7 +1195,9 @@ function embed_compact_whitespace(string $code): string {
 
   for ($i = 1; $i < $count; $i++) {
     if (!is_array($tokens[$i])) {
-      $output .= $tokens[$i];
+      $next = find_significant_token($tokens, $i + 1, 1);
+      $is_trailing_comma = $tokens[$i] === ',' && $next !== NULL && in_array($tokens[$next], [')', ']', '}'], TRUE);
+      $output .= $is_trailing_comma ? '' : $tokens[$i];
       continue;
     }
 
@@ -1071,14 +1304,20 @@ function embed_source_identity(array $tokens): array {
       continue;
     }
 
-    $name_index = find_significant_token($tokens, $i + 1, 1);
+    // A constant can have a type before its name, so look back from the '='.
+    $equals_index = $i + 1;
+
+    while ($equals_index < $count && !in_array($tokens[$equals_index], ['=', ';'], TRUE)) {
+      $equals_index++;
+    }
+
+    $name_index = find_significant_token($tokens, $equals_index - 1, -1);
 
     if ($name_index === NULL || !is_array($tokens[$name_index]) || $tokens[$name_index][1] !== 'VERSION') {
       continue;
     }
 
-    $equals_index = find_significant_token($tokens, $name_index + 1, 1);
-    $value_index = $equals_index === NULL ? NULL : find_significant_token($tokens, $equals_index + 1, 1);
+    $value_index = find_significant_token($tokens, $equals_index + 1, 1);
 
     if ($value_index === NULL || !is_array($tokens[$value_index]) || $tokens[$value_index][0] !== T_CONSTANT_ENCAPSED_STRING) {
       continue;
@@ -1405,8 +1644,7 @@ function embed_modules_assert_known(array $modules, array $available): void {
  *   The modules of the build, in the order the class file lists them.
  *
  * @throws \RuntimeException
- *   When a module is unknown, a module needs one the set leaves out, or 2
- *   modules override the same method.
+ *   When a module is unknown, or a module needs one the set leaves out.
  */
 function embed_modules_resolve(array $declarations, array $available, array $modules): array {
   embed_modules_assert_known($modules, $available);
@@ -1433,53 +1671,14 @@ function embed_modules_resolve(array $declarations, array $available, array $mod
     throw new \RuntimeException(implode(' ', $unmet));
   }
 
-  $kept = embed_declarations_kept($declarations, $resolved);
-  $methods = array_column($kept, 'methods', 'name');
-  $owners = array_column($kept, 'module', 'name');
-
-  foreach ($kept as $declaration) {
-    $overrides = [];
-
-    foreach ($declaration['traits'] as $trait) {
-      foreach (array_column($methods[$trait] ?? [], 'name') as $method) {
-        $other = $overrides[strtolower($method)] ?? NULL;
-
-        if ($other !== NULL) {
-          throw new \RuntimeException(sprintf('Modules "%s" and "%s" both override %s::%s(). Only 1 module can override a method.', $owners[$other], $owners[$trait], $declaration['name'], $method));
-        }
-
-        $overrides[strtolower($method)] = $trait;
-      }
-    }
-  }
-
   return $resolved;
-}
-
-/**
- * Lists the interfaces a class implements.
- *
- * @param array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>} $declaration
- *   The declaration.
- *
- * @return list<string>
- *   The interface names, or none when the declaration is not a class.
- */
-function embed_implemented_interfaces(array $declaration): array {
-  if ($declaration['kind'] !== 'class' || preg_match(EMBED_IMPLEMENTS_PATTERN, $declaration['code'], $match) !== 1) {
-    return [];
-  }
-
-  return preg_split('/,\s*/', $match[3]) ?: [];
 }
 
 /**
  * Picks the declarations of a build.
  *
- * A step trait and its interface belong to the widget's module, and the class
- * that names them to the flow module. A trait or an interface is left out when
- * only classes outside the build name it. A declaration that stays loses the
- * methods whose module the build leaves out.
+ * A declaration that stays loses the methods whose module the build leaves
+ * out.
  *
  * @param list<array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}> $declarations
  *   The declarations of the class file.
@@ -1491,9 +1690,6 @@ function embed_implemented_interfaces(array $declaration): array {
  */
 function embed_declarations_kept(array $declarations, array $modules): array {
   $kept = array_filter($declarations, fn(array $declaration): bool => $declaration['module'] === NULL || in_array($declaration['module'], $modules, TRUE));
-  $list_named = fn(array $classes): array => array_merge(...array_column($classes, 'traits'), ...array_map(embed_implemented_interfaces(...), $classes));
-  $unused = array_diff($list_named($declarations), $list_named(array_values($kept)));
-  $kept = array_filter($kept, fn(array $declaration): bool => !in_array($declaration['name'], $unused, TRUE));
 
   return array_values(array_map(fn(array $declaration): array => embed_declaration_reduce($declaration, $modules), $kept));
 }
@@ -1530,19 +1726,16 @@ function embed_declaration_reduce(array $declaration, array $modules): array {
  *   The declarations of a class file.
  *
  * @return list<string>
- *   The names of the classes that have a MISSING constant or inherit one, and
- *   that no class in the file extends.
+ *   The names of the classes that have a MISSING constant.
  */
 function embed_api_classes(array $declarations): array {
-  $parents = array_filter(array_column($declarations, 'parent'));
-  $classes = array_filter($declarations, fn(array $declaration): bool => $declaration['kind'] === 'class' && !in_array($declaration['name'], $parents, TRUE));
-  $has_map = fn(string $class): bool => preg_grep(EMBED_MISSING_PATTERN, array_column(embed_class_parts($declarations, $class), 'code')) !== [];
-
-  return array_values(array_filter(array_column($classes, 'name'), $has_map));
+  return array_keys(preg_grep(EMBED_MISSING_PATTERN, array_column($declarations, 'code', 'name')) ?: []);
 }
 
 /**
  * Lists the declarations that the members of a class come from.
+ *
+ * The code in a script can spread a public API class over a parent and traits.
  *
  * @param list<array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}> $declarations
  *   The declarations of a class file.
@@ -1712,22 +1905,21 @@ function embed_source_reduce(string $source, array $declarations, array $modules
  *   names are sorted, so the order of the reductions does not matter.
  */
 function embed_missing_write(array $declarations, array $kept): array {
-  foreach (embed_api_classes($kept) as $class) {
-    $lost = array_filter(array_diff_key(embed_api_methods($declarations, $class), embed_api_methods($kept, $class)));
-    $parts = array_column(embed_class_parts($kept, $class), 'name');
+  $classes = embed_api_classes($kept);
 
-    foreach ($kept as $index => $declaration) {
-      if (!in_array($declaration['name'], $parts, TRUE) || preg_match(EMBED_MISSING_PATTERN, $declaration['code'], $match) !== 1) {
-        continue;
-      }
-
-      preg_match_all("/'([^']+)'\s*=>\s*'([^']+)'/", $match[1], $listed);
-      $missing = array_combine($listed[1], $listed[2]) + $lost;
-      ksort($missing);
-      $entries = array_map(fn(string $method, string $module): string => sprintf("    '%s' => '%s',\n", $method, $module), array_keys($missing), $missing);
-      $list = $entries === [] ? '[]' : "[\n" . implode('', $entries) . '  ]';
-      $kept[$index]['code'] = (string) preg_replace(EMBED_MISSING_PATTERN, 'const array MISSING = ' . $list, $declaration['code'], 1);
+  foreach ($kept as $index => $declaration) {
+    if (!in_array($declaration['name'], $classes, TRUE)) {
+      continue;
     }
+
+    $lost = array_filter(array_diff_key(embed_api_methods($declarations, $declaration['name']), embed_api_methods($kept, $declaration['name'])));
+    preg_match(EMBED_MISSING_PATTERN, $declaration['code'], $match);
+    preg_match_all("/'([^']+)'\s*=>\s*'([^']+)'/", $match[1] ?? '', $listed);
+    $missing = array_combine($listed[1], $listed[2]) + $lost;
+    ksort($missing);
+    $entries = array_map(fn(string $method, string $module): string => sprintf("    '%s' => '%s',\n", $method, $module), array_keys($missing), $missing);
+    $list = $entries === [] ? '[]' : "[\n" . implode('', $entries) . '  ]';
+    $kept[$index]['code'] = (string) preg_replace(EMBED_MISSING_PATTERN, 'const array MISSING = ' . $list, $declaration['code'], 1);
   }
 
   return $kept;
@@ -1744,67 +1936,10 @@ function embed_missing_write(array $declarations, array $kept): array {
  *   The declarations to keep.
  *
  * @return string
- *   The class file with those declarations only. Its classes name no trait and
- *   no interface that is left out.
+ *   The class file with those declarations only.
  */
 function embed_source_join(string $source, array $declarations, array $kept): string {
-  $names = array_column($kept, 'name');
-  $code = [];
-
-  foreach ($kept as $declaration) {
-    if ($declaration['kind'] !== 'class') {
-      $code[] = $declaration['code'];
-      continue;
-    }
-
-    $interfaces = array_intersect(embed_implemented_interfaces($declaration), $names);
-    $reduced = (string) preg_replace_callback(EMBED_IMPLEMENTS_PATTERN, fn(array $match): string => $match[1] . ($interfaces === [] ? ' {' : ' implements' . $match[2] . implode(',' . $match[2], $interfaces) . $match[4]), $declaration['code'], 1);
-    $reduced = (string) preg_replace_callback('/^\h*use (\w+);\R/m', fn(array $match): string => in_array($match[1], $names, TRUE) ? $match[0] : '', $reduced);
-    // A class with no trait left keeps 1 blank line after its brace.
-    $code[] = (string) preg_replace('/\{\R\R\R/', "{\n\n", $reduced, 1);
-  }
-
-  return substr($source, 0, $declarations[0]['start']) . implode("\n\n", $code) . "\n";
-}
-
-/**
- * Removes the interfaces that only describe the classes of a class file.
- *
- * Such an interface has 2 uses in the file: its declaration and the classes
- * that implement it. An interface named anywhere else, or that no class in the
- * file implements, is for the code that uses the class file, so it stays.
- *
- * @param string $source
- *   The content of the class file.
- *
- * @return string
- *   The class file without those interfaces.
- */
-function embed_source_without_contracts(string $source): string {
-  $declarations = embed_declarations($source);
-  $implementers = array_count_values(array_merge(...array_map(embed_implemented_interfaces(...), $declarations)));
-  $name_tokens = [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE];
-  $mentions = [];
-  $kept = [];
-
-  foreach (token_get_all($source) as $token) {
-    if (is_array($token) && in_array($token[0], $name_tokens, TRUE)) {
-      // PHP matches class names without case.
-      $mentioned = strtolower(substr('\\' . $token[1], (int) strrpos('\\' . $token[1], '\\') + 1));
-      $mentions[$mentioned] = ($mentions[$mentioned] ?? 0) + 1;
-    }
-  }
-
-  foreach ($declarations as $declaration) {
-    $name = $declaration['name'];
-    $is_contract = $declaration['kind'] === 'interface' && isset($implementers[$name]) && $mentions[strtolower($name)] === $implementers[$name] + 1;
-
-    if (!$is_contract) {
-      $kept[] = $declaration;
-    }
-  }
-
-  return $kept === $declarations ? $source : embed_source_join($source, $declarations, $kept);
+  return substr($source, 0, $declarations[0]['start']) . implode("\n\n", array_column($kept, 'code')) . "\n";
 }
 
 /**
@@ -1920,10 +2055,8 @@ function embed_modules_dropped(string $region, string $source, array $modules): 
 /**
  * Minifies a class file into the code that goes between the markers.
  *
- * Comments go, and so do the interfaces that only describe the classes. A
- * script calls the classes themselves, and those interfaces would add up to 10%
- * to the code it carries. A class file with a line that names its build gets a
- * new line for the minified code.
+ * Comments go, apart from the license header. A class file with a line that
+ * names its build gets a new line for the minified code.
  *
  * @param string $source
  *   The content of the class file.
@@ -1937,7 +2070,7 @@ function embed_modules_dropped(string $region, string $source, array $modules): 
  *   When the class uses a construct that renaming would break.
  */
 function embed_payload(string $source, bool $is_compact): string {
-  $tokens = token_get_all(embed_source_without_contracts($source));
+  $tokens = token_get_all($source);
   $class_header_index = NULL;
   $token_count = count($tokens);
 

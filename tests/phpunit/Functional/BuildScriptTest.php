@@ -88,7 +88,7 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->assertSame(1, preg_match_all('/^namespace /m', $content));
 
     preg_match_all('/^(?:abstract |final )?(?:class|interface|trait) (\w+)/m', $content, $declarations);
-    $this->assertSame(['Prompty', 'PromptyBase'], array_slice($declarations[1], 0, 2));
+    $this->assertSame('Prompty', $declarations[1][0] ?? NULL);
     $this->assertEqualsCanonicalizing(array_map(static fn(string $path): string => basename($path, '.php'), $this->listSources()), $declarations[1]);
   }
 
@@ -134,17 +134,13 @@ final class BuildScriptTest extends FunctionalTestCase {
   public static function dataProviderBuildRejectsSources(): \Iterator {
     yield 'missing entry class' => ['Prompty.php', NULL, 'has no Prompty.php'];
 
-    yield 'missing parent' => ['Base/PromptyBase.php', NULL, 'has no PromptyBase.php'];
+    yield 'missing parent' => ['Control/PromptyControl.php', NULL, 'has no PromptyControl.php'];
 
-    yield 'class that uses an unknown trait' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase {\n\n  use PromptyExtraTrait;\n\n}\n", 'has no PromptyExtraTrait.php'];
+    yield 'file without a declaration' => ['Core/PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n", 'Core/PromptyExtra.php holds 0 declarations, and a source file has to hold 1.'];
 
-    yield 'class that implements an unknown interface' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase implements PromptyExtraInterface {\n\n}\n", 'has no PromptyExtraInterface.php'];
+    yield 'file with 2 declarations' => ['Core/PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyExtra {}\n\nclass PromptyOther {}\n", 'Core/PromptyExtra.php holds 2 declarations, and a source file has to hold 1.'];
 
-    yield 'file without a declaration' => ['Base/PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n", 'Base/PromptyExtra.php holds 0 declarations, and a source file has to hold 1.'];
-
-    yield 'file with 2 declarations' => ['Base/PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyExtra {}\n\nclass PromptyOther {}\n", 'Base/PromptyExtra.php holds 2 declarations, and a source file has to hold 1.'];
-
-    yield 'name in 2 folders' => ['Control/PromptyBase.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nabstract class PromptyBase {}\n", 'holds more than 1 PromptyBase.php'];
+    yield 'name in 2 folders' => ['Control/PromptyText.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyText {}\n", 'holds more than 1 PromptyText.php'];
 
     yield 'no strict types' => ['Flow/PromptyFlow.php', "<?php\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyFlow {}\n", 'does not open with the preamble'];
 
@@ -182,15 +178,15 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   public static function dataProviderBuildOrder(): \Iterator {
-    yield 'by path, in a new folder' => [['Zest/PromptySoup.php' => 'class PromptySoup', 'Base/PromptyStew.php' => 'class PromptyStew'], ['PromptyStew', 'PromptySoup']];
+    yield 'by path, in a new folder' => [['Zest/PromptySoup.php' => 'class PromptySoup', 'Core/PromptyStew.php' => 'class PromptyStew'], ['PromptyStew', 'PromptySoup']];
 
-    yield 'parent below its child' => [['Base/PromptySoup.php' => 'class PromptySoup extends PromptyStew', 'Zest/PromptyStew.php' => 'class PromptyStew'], ['PromptyStew', 'PromptySoup']];
+    yield 'parent below its child' => [['Core/PromptySoup.php' => 'class PromptySoup extends PromptyStew', 'Zest/PromptyStew.php' => 'class PromptyStew'], ['PromptyStew', 'PromptySoup']];
 
-    yield 'chain of 3' => [['Base/PromptyA.php' => 'class PromptyA extends PromptyB', 'Base/PromptyB.php' => 'class PromptyB extends PromptyC', 'Base/PromptyC.php' => 'abstract class PromptyC'], ['PromptyC', 'PromptyB', 'PromptyA']];
+    yield 'chain of 3' => [['Core/PromptyA.php' => 'class PromptyA extends PromptyB', 'Core/PromptyB.php' => 'class PromptyB extends PromptyC', 'Core/PromptyC.php' => 'abstract class PromptyC'], ['PromptyC', 'PromptyB', 'PromptyA']];
 
-    yield 'child of a class of PHP' => [['Base/PromptySoup.php' => 'class PromptySoup extends \RuntimeException'], ['PromptySoup']];
+    yield 'child of a class of PHP' => [['Core/PromptySoup.php' => 'class PromptySoup extends \RuntimeException'], ['PromptySoup']];
 
-    yield 'final class' => [['Base/PromptySoup.php' => 'final class PromptySoup extends PromptyStew', 'Base/PromptyStew.php' => 'abstract class PromptyStew'], ['PromptyStew', 'PromptySoup']];
+    yield 'final class' => [['Core/PromptySoup.php' => 'final class PromptySoup extends PromptyStew', 'Core/PromptyStew.php' => 'abstract class PromptyStew'], ['PromptyStew', 'PromptySoup']];
   }
 
   /**
@@ -237,7 +233,7 @@ final class BuildScriptTest extends FunctionalTestCase {
   public static function dataProviderBuildRejectsModuleList(): \Iterator {
     yield 'module not listed' => ['Prompty.php', "    'tasks',\n", '', 'tasks'];
 
-    yield 'module without a trait' => ['Prompty.php', "    'tasks',\n", "    'tasks',\n    'soup',\n", 'soup'];
+    yield 'module without code' => ['Prompty.php', "    'tasks',\n", "    'tasks',\n    'soup',\n", 'soup'];
 
     yield 'module listed under another name' => ['Prompty.php', "    'tasks',\n", "    'soup',\n", 'soup, tasks'];
 
@@ -269,23 +265,12 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->assertProcessSuccessful();
     $this->assertSame($expected, $this->processGet()->getOutput());
 
-    // Every trait is used by a class of the build, and every class uses only
-    // traits the build has. The same goes for the interfaces, except the one an
-    // application implements.
-    preg_match_all('/^trait (\w+)/m', $content, $traits);
-    preg_match_all('/^  use (\w+);/m', $content, $used);
-    $this->assertEqualsCanonicalizing($used[1], $traits[1]);
-
-    preg_match_all('/^interface (\w+)/m', $content, $interfaces);
-    preg_match_all('/^(?:abstract |final )?class .+ implements\s+([^{]+?)\s*\{/m', $content, $implemented);
-    $this->assertEqualsCanonicalizing(preg_split('/,\s*/', implode(', ', $implemented[1])), array_values(array_diff($interfaces[1], ['PromptyStepInterface'])));
     $this->assertDoesNotMatchRegularExpression('/\n\n\n/', $content);
   }
 
   public static function dataProviderBuildModules(): \Iterator {
-    $core = ['Prompty', 'PromptyBase', 'PromptyConfig', 'PromptySettings', 'PromptyRuntime', 'PromptyTerminal', 'PromptyOutput', 'PromptyCapture', 'PromptyText', 'PromptyStyle', 'PromptyLayout', 'PromptyBanner', 'PromptyNote', 'PromptyStepContext'];
+    $core = ['Prompty', 'PromptyConfig', 'PromptySettings', 'PromptyRuntime', 'PromptyTerminal', 'PromptyOutput', 'PromptyCapture', 'PromptyText', 'PromptyStyle', 'PromptyLayout', 'PromptyBanner', 'PromptyNote', 'PromptyStepContext'];
     $flow = [...$core, 'PromptyFlow', 'PromptyFlowRunner', 'PromptyFlowStep', 'PromptyFlowTree', 'PromptyStepBack', 'PromptyStepInterface'];
-    $base = ['PromptyInterface', 'PromptyManifestInterface'];
     $input = ['PromptyControl', 'PromptyInputBuffer', 'PromptyKeyReader'];
     $frames = ['PromptyFrame', 'PromptyTable', 'PromptyBox'];
     $tasks = ['PromptyRunningTasks', 'PromptySpinner', 'PromptyTask', 'PromptyTaskStreams'];
@@ -300,9 +285,8 @@ final class BuildScriptTest extends FunctionalTestCase {
       'PromptyPauseControl',
       ...$frames,
       ...$tasks,
-      ...$base,
     ];
-    $slim = [...$flow, ...$input, 'PromptyTextControl', ...$select, 'PromptyConfirmControl', ...$base];
+    $slim = [...$flow, ...$input, 'PromptyTextControl', ...$select, 'PromptyConfirmControl'];
 
     yield 'no flag' => [[], self::ALL_MODULES, $all];
 
@@ -310,13 +294,13 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     yield 'slim' => [['--edition=slim'], 'base,input,text,select,multiselect,confirm,flow', $slim];
 
-    yield 'output' => [['--edition=output'], 'base,tasks,table-box', [...$core, ...$frames, ...$tasks, ...$base]];
+    yield 'output' => [['--edition=output'], 'base,tasks,table-box', [...$core, ...$frames, ...$tasks]];
 
-    yield 'base alone' => [['--modules=base'], 'base', [...$core, ...$base]];
+    yield 'base alone' => [['--modules=base'], 'base', $core];
 
-    yield 'base added, other order' => [['--modules=text,input'], 'base,input,text', [...$core, ...$input, 'PromptyTextControl', ...$base]];
+    yield 'base added, other order' => [['--modules=text,input'], 'base,input,text', [...$core, ...$input, 'PromptyTextControl']];
 
-    yield 'flow without a widget' => [['--modules=flow,input'], 'base,input,flow', [...$flow, ...$input, ...$base]];
+    yield 'flow without a widget' => [['--modules=flow,input'], 'base,input,flow', [...$flow, ...$input]];
   }
 
   /**
@@ -344,29 +328,6 @@ final class BuildScriptTest extends FunctionalTestCase {
     yield 'unmet dependency' => [['--modules=text'], 'Module "text" needs "input", which the set leaves out.'];
 
     yield 'unmet dependencies of 2 modules' => [['--modules=suggest,flow'], 'Module "suggest" needs "input" and "select", which the set leaves out. Module "flow" needs "input", which the set leaves out.'];
-  }
-
-  #[DataProvider('dataProviderBuildRejectsSharedSeam')]
-  public function testBuildRejectsSharedSeam(string $flag): void {
-    foreach (['flow' => 'Gong', 'tasks' => 'Bell'] as $module => $name) {
-      file_put_contents($this->sourceDir . '/Prompty' . $name . 'Trait.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n/**\n * Rings.\n *\n * @prompty-module " . $module . "\n */\ntrait Prompty" . $name . "Trait {\n\n  public function ring(): void {\n  }\n\n}\n");
-      $this->changeSource('Prompty.php', "  /**\n   * The modules this build holds.\n", '  use Prompty' . $name . "Trait;\n\n  /**\n   * The modules this build holds.\n");
-    }
-
-    $this->runBuild($flag, $this->sourceDir, $this->output);
-
-    $this->assertProcessFailed();
-    $this->assertProcessErrorOutputContains('Modules "flow" and "tasks" both override Prompty::ring(). Only 1 module can override a method.');
-    $this->assertFileDoesNotExist($this->output);
-
-    $this->runBuild('--modules=tasks', $this->sourceDir, $this->output);
-    $this->assertProcessSuccessful();
-  }
-
-  public static function dataProviderBuildRejectsSharedSeam(): \Iterator {
-    yield 'every module' => ['--edition=full'];
-
-    yield 'the 2 modules' => ['--modules=input,flow,tasks'];
   }
 
   /**

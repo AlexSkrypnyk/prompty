@@ -7,6 +7,8 @@ namespace AlexSkrypnyk\Prompty;
 /**
  * Asks a yes or no question.
  *
+ * @phpstan-import-type PromptySharedArguments from PromptyControl
+ *
  * @prompty-module confirm
  * @prompty-requires input
  * @prompty-internal
@@ -36,35 +38,21 @@ class PromptyConfirmControl extends PromptyControl {
    *   The label.
    * @param bool $default
    *   The answer to focus, and the answer when no input is read.
-   * @param string $description
-   *   The description, or '' for none.
    * @param bool $cancel_on_no
    *   Whether the answer 'no' cancels.
-   * @param string $help
-   *   The help, or '' for none.
-   * @param mixed $discovered
-   *   The value that answers without input. NULL takes the one of the step.
-   * @param callable|null $transform
-   *   Receives the answer and returns the one to use.
-   * @param bool|string $required
-   *   TRUE or a message to reject an empty answer.
-   * @param callable|null $validate
-   *   Receives the answer and the flow results, and returns NULL or an error.
+   * @param mixed ...$shared
+   *   The arguments after the label that PromptyControl takes, by name.
    */
   public function __construct(
     PromptyRuntime $runtime,
     PromptyStepContext $context,
     string $label,
     bool $default = TRUE,
-    string $description = '',
     bool $cancel_on_no = FALSE,
-    string $help = '',
-    mixed $discovered = NULL,
-    ?callable $transform = NULL,
-    bool|string $required = FALSE,
-    ?callable $validate = NULL,
+    mixed ...$shared,
   ) {
-    parent::__construct($runtime, $context, $label, $description, $help, $discovered, $transform, $required, $validate);
+    /** @var PromptySharedArguments $shared */
+    parent::__construct($runtime, $context, $label, ...$shared);
 
     $this->isYes = (bool) $context->previous($default, is_bool(...));
     $this->shouldCancelOnNo = $cancel_on_no;

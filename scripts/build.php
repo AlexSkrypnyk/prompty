@@ -11,8 +11,8 @@
  * by path, with each class after the class it extends.
  *
  * A build holds every module, or the ones --edition or --modules names. A
- * class, a trait or a method names its module in its docblock, and a trait also
- * names the modules it needs. The functions that read and resolve them are in
+ * class or a method names its module in its docblock, and a class also names
+ * the modules it needs. The functions that read and resolve them are in
  * embed.php, so a build and an embed of the same modules hold the same code.
  *
  * A line under the namespace names the build: its version, its modules and the
@@ -164,7 +164,6 @@ function name_bundle(string $assembled): string {
 function assemble(string $source_dir): string {
   $code = [];
   $parents = [];
-  $named = [ENTRY_FILE];
 
   foreach (list_files($source_dir) as $path) {
     $file = basename($path);
@@ -187,12 +186,10 @@ function assemble(string $source_dir): string {
     // A name with a backslash is a class of PHP, not of a source file.
     $parent = $declarations[0]['parent'];
     $parents[$file] = $parent === NULL || str_contains($parent, '\\') ? NULL : $parent . '.php';
-    $names = [...embed_implemented_interfaces($declarations[0]), ...$declarations[0]['traits']];
-    array_push($named, ...array_filter([$parents[$file]]), ...array_map(static fn(string $name): string => $name . '.php', $names));
     $code[$file] = trim(substr($content, strlen(PREAMBLE)), "\n") . "\n";
   }
 
-  $missing = array_unique(array_diff($named, array_keys($code)));
+  $missing = array_unique(array_diff([ENTRY_FILE, ...array_filter($parents)], array_keys($code)));
 
   if ($missing !== []) {
     throw new \RuntimeException(sprintf('%s has no %s.', $source_dir, implode(', ', $missing)));
@@ -207,9 +204,9 @@ function assemble(string $source_dir): string {
 /**
  * Put the source files in the order of the assembled file.
  *
- * The entry file comes first. PHP then has to declare the parent of its class
- * before it runs the assembled file, and it does so only for a class that has
- * no trait and no interface and that follows its own parent.
+ * The entry file comes first. A script calls the library above the code it
+ * embeds, and PHP declares a class before it runs a file only when the class
+ * follows the one it extends.
  *
  * @param array<string, string|null> $parents
  *   The file of the class each file extends, or NULL, keyed by file and in the

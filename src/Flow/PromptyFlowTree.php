@@ -485,9 +485,7 @@ class PromptyFlowTree {
     }
 
     if ($description !== '') {
-      foreach (explode("\n", $description) as $text_line) {
-        $lines = array_merge($lines, $this->text->wrapIndented($gutter, $this->style->color($this->text->printable($text_line), 'dim'), $gutter));
-      }
+      array_push($lines, ...$this->layout->body($description, 'dim', 0, [], TRUE));
     }
 
     $lines[] = $this->layout->bar();

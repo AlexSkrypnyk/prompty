@@ -141,19 +141,7 @@ final class PromptyFlow {
     bool|string|\Closure $required = FALSE,
     ?callable $validate = NULL,
   ): static {
-    $resolved = [
-      'label' => $label,
-      'default' => $default,
-      'placeholder' => $placeholder,
-      'description' => $description,
-      'help' => $help,
-      'discovered' => $discovered,
-      'required' => $required,
-    ];
-
-    $fixed = ['transform' => $transform, 'validate' => $validate];
-
-    return $this->addWidget($key, PromptyTextControl::class, $resolved, $fixed);
+    return $this->addWidget($key, PromptyTextControl::class, get_defined_vars());
   }
 
   /**
@@ -205,21 +193,7 @@ final class PromptyFlow {
     bool|string|\Closure $required = FALSE,
     ?callable $validate = NULL,
   ): static {
-    $resolved = [
-      'label' => $label,
-      'options' => $options,
-      'default' => $default,
-      'description' => $description,
-      'hints' => $hints,
-      'scroll' => $scroll,
-      'help' => $help,
-      'discovered' => $discovered,
-      'required' => $required,
-    ];
-
-    $fixed = ['transform' => $transform, 'validate' => $validate];
-
-    return $this->addWidget($key, PromptySelectControl::class, $resolved, $fixed);
+    return $this->addWidget($key, PromptySelectControl::class, get_defined_vars());
   }
 
   /**
@@ -274,21 +248,7 @@ final class PromptyFlow {
     bool|string|\Closure $required = FALSE,
     ?callable $validate = NULL,
   ): static {
-    $resolved = [
-      'label' => $label,
-      'options' => $options,
-      'default' => $default,
-      'description' => $description,
-      'hints' => $hints,
-      'scroll' => $scroll,
-      'help' => $help,
-      'discovered' => $discovered,
-      'required' => $required,
-    ];
-
-    $fixed = ['order' => $order, 'transform' => $transform, 'validate' => $validate];
-
-    return $this->addWidget($key, PromptyMultiselectControl::class, $resolved, $fixed);
+    return $this->addWidget($key, PromptyMultiselectControl::class, get_defined_vars());
   }
 
   /**
@@ -341,20 +301,7 @@ final class PromptyFlow {
     bool|string|\Closure $required = FALSE,
     ?callable $validate = NULL,
   ): static {
-    $resolved = [
-      'label' => $label,
-      'default' => $default,
-      'placeholder' => $placeholder,
-      'description' => $description,
-      'scroll' => $scroll,
-      'help' => $help,
-      'discovered' => $discovered,
-      'required' => $required,
-    ];
-
-    $fixed = ['options' => $options, 'transform' => $transform, 'validate' => $validate];
-
-    return $this->addWidget($key, PromptySuggestControl::class, $resolved, $fixed);
+    return $this->addWidget($key, PromptySuggestControl::class, get_defined_vars(), ['options', 'transform', 'validate']);
   }
 
   /**
@@ -400,19 +347,7 @@ final class PromptyFlow {
     bool|string|\Closure $required = FALSE,
     ?callable $validate = NULL,
   ): static {
-    $resolved = [
-      'label' => $label,
-      'default' => $default,
-      'description' => $description,
-      'cancel_on_no' => $cancel_on_no,
-      'help' => $help,
-      'discovered' => $discovered,
-      'required' => $required,
-    ];
-
-    $fixed = ['transform' => $transform, 'validate' => $validate];
-
-    return $this->addWidget($key, PromptyConfirmControl::class, $resolved, $fixed);
+    return $this->addWidget($key, PromptyConfirmControl::class, get_defined_vars());
   }
 
   /**
@@ -446,15 +381,7 @@ final class PromptyFlow {
     bool|\Closure $enter_only = FALSE,
     bool|\Closure $erase = FALSE,
   ): static {
-    $resolved = [
-      'label' => $label,
-      'description' => $description,
-      'help' => $help,
-      'enter_only' => $enter_only,
-      'erase' => $erase,
-    ];
-
-    return $this->addWidget($key, PromptyPauseControl::class, $resolved);
+    return $this->addWidget($key, PromptyPauseControl::class, get_defined_vars());
   }
 
   /**
@@ -499,9 +426,14 @@ final class PromptyFlow {
   ): static {
     // PromptyTask calls the action with no arguments, so the action is
     // resolved to a closure bound to the answers.
-    $bind = static fn(array $results): \Closure => static fn(): mixed => $action($results);
-    $resolved = ['label' => $label, 'action' => $bind, 'stream' => $stream];
-    $fixed = ['hint' => $hint, 'success' => $success, 'failure' => $failure];
+    $arguments = [
+      'label' => $label,
+      'action' => static fn(array $results): \Closure => static fn(): mixed => $action($results),
+      'hint' => $hint,
+      'success' => $success,
+      'failure' => $failure,
+      'stream' => $stream,
+    ];
 
     $start = static function (PromptyRuntime $runtime, PromptyStepContext $context, array $arguments): mixed {
       /** @var array{label: string, action: \Closure, hint: string|callable, success: string|callable, failure: string|callable, stream: bool} $arguments */
@@ -510,7 +442,7 @@ final class PromptyFlow {
 
     // A flow stores the outcome rather than the return value, which can be
     // NULL, the value a cancelled step answers with.
-    return $this->addWidget($key, $start, $resolved, $fixed, static fn(mixed $value): bool => $value !== FALSE);
+    return $this->addWidget($key, $start, $arguments, ['hint', 'success', 'failure'], static fn(mixed $value): bool => $value !== FALSE);
   }
 
   /**
@@ -542,9 +474,8 @@ final class PromptyFlow {
 
       // A full build has every widget, so only a reduced build runs this.
       // @codeCoverageIgnoreStart
-      if (!Prompty::has($widget)) {
-        // Names the module that holds the widget.
-        Prompty::__callStatic($widget, []);
+      if (isset(self::MISSING[$widget])) {
+        PromptyRuntime::rejectCall('PromptyFlow', $widget, self::MISSING);
       }
 
       // @codeCoverageIgnoreEnd
@@ -839,17 +770,7 @@ final class PromptyFlow {
    *   When no module has the method.
    */
   public function __call(string $name, array $arguments): never {
-    // PHP matches method names without case.
-    $module = self::MISSING[strtolower($name)] ?? NULL;
-
-    if ($module === NULL) {
-      throw new \Error(sprintf('Call to undefined method PromptyFlow::%s().', $name));
-    }
-
-    // A full build lists no method, so only a reduced build runs this.
-    // @codeCoverageIgnoreStart
-    throw new \BadMethodCallException(sprintf('PromptyFlow::%s() is in the "%s" module, which this build leaves out. To add it, embed again with --with=%2$s and any module it needs, or use the full Prompty.php.', $name, $module));
-    // @codeCoverageIgnoreEnd
+    PromptyRuntime::rejectCall('PromptyFlow', $name, self::MISSING);
   }
 
   /**
@@ -859,10 +780,12 @@ final class PromptyFlow {
    *   The step key.
    * @param class-string<\AlexSkrypnyk\Prompty\PromptyControl<covariant string|bool|list<string>>>|\Closure $widget
    *   The control or the closure to start, as callWidget() describes.
-   * @param array<string, mixed> $resolved
-   *   Arguments that take the return value of a closure given for them.
-   * @param array<string, mixed> $fixed
-   *   Arguments passed as given.
+   * @param array<string, mixed> $arguments
+   *   The arguments of the step method, keyed by name. The key is left out of
+   *   what the widget receives.
+   * @param list<string> $fixed
+   *   The arguments passed as given. Any other one that is a closure is
+   *   replaced by what the closure returns.
    * @param \Closure|null $outcome
    *   Maps the widget's return value to the answer the flow stores, or NULL
    *   to store it as is.
@@ -870,11 +793,25 @@ final class PromptyFlow {
    * @return static
    *   The flow.
    */
-  protected function addWidget(string $key, string|\Closure $widget, array $resolved, array $fixed = [], ?\Closure $outcome = NULL): static {
-    $call = static function (PromptyRuntime $runtime, PromptyStepContext $context) use ($widget, $resolved, $fixed, $outcome): mixed {
+  protected function addWidget(
+    string $key,
+    string|\Closure $widget,
+    array $arguments,
+    array $fixed = ['order', 'transform', 'validate'],
+    ?\Closure $outcome = NULL,
+  ): static {
+    unset($arguments['key']);
+
+    $call = static function (PromptyRuntime $runtime, PromptyStepContext $context) use ($widget, $arguments, $fixed, $outcome): mixed {
       $results = $context->results();
-      $arguments = array_map(static fn(mixed $value): mixed => $value instanceof \Closure ? $value($results) : $value, $resolved);
-      $value = self::callWidget($widget, [...$arguments, ...$fixed], $runtime, $context);
+
+      foreach ($arguments as $name => $value) {
+        if ($value instanceof \Closure && !in_array($name, $fixed, TRUE)) {
+          $arguments[$name] = $value($results);
+        }
+      }
+
+      $value = self::callWidget($widget, $arguments, $runtime, $context);
 
       return $outcome instanceof \Closure ? $outcome($value) : $value;
     };

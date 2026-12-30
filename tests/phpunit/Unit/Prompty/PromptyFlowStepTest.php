@@ -38,7 +38,6 @@ final class PromptyFlowStepTest extends PromptyTestCase {
     $flow->children();
     $this->addStep($flow, 'garnish', function (PromptyStepContext $context) use (&$seen): string {
       $seen = [
-        'standalone' => $context->isStandalone(),
         'depth' => $context->depth(),
         'open' => $context->open(),
         'results' => $context->results(),
@@ -53,7 +52,6 @@ final class PromptyFlowStepTest extends PromptyTestCase {
     $this->runFlow($flow);
 
     $this->assertSame([
-      'standalone' => FALSE,
       'depth' => 1,
       'open' => [1 => TRUE],
       'results' => ['dish' => 'soup'],

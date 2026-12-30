@@ -158,11 +158,11 @@ final class PromptyInputEditTest extends PromptyTestCase {
   }
 
   #[Group('module:input')]
-  public function testRenderInputUsesColorsOfSubclass(): void {
+  public function testRenderInputUsesColorsOfItsInstance(): void {
     $this->createAndSetInstance(['ansi' => TRUE]);
-    $subclass = $this->createSubclassInstance();
-    $subclass::configure(ansi: FALSE);
-    $runtime = $this->promptyRuntime($subclass);
+    $p = $this->createInstance(['ansi' => TRUE]);
+    $this->configureInstance($p, ansi: FALSE);
+    $runtime = $this->promptyRuntime($p);
     $buffer = new PromptyInputBuffer($runtime->text, $runtime->style, 'tart', '', FALSE);
 
     $buffer->edit('left');

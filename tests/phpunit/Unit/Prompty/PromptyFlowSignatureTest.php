@@ -102,6 +102,9 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
   /**
    * Tests that a control takes the parameters of its widget.
    *
+   * A control passes the ones it does not declare to PromptyControl. The widget
+   * passes every argument by name, so the order does not matter.
+   *
    * @param string $name
    *   The widget.
    * @param class-string $control
@@ -114,11 +117,28 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
   #[Group('module:confirm')]
   #[Group('module:pause')]
   public function testControlMatchesWidget(string $name, string $control): void {
-    $describe = fn(\ReflectionParameter $parameter): array => [$parameter->getName(), $this->typeNames($parameter), $this->defaultValue($parameter)];
-    $parameters = (new \ReflectionMethod($control, '__construct'))->getParameters();
+    $describe = function (\ReflectionMethod $method): array {
+      $parameters = [];
 
-    $this->assertSame(['runtime', 'context'], array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), array_splice($parameters, 0, 2)));
-    $this->assertSame(array_map($describe, (new \ReflectionMethod(Prompty::class, $name))->getParameters()), array_map($describe, $parameters));
+      foreach ($method->getParameters() as $parameter) {
+        $parameters[$parameter->getName()] = [$this->typeNames($parameter), $this->defaultValue($parameter)];
+      }
+
+      return $parameters;
+    };
+    $parameters = $describe(new \ReflectionMethod($control, '__construct'));
+    $this->assertSame(['runtime', 'context', 'label'], array_slice(array_keys($parameters), 0, 3));
+
+    if (isset($parameters['shared'])) {
+      $parameters += $describe(new \ReflectionMethod(PromptyControl::class, '__construct'));
+    }
+
+    unset($parameters['runtime'], $parameters['context'], $parameters['shared']);
+    $this->assertEqualsCanonicalizing(array_keys($describe(new \ReflectionMethod(Prompty::class, $name))), array_keys($parameters));
+
+    foreach ($describe(new \ReflectionMethod(Prompty::class, $name)) as $parameter => $expected) {
+      $this->assertSame($expected, $parameters[$parameter], $parameter);
+    }
   }
 
   public static function dataProviderControlMatchesWidget(): \Iterator {
