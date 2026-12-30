@@ -59,6 +59,13 @@ final class EmbedCompactTest extends EmbedTestCase {
       ['order', 'dish'], ['plate', 'serve', 'garnish', 'meal'],
     ];
 
+    yield 'final classes' => [
+      "/**\n * Takes orders.\n */\nfinal class Kitchen {\n  public static function order(string \$dish): string { return (new Cook())->serve(\$dish); }\n}\n\n"
+      . sprintf($internal, 'final class Cook', 'public function serve(string $meal): string { return $meal . " with herbs"; }'),
+      '\Kitchen\Kitchen::order(dish: "soup")', 'soup with herbs',
+      ['final', 'order', 'dish', 'Takes', 'orders'], ['serve', 'meal'],
+    ];
+
     yield 'untagged class' => [
       sprintf($api, 'public static function order(): string { return (new Cook())->serve("soup"); }')
       . "/**\n * Cooks.\n */\nclass Cook {\n  public string \$plate = 'warm';\n  public function serve(string \$dish): string { return \$dish . \$this->plate; }\n}\n",
