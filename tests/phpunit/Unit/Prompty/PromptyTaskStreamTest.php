@@ -213,7 +213,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     $stream = fopen('php://memory', 'w+');
     $this->assertIsResource($stream);
     $written = '';
-    $this->setProperty($p, 'cfgOutput', $is_callable ? function (string $chunk) use (&$written): void {
+    $this->configureInstance($p, output: $is_callable ? function (string $chunk) use (&$written): void {
       $written .= $chunk;
     } : $stream);
 
@@ -520,7 +520,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     $p = $this->createAndSetInstance(['interactive' => FALSE]);
     $stream = fopen('php://memory', 'w+');
     $this->assertIsResource($stream);
-    $this->setProperty($p, 'cfgOutput', $stream);
+    $this->configureInstance($p, output: $stream);
 
     Prompty::task('Baking the tart', action: fn(): bool => TRUE, stream: TRUE);
     Prompty::output(['Oven off']);
@@ -646,7 +646,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     $stream = fopen('php://memory', 'w+');
     $this->assertIsResource($stream);
     $written = '';
-    $this->setProperty($p, 'cfgOutput', $is_callable ? function (string $chunk) use (&$written): void {
+    $this->configureInstance($p, output: $is_callable ? function (string $chunk) use (&$written): void {
       $written .= $chunk;
     } : $stream);
 
@@ -705,7 +705,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
   public function testStreamTargetExceptionRestoresDrawing(): void {
     $p = $this->createAndSetInstance(['interactive' => FALSE]);
     $written = '';
-    $this->setProperty($p, 'cfgOutput', function (string $chunk) use (&$written): void {
+    $this->configureInstance($p, output: function (string $chunk) use (&$written): void {
       if (str_contains($chunk, 'Butter too warm')) {
         throw new \RuntimeException('The ticket printer jammed.');
       }
@@ -741,7 +741,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
   public function testStreamEndException(\Closure $action): void {
     $p = $this->createAndSetInstance(['interactive' => FALSE]);
     $written = '';
-    $this->setProperty($p, 'cfgOutput', function (string $chunk) use (&$written): void {
+    $this->configureInstance($p, output: function (string $chunk) use (&$written): void {
       if (str_contains($chunk, 'Butter too warm')) {
         throw new \RuntimeException('The ticket printer jammed.');
       }
@@ -869,7 +869,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     $p = $this->createInstance(['ansi' => FALSE, 'width' => $width]);
 
     $this->assertSame($expected, $this->callProtected($p, 'fitRow', $gutter, $content));
-    $this->assertSame($width, $this->getProperty($p, 'cfgWidth'));
+    $this->assertSame($width, $this->promptyRuntime($p)->settings()->config()->width);
   }
 
   public static function dataProviderFitRow(): \Iterator {

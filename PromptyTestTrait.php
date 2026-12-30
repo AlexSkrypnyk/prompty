@@ -106,9 +106,7 @@ trait PromptyTestTrait {
 
     $instance = $this->promptyCreateInstance($config);
 
-    if ($stream !== NULL) {
-      $this->promptySetProperty($instance, 'input', $stream);
-    }
+    $this->promptyRuntime($instance)->readFrom($stream);
 
     $this->promptySetStatic('instance', $instance);
     $this->promptySetStatic('isInFlow', TRUE);
@@ -163,9 +161,7 @@ trait PromptyTestTrait {
 
     $instance = $this->promptyCreateInstance();
 
-    if ($stream !== NULL) {
-      $this->promptySetProperty($instance, 'input', $stream);
-    }
+    $this->promptyRuntime($instance)->readFrom($stream);
 
     $this->promptySetStatic('instance', $instance);
     $previous = $this->promptyInputStream;
@@ -231,7 +227,7 @@ trait PromptyTestTrait {
       rewind($stream);
     }
 
-    $this->promptySetProperty($instance, 'input', $stream);
+    $this->promptyRuntime($instance)->readFrom($stream);
     $this->promptyInputStream = $stream;
   }
 
@@ -290,39 +286,39 @@ trait PromptyTestTrait {
    */
   protected function promptyCreateInstance(array $config = []): Prompty {
     $config = array_merge(['unicode' => FALSE, 'ansi' => TRUE, 'width' => 80], $config);
-    $ref = new \ReflectionClass(Prompty::class);
-    $instance = $ref->newInstanceWithoutConstructor();
+    $config_class = new \ReflectionClass(PromptyConfig::class);
+    $options = array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), $config_class->getConstructor()?->getParameters() ?? []);
+    $values = array_intersect_key($config, array_flip($options));
+    $output = $values['output'] ?? NULL;
+    unset($values['output']);
 
-    $property_map = [
-      'unicode' => 'cfgUseUnicode',
-      'ansi' => 'cfgUseAnsi',
-      'env_prefix' => 'cfgEnvPrefix',
-      'truthy' => 'cfgTruthy',
-      'falsy' => 'cfgFalsy',
-      'interactive' => 'cfgIsInteractive',
-      'labels' => 'cfgLabels',
-      'symbols_unicode' => 'cfgSymbolsUnicode',
-      'symbols_ascii' => 'cfgSymbolsAscii',
-      'colors' => 'cfgColors',
-      'spacing' => 'cfgSpacing',
-      'scroll' => 'cfgScroll',
-      'width' => 'cfgWidth',
-      'legend' => 'cfgShowLegend',
-    ];
+    // The constructor takes a map whole, where with() merges it.
+    $runtime = new PromptyRuntime($config_class->newInstanceArgs($values)->with(output: $output));
 
-    foreach ($config as $key => $value) {
-      if (isset($property_map[$key])) {
-        $this->promptySetProperty($instance, $property_map[$key], $value);
-      }
-    }
-
-    $constructor = $ref->getConstructor();
-
-    if ($constructor instanceof \ReflectionMethod) {
-      $constructor->invoke($instance);
-    }
+    $class = new \ReflectionClass(Prompty::class);
+    $instance = $class->newInstanceWithoutConstructor();
+    $class->getConstructor()?->invoke($instance, $runtime);
 
     return $instance;
+  }
+
+  /**
+   * Get the runtime of a Prompty instance.
+   *
+   * @param Prompty $instance
+   *   The instance.
+   *
+   * @return PromptyRuntime
+   *   Its runtime, which holds the settings and the input stream.
+   */
+  protected function promptyRuntime(Prompty $instance): PromptyRuntime {
+    $runtime = $this->promptyGetProperty($instance, 'runtime');
+
+    if (!$runtime instanceof PromptyRuntime) {
+      throw new \LogicException('The Prompty instance has no runtime.');
+    }
+
+    return $runtime;
   }
 
   /**
@@ -384,7 +380,7 @@ trait PromptyTestTrait {
       throw new PromptyValidationException($label, $value, $reason);
     };
 
-    $this->promptySetStatic('onInvalid', $throw ? $handler : NULL);
+    PromptyRuntime::onInvalid($throw ? $handler : NULL);
   }
 
   /**
@@ -396,7 +392,7 @@ trait PromptyTestTrait {
     $this->promptyCloseInput();
     $this->promptySetStatic('instance', NULL);
     $this->promptySetStatic('isInFlow', FALSE);
-    $this->promptySetStatic('onInvalid', NULL);
+    PromptyRuntime::onInvalid(NULL);
   }
 
 }

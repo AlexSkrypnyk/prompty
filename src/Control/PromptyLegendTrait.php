@@ -31,12 +31,14 @@ trait PromptyLegendTrait {
    */
   #[\Override]
   public function renderLegend(string $widget, int $depth = 0, array $open = []): array {
-    if (!$this->cfgShowLegend) {
+    $config = $this->settings->config();
+
+    if (!$config->showLegend) {
       return [];
     }
 
-    $move = $this->label('legend_move') === '' ? '' : $this->cfgSymbols['legend_vertical'] . ' ' . $this->label('legend_move');
-    $toggle = $this->label('legend_toggle') === '' ? '' : $this->cfgSymbols['legend_horizontal'] . ' ' . $this->label('legend_toggle');
+    $move = $this->label('legend_move') === '' ? '' : $this->symbol('legend_vertical') . ' ' . $this->label('legend_move');
+    $toggle = $this->label('legend_toggle') === '' ? '' : $this->symbol('legend_horizontal') . ' ' . $this->label('legend_toggle');
     $enter = $this->label('legend_enter');
 
     $segments = match ($widget) {
@@ -49,13 +51,13 @@ trait PromptyLegendTrait {
       default => [$enter],
     };
 
-    if ($this->cfgBackKey !== '' && $this->label('legend_back') !== '' && $this->pending !== NULL && $this->backTarget() !== NULL) {
-      $segments[] = str_replace('-', '+', $this->cfgBackKey) . ' ' . $this->label('legend_back');
+    if ($config->backKey !== '' && $this->label('legend_back') !== '' && $this->pending !== NULL && $this->backTarget() !== NULL) {
+      $segments[] = str_replace('-', '+', $config->backKey) . ' ' . $this->label('legend_back');
     }
 
     $segments = array_filter($segments, fn(string $segment): bool => trim($segment) !== '');
 
-    return $this->renderHelp(implode(' ' . $this->cfgSymbols['legend_separator'] . ' ', $segments), $depth, $open);
+    return $this->renderHelp(implode(' ' . $this->symbol('legend_separator') . ' ', $segments), $depth, $open);
   }
 
 }

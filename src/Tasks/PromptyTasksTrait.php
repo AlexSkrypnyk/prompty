@@ -107,7 +107,7 @@ trait PromptyTasksTrait {
       ];
     };
 
-    $output = $p->cfgOutput;
+    $output = $p->settings->config()->output;
 
     if ($is_live && $is_standalone) {
       $p->hideCursor();
@@ -149,7 +149,9 @@ trait PromptyTasksTrait {
    *   callable target is never a terminal.
    */
   protected function isLive(): bool {
-    if (!$this->cfgIsInteractive || !$this->cfgUseAnsi) {
+    $config = $this->settings->config();
+
+    if (!$config->isInteractive || !$config->useAnsi) {
       return FALSE;
     }
 
@@ -157,11 +159,11 @@ trait PromptyTasksTrait {
       return $this->isTerminal;
     }
 
-    if ($this->cfgOutput instanceof \Closure) {
+    if ($config->output instanceof \Closure) {
       return FALSE;
     }
 
-    return stream_isatty($this->cfgOutput ?? STDOUT);
+    return stream_isatty($config->output ?? STDOUT);
   }
 
   /**
@@ -218,8 +220,8 @@ trait PromptyTasksTrait {
    *   The action's return value.
    */
   protected function runSpinner(string $label, callable $action, \Closure $outcome, int $depth, array $open, bool $is_live): mixed {
-    $output = $this->cfgOutput;
-    $frames = preg_split('//u', $this->cfgSymbols['spinner'], -1, PREG_SPLIT_NO_EMPTY) ?: [$this->cfgSymbols['spinner']];
+    $output = $this->settings->config()->output;
+    $frames = preg_split('//u', $this->symbol('spinner'), -1, PREG_SPLIT_NO_EMPTY) ?: [$this->symbol('spinner')];
     $frame = fn(int $index): array => $this->renderMarkedLabel($label, $this->color($frames[$index % count($frames)], 'cyan'), $depth, $open);
 
     // Without redraw, the label is printed after the action, so it shows the
@@ -292,7 +294,7 @@ trait PromptyTasksTrait {
    *   The action's return value.
    */
   protected function runStreamed(string $label, callable $action, \Closure $outcome, int $depth, array $open, bool $is_live): mixed {
-    $output = $this->cfgOutput;
+    $output = $this->settings->config()->output;
     // Printed before the stream starts, so an enclosing stream captures it.
     $rows = $this->printLines($this->renderLabel($label, 'active', 'cyan', $depth, $open));
     $index = count($this->streams);
@@ -503,9 +505,11 @@ trait PromptyTasksTrait {
    *   The child's process ID, or NULL when the spinner cannot animate.
    */
   protected function animate(\Closure $frame, int $rows): ?int {
+    $output = $this->settings->config()->output;
+
     // A buffered echo reaches the terminal after the child's frames, and a
     // callable target cannot be written from another process.
-    if (!function_exists('pcntl_fork') || !function_exists('posix_kill') || $this->cfgOutput instanceof \Closure || ($this->cfgOutput === NULL && ob_get_level() > 0)) {
+    if (!function_exists('pcntl_fork') || !function_exists('posix_kill') || $output instanceof \Closure || ($output === NULL && ob_get_level() > 0)) {
       return NULL;
     }
 
@@ -517,7 +521,7 @@ trait PromptyTasksTrait {
       return $pid > 0 ? $pid : NULL;
     }
 
-    $target = $this->cfgOutput ?? STDOUT;
+    $target = $output ?? STDOUT;
     $index = 0;
 
     // The loop ends once the parent exits without stopping the child, such as
@@ -696,7 +700,7 @@ trait PromptyTasksTrait {
    *   The rendered lines, closed with a bar line.
    */
   protected function renderTaskResult(bool $has_succeeded, string $hint, array $details, string $message, string $note = '', int $depth = 0, array $open = []): array {
-    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->cfgSpacing['indent']);
+    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->settings->config()->spacing['indent']);
     $lines = [];
 
     if ($hint !== '') {
@@ -709,7 +713,7 @@ trait PromptyTasksTrait {
       $lines = array_merge($lines, $this->renderTaskLine($detail, $depth, $open));
     }
 
-    $marker = $this->cfgSymbols[$has_succeeded ? 'success' : 'error'] . ' ';
+    $marker = $this->symbol($has_succeeded ? 'success' : 'error') . ' ';
     $result = $this->color($marker . $this->printable($message), $has_succeeded ? 'green' : 'red') . ($note !== '' ? $this->color($note, 'dim') : '');
     $lines = array_merge($lines, $this->wrap($gutter, $result, $gutter . $this->pad($marker)));
     $lines[] = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : '');
@@ -764,11 +768,12 @@ trait PromptyTasksTrait {
     }
 
     $hidden = max(0, count($lines) - static::STREAM_WINDOW);
-    $body = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->cfgSpacing['indent']);
-    $rows = $hidden > 0 ? [$body . $this->color($this->cfgSymbols['scroll_up'] . ' ' . $hidden . ' ' . $this->label('more'), 'dim')] : [];
+    $indent = $this->settings->config()->spacing['indent'];
+    $body = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $indent);
+    $rows = $hidden > 0 ? [$body . $this->color($this->symbol('scroll_up') . ' ' . $hidden . ' ' . $this->label('more'), 'dim')] : [];
 
     foreach (array_slice($lines, $hidden) as $line) {
-      $rows[] = $this->fitRow($body . $this->cfgSpacing['indent'], $this->styled($line, 'dim'));
+      $rows[] = $this->fitRow($body . $indent, $this->styled($line, 'dim'));
     }
 
     return $rows;
@@ -788,7 +793,8 @@ trait PromptyTasksTrait {
    *   The rendered rows. A wrapped row keeps the indent.
    */
   protected function renderTaskLine(string $line, int $depth = 0, array $open = []): array {
-    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->cfgSpacing['indent']) . $this->cfgSpacing['indent'];
+    $indent = $this->settings->config()->spacing['indent'];
+    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $indent) . $indent;
 
     return $this->wrapIndented($gutter, $this->styled($line, 'dim'), $gutter);
   }

@@ -16,7 +16,6 @@ namespace AlexSkrypnyk\Prompty;
  * controls, which are objects of their own. Only the library holds an instance,
  * so a script cannot call one.
  *
- * @phpstan-import-type PromptyConfig from Prompty
  * @phpstan-import-type PromptyAnswers from Prompty
  */
 abstract class PromptyBase extends PromptySeams {
@@ -38,14 +37,6 @@ abstract class PromptyBase extends PromptySeams {
    * Seconds a detected terminal width is reused before it is measured again.
    */
   protected const COLUMNS_REFRESH = 1;
-
-  /**
-   * Ctrl keys a terminal sends as cancel, backspace, tab and enter.
-   *
-   * The names readKey() gives them are the names of those keys, so none can
-   * be the back key.
-   */
-  protected const array RESERVED_CTRL_KEYS = ['ctrl-c', 'ctrl-h', 'ctrl-i', 'ctrl-j', 'ctrl-m'];
 
   /**
    * The types a note can have.
@@ -113,13 +104,14 @@ abstract class PromptyBase extends PromptySeams {
   protected static bool $isInFlow = FALSE;
 
   /**
-   * Handler called for every answer a validator rejects.
-   *
-   * Receives the widget label, the rejected answer and the validator's
-   * message. An exception it throws replaces the re-prompt or the rejection
-   * of a discovered value.
+   * What the library shares: the settings and the input stream.
    */
-  protected static ?\Closure $onInvalid = NULL;
+  protected PromptyRuntime $runtime;
+
+  /**
+   * The configuration in force.
+   */
+  protected PromptySettings $settings;
 
   /**
    * Terminal settings saved by setupTty() for teardownTty() to restore.
@@ -164,245 +156,6 @@ abstract class PromptyBase extends PromptySeams {
   protected int $rows = 0;
 
   /**
-   * Input stream for reading keystrokes (defaults to STDIN).
-   *
-   * @var resource|null
-   */
-  protected $input;
-
-  /**
-   * Unicode symbol set.
-   *
-   * @var array<string, string>
-   */
-  protected array $cfgSymbolsUnicode = [
-    'bar' => '│',
-    'completed' => '◆',
-    'active' => '◇',
-    'intro' => '┌',
-    'outro' => '└',
-    'section' => '├',
-    'pointer' => '❯',
-    'radio_on' => '●',
-    'radio_off' => '○',
-    'check_on' => '◼',
-    'check_off' => '◻',
-    'hint_arrow' => '↳',
-    'error' => '▲',
-    'scroll_up' => '↑',
-    'scroll_down' => '↓',
-    'success' => '✓',
-    'spinner' => '◒◐◓◑',
-    'ellipsis' => '…',
-    'box_top_left' => '┌',
-    'box_top_right' => '┐',
-    'box_bottom_left' => '└',
-    'box_bottom_right' => '┘',
-    'box_horizontal' => '─',
-    'box_vertical' => '│',
-    'box_cross' => '┼',
-    'box_top_tee' => '┬',
-    'box_bottom_tee' => '┴',
-    'box_left_tee' => '├',
-    'box_right_tee' => '┤',
-    'legend_vertical' => '↑↓',
-    'legend_horizontal' => '←→',
-    'legend_separator' => '·',
-    'note_info' => '●',
-    'note_success' => '✓',
-    'note_warning' => '▲',
-    'note_error' => '✕',
-  ];
-
-  /**
-   * ASCII symbol set.
-   *
-   * @var array<string, string>
-   */
-  protected array $cfgSymbolsAscii = [
-    'bar' => '|',
-    'completed' => '+',
-    'active' => 'o',
-    'intro' => '#',
-    'outro' => '#',
-    'section' => '#',
-    'pointer' => '>',
-    'radio_on' => '(*)',
-    'radio_off' => '( )',
-    'check_on' => '[x]',
-    'check_off' => '[ ]',
-    'hint_arrow' => '-->',
-    'error' => '!',
-    'scroll_up' => '^',
-    'scroll_down' => 'v',
-    'success' => '+',
-    'spinner' => '|/-\\',
-    'ellipsis' => '...',
-    'box_top_left' => '+',
-    'box_top_right' => '+',
-    'box_bottom_left' => '+',
-    'box_bottom_right' => '+',
-    'box_horizontal' => '-',
-    'box_vertical' => '|',
-    'box_cross' => '+',
-    'box_top_tee' => '+',
-    'box_bottom_tee' => '+',
-    'box_left_tee' => '+',
-    'box_right_tee' => '+',
-    'legend_vertical' => 'up/down',
-    'legend_horizontal' => 'left/right',
-    'legend_separator' => '-',
-    'note_info' => '*',
-    'note_success' => '+',
-    'note_warning' => '!',
-    'note_error' => 'x',
-  ];
-
-  /**
-   * Active symbol set (resolved from unicode setting).
-   *
-   * @var array<string, string>
-   */
-  protected array $cfgSymbols;
-
-  /**
-   * ANSI color escape sequences.
-   *
-   * @var array<string, string>
-   */
-  protected array $cfgColors = [
-    'reset' => "\033[0m",
-    'dim' => "\033[2m",
-    'dim_italic' => "\033[2;3m",
-    'cyan' => "\033[36m",
-    'green' => "\033[32m",
-    'red' => "\033[31m",
-    'gray' => "\033[90m",
-    'bold' => "\033[1m",
-    'white' => "\033[37m",
-    'yellow' => "\033[33m",
-    'blue' => "\033[34m",
-    'italic' => "\033[3m",
-    'underline' => "\033[4m",
-    'note_info' => "\033[34m",
-    'note_success' => "\033[32m",
-    'note_warning' => "\033[33m",
-    'note_error' => "\033[31m",
-    'input_default' => "\033[2m",
-    'input_cursor' => "\033[36;7m",
-  ];
-
-  /**
-   * Default ANSI color escape sequences (used to restore after suppression).
-   *
-   * @var array<string, string>
-   */
-  protected array $cfgColorsDefault;
-
-  /**
-   * Spacing strings for indentation.
-   *
-   * @var array<string, string>
-   */
-  protected array $cfgSpacing = [
-    'indent' => '  ',
-    'hint_indent' => '    ',
-    'hint_cont' => '      ',
-  ];
-
-  /**
-   * UI labels.
-   *
-   * @var array<string, string>
-   */
-  protected array $cfgLabels = [
-    'yes' => 'Yes',
-    'no' => 'No',
-    'cancelled' => '(cancelled)',
-    'none' => 'None',
-    'separator' => '/',
-    'more' => 'more',
-    'required' => 'Required.',
-    'done' => 'Done',
-    'failed' => 'Failed',
-    'line' => 'line',
-    'lines' => 'lines',
-    'step_total' => '(%d/%d)',
-    'legend_move' => 'move',
-    'legend_toggle' => 'toggle',
-    'legend_enter' => 'enter confirm',
-    'legend_space' => 'space toggle',
-    'legend_type' => 'type to filter',
-    'legend_yes_no' => 'y/n choose',
-    'legend_any_key' => 'any key continue',
-    'legend_continue' => 'enter continue',
-    'legend_back' => 'back',
-  ];
-
-  /**
-   * Whether to use unicode symbols (NULL = auto-detect).
-   */
-  protected ?bool $cfgUseUnicode = NULL;
-
-  /**
-   * Whether to emit ANSI color codes (NULL = auto-detect).
-   */
-  protected ?bool $cfgUseAnsi = NULL;
-
-  /**
-   * Environment variable prefix for auto-discovery.
-   */
-  protected string $cfgEnvPrefix = 'PROMPTY_';
-
-  /**
-   * Values treated as TRUE when coercing a discovered value.
-   *
-   * @var list<string>
-   */
-  protected array $cfgTruthy = ['1', 'true', 'yes'];
-
-  /**
-   * Values treated as FALSE when coercing a discovered value.
-   *
-   * @var list<string>
-   */
-  protected array $cfgFalsy = ['0', 'false', 'no'];
-
-  /**
-   * Where rendered output is written (NULL = echo).
-   *
-   * @var resource|\Closure|null
-   */
-  protected $cfgOutput;
-
-  /**
-   * Whether widgets read input, or answer from their default.
-   */
-  protected bool $cfgIsInteractive = TRUE;
-
-  /**
-   * Options or suggestions a widget draws at once (0 = all).
-   *
-   * Applies to select, multiselect and suggest.
-   */
-  protected int $cfgScroll = 0;
-
-  /**
-   * Terminal columns that rendered lines wrap to (0 = detect).
-   */
-  protected int $cfgWidth = 0;
-
-  /**
-   * Whether an active widget draws the keys it accepts under it.
-   */
-  protected bool $cfgShowLegend = FALSE;
-
-  /**
-   * The key that steps back to the previous step in a flow ('' = none).
-   */
-  protected string $cfgBackKey = 'ctrl-u';
-
-  /**
    * Terminal columns fixed for the frame being rendered.
    *
    * Cleared by printLines(), so the next frame takes the detected width again.
@@ -428,23 +181,14 @@ abstract class PromptyBase extends PromptySeams {
 
   /**
    * Constructs a Prompty instance.
+   *
+   * @param PromptyRuntime|null $runtime
+   *   The runtime to use, or NULL for one with the default configuration.
    */
-  protected function __construct() {
+  protected function __construct(?PromptyRuntime $runtime = NULL) {
+    $this->runtime = $runtime ?? new PromptyRuntime();
+    $this->settings = $this->runtime->settings();
     $this->drawnFailures = new \WeakMap();
-
-    if ($this->cfgUseUnicode === NULL) {
-      $lang = getenv('LANG') ?: getenv('LC_ALL') ?: getenv('LC_CTYPE') ?: setlocale(LC_CTYPE, '0') ?: '';
-      $this->cfgUseUnicode = stripos($lang, 'utf') !== FALSE;
-    }
-
-    $this->cfgColorsDefault = $this->cfgColors;
-
-    if ($this->cfgUseAnsi === NULL) {
-      $no_color = getenv('NO_COLOR');
-      $this->cfgUseAnsi = ($no_color !== FALSE && $no_color !== '') || getenv('TERM') === 'dumb' ? FALSE : TRUE;
-    }
-
-    $this->resolveDisplay();
   }
 
   /**
@@ -457,67 +201,6 @@ abstract class PromptyBase extends PromptySeams {
     }
 
     return static::$instance;
-  }
-
-  /**
-   * Resolves the symbol and color sets from the unicode and ANSI settings.
-   */
-  protected function resolveDisplay(): void {
-    $this->cfgSymbols = $this->cfgUseUnicode ? $this->cfgSymbolsUnicode : $this->cfgSymbolsAscii;
-    $this->cfgColors = $this->cfgUseAnsi ? $this->cfgColorsDefault : array_fill_keys(array_keys($this->cfgColorsDefault), '');
-  }
-
-  /**
-   * Captures the configuration a flow can override.
-   *
-   * @return PromptyConfig
-   *   The values in force, keyed as configure() names them.
-   */
-  protected function snapshotConfig(): array {
-    return [
-      'symbols_unicode' => $this->cfgSymbolsUnicode,
-      'symbols_ascii' => $this->cfgSymbolsAscii,
-      'colors' => $this->cfgColorsDefault,
-      'spacing' => $this->cfgSpacing,
-      'labels' => $this->cfgLabels,
-      'unicode' => $this->cfgUseUnicode,
-      'ansi' => $this->cfgUseAnsi,
-      'env_prefix' => $this->cfgEnvPrefix,
-      'truthy' => $this->cfgTruthy,
-      'falsy' => $this->cfgFalsy,
-      'output' => $this->cfgOutput,
-      'interactive' => $this->cfgIsInteractive,
-      'scroll' => $this->cfgScroll,
-      'width' => $this->cfgWidth,
-      'legend' => $this->cfgShowLegend,
-      'back_key' => $this->cfgBackKey,
-    ];
-  }
-
-  /**
-   * Puts a captured configuration back in force.
-   *
-   * @param PromptyConfig $snapshot
-   *   A snapshot from snapshotConfig().
-   */
-  protected function restoreConfig(array $snapshot): void {
-    $this->cfgSymbolsUnicode = $snapshot['symbols_unicode'];
-    $this->cfgSymbolsAscii = $snapshot['symbols_ascii'];
-    $this->cfgColorsDefault = $snapshot['colors'];
-    $this->cfgSpacing = $snapshot['spacing'];
-    $this->cfgLabels = $snapshot['labels'];
-    $this->cfgUseUnicode = $snapshot['unicode'];
-    $this->cfgUseAnsi = $snapshot['ansi'];
-    $this->cfgEnvPrefix = $snapshot['env_prefix'];
-    $this->cfgTruthy = $snapshot['truthy'];
-    $this->cfgFalsy = $snapshot['falsy'];
-    $this->cfgOutput = $snapshot['output'];
-    $this->cfgIsInteractive = $snapshot['interactive'];
-    $this->cfgScroll = $snapshot['scroll'];
-    $this->cfgWidth = $snapshot['width'];
-    $this->cfgShowLegend = $snapshot['legend'];
-    $this->cfgBackKey = $snapshot['back_key'];
-    $this->resolveDisplay();
   }
 
   /**
@@ -597,125 +280,8 @@ abstract class PromptyBase extends PromptySeams {
     ?string $back_key = NULL,
   ): void {
     $p = static::instance();
-
-    // Validate every argument before applying any, so a rejected call leaves
-    // the configuration unchanged.
-    if ($symbols_unicode !== NULL) {
-      $p->assertConfigKeys('symbols_unicode', $symbols_unicode, $p->cfgSymbolsUnicode);
-    }
-
-    if ($symbols_ascii !== NULL) {
-      $p->assertConfigKeys('symbols_ascii', $symbols_ascii, $p->cfgSymbolsAscii);
-    }
-
-    if ($colors !== NULL) {
-      $p->assertConfigKeys('colors', $colors, $p->cfgColorsDefault);
-    }
-
-    if ($spacing !== NULL) {
-      $p->assertConfigKeys('spacing', $spacing, $p->cfgSpacing);
-    }
-
-    if ($labels !== NULL) {
-      $p->assertConfigKeys('labels', $labels, $p->cfgLabels);
-
-      if (isset($labels['step_total'])) {
-        $p->assertStepTotalFormat($labels['step_total']);
-      }
-    }
-
-    if ($truthy !== NULL) {
-      $p->assertConfigList('truthy', $truthy);
-    }
-
-    if ($falsy !== NULL) {
-      $p->assertConfigList('falsy', $falsy);
-    }
-
-    $output_target = $output !== NULL ? $p->resolveOutputTarget($output) : NULL;
-
-    if (is_string($interactive) && $interactive !== 'auto') {
-      throw new \InvalidArgumentException(sprintf('Interactive "%s" for "interactive" is not valid. Use TRUE to read input, FALSE to answer without reading it, or "auto" to read input only when STDIN is a terminal.', $interactive));
-    }
-
-    if ($scroll !== NULL) {
-      $p->assertScroll($scroll, 'scroll');
-    }
-
-    if ($width !== NULL && $width < 0) {
-      throw new \InvalidArgumentException(sprintf('Width %d for "width" is not valid. Use 0 to detect the terminal width, or the number of columns to wrap to.', $width));
-    }
-
-    if ($back_key !== NULL) {
-      $p->assertBackKey($back_key);
-    }
-
-    if ($symbols_unicode !== NULL) {
-      $p->cfgSymbolsUnicode = array_replace($p->cfgSymbolsUnicode, $symbols_unicode);
-    }
-
-    if ($symbols_ascii !== NULL) {
-      $p->cfgSymbolsAscii = array_replace($p->cfgSymbolsAscii, $symbols_ascii);
-    }
-
-    if ($colors !== NULL) {
-      $p->cfgColorsDefault = array_replace($p->cfgColorsDefault, $colors);
-      $p->cfgColors = array_replace($p->cfgColors, $colors);
-    }
-
-    if ($spacing !== NULL) {
-      $p->cfgSpacing = array_replace($p->cfgSpacing, $spacing);
-    }
-
-    if ($labels !== NULL) {
-      $p->cfgLabels = array_replace($p->cfgLabels, $labels);
-    }
-
-    if ($unicode !== NULL) {
-      $p->cfgUseUnicode = $unicode;
-    }
-
-    if ($ansi !== NULL) {
-      $p->cfgUseAnsi = $ansi;
-    }
-
-    if ($env_prefix !== NULL) {
-      $p->cfgEnvPrefix = $env_prefix;
-    }
-
-    if ($truthy !== NULL) {
-      $p->cfgTruthy = $truthy;
-    }
-
-    if ($falsy !== NULL) {
-      $p->cfgFalsy = $falsy;
-    }
-
-    if ($output_target !== NULL) {
-      $p->cfgOutput = $output_target;
-    }
-
-    if ($interactive !== NULL) {
-      $p->cfgIsInteractive = is_string($interactive) ? $p->isInputTerminal() : $interactive;
-    }
-
-    if ($scroll !== NULL) {
-      $p->cfgScroll = $scroll;
-    }
-
-    if ($width !== NULL) {
-      $p->cfgWidth = $width;
-    }
-
-    if ($legend !== NULL) {
-      $p->cfgShowLegend = $legend;
-    }
-
-    if ($back_key !== NULL) {
-      $p->cfgBackKey = $back_key;
-    }
-
-    $p->resolveDisplay();
+    // PromptyConfig::with() takes the same options in the same order.
+    $p->settings->apply(func_get_args(), $p->runtime->input());
   }
 
   /**
@@ -725,27 +291,7 @@ abstract class PromptyBase extends PromptySeams {
    *   The resolved configuration.
    */
   public static function config(): array {
-    $p = static::instance();
-
-    return [
-      'symbols_unicode' => $p->cfgSymbolsUnicode,
-      'symbols_ascii' => $p->cfgSymbolsAscii,
-      'symbols' => $p->cfgSymbols,
-      'colors' => $p->cfgColors,
-      'spacing' => $p->cfgSpacing,
-      'labels' => $p->cfgLabels,
-      'unicode' => $p->cfgUseUnicode,
-      'ansi' => $p->cfgUseAnsi,
-      'env_prefix' => $p->cfgEnvPrefix,
-      'truthy' => $p->cfgTruthy,
-      'falsy' => $p->cfgFalsy,
-      'output' => $p->cfgOutput,
-      'interactive' => $p->cfgIsInteractive,
-      'scroll' => $p->cfgScroll,
-      'width' => $p->cfgWidth,
-      'legend' => $p->cfgShowLegend,
-      'back_key' => $p->cfgBackKey,
-    ];
+    return static::instance()->settings->config()->toArray();
   }
 
   /**
@@ -897,30 +443,31 @@ abstract class PromptyBase extends PromptySeams {
    */
   public static function style(string $text, string ...$styles): string {
     $p = static::instance();
+    $colors = $p->settings->config()->colors;
     $codes = '';
 
     foreach ($styles as $style) {
-      if ($style === 'reset' || !array_key_exists($style, $p->cfgColors)) {
-        $available = array_diff(array_keys($p->cfgColors), ['reset']);
+      if ($style === 'reset' || !array_key_exists($style, $colors)) {
+        $available = array_diff(array_keys($colors), ['reset']);
 
         throw new \InvalidArgumentException(sprintf('Style "%s" is not valid. Available styles: %s.', $style, implode(', ', $available)));
       }
 
-      $codes .= $p->cfgColors[$style];
+      $codes .= $colors[$style];
     }
 
     if ($codes === '') {
       return $text;
     }
 
-    $lines = array_map(function (string $line) use ($p, $codes): string {
+    $lines = array_map(function (string $line) use ($p, $colors, $codes): string {
       if ($line === '') {
         return '';
       }
 
       $line = preg_replace_callback('/\033\[[0-9;:]*m/', fn(array $match): string => $match[0] . ($p->switchesOff($match[0]) ? $codes : ''), $line) ?? $line;
 
-      return $codes . $line . $p->cfgColors['reset'];
+      return $codes . $line . $colors['reset'];
     }, explode("\n", $text));
 
     return implode("\n", $lines);
@@ -968,92 +515,9 @@ abstract class PromptyBase extends PromptySeams {
     $p = static::instance();
 
     // Reading the frame width would fix it until the next frame is printed.
-    return $p->cfgWidth > 0 ? $p->cfgWidth : $p->detectedColumns();
-  }
+    $width = $p->settings->config()->width;
 
-  /**
-   * Rejects configuration keys outside the set the default declares.
-   *
-   * @param string $parameter
-   *   The configure() parameter that supplied the values.
-   * @param array<string, string> $values
-   *   The supplied overrides.
-   * @param array<string, string> $declared
-   *   The defaults, whose keys are the valid set.
-   *
-   * @throws \InvalidArgumentException
-   *   When a key is not part of the declared set.
-   */
-  protected function assertConfigKeys(string $parameter, array $values, array $declared): void {
-    foreach (array_keys($values) as $key) {
-      if (!array_key_exists($key, $declared)) {
-        throw new \InvalidArgumentException(sprintf('Configuration key "%s" for "%s" is not valid. Available keys: %s.', $key, $parameter, implode(', ', array_keys($declared))));
-      }
-    }
-  }
-
-  /**
-   * Rejects a configuration list that holds nothing usable.
-   *
-   * @param string $parameter
-   *   The configure() parameter that supplied the values.
-   * @param list<string> $values
-   *   The supplied values.
-   *
-   * @throws \InvalidArgumentException
-   *   When the list is empty or holds a blank value.
-   */
-  protected function assertConfigList(string $parameter, array $values): void {
-    if ($values === []) {
-      throw new \InvalidArgumentException(sprintf('No values declared for "%s". Provide at least one value.', $parameter));
-    }
-
-    foreach ($values as $value) {
-      // Values are matched after trimming, so a blank entry would match an
-      // empty discovered value, which the widget otherwise rejects.
-      if (trim($value) === '') {
-        throw new \InvalidArgumentException(sprintf('Blank value declared for "%s". Every value must hold a non-space character.', $parameter));
-      }
-    }
-  }
-
-  /**
-   * Rejects a step total format that sprintf() cannot fill.
-   *
-   * @param string $format
-   *   The format, which receives the step number and then the total.
-   *
-   * @throws \InvalidArgumentException
-   *   When the format needs more than 2 arguments or holds an unknown
-   *   conversion.
-   */
-  protected function assertStepTotalFormat(string $format): void {
-    try {
-      sprintf($format, 1, 1);
-    }
-    catch (\ValueError | \ArgumentCountError $error) {
-      throw new \InvalidArgumentException(sprintf('Format "%s" for the "step_total" label is not valid (%s). Use a format that takes the step number and the total, such as "(%%d/%%d)".', $format, $error->getMessage()), 0, $error);
-    }
-  }
-
-  /**
-   * Rejects a back key that cannot be told apart from other keys.
-   *
-   * @param string $back_key
-   *   The key name to check.
-   *
-   * @throws \InvalidArgumentException
-   *   When $back_key is neither '' nor a Ctrl key that readKey() names as
-   *   itself.
-   */
-  protected function assertBackKey(string $back_key): void {
-    if ($back_key === '') {
-      return;
-    }
-
-    if (preg_match('/^ctrl-[a-z]$/', $back_key) !== 1 || in_array($back_key, static::RESERVED_CTRL_KEYS, TRUE)) {
-      throw new \InvalidArgumentException(sprintf('Back key "%s" for "back_key" is not valid. Use a Ctrl key from "ctrl-a" to "ctrl-z" other than "ctrl-c", "ctrl-h", "ctrl-i", "ctrl-j" and "ctrl-m", or "" to turn stepping back off.', $back_key));
-    }
+    return $width > 0 ? $width : $p->detectedColumns();
   }
 
   /**
@@ -1072,23 +536,6 @@ abstract class PromptyBase extends PromptySeams {
   }
 
   /**
-   * Rejects a scroll size that cannot be drawn.
-   *
-   * @param int $scroll
-   *   The supplied scroll size.
-   * @param string $subject
-   *   The widget label, or the configure() parameter that supplied the size.
-   *
-   * @throws \InvalidArgumentException
-   *   When the size is negative.
-   */
-  protected function assertScroll(int $scroll, string $subject): void {
-    if ($scroll < 0) {
-      throw new \InvalidArgumentException($this->printable(sprintf('Scroll size %d for "%s" is not valid. Use 0 to show every option, or the number of options to show at once.', $scroll, $subject)));
-    }
-  }
-
-  /**
    * Returns how many options to draw at once.
    *
    * @param int|null $scroll
@@ -1103,40 +550,10 @@ abstract class PromptyBase extends PromptySeams {
    *   When the size is negative.
    */
   public function resolveScroll(?int $scroll, string $label): int {
-    $scroll ??= $this->cfgScroll;
-    $this->assertScroll($scroll, $label);
+    $scroll ??= $this->settings->config()->scroll;
+    PromptyConfig::assertScroll($scroll, $this->printable($label));
 
     return $scroll;
-  }
-
-  /**
-   * Validates an output target and returns it in the form write() uses.
-   *
-   * @param mixed $output
-   *   The supplied target.
-   *
-   * @return resource|\Closure
-   *   The stream as given, or the callable as a closure.
-   *
-   * @throws \InvalidArgumentException
-   *   When the target is neither a callable nor an open, writable stream.
-   */
-  protected function resolveOutputTarget(mixed $output) {
-    if (is_callable($output)) {
-      return $output(...);
-    }
-
-    if (!is_resource($output) || get_resource_type($output) !== 'stream') {
-      throw new \InvalidArgumentException(sprintf('Output target of type "%s" for "output" is not valid. Provide a writable stream or a callable that receives each chunk.', get_debug_type($output)));
-    }
-
-    $mode = stream_get_meta_data($output)['mode'];
-
-    if (strpbrk($mode, 'waxc+') === FALSE) {
-      throw new \InvalidArgumentException(sprintf('Output stream for "output" is opened in read-only mode "%s". Provide a writable stream.', $mode));
-    }
-
-    return $output;
   }
 
   /**
@@ -1150,7 +567,7 @@ abstract class PromptyBase extends PromptySeams {
    * Checks whether controls read input.
    */
   public function isInteractive(): bool {
-    return $this->cfgIsInteractive;
+    return $this->settings->config()->isInteractive;
   }
 
   /**
@@ -1164,19 +581,7 @@ abstract class PromptyBase extends PromptySeams {
    *   The error message.
    */
   public function reportInvalid(string $label, string|bool|array $answer, string $error): void {
-    if (static::$onInvalid instanceof \Closure) {
-      (static::$onInvalid)($label, $answer, $error);
-    }
-  }
-
-  /**
-   * Checks whether widgets read their keystrokes from a terminal.
-   *
-   * @return bool
-   *   TRUE when an input stream is injected or STDIN is a terminal.
-   */
-  protected function isInputTerminal(): bool {
-    return $this->input !== NULL || stream_isatty(STDIN);
+    $this->runtime->reportInvalid($label, $answer, $error);
   }
 
   /**
@@ -1329,7 +734,9 @@ abstract class PromptyBase extends PromptySeams {
    * Wraps text in an ANSI color sequence.
    */
   public function color(string $text, string $color): string {
-    return isset($this->cfgColors[$color]) ? $this->cfgColors[$color] . $text . $this->cfgColors['reset'] : $text;
+    $colors = $this->settings->config()->colors;
+
+    return isset($colors[$color]) ? $colors[$color] . $text . $colors['reset'] : $text;
   }
 
   /**
@@ -1349,6 +756,7 @@ abstract class PromptyBase extends PromptySeams {
    *   The text in the base style, closed with a reset.
    */
   protected function styled(string $text, string $base): string {
+    $config = $this->settings->config();
     $parts = preg_split('/(\033\[[0-9;:]*m)/', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text];
     $styled = '';
 
@@ -1359,14 +767,14 @@ abstract class PromptyBase extends PromptySeams {
         continue;
       }
 
-      if (!$this->cfgUseAnsi) {
+      if (!$config->useAnsi) {
         continue;
       }
 
       $styled .= $part;
 
       if ($this->switchesOff($part)) {
-        $styled .= $this->cfgColors[$base] ?? '';
+        $styled .= $config->colors[$base] ?? '';
       }
     }
 
@@ -1481,8 +889,10 @@ abstract class PromptyBase extends PromptySeams {
    * A detected width is kept until printLines() clears it.
    */
   protected function columns(): int {
-    if ($this->cfgWidth > 0) {
-      return $this->cfgWidth;
+    $width = $this->settings->config()->width;
+
+    if ($width > 0) {
+      return $width;
     }
 
     return $this->columns ??= $this->detectedColumns();
@@ -1725,6 +1135,7 @@ abstract class PromptyBase extends PromptySeams {
 
     $runs = $this->wrapRuns($content);
     $row_of = $this->wrapRows($runs, $first, $rest);
+    $reset = $this->settings->config()->colors['reset'];
 
     $rows = [];
     $row = $gutter;
@@ -1741,7 +1152,7 @@ abstract class PromptyBase extends PromptySeams {
         }
 
         while ($target > $current) {
-          $rows[] = $active !== '' ? $row . $this->cfgColors['reset'] : $row;
+          $rows[] = $active !== '' ? $row . $reset : $row;
           $row = $continuation . $active;
           $current++;
         }
@@ -1749,7 +1160,7 @@ abstract class PromptyBase extends PromptySeams {
         $row .= $unit['text'];
 
         if ($unit['kind'] === 'style') {
-          $active = $unit['text'] === $this->cfgColors['reset'] || preg_match('/^\033\[0*m$/', $unit['text']) === 1 ? '' : $active . $unit['text'];
+          $active = $unit['text'] === $reset || preg_match('/^\033\[0*m$/', $unit['text']) === 1 ? '' : $active . $unit['text'];
         }
       }
     }
@@ -1895,7 +1306,7 @@ abstract class PromptyBase extends PromptySeams {
       return $rows[0];
     }
 
-    $ellipsis = $this->color($this->cfgSymbols['ellipsis'], 'dim');
+    $ellipsis = $this->color($this->symbol('ellipsis'), 'dim');
     $room = $columns - $this->displayWidth($ellipsis);
 
     if ($room < 1) {
@@ -1940,7 +1351,7 @@ abstract class PromptyBase extends PromptySeams {
    *   The label, safe to compose into a rendered line.
    */
   public function label(string $name): string {
-    return $this->printable($this->cfgLabels[$name] ?? '');
+    return $this->printable($this->settings->config()->labels[$name] ?? '');
   }
 
   /**
@@ -1953,14 +1364,14 @@ abstract class PromptyBase extends PromptySeams {
    *   The symbol, unstyled.
    */
   public function symbol(string $name): string {
-    return $this->cfgSymbols[$name];
+    return $this->settings->config()->symbols[$name];
   }
 
   /**
    * Returns the styled vertical bar character for the tree connector.
    */
   public function bar(): string {
-    return $this->color($this->cfgSymbols['bar'], 'gray');
+    return $this->color($this->symbol('bar'), 'gray');
   }
 
   /**
@@ -1990,10 +1401,11 @@ abstract class PromptyBase extends PromptySeams {
    *   The body prefix string.
    */
   public function bodyPrefix(int $depth, array $open): string {
-    $result = $this->cfgSpacing['indent'];
+    $indent = $this->settings->config()->spacing['indent'];
+    $result = $indent;
 
     for ($level = 1; $level <= $depth; $level++) {
-      $result .= (($open[$level] ?? FALSE) ? $this->bar() : ' ') . $this->cfgSpacing['indent'];
+      $result .= (($open[$level] ?? FALSE) ? $this->bar() : ' ') . $indent;
     }
 
     return $result;
@@ -2010,11 +1422,11 @@ abstract class PromptyBase extends PromptySeams {
    */
   protected function renderIntro(string $message): array {
     $message = $this->printable($message);
-    $gutter = $this->color($this->cfgSymbols['intro'], 'gray') . $this->cfgSpacing['indent'];
+    $gutter = $this->color($this->symbol('intro'), 'gray') . $this->settings->config()->spacing['indent'];
 
     return [
       '',
-      ...$this->wrap($gutter, $this->color($message, 'bold'), $this->bar() . $this->cfgSpacing['indent']),
+      ...$this->wrap($gutter, $this->color($message, 'bold'), $this->bar() . $this->settings->config()->spacing['indent']),
       $this->bar(),
     ];
   }
@@ -2035,7 +1447,7 @@ abstract class PromptyBase extends PromptySeams {
    */
   protected function renderOutro(string $message, bool $is_first = TRUE, string $color = 'green'): array {
     $message = $this->printable($message);
-    $gutter = $this->color($this->cfgSymbols['outro'], 'gray') . $this->cfgSpacing['indent'];
+    $gutter = $this->color($this->symbol('outro'), 'gray') . $this->settings->config()->spacing['indent'];
 
     // The outro ends the tree, so its continuation rows draw no bar.
     return [
@@ -2062,10 +1474,10 @@ abstract class PromptyBase extends PromptySeams {
    */
   protected function renderNote(string $message, string $type, int $depth = 0, array $open = []): array {
     $key = 'note_' . $type;
-    $body = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->cfgSpacing['indent']);
+    $body = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->settings->config()->spacing['indent']);
     $text_lines = explode("\n", $message);
 
-    $lines = $this->renderMarkedLabel($this->styled(array_shift($text_lines), $key), $this->color($this->cfgSymbols[$key], $key), $depth, $open);
+    $lines = $this->renderMarkedLabel($this->styled(array_shift($text_lines), $key), $this->color($this->symbol($key), $key), $depth, $open);
 
     foreach ($text_lines as $text_line) {
       $lines = array_merge($lines, $this->wrapIndented($body, $this->styled($text_line, $key), $body));
@@ -2094,7 +1506,7 @@ abstract class PromptyBase extends PromptySeams {
    *   The label rows. Continuation rows align with the widget's body lines.
    */
   public function renderLabel(string $label, string $symbol, string $color, int $depth = 0, array $open = []): array {
-    return $this->renderMarkedLabel($label, $this->color($this->cfgSymbols[$symbol], $color), $depth, $open);
+    return $this->renderMarkedLabel($label, $this->color($this->symbol($symbol), $color), $depth, $open);
   }
 
   /**
@@ -2113,7 +1525,7 @@ abstract class PromptyBase extends PromptySeams {
    *   The label rows. Continuation rows align with the widget's body lines.
    */
   protected function renderMarkedLabel(string $label, string $marker, int $depth = 0, array $open = []): array {
-    $gutter = ($depth > 0 ? $this->bar() . $this->labelPrefix($depth, $open) : '') . $marker . $this->cfgSpacing['indent'];
+    $gutter = ($depth > 0 ? $this->bar() . $this->labelPrefix($depth, $open) : '') . $marker . $this->settings->config()->spacing['indent'];
 
     return $this->wrapIndented($gutter, $label, $this->bar() . $this->bodyPrefix($depth, $open));
   }
@@ -2132,7 +1544,7 @@ abstract class PromptyBase extends PromptySeams {
    *   The rendered description lines.
    */
   public function renderDescription(string $description, int $depth = 0, array $open = []): array {
-    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->cfgSpacing['indent']);
+    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->settings->config()->spacing['indent']);
     $lines = [];
 
     foreach (explode("\n", $description) as $text_line) {
@@ -2159,8 +1571,9 @@ abstract class PromptyBase extends PromptySeams {
    */
   public function renderHint(string $hint, int $depth = 0, array $open = []): array {
     $body_prefix = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : '');
-    $continuation = $body_prefix . $this->cfgSpacing['hint_cont'];
-    $gutter = $body_prefix . $this->cfgSpacing['hint_indent'] . $this->color($this->cfgSymbols['hint_arrow'], 'dim') . ' ';
+    $spacing = $this->settings->config()->spacing;
+    $continuation = $body_prefix . $spacing['hint_cont'];
+    $gutter = $body_prefix . $spacing['hint_indent'] . $this->color($this->symbol('hint_arrow'), 'dim') . ' ';
     $lines = [];
 
     foreach (explode("\n", $hint) as $text_line) {
@@ -2192,7 +1605,7 @@ abstract class PromptyBase extends PromptySeams {
       return [];
     }
 
-    $body_prefix = $depth > 0 ? $this->bodyPrefix($depth, $open) : $this->cfgSpacing['indent'];
+    $body_prefix = $depth > 0 ? $this->bodyPrefix($depth, $open) : $this->settings->config()->spacing['indent'];
 
     $lines = [$this->bar() . ($depth > 0 ? $body_prefix : '')];
 
@@ -2221,8 +1634,8 @@ abstract class PromptyBase extends PromptySeams {
       return [];
     }
 
-    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->cfgSpacing['indent']);
-    $marker = $this->cfgSymbols['error'] . ' ';
+    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->settings->config()->spacing['indent']);
+    $marker = $this->symbol('error') . ' ';
 
     return $this->wrap($gutter, $this->color($marker . $this->printable($error), 'red'), $gutter . $this->pad($marker));
   }
@@ -2246,7 +1659,7 @@ abstract class PromptyBase extends PromptySeams {
     $label = $this->printable($label);
     $value = $this->printable($value);
 
-    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->cfgSpacing['indent']);
+    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->settings->config()->spacing['indent']);
 
     return [
       ...$this->renderLabel($label, 'completed', 'cyan', $depth, $open),
@@ -2274,7 +1687,7 @@ abstract class PromptyBase extends PromptySeams {
     $label = $this->printable($label);
     $value = $this->printable($value);
 
-    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->cfgSpacing['indent']);
+    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->settings->config()->spacing['indent']);
     $cancelled = $this->color($this->label('cancelled'), 'red');
 
     return [
@@ -2305,7 +1718,7 @@ abstract class PromptyBase extends PromptySeams {
     $label = $this->printable($label);
     $value = $this->printable($value);
 
-    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->cfgSpacing['indent']);
+    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->settings->config()->spacing['indent']);
 
     return [
       ...$this->renderLabel($label, 'active', 'red', $depth, $open),
@@ -2320,7 +1733,7 @@ abstract class PromptyBase extends PromptySeams {
    */
   #[\Override]
   protected function outputTarget() {
-    return $this->cfgOutput;
+    return $this->settings->config()->output;
   }
 
   /**

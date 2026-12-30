@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyConfig;
+use AlexSkrypnyk\Prompty\PromptyRuntime;
+use AlexSkrypnyk\Prompty\PromptySettings;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -16,53 +19,57 @@ use PHPUnit\Framework\Attributes\Group;
  * rejection leaves the configuration alone.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyConfig::class)]
+#[CoversClass(PromptySettings::class)]
+#[CoversClass(PromptyRuntime::class)]
 #[Group('unit')]
 #[Group('module:base')]
 final class PromptyConfigTest extends PromptyTestCase {
 
   public function testDefaultConfig(): void {
-    $p = $this->createInstance();
+    $this->createAndSetInstance();
+    $config = Prompty::config();
 
-    $this->assertIsArray($this->getProperty($p, 'cfgSymbolsUnicode'));
-    $this->assertIsArray($this->getProperty($p, 'cfgSymbolsAscii'));
-    $this->assertIsArray($this->getProperty($p, 'cfgColors'));
-    $this->assertIsArray($this->getProperty($p, 'cfgSpacing'));
-    $this->assertIsArray($this->getProperty($p, 'cfgLabels'));
-    $this->assertSame('PROMPTY_', $this->getProperty($p, 'cfgEnvPrefix'));
-    $this->assertSame(['1', 'true', 'yes'], $this->getProperty($p, 'cfgTruthy'));
-    $this->assertSame(['0', 'false', 'no'], $this->getProperty($p, 'cfgFalsy'));
-    $this->assertTrue($this->getProperty($p, 'cfgIsInteractive'));
-    $this->assertSame(0, $this->getProperty($p, 'cfgScroll'));
-    $this->assertFalse($this->getProperty($p, 'cfgShowLegend'));
+    $this->assertIsArray($config['symbols_unicode']);
+    $this->assertIsArray($config['symbols_ascii']);
+    $this->assertIsArray($config['colors']);
+    $this->assertIsArray($config['spacing']);
+    $this->assertIsArray($config['labels']);
+    $this->assertSame('PROMPTY_', $config['env_prefix']);
+    $this->assertSame(['1', 'true', 'yes'], $config['truthy']);
+    $this->assertSame(['0', 'false', 'no'], $config['falsy']);
+    $this->assertTrue($config['interactive']);
+    $this->assertSame(0, $config['scroll']);
+    $this->assertFalse($config['legend']);
   }
 
   public function testDefaultConfigSymbolKeys(): void {
-    $p = $this->createInstance();
+    $this->createAndSetInstance();
 
     $expected_symbol_keys = ['bar', 'completed', 'active', 'intro', 'outro', 'section', 'pointer', 'radio_on', 'radio_off', 'check_on', 'check_off', 'hint_arrow', 'error', 'scroll_up', 'scroll_down', 'success', 'spinner', 'ellipsis', 'box_top_left', 'box_top_right', 'box_bottom_left', 'box_bottom_right', 'box_horizontal', 'box_vertical', 'box_cross', 'box_top_tee', 'box_bottom_tee', 'box_left_tee', 'box_right_tee', 'legend_vertical', 'legend_horizontal', 'legend_separator', 'note_info', 'note_success', 'note_warning', 'note_error'];
     /** @var array<string, string> $symbols_unicode */
-    $symbols_unicode = $this->getProperty($p, 'cfgSymbolsUnicode');
+    $symbols_unicode = Prompty::config()['symbols_unicode'];
     /** @var array<string, string> $symbols_ascii */
-    $symbols_ascii = $this->getProperty($p, 'cfgSymbolsAscii');
+    $symbols_ascii = Prompty::config()['symbols_ascii'];
     $this->assertSame($expected_symbol_keys, array_keys($symbols_unicode));
     $this->assertSame($expected_symbol_keys, array_keys($symbols_ascii));
   }
 
   #[DataProvider('dataProviderConfigOverrides')]
-  public function testConfigOverrides(array $overrides, string $property, mixed $expected): void {
-    $p = $this->createInstance($overrides);
+  public function testConfigOverrides(array $overrides, string $option, mixed $expected): void {
+    $this->createAndSetInstance($overrides);
 
-    $this->assertSame($expected, $this->getProperty($p, $property));
+    $this->assertSame($expected, Prompty::config()[$option]);
   }
 
   public static function dataProviderConfigOverrides(): \Iterator {
-    yield 'custom env_prefix' => [['env_prefix' => 'MY_APP_'], 'cfgEnvPrefix', 'MY_APP_'];
+    yield 'custom env_prefix' => [['env_prefix' => 'MY_APP_'], 'env_prefix', 'MY_APP_'];
 
-    yield 'custom truthy values' => [['truthy' => ['y', 'on', 'yep']], 'cfgTruthy', ['y', 'on', 'yep']];
+    yield 'custom truthy values' => [['truthy' => ['y', 'on', 'yep']], 'truthy', ['y', 'on', 'yep']];
 
     yield 'custom labels' => [
       ['labels' => ['yes' => 'Yep', 'no' => 'Nope', 'cancelled' => '(nah)', 'none' => 'Zilch', 'separator' => '|']],
-      'cfgLabels',
+      'labels',
       ['yes' => 'Yep', 'no' => 'Nope', 'cancelled' => '(nah)', 'none' => 'Zilch', 'separator' => '|'],
     ];
   }
@@ -74,39 +81,37 @@ final class PromptyConfigTest extends PromptyTestCase {
    *   Environment variables to apply; a NULL value unsets the variable.
    * @param string $option
    *   The config key left as NULL so the constructor detects it.
-   * @param string $property
-   *   The property holding the detected value.
    * @param bool $expected
    *   The detected value.
    */
   #[DataProvider('dataProviderEnvironmentDetection')]
-  public function testEnvironmentDetection(array $env, string $option, string $property, bool $expected): void {
-    $this->withEnv($env, function () use ($option, $property, $expected): void {
-      $p = $this->createInstance([$option => NULL]);
+  public function testEnvironmentDetection(array $env, string $option, bool $expected): void {
+    $this->withEnv($env, function () use ($option, $expected): void {
+      $this->createAndSetInstance([$option => NULL]);
 
-      $this->assertSame($expected, $this->getProperty($p, $property));
+      $this->assertSame($expected, Prompty::config()[$option]);
     });
   }
 
   public static function dataProviderEnvironmentDetection(): \Iterator {
-    yield 'LANG with UTF-8' => [['LANG' => 'en_US.UTF-8', 'LC_ALL' => NULL, 'LC_CTYPE' => NULL], 'unicode', 'cfgUseUnicode', TRUE];
-    yield 'LANG with utf8' => [['LANG' => 'en_AU.utf8', 'LC_ALL' => NULL, 'LC_CTYPE' => NULL], 'unicode', 'cfgUseUnicode', TRUE];
-    yield 'LANG without UTF' => [['LANG' => 'C', 'LC_ALL' => NULL, 'LC_CTYPE' => NULL], 'unicode', 'cfgUseUnicode', FALSE];
-    yield 'LC_ALL with UTF-8' => [['LANG' => NULL, 'LC_ALL' => 'en_US.UTF-8', 'LC_CTYPE' => NULL], 'unicode', 'cfgUseUnicode', TRUE];
-    yield 'LC_CTYPE with UTF-8' => [['LANG' => NULL, 'LC_ALL' => NULL, 'LC_CTYPE' => 'en_US.UTF-8'], 'unicode', 'cfgUseUnicode', TRUE];
-    yield 'NO_COLOR set' => [['NO_COLOR' => '1', 'TERM' => NULL], 'ansi', 'cfgUseAnsi', FALSE];
-    yield 'NO_COLOR and TERM unset' => [['NO_COLOR' => NULL, 'TERM' => NULL], 'ansi', 'cfgUseAnsi', TRUE];
-    yield 'TERM dumb' => [['NO_COLOR' => NULL, 'TERM' => 'dumb'], 'ansi', 'cfgUseAnsi', FALSE];
-    yield 'TERM xterm' => [['NO_COLOR' => NULL, 'TERM' => 'xterm-256color'], 'ansi', 'cfgUseAnsi', TRUE];
+    yield 'LANG with UTF-8' => [['LANG' => 'en_US.UTF-8', 'LC_ALL' => NULL, 'LC_CTYPE' => NULL], 'unicode', TRUE];
+    yield 'LANG with utf8' => [['LANG' => 'en_AU.utf8', 'LC_ALL' => NULL, 'LC_CTYPE' => NULL], 'unicode', TRUE];
+    yield 'LANG without UTF' => [['LANG' => 'C', 'LC_ALL' => NULL, 'LC_CTYPE' => NULL], 'unicode', FALSE];
+    yield 'LC_ALL with UTF-8' => [['LANG' => NULL, 'LC_ALL' => 'en_US.UTF-8', 'LC_CTYPE' => NULL], 'unicode', TRUE];
+    yield 'LC_CTYPE with UTF-8' => [['LANG' => NULL, 'LC_ALL' => NULL, 'LC_CTYPE' => 'en_US.UTF-8'], 'unicode', TRUE];
+    yield 'NO_COLOR set' => [['NO_COLOR' => '1', 'TERM' => NULL], 'ansi', FALSE];
+    yield 'NO_COLOR and TERM unset' => [['NO_COLOR' => NULL, 'TERM' => NULL], 'ansi', TRUE];
+    yield 'TERM dumb' => [['NO_COLOR' => NULL, 'TERM' => 'dumb'], 'ansi', FALSE];
+    yield 'TERM xterm' => [['NO_COLOR' => NULL, 'TERM' => 'xterm-256color'], 'ansi', TRUE];
   }
 
   #[DataProvider('dataProviderUnicodeForced')]
   public function testUnicodeForced(bool $unicode, string $bar, string $completed, string $active): void {
-    $p = $this->createInstance(['unicode' => $unicode]);
+    $this->createAndSetInstance(['unicode' => $unicode]);
 
-    $this->assertSame($unicode, $this->getProperty($p, 'cfgUseUnicode'));
+    $this->assertSame($unicode, Prompty::config()['unicode']);
     /** @var array<string, string> $symbols */
-    $symbols = $this->getProperty($p, 'cfgSymbols');
+    $symbols = Prompty::config()['symbols'];
     $this->assertSame($bar, $symbols['bar']);
     $this->assertSame($completed, $symbols['completed']);
     $this->assertSame($active, $symbols['active']);
@@ -119,11 +124,11 @@ final class PromptyConfigTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderAnsiForced')]
   public function testAnsiForced(bool $ansi, string $cyan, string $reset): void {
-    $p = $this->createInstance(['ansi' => $ansi]);
+    $this->createAndSetInstance(['ansi' => $ansi]);
 
-    $this->assertSame($ansi, $this->getProperty($p, 'cfgUseAnsi'));
+    $this->assertSame($ansi, Prompty::config()['ansi']);
     /** @var array<string, string> $colors */
-    $colors = $this->getProperty($p, 'cfgColors');
+    $colors = Prompty::config()['colors'];
     $this->assertSame($cyan, $colors['cyan']);
     $this->assertSame($reset, $colors['reset']);
   }
@@ -134,115 +139,115 @@ final class PromptyConfigTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderConfigure')]
-  public function testConfigure(array $args, string $property, mixed $expected): void {
-    $p = $this->createAndSetInstance();
+  public function testConfigure(array $args, string $option, mixed $expected): void {
+    $this->createAndSetInstance();
 
     Prompty::configure(...$args);
 
-    $this->assertSame($expected, $this->getProperty($p, $property));
+    $this->assertSame($expected, Prompty::config()[$option]);
   }
 
   public static function dataProviderConfigure(): \Iterator {
-    yield 'env_prefix' => [['env_prefix' => 'MYAPP_'], 'cfgEnvPrefix', 'MYAPP_'];
+    yield 'env_prefix' => [['env_prefix' => 'MYAPP_'], 'env_prefix', 'MYAPP_'];
 
-    yield 'truthy' => [['truthy' => ['y', 'on']], 'cfgTruthy', ['y', 'on']];
+    yield 'truthy' => [['truthy' => ['y', 'on']], 'truthy', ['y', 'on']];
 
-    yield 'falsy' => [['falsy' => ['n', 'off']], 'cfgFalsy', ['n', 'off']];
+    yield 'falsy' => [['falsy' => ['n', 'off']], 'falsy', ['n', 'off']];
 
-    yield 'unicode true' => [['unicode' => TRUE], 'cfgUseUnicode', TRUE];
+    yield 'unicode true' => [['unicode' => TRUE], 'unicode', TRUE];
 
-    yield 'unicode false' => [['unicode' => FALSE], 'cfgUseUnicode', FALSE];
+    yield 'unicode false' => [['unicode' => FALSE], 'unicode', FALSE];
 
-    yield 'interactive false' => [['interactive' => FALSE], 'cfgIsInteractive', FALSE];
+    yield 'interactive false' => [['interactive' => FALSE], 'interactive', FALSE];
 
-    yield 'interactive true' => [['interactive' => TRUE], 'cfgIsInteractive', TRUE];
+    yield 'interactive true' => [['interactive' => TRUE], 'interactive', TRUE];
 
-    yield 'scroll' => [['scroll' => 10], 'cfgScroll', 10];
+    yield 'scroll' => [['scroll' => 10], 'scroll', 10];
 
-    yield 'scroll 0' => [['scroll' => 0], 'cfgScroll', 0];
+    yield 'scroll 0' => [['scroll' => 0], 'scroll', 0];
 
-    yield 'width' => [['width' => 120], 'cfgWidth', 120];
+    yield 'width' => [['width' => 120], 'width', 120];
 
-    yield 'width 0' => [['width' => 0], 'cfgWidth', 0];
+    yield 'width 0' => [['width' => 0], 'width', 0];
 
-    yield 'legend true' => [['legend' => TRUE], 'cfgShowLegend', TRUE];
+    yield 'legend true' => [['legend' => TRUE], 'legend', TRUE];
 
-    yield 'legend false' => [['legend' => FALSE], 'cfgShowLegend', FALSE];
+    yield 'legend false' => [['legend' => FALSE], 'legend', FALSE];
   }
 
   #[DataProvider('dataProviderConfigurePartialArrayMerge')]
-  public function testConfigurePartialArrayMerge(array $args, string $property, string $key, string $value, string $kept_key, string $kept_value): void {
-    $p = $this->createAndSetInstance();
+  public function testConfigurePartialArrayMerge(array $args, string $option, string $key, string $value, string $kept_key, string $kept_value): void {
+    $this->createAndSetInstance();
 
     Prompty::configure(...$args);
 
     /** @var array<string, string> $merged */
-    $merged = $this->getProperty($p, $property);
+    $merged = Prompty::config()[$option];
     $this->assertSame($value, $merged[$key]);
     $this->assertSame($kept_value, $merged[$kept_key]);
   }
 
   public static function dataProviderConfigurePartialArrayMerge(): \Iterator {
-    yield 'labels' => [['labels' => ['yes' => 'Yep']], 'cfgLabels', 'yes', 'Yep', 'no', 'No'];
+    yield 'labels' => [['labels' => ['yes' => 'Yep']], 'labels', 'yes', 'Yep', 'no', 'No'];
 
-    yield 'colors' => [['colors' => ['cyan' => "\033[96m"]], 'cfgColors', 'cyan', "\033[96m", 'reset', "\033[0m"];
+    yield 'colors' => [['colors' => ['cyan' => "\033[96m"]], 'colors', 'cyan', "\033[96m", 'reset', "\033[0m"];
 
-    yield 'spacing' => [['spacing' => ['indent' => '    ']], 'cfgSpacing', 'indent', '    ', 'hint_indent', '    '];
+    yield 'spacing' => [['spacing' => ['indent' => '    ']], 'spacing', 'indent', '    ', 'hint_indent', '    '];
   }
 
   #[DataProvider('dataProviderConfigureSymbols')]
-  public function testConfigureSymbols(bool $unicode, array $args, string $property, string $bar): void {
-    $p = $this->createAndSetInstance(['unicode' => $unicode]);
+  public function testConfigureSymbols(bool $unicode, array $args, string $option, string $bar): void {
+    $this->createAndSetInstance(['unicode' => $unicode]);
 
     Prompty::configure(...$args);
 
     /** @var array<string, string> $stored */
-    $stored = $this->getProperty($p, $property);
+    $stored = Prompty::config()[$option];
     $this->assertSame($bar, $stored['bar']);
 
     /** @var array<string, string> $symbols */
-    $symbols = $this->getProperty($p, 'cfgSymbols');
+    $symbols = Prompty::config()['symbols'];
     $this->assertSame($bar, $symbols['bar']);
   }
 
   public static function dataProviderConfigureSymbols(): \Iterator {
-    yield 'unicode set' => [TRUE, ['symbols_unicode' => ['bar' => '┃']], 'cfgSymbolsUnicode', '┃'];
+    yield 'unicode set' => [TRUE, ['symbols_unicode' => ['bar' => '┃']], 'symbols_unicode', '┃'];
 
-    yield 'ascii set' => [FALSE, ['symbols_ascii' => ['bar' => '!']], 'cfgSymbolsAscii', '!'];
+    yield 'ascii set' => [FALSE, ['symbols_ascii' => ['bar' => '!']], 'symbols_ascii', '!'];
   }
 
   public function testConfigureAnsiToggle(): void {
-    $p = $this->createAndSetInstance();
+    $this->createAndSetInstance();
 
     Prompty::configure(ansi: FALSE);
 
     /** @var array<string, string> $colors */
-    $colors = $this->getProperty($p, 'cfgColors');
+    $colors = Prompty::config()['colors'];
     $this->assertSame('', $colors['cyan']);
     $this->assertSame('', $colors['reset']);
 
     Prompty::configure(ansi: TRUE);
 
     /** @var array<string, string> $colors_restored */
-    $colors_restored = $this->getProperty($p, 'cfgColors');
+    $colors_restored = Prompty::config()['colors'];
     $this->assertSame("\033[36m", $colors_restored['cyan']);
     $this->assertSame("\033[0m", $colors_restored['reset']);
   }
 
   public function testConfigureAnsiWithColorOverrides(): void {
-    $p = $this->createAndSetInstance();
+    $this->createAndSetInstance();
 
     Prompty::configure(colors: ['cyan' => "\033[96m"]);
     Prompty::configure(ansi: FALSE);
 
     /** @var array<string, string> $colors_off */
-    $colors_off = $this->getProperty($p, 'cfgColors');
+    $colors_off = Prompty::config()['colors'];
     $this->assertSame('', $colors_off['cyan']);
 
     Prompty::configure(ansi: TRUE);
 
     /** @var array<string, string> $colors_on */
-    $colors_on = $this->getProperty($p, 'cfgColors');
+    $colors_on = Prompty::config()['colors'];
     $this->assertSame("\033[96m", $colors_on['cyan']);
   }
 
@@ -270,28 +275,28 @@ final class PromptyConfigTest extends PromptyTestCase {
   }
 
   public function testConfigureUnicodeResolvesSymbols(): void {
-    $p = $this->createAndSetInstance(['unicode' => FALSE]);
+    $this->createAndSetInstance(['unicode' => FALSE]);
 
     /** @var array<string, string> $symbols_before */
-    $symbols_before = $this->getProperty($p, 'cfgSymbols');
+    $symbols_before = Prompty::config()['symbols'];
     $this->assertSame('|', $symbols_before['bar']);
 
     Prompty::configure(unicode: TRUE);
 
     /** @var array<string, string> $symbols_after */
-    $symbols_after = $this->getProperty($p, 'cfgSymbols');
+    $symbols_after = Prompty::config()['symbols'];
     $this->assertSame('│', $symbols_after['bar']);
   }
 
   public function testConfigureNullsAreIgnored(): void {
-    $p = $this->createAndSetInstance();
+    $this->createAndSetInstance();
 
-    $original_prefix = $this->getProperty($p, 'cfgEnvPrefix');
+    $original_prefix = Prompty::config()['env_prefix'];
 
     Prompty::configure();
 
-    $this->assertSame($original_prefix, $this->getProperty($p, 'cfgEnvPrefix'));
-    $this->assertTrue($this->getProperty($p, 'cfgIsInteractive'));
+    $this->assertSame($original_prefix, Prompty::config()['env_prefix']);
+    $this->assertTrue(Prompty::config()['interactive']);
   }
 
   /**

@@ -6,11 +6,13 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyBase;
+use AlexSkrypnyk\Prompty\PromptyConfig;
 use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyFlowBase;
 use AlexSkrypnyk\Prompty\PromptyFlowTreeStepTrait;
 use AlexSkrypnyk\Prompty\PromptyFlowTreeTrait;
 use AlexSkrypnyk\Prompty\PromptyLegendTrait;
+use AlexSkrypnyk\Prompty\PromptyRuntime;
 use AlexSkrypnyk\Prompty\PromptySeams;
 use AlexSkrypnyk\Prompty\PromptyStepBackTrait;
 use AlexSkrypnyk\Prompty\PromptyTasksTrait;
@@ -503,8 +505,7 @@ final class PromptyModulesTest extends PromptyTestCase {
     return new class() extends PromptyBase {
 
       public function __construct() {
-        $this->cfgWidth = 80;
-        parent::__construct();
+        parent::__construct(new PromptyRuntime(new PromptyConfig(width: 80)));
       }
 
     };

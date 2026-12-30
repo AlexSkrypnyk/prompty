@@ -15,14 +15,17 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 
 - **Source layout** - `src/Prompty.php` is the composed class. Every other file
   is in the folder of its module: `src/TableBox/` for `table-box`, and
-  `src/Base/` for a file with no module tag. The build reads every folder and
-  takes a module from the tag alone. Folders are not namespaces: every file stays in
+  `src/Base/` or `src/Core/` for a file with no module tag. The build reads
+  every folder and takes a module from the tag alone. Folders are not
+  namespaces: every file stays in
   `AlexSkrypnyk\Prompty`, because `embed.php` handles 1 namespace.
 
   ```text
   src/Prompty.php              The composed class.
   src/Base/                    PromptySeams, PromptyBase, PromptyInterface,
                                PromptyManifestInterface.
+  src/Core/                    PromptyConfig, PromptySettings and
+                               PromptyRuntime.
   src/Flow/                    PromptyFlowTrait, PromptyFlow, PromptyFlowBase, the
                                tree traits, PromptyStepBackTrait, their
                                interfaces and PromptyStepInterface.
@@ -81,7 +84,7 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   `PromptyStepBackTrait`. `PromptyFlow` is `PromptyFlowBase` plus
   `PromptyFlowTreeStepTrait` and 1 `Prompty<Module>StepTrait` for each widget
   module. State that more than 1 module reads, such as `$pending`,
-  `$open` and `$rows`, and every config default stay in `PromptyBase`.
+  `$open` and `$rows`, stays in `PromptyBase`.
 - **Module manifest** - the docblock of each trait and each module interface
   names its module with `@prompty-module`, and a trait names the modules it
   calls with `@prompty-requires`.
@@ -123,9 +126,17 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   `ob_start()` at chunk size 1; a buffer handler can't echo, so
   `captureWrite()` collects drawn output in `$streamBuffer` for the handler to
   return.
-- **Typed config properties** - `cfgUseUnicode`, `cfgSymbols`, `cfgColors`,
-  `cfgSpacing`, `cfgLabels`, `cfgEnvPrefix`, `cfgTruthy`, `cfgFalsy`, etc.
-  Configured via `Prompty::configure(...)` named arguments.
+- **Configuration** - `PromptyConfig` holds every value, its default and its
+  check, and never changes. `with()` checks the values it is given and returns
+  a new object, so a rejected value changes nothing. `PromptySettings` holds
+  the object in force: `configure()` calls `apply()`, and `run()` calls
+  `override()` and `restore()`. Both pass their arguments to `with()` by
+  position, so the 3 signatures keep the same options in the same order, which
+  `PromptySettingsTest` checks. Never keep a `PromptyConfig` across a call that
+  can change it: read `$this->settings->config()` again.
+- **Runtime** - `PromptyRuntime` creates the settings and holds the input
+  stream and the handler for rejected answers. `Prompty` takes one in its
+  constructor, and `PromptyTestTrait` builds one per test instance.
 - **Flow builder** - `Prompty::flow()` returns a `PromptyFlow`. Its widget
   methods take the step key first, then the static widget's arguments; a
   `\Closure` given for a value argument runs with the answers when the step
@@ -297,6 +308,10 @@ Add a method to its group. A boolean method about state is named `is*`.
 - **A module** - a folder named after it, its traits and interfaces tagged, each
   added to the `use` and `implements` lists of the composed class, and its name
   in `Prompty::MODULES`.
+- **A configuration option** - a property, a constructor parameter, a `with()`
+  parameter and a `toArray()` entry in `PromptyConfig`, then a parameter in the
+  same place in `configure()` and `run()` and in the interfaces that declare
+  them.
 - **A seam** - in `PromptySeams`, or in `PromptyFlowBase` for the builder, with
   a row in `PromptyModulesTest`.
 
@@ -330,7 +345,7 @@ composer reset         # rm vendor/, composer.lock
 
 - `strict_types=1` in all PHP files
 - Single quotes, `snake_case` locals, `camelCase` methods/properties
-- A boolean property or variable is named as the yes/no question it answers, with the prefix that reads naturally: `is` (`$isTerminal`, `$is_live`), `has` (`$hasDrawn`, `$has_killswitch`), `was` (`$was_called`), `should` (`$should_proceed`), `use` / `show` for settings (`$cfgUseAnsi`, `$cfgShowLegend`). Public named arguments (`unicode`, `legend`, `erase`, ...) keep their option names.
+- A boolean property or variable is named as the yes/no question it answers, with the prefix that reads naturally: `is` (`$isTerminal`, `$is_live`), `has` (`$hasDrawn`, `$has_killswitch`), `was` (`$was_called`), `should` (`$should_proceed`), `use` / `show` for settings (`$useAnsi`, `$showLegend`). Public named arguments (`unicode`, `legend`, `erase`, ...) keep their option names.
 - Files end with newline
 
 ## Testing

@@ -8,6 +8,7 @@ use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptySettings;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -19,6 +20,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptySettings::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:text')]
@@ -151,6 +153,20 @@ final class PromptyFlowConfigScopeTest extends PromptyTestCase {
       },
       'legend',
     ];
+
+    yield 'output' => [
+      static function () use ($steps): void {
+        $steps()->run(output: static function (string $chunk): void {});
+      },
+      'output',
+    ];
+
+    yield 'back key' => [
+      static function () use ($steps): void {
+        $steps()->run(back_key: 'ctrl-b');
+      },
+      'back_key',
+    ];
   }
 
   public function testSecondFlowSeesTheGlobalConfiguration(): void {
@@ -222,6 +238,98 @@ final class PromptyFlowConfigScopeTest extends PromptyTestCase {
     $this->assertSame($before['env_prefix'], Prompty::config()['env_prefix']);
     $this->assertSame($before['truthy'], Prompty::config()['truthy']);
     $this->assertFalse($this->getStaticProperty('isInFlow'));
+  }
+
+  /**
+   * Tests how long a setting changed while a flow runs lasts.
+   *
+   * @param \Closure $run
+   *   Runs a flow. Receives a label that calls configure().
+   * @param bool $is_kept
+   *   Whether the setting outlasts the flow.
+   */
+  #[DataProvider('dataProviderConfigureInsideFlow')]
+  public function testConfigureInsideFlow(\Closure $run, bool $is_kept): void {
+    $this->setEnvVars(['dish' => 'plum compote', 'course' => 'main']);
+    $label = static function (): string {
+      Prompty::configure(labels: ['yes' => 'Aye'], scroll: 7);
+
+      return 'Dish name';
+    };
+
+    $scroll = NULL;
+    $this->captureOutput(static function () use ($run, $label, &$scroll): void {
+      $run($label, static function () use (&$scroll): void {
+        $scroll = Prompty::config()['scroll'];
+      });
+    });
+
+    $this->assertSame(7, $scroll);
+    $this->assertSame($is_kept ? 7 : 0, Prompty::config()['scroll']);
+
+    $labels = Prompty::config()['labels'];
+    $this->assertIsArray($labels);
+    $this->assertSame($is_kept ? 'Aye' : 'Yes', $labels['yes']);
+  }
+
+  public static function dataProviderConfigureInsideFlow(): \Iterator {
+    yield 'flow without overrides' => [
+      static function (\Closure $label, \Closure $check): void {
+        Prompty::flow()->text('dish', $label)->run(outro: self::outro($check));
+      },
+      TRUE,
+    ];
+
+    yield 'flow with only NULL overrides' => [
+      static function (\Closure $label, \Closure $check): void {
+        Prompty::flow()->text('dish', $label)->run(outro: self::outro($check), unicode: NULL, width: NULL);
+      },
+      TRUE,
+    ];
+
+    yield 'flow with an override' => [
+      static function (\Closure $label, \Closure $check): void {
+        Prompty::flow()->text('dish', $label)->run(outro: self::outro($check), width: 60);
+      },
+      FALSE,
+    ];
+
+    yield 'flow with an override of the same option' => [
+      static function (\Closure $label, \Closure $check): void {
+        Prompty::flow()->text('dish', $label)->run(outro: self::outro($check), scroll: 3);
+      },
+      FALSE,
+    ];
+  }
+
+  /**
+   * Returns an outro that runs a check when it is drawn.
+   */
+  protected static function outro(\Closure $check): \Closure {
+    return static function () use ($check): string {
+      $check();
+
+      return 'Order placed';
+    };
+  }
+
+  public function testNestedFlowKeepsOverridesOfOuterFlow(): void {
+    $this->setEnvVars(['dish' => 'plum compote', 'course' => 'main']);
+    $widths = [];
+
+    $this->captureOutput(static function () use (&$widths): void {
+      $label = static function () use (&$widths): string {
+        Prompty::flow()->text('course', 'Course')->run();
+        $widths[] = Prompty::config()['width'];
+
+        return 'Dish name';
+      };
+
+      Prompty::flow()->text('dish', $label)->run(width: 60);
+      $widths[] = Prompty::config()['width'];
+    });
+
+    $this->assertSame([60, 80], $widths);
   }
 
   public function testGlobalConfigureStillPersists(): void {

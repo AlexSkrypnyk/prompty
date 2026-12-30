@@ -148,9 +148,7 @@ final class PromptyInputEditTest extends PromptyTestCase {
     $buffer = $this->createBuffer('ta', 'rt', FALSE, '', ['ansi' => TRUE]);
     $p = $this->getStaticProperty('instance');
     $this->assertInstanceOf(Prompty::class, $p);
-    /** @var array<string, string> $colors */
-    $colors = $this->getProperty($p, 'cfgColors');
-    $this->setProperty($p, 'cfgColors', ['input_cursor' => ''] + $colors);
+    $this->configureInstance($p, colors: ['input_cursor' => '']);
 
     $this->assertSame("\033[37mta\033[0m\033[36m█\033[0mr\033[37mt\033[0m", $buffer->rendered());
   }

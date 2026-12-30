@@ -128,22 +128,9 @@ abstract class PromptyFlowBase implements PromptyFlowBuilderInterface {
       'cancelled' => $cancelled,
       'failed' => $failed,
       'numbering' => $numbering,
-      'symbols_unicode' => $symbols_unicode,
-      'symbols_ascii' => $symbols_ascii,
-      'colors' => $colors,
-      'spacing' => $spacing,
-      'labels' => $labels,
-      'unicode' => $unicode,
-      'ansi' => $ansi,
-      'env_prefix' => $env_prefix,
-      'truthy' => $truthy,
-      'falsy' => $falsy,
-      'output' => $output,
-      'interactive' => $interactive,
-      'scroll' => $scroll,
-      'width' => $width,
-      'legend' => $legend,
-      'back_key' => $back_key,
+      // PromptyConfig::with() takes the options after the first 5 in the same
+      // order.
+      'config' => array_slice(func_get_args(), 5),
     ];
 
     return ($this->runner)($this->scopes[0], $options);

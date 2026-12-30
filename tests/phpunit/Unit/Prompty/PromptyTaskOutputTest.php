@@ -30,7 +30,7 @@ final class PromptyTaskOutputTest extends PromptyTestCase {
   #[DataProvider('dataProviderStreamConfigureOutput')]
   public function testStreamConfigureOutput(string $target): void {
     $p = $this->createAndSetInstance(['interactive' => FALSE]);
-    $this->setProperty($p, 'cfgOutput', $this->collectStarted(...));
+    $this->configureInstance($p, output: $this->collectStarted(...));
     $stream = fopen('php://memory', 'w+');
     $this->assertIsResource($stream);
 
@@ -89,7 +89,7 @@ final class PromptyTaskOutputTest extends PromptyTestCase {
 
   public function testStreamNestedConfigureOutput(): void {
     $p = $this->createAndSetInstance(['interactive' => FALSE]);
-    $this->setProperty($p, 'cfgOutput', $this->collectStarted(...));
+    $this->configureInstance($p, output: $this->collectStarted(...));
 
     $echoed = $this->captureOutput(fn(): mixed => Prompty::task('Baking the tart', action: function (): bool {
       Prompty::task('Making the pastry', action: function (): bool {
@@ -113,7 +113,7 @@ final class PromptyTaskOutputTest extends PromptyTestCase {
   public function testSpinnerConfigureOutput(bool $is_live, string $expected): void {
     $p = $this->createAndSetInstance($is_live ? [] : ['interactive' => FALSE]);
     $this->setProperty($p, 'isTerminal', $is_live);
-    $this->setProperty($p, 'cfgOutput', $this->collectStarted(...));
+    $this->configureInstance($p, output: $this->collectStarted(...));
 
     Prompty::task('Preheating the oven', action: function (): bool {
       Prompty::configure(output: $this->collectConfigured(...));
@@ -133,7 +133,7 @@ final class PromptyTaskOutputTest extends PromptyTestCase {
   #[DataProvider('dataProviderConfigureOutputWhileDrawing')]
   public function testConfigureOutputWhileDrawing(bool $is_streamed, string $expected): void {
     $p = $this->createAndSetInstance(['interactive' => FALSE]);
-    $this->setProperty($p, 'cfgOutput', function (string $chunk): void {
+    $this->configureInstance($p, output: function (string $chunk): void {
       $this->started .= $chunk;
 
       if (str_contains($chunk, 'Oven ready')) {
@@ -157,7 +157,7 @@ final class PromptyTaskOutputTest extends PromptyTestCase {
   public function testStreamLiveConfigureOutput(): void {
     $p = $this->createAndSetInstance();
     $this->setProperty($p, 'isTerminal', TRUE);
-    $this->setProperty($p, 'cfgOutput', $this->collectStarted(...));
+    $this->configureInstance($p, output: $this->collectStarted(...));
 
     Prompty::task('Baking the tart', action: function (): bool {
       Prompty::configure(output: $this->collectConfigured(...));
@@ -173,7 +173,7 @@ final class PromptyTaskOutputTest extends PromptyTestCase {
   public function testStreamLiveExceptionConfigureOutput(): void {
     $p = $this->createAndSetInstance();
     $this->setProperty($p, 'isTerminal', TRUE);
-    $this->setProperty($p, 'cfgOutput', $this->collectStarted(...));
+    $this->configureInstance($p, output: $this->collectStarted(...));
 
     try {
       Prompty::task('Baking the tart', action: function (): never {

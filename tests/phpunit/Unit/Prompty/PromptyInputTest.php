@@ -297,7 +297,7 @@ final class PromptyInputTest extends PromptyTestCase {
     $this->assertIsResource($stream);
     fwrite($stream, $input);
     rewind($stream);
-    $this->setProperty($p, 'input', $stream);
+    $this->promptyRuntime($p)->readFrom($stream);
 
     $keys = [];
 
@@ -370,7 +370,7 @@ final class PromptyInputTest extends PromptyTestCase {
     stream_set_timeout($input, 5);
 
     $p = $this->createInstance();
-    $this->setProperty($p, 'input', $input);
+    $this->promptyRuntime($p)->readFrom($input);
 
     $keys = [];
 

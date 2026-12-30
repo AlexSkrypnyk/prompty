@@ -234,10 +234,7 @@ final class PromptyTaskTest extends PromptyTestCase {
   #[Group('module:tasks')]
   public function testTaskSpinnerFrames(string $spinner, string $expected): void {
     $p = $this->createAndSetInstance();
-    $symbols = $this->getProperty($p, 'cfgSymbols');
-    $this->assertIsArray($symbols);
-    $symbols['spinner'] = $spinner;
-    $this->setProperty($p, 'cfgSymbols', $symbols);
+    $this->configureInstance($p, symbols_ascii: ['spinner' => $spinner]);
     $this->setProperty($p, 'isTerminal', TRUE);
 
     $output = $this->captureOutput(fn(): mixed => Prompty::task('Preheating the oven', action: fn(): bool => TRUE));
@@ -579,7 +576,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     $this->setProperty($p, 'isTerminal', $is_terminal);
 
     if ($output !== NULL) {
-      $this->setProperty($p, 'cfgOutput', $output instanceof \Closure ? $output : fopen($output, 'w'));
+      $this->configureInstance($p, output: $output instanceof \Closure ? $output : fopen($output, 'w'));
     }
 
     $this->assertSame($expected, $this->callProtected($p, 'isLive'));
@@ -607,7 +604,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     $p = $this->createInstance();
 
     if ($output !== NULL) {
-      $this->setProperty($p, 'cfgOutput', $output);
+      $this->configureInstance($p, output: $output);
     }
 
     ob_start();

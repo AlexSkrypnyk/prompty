@@ -63,7 +63,9 @@ trait PromptyStepBackTrait {
    */
   #[\Override]
   public function requestBack(string $key): bool {
-    if ($this->cfgBackKey === '' || $key !== $this->cfgBackKey || $this->pending === NULL) {
+    $back_key = $this->settings->config()->backKey;
+
+    if ($back_key === '' || $key !== $back_key || $this->pending === NULL) {
       return FALSE;
     }
 
