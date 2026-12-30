@@ -59,7 +59,7 @@ Consumers get the library as 1 file with no dependencies, by design. A change th
 
 ## Library source
 
-The source lives in `src/`, with 1 class, interface or trait per file. `src/Prompty.php` is the main class, and every other file is in the folder of its module. 5 more folders hold what the modules share. `src/Base/` has the base classes, and `src/Core/` has the configuration and the objects that hold it. `src/Terminal/` has raw mode and output, `src/Text/` has wrapping and styling, and `src/Display/` has the classes that render rows. The build reads every folder, so it accepts a file in any of them. All the files share 1 namespace. `composer build` assembles it into the root `Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from `src/` at the tag.
+The source lives in `src/`, with 1 class or interface per file. `src/Prompty.php` is the main class, and every other file is in the folder of its module. 5 more folders hold what the modules share. `src/Base/` has the base classes, and `src/Core/` has the configuration and the objects that hold it. `src/Terminal/` has raw mode and output, `src/Text/` has wrapping and styling, and `src/Display/` has the classes that render rows. The build reads every folder, so it accepts a file in any of them. All the files share 1 namespace. `composer build` assembles it into the root `Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from `src/` at the tag.
 
 `PromptyBase` holds what every build needs, and `Prompty` extends it with the methods of the modules. `PromptyFlow` holds the methods that build a flow. Each method of a module names that module in its docblock:
 
@@ -100,7 +100,7 @@ A call to a method that the build leaves out throws an exception that names the 
 
 To change the library:
 
-1. Edit the files in `src/`. If you add a trait or an interface, tag it and add it to the class that uses or implements it. If you add a module, put its files in their own folder and add the module to `Prompty::MODULES`. If you add a control, extend `PromptyControl`, tag the class with `@prompty-internal`, put it in `src/Control/`, and add its widget method to `Prompty` and its step method to `PromptyFlow`, both with a module tag. The build finds every file in `src/` by itself. It puts `Prompty.php` first and the other files in the order of their paths, with each class after the class it extends.
+1. Edit the files in `src/`. If you add a public method, put it in `Prompty` or `PromptyFlow` with a module tag and its documentation. If you add a module, put its files in their own folder and add the module to `Prompty::MODULES`. If you add a control, extend `PromptyControl`, tag the class with `@prompty-internal`, put it in `src/Control/`, and add its widget method to `Prompty` and its step method to `PromptyFlow`, both with a module tag. The build finds every file in `src/` by itself. It puts `Prompty.php` first and the other files in the order of their paths, with each class after the class it extends.
 2. If you added or moved a file, update the autoloader:
 
    ```bash

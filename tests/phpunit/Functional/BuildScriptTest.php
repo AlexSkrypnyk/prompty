@@ -88,7 +88,7 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->assertSame(1, preg_match_all('/^namespace /m', $content));
 
     preg_match_all('/^(?:abstract |final )?(?:class|interface|trait) (\w+)/m', $content, $declarations);
-    $this->assertSame(['Prompty', 'PromptySeams', 'PromptyBase'], array_slice($declarations[1], 0, 3));
+    $this->assertSame(['Prompty', 'PromptyBase'], array_slice($declarations[1], 0, 2));
     $this->assertEqualsCanonicalizing(array_map(static fn(string $path): string => basename($path, '.php'), $this->listSources()), $declarations[1]);
   }
 
@@ -135,8 +135,6 @@ final class BuildScriptTest extends FunctionalTestCase {
     yield 'missing entry class' => ['Prompty.php', NULL, 'has no Prompty.php'];
 
     yield 'missing parent' => ['Base/PromptyBase.php', NULL, 'has no PromptyBase.php'];
-
-    yield 'missing trait' => ['Tasks/PromptyTasksStepTrait.php', NULL, 'has no PromptyTasksStepTrait.php'];
 
     yield 'class that uses an unknown trait' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase {\n\n  use PromptyExtraTrait;\n\n}\n", 'has no PromptyExtraTrait.php'];
 
@@ -285,7 +283,7 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   public static function dataProviderBuildModules(): \Iterator {
-    $core = ['Prompty', 'PromptySeams', 'PromptyBase', 'PromptyConfig', 'PromptySettings', 'PromptyRuntime', 'PromptyTerminal', 'PromptyOutput', 'PromptyCapture', 'PromptyText', 'PromptyStyle', 'PromptyLayout', 'PromptyBanner', 'PromptyNote', 'PromptyStepContext'];
+    $core = ['Prompty', 'PromptyBase', 'PromptyConfig', 'PromptySettings', 'PromptyRuntime', 'PromptyTerminal', 'PromptyOutput', 'PromptyCapture', 'PromptyText', 'PromptyStyle', 'PromptyLayout', 'PromptyBanner', 'PromptyNote', 'PromptyStepContext'];
     $flow = [...$core, 'PromptyFlow', 'PromptyFlowRunner', 'PromptyFlowStep', 'PromptyFlowTree', 'PromptyStepBack', 'PromptyStepInterface'];
     $base = ['PromptyInterface', 'PromptyManifestInterface'];
     $input = ['PromptyControl', 'PromptyInputBuffer', 'PromptyKeyReader'];
@@ -303,7 +301,6 @@ final class BuildScriptTest extends FunctionalTestCase {
       ...$frames,
       ...$tasks,
       ...$base,
-      ...self::interfaces('TasksStep'),
     ];
     $slim = [...$flow, ...$input, 'PromptyTextControl', ...$select, 'PromptyConfirmControl', ...$base];
 
@@ -404,19 +401,6 @@ final class BuildScriptTest extends FunctionalTestCase {
     yield 'version with a quote' => [["--version=1.2.3'"]];
 
     yield 'version with a line break' => [["--version=1.2.3\n"]];
-  }
-
-  /**
-   * Name the interfaces of some modules.
-   *
-   * @param string ...$names
-   *   What each name holds between 'Prompty' and 'Interface'.
-   *
-   * @return list<string>
-   *   The interface names.
-   */
-  protected static function interfaces(string ...$names): array {
-    return array_map(static fn(string $name): string => 'Prompty' . $name . 'Interface', array_values($names));
   }
 
   protected function changeSource(string $file, string $from, string $to): void {

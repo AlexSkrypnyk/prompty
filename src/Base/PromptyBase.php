@@ -9,15 +9,11 @@ namespace AlexSkrypnyk\Prompty;
  *
  * That is the lifecycle and the public API.
  *
- * PromptySeams declares the methods a module can override.
- *
- * The public API is static. A public method that is not static is for the
- * controls, which are objects of their own. Only the library holds an instance,
- * so a script cannot call one.
+ * The public API is static. Only the library holds an instance.
  *
  * @phpstan-import-type PromptyAnswers from Prompty
  */
-abstract class PromptyBase extends PromptySeams {
+abstract class PromptyBase {
 
   /**
    * The release version, or the placeholder token in an unreleased copy.

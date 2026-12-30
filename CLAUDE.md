@@ -63,9 +63,8 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   `canStepBack()` of the context is true.
 - **Instance methods** - a control writes, wraps, styles and renders through the
   runtime, and never gets the `Prompty` instance. The API of an application is
-  static, and `instance()` stays protected. `embed.php --compact` keeps the public
-  names of a class with no `@prompty-internal` tag, so make an instance method of
-  `Prompty` public only when `PromptyOutput` calls it.
+  static, and `instance()` stays protected, so `Prompty` has no public instance
+  method.
 - **Internal classes** - `@prompty-internal` in a class docblock says that no
   script calls the class, and `--compact` then shortens its public methods and
   properties too. Without the tag, a class is public API, which costs bytes but
@@ -75,14 +74,10 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   of a PHP class that `src/` names, such as `getMessage()`: `EmbedCompactTest`
   fails when one does.
 - **Interfaces** - a method that `Prompty` or `PromptyFlow` declares itself has
-  none, and holds its documentation. A method from a trait of `tasks` or from
-  `PromptyBase` is declared by exactly 1 interface. `PromptyModulesTest` checks
-  both, along with the parameter names. `PromptyTasksInterface` declares what
-  `tasks` adds to `Prompty`, and `PromptyTasksStepInterface` what it adds to
-  `PromptyFlow`. The interface holds the documentation, and the trait has
-  `{@inheritdoc}`. `PromptyInterface`
-  and `PromptyManifestInterface` declare the methods of `PromptyBase`, but
-  `Prompty` implements them and `PromptyBase` keeps its full docblocks: PHP
+  none, and holds its documentation. A method of `PromptyBase` is declared by
+  exactly 1 interface, `PromptyInterface` or `PromptyManifestInterface`.
+  `PromptyModulesTest` checks both, along with the parameter names. `Prompty`
+  implements the 2 interfaces and `PromptyBase` keeps its full docblocks: PHP
   must be able to declare `PromptyBase` before it runs the file, which rules
   out an interface or a trait on it. `PromptyStepInterface` is the only
   interface an application implements.
@@ -94,11 +89,11 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   and its control class. `tasks` is `task()` in both classes and the classes in
   `src/Task/`. `table-box` is `table()` and `box()`, and `flow` is `flow()` and the
   classes in `src/Flow/`. `input` holds only classes.
-- **Module manifest** - the docblock of each trait and each module interface
-  names its module with `@prompty-module`, and a trait or a class names the
-  modules it calls with `@prompty-requires`, which a method can't have.
-  `PromptyFlow` and `PromptyStepInterface` belong to `flow`; a declaration with no tag is in every build. `Prompty::MODULES` lists the
-  modules of the build in order, `base` first. Minifying strips the tags.
+- **Module manifest** - the docblock of each class and each interface of a
+  module names the module with `@prompty-module`, and a class names the modules it
+  calls with `@prompty-requires`, which a method can't have. A declaration with no
+  tag is in every build. `Prompty::MODULES` lists the modules of the build in
+  order, `base` first. Minifying strips the tags.
 - **Tagged methods** - a method with `@prompty-module` in its docblock is in
   that module, whatever the module of its class. A build without the module
   loses the method with its docblock and attributes. `embed.php` and the build
@@ -352,7 +347,7 @@ which accept `--no-unicode` / `--no-ansi`.
 ### Method order
 
 `PromptyBase` groups its methods by concern: lifecycle, then the public API
-(configuration, output, text helpers). A class or a trait holds its public methods first, then its helpers.
+(configuration, output, text helpers). A class holds its public methods first, then its helpers.
 Add a method to its group. A boolean method about state is named `is*`.
 
 ### Where new code goes
