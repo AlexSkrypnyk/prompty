@@ -44,8 +44,9 @@ class PromptyTerminal {
   protected \Closure $write;
 
   /**
-   * The number of sessions running, each begun while the one before it was
-   * suspended.
+   * The number of sessions running.
+   *
+   * Each one after the first began while the one before it was suspended.
    */
   protected int $sessions = 0;
 
