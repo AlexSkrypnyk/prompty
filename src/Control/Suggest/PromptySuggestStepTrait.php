@@ -72,7 +72,7 @@ trait PromptySuggestStepTrait {
 
     $fixed = ['options' => $options, 'transform' => $transform, 'validate' => $validate];
 
-    return $this->addWidget($key, Prompty::suggest(...), $resolved, $fixed);
+    return $this->addWidget($key, static fn(PromptyRuntime $runtime, PromptyInterimStepContext $context, array $arguments): mixed => Prompty::suggest(...$arguments, ctx: $context->ctx()), $resolved, $fixed);
   }
 
 }

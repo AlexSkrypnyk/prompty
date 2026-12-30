@@ -29,9 +29,14 @@ trait PromptyTasksStepTrait {
     $resolved = ['label' => $label, 'action' => $bind, 'stream' => $stream];
     $fixed = ['hint' => $hint, 'success' => $success, 'failure' => $failure];
 
+    $start = static function (PromptyRuntime $runtime, PromptyInterimStepContext $context, array $arguments): mixed {
+      /** @var array{label: string, action: \Closure} $arguments */
+      return Prompty::task(...$arguments, ctx: $context->ctx());
+    };
+
     // A flow stores the outcome rather than the return value, which can be
     // NULL, the value a cancelled step answers with.
-    return $this->addWidget($key, Prompty::task(...), $resolved, $fixed, static fn(mixed $value): bool => $value !== FALSE);
+    return $this->addWidget($key, $start, $resolved, $fixed, static fn(mixed $value): bool => $value !== FALSE);
   }
 
 }

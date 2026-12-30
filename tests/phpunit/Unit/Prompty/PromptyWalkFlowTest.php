@@ -9,7 +9,9 @@ use AlexSkrypnyk\Prompty\PromptyBanner;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyInterimStepContext;
 use AlexSkrypnyk\Prompty\PromptyLayout;
+use AlexSkrypnyk\Prompty\PromptyRuntime;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -26,6 +28,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(PromptyBanner::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyInterimStepContext::class)]
 #[CoversClass(PromptyLayout::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
@@ -305,16 +308,16 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     $steps = [
       [
         '__key' => 'childa',
-        '__call' => function (array $ctx): string {
-          $value = Prompty::text('Dish name', ctx: $ctx);
+        '__call' => function (PromptyRuntime $runtime, PromptyInterimStepContext $context): string {
+          $value = Prompty::text('Dish name', ctx: $context->ctx());
 
           return strtoupper(is_string($value) ? $value : '');
         },
         '__children' => [
           [
             '__key' => 'grandchild',
-            '__call' => function (array $ctx): string {
-              $value = Prompty::text('Garnish', ctx: $ctx);
+            '__call' => function (PromptyRuntime $runtime, PromptyInterimStepContext $context): string {
+              $value = Prompty::text('Garnish', ctx: $context->ctx());
 
               return is_string($value) ? $value : '';
             },
@@ -326,7 +329,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
       ],
       [
         '__key' => 'childb',
-        '__call' => fn(array $ctx): string => 'y',
+        '__call' => fn(): string => 'y',
         '__children' => [],
         '__condition' => fn(array $results): bool => $results['childa'] === 'X',
       ],
@@ -388,10 +391,10 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
    * Simulates what a widget closure does when the flow walker calls it.
    */
   protected function resolvedStep(string $value): \Closure {
-    return function (array $ctx) use ($value): string {
+    return function (PromptyRuntime $runtime, PromptyInterimStepContext $context) use ($value): string {
       $p = $this->createInstance();
-      $this->captureOutput(function () use ($p, $value, $ctx): void {
-        $this->promptyRuntime($p)->output->printLines($this->promptyRuntime($p)->layout->completed('label', $value, $ctx['depth'] ?? 0, $ctx['open'] ?? []));
+      $this->captureOutput(function () use ($p, $value, $context): void {
+        $this->promptyRuntime($p)->output->printLines($this->promptyRuntime($p)->layout->completed('label', $value, $context->depth(), $context->open()));
       });
 
       return $value;
@@ -399,7 +402,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
   }
 
   protected function cancelledStep(): \Closure {
-    return fn(array $ctx): null => NULL;
+    return fn(): null => NULL;
   }
 
   /**
@@ -585,10 +588,10 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
 
     for ($i = 1; $i <= max($step_index, 3); $i++) {
       $resolved = $this->resolvedStep('val' . $i);
-      $call = function (array $ctx) use (&$numbers, $resolved): string {
-        $numbers[] = $ctx['number'];
+      $call = function (PromptyRuntime $runtime, PromptyInterimStepContext $context) use (&$numbers, $resolved): string {
+        $numbers[] = $this->stripAnsi($context->label('Dish'));
 
-        return $resolved($ctx);
+        return $resolved($runtime, $context);
       };
 
       $steps[] = ['__key' => 'step' . $i, '__call' => $call, '__children' => [], '__condition' => NULL];
@@ -598,7 +601,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
       $this->callProtected($p, 'walkFlow', $steps, 0, $this->defaultOptions(['numbering' => TRUE]), $number_prefix);
     });
 
-    $this->assertSame($expected_number, $numbers[$step_index - 1]);
+    $this->assertSame('Dish (' . $expected_number . ')', $numbers[$step_index - 1]);
 
     /** @var array<string, mixed> $results */
     $results = $this->getProperty($p, 'results');

@@ -64,7 +64,7 @@ trait PromptyConfirmStepTrait {
 
     $fixed = ['transform' => $transform, 'validate' => $validate];
 
-    return $this->addWidget($key, Prompty::confirm(...), $resolved, $fixed);
+    return $this->addWidget($key, static fn(PromptyRuntime $runtime, PromptyInterimStepContext $context, array $arguments): mixed => Prompty::confirm(...$arguments, ctx: $context->ctx()), $resolved, $fixed);
   }
 
 }

@@ -75,6 +75,17 @@ trait PromptyStepBackTrait {
   }
 
   /**
+   * Checks whether the back key reopens an earlier step.
+   *
+   * @return bool
+   *   TRUE when a back key is configured and a flow step runs that has an
+   *   earlier step to reopen.
+   */
+  public function canStepBack(): bool {
+    return $this->settings->current()->backKey !== '' && $this->pending !== NULL && $this->backTarget() !== NULL;
+  }
+
+  /**
    * Finds the journal entry of the step to reopen when stepping back.
    *
    * The step to reopen is the latest earlier step that read a key, at the
