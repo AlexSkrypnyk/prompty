@@ -1,0 +1,78 @@
+<?php
+
+/**
+ * @file
+ * Fixture - calls what the edition in a class file offers and prints it.
+ *
+ * Pass the path of the class file to load: a build or a compacted copy. Each
+ * widget reads keys from stdin, in the order the script calls them.
+ */
+
+declare(strict_types=1);
+
+require $argv[1];
+
+use AlexSkrypnyk\Prompty\Prompty;
+
+Prompty::configure(labels: ['required' => 'Fill this in'], interactive: TRUE, scroll: 2, width: 60);
+
+$options = ['starter' => 'Starter', 'main' => 'Main', 'dessert' => 'Dessert'];
+$answers = [];
+
+Prompty::intro('Kitchen order');
+Prompty::note('The pear tart is running low.', type: 'warning');
+echo Prompty::style(Prompty::strip("\033[1mSoup\033[0m"), 'bold') . Prompty::width('Soup') . PHP_EOL;
+
+if (Prompty::has('text')) {
+  $answers['text'] = Prompty::text(label: 'Dish', default: 'soup', placeholder: 'pear tart', description: 'On the ticket.', help: 'Type a dish.', transform: trim(...), required: TRUE, validate: fn(string $dish): ?string => $dish === 'stew' ? 'No stew today' : NULL);
+  $answers['discovered'] = Prompty::text('Dish', discovered: ' tart ');
+}
+
+if (Prompty::has('select')) {
+  $answers['select'] = Prompty::select('Course', options: $options, default: 'main', hints: ['dessert' => 'Served last.'], scroll: 2);
+}
+
+if (Prompty::has('multiselect')) {
+  $answers['multiselect'] = Prompty::multiselect('Extras', options: ['bread' => 'Bread', 'olives' => 'Olives', 'herbs' => 'Herbs'], default: ['herbs'], order: fn(string $a, string $b): int => strcmp($b, $a), required: 'Pick one');
+}
+
+if (Prompty::has('suggest')) {
+  $answers['suggest'] = Prompty::suggest('Dessert', options: ['Pear tart', 'Plum compote', 'Pear sorbet'], placeholder: 'pear');
+}
+
+if (Prompty::has('confirm')) {
+  $answers['confirm'] = Prompty::confirm('Send order?', default: TRUE, cancel_on_no: TRUE);
+}
+
+if (Prompty::has('pause')) {
+  $answers['pause'] = Prompty::pause('Plate the dish', description: 'Then ring the bell.', enter_only: TRUE, erase: TRUE);
+}
+
+if (Prompty::has('flow')) {
+  $answers['flow'] = Prompty::flow()
+    ->text('dish', 'Dish', default: fn(array $answers): string => 'soup')
+    ->select('course', 'Course', options: $options)
+    ->when(fn(array $answers): bool => $answers['dish'] !== '')
+      ->children()
+        ->confirm('warm', 'Serve warm?')
+      ->end()
+    ->run(intro: 'Compose an order', outro: 'Order sent!', cancelled: 'Order cancelled.');
+}
+
+if (Prompty::has('tasks')) {
+  $answers['task'] = Prompty::task('Plating', action: fn(): string => 'pear', hint: 'Soon', success: fn(string $dish): string => 'Plated ' . $dish);
+  $answers['stream'] = Prompty::task('Baking', action: function (): bool {
+    echo "Oven at 180\nTray in\n";
+
+    return FALSE;
+  }, failure: 'Burnt', stream: TRUE);
+}
+
+if (Prompty::has('table-box')) {
+  Prompty::table([['Dish', 'Pear tart'], 'Service', ['Table', '12']], headers: ['Field', 'Answer']);
+  Prompty::box('Ring the bell', title: 'Order ready');
+}
+
+
+Prompty::outro('Order sent!');
+echo implode(',', Prompty::MODULES) . PHP_EOL . json_encode($answers, JSON_THROW_ON_ERROR) . PHP_EOL;

@@ -18,6 +18,7 @@ namespace AlexSkrypnyk\Prompty;
  * @template T of string|bool|list<string>
  *
  * @prompty-module input
+ * @prompty-internal
  */
 abstract class PromptyControl {
 

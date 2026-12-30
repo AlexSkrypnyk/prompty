@@ -8,6 +8,7 @@ namespace AlexSkrypnyk\Prompty;
  * Asks for any number of options, and orders the answer.
  *
  * @prompty-module multiselect
+ * @prompty-internal
  *
  * @extends \AlexSkrypnyk\Prompty\PromptyOptionsControl<list<string>>
  */

@@ -48,9 +48,17 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   not a control.
 - **Instance methods** - a control draws through the `Prompty` instance, so the
   methods it calls there are public. The API of an application is static, and
-  `instance()` stays protected. `embed.php --compact` keeps public names, so
-  make a method public only when a control calls it. It also renames by name
-  alone, so never give a protected method the name of a public one.
+  `instance()` stays protected. `embed.php --compact` keeps the public names of
+  a class with no `@prompty-internal` tag, so make a method of `Prompty` public
+  only when a control calls it.
+- **Internal classes** - `@prompty-internal` in a class docblock says that no
+  script calls the class, and `--compact` then shortens its public methods and
+  properties too. Without the tag, a class is public API, which costs bytes but
+  breaks nothing. The compactor renames by name alone, so it keeps a name in
+  every class when 1 public API class declares it public. Constructor
+  parameters keep their names. Never give a renamed method the name of a method
+  of a PHP class that `src/` names, such as `getMessage()`: `EmbedCompactTest`
+  fails when one does.
 - **Interfaces** - controls have none, and their traits hold the documentation.
   Each other public static method of `Prompty` and public method of
   `PromptyFlow` is declared by exactly 1 interface, which `PromptyModulesTest`
@@ -277,7 +285,8 @@ Add a method to its group. A boolean method about state is named `is*`.
   the module's interface (a control documents it in the trait), and listed in
   `METHOD_MODULES` or `STEP_MODULES`.
 - **A control** - a module in `src/Control/<Name>/` with a class that extends
-  `PromptyControl`, listed in `SOURCES` and `FOLDERS` in `scripts/build.php`.
+  `PromptyControl` and has the `@prompty-internal` tag, listed in `SOURCES` and
+  `FOLDERS` in `scripts/build.php`.
 - **A module** - a folder named after it, its traits and interfaces tagged, each
   added to the `use` and `implements` lists of the composed class, and its name
   in `Prompty::MODULES`.

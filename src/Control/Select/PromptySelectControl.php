@@ -8,6 +8,7 @@ namespace AlexSkrypnyk\Prompty;
  * Asks for 1 option.
  *
  * @prompty-module select
+ * @prompty-internal
  *
  * @extends \AlexSkrypnyk\Prompty\PromptyOptionsControl<string>
  */

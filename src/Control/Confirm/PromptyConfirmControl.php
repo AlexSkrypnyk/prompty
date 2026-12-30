@@ -8,6 +8,7 @@ namespace AlexSkrypnyk\Prompty;
  * Asks a yes or no question.
  *
  * @prompty-module confirm
+ * @prompty-internal
  *
  * @extends \AlexSkrypnyk\Prompty\PromptyControl<bool>
  */

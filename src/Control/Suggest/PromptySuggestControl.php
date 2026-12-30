@@ -8,6 +8,7 @@ namespace AlexSkrypnyk\Prompty;
  * Asks for text, and suggests the options that match it.
  *
  * @prompty-module suggest
+ * @prompty-internal
  *
  * @extends \AlexSkrypnyk\Prompty\PromptyOptionsControl<string>
  */

@@ -12,6 +12,7 @@ namespace AlexSkrypnyk\Prompty;
  * @template T of string|list<string>
  *
  * @prompty-module select
+ * @prompty-internal
  *
  * @extends \AlexSkrypnyk\Prompty\PromptyControl<T>
  */

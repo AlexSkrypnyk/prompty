@@ -86,9 +86,11 @@ The trait of a control holds the documentation of its public method. Each other 
 
 Each trait and each interface of a module names the module in its docblock with `@prompty-module`. A module that calls another one lists it with `@prompty-requires` in its trait. A step trait needs no `@prompty-requires`, because a build leaves out a trait or an interface when it leaves out the class that names it. `Prompty::MODULES` lists every module in order.
 
+A class that scripts never call has the `@prompty-internal` tag in its docblock, as every control does. `embed.php --compact` shortens the names of its public methods and properties, and of the parameters that no call passes by name. The parameters of its constructor keep their names. A name stays as it is when a class without the tag makes it public. A class without the tag counts as public API, so a forgotten tag makes compact files larger but breaks no script.
+
 To change the library:
 
-1. Edit the files in `src/`. If you add a trait or an interface, tag it and add it to the class that uses or implements it. If you add a module, put its files in their own folder and add the module to `Prompty::MODULES`. If you add a control, extend `PromptyControl`, put its files in `src/Control/<Name>/` and add the folder to the `FOLDERS` constant of [`scripts/build.php`](scripts/build.php). Add its public methods to `METHOD_MODULES` in `PromptyBase` and `STEP_MODULES` in `PromptyFlowBase`. List any other new file in the `SOURCES` constant of [`scripts/build.php`](scripts/build.php), which sets the order of the declarations.
+1. Edit the files in `src/`. If you add a trait or an interface, tag it and add it to the class that uses or implements it. If you add a module, put its files in their own folder and add the module to `Prompty::MODULES`. If you add a control, extend `PromptyControl`, tag the class with `@prompty-internal`, put its files in `src/Control/<Name>/` and add the folder to the `FOLDERS` constant of [`scripts/build.php`](scripts/build.php). Add its public methods to `METHOD_MODULES` in `PromptyBase` and `STEP_MODULES` in `PromptyFlowBase`. List any other new file in the `SOURCES` constant of [`scripts/build.php`](scripts/build.php), which sets the order of the declarations.
 2. If you added or moved a file, update the autoloader:
 
    ```bash

@@ -8,6 +8,7 @@ namespace AlexSkrypnyk\Prompty;
  * Asks for a line of text.
  *
  * @prompty-module text
+ * @prompty-internal
  *
  * @extends \AlexSkrypnyk\Prompty\PromptyControl<string>
  */
