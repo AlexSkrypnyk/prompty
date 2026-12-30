@@ -219,9 +219,9 @@ final class PromptyWrapTest extends PromptyTestCase {
 
     yield 'section description' => [static fn(self $test, Prompty $p): array => $test->callProtectedLines($p, 'renderSection', 'Order', $text, FALSE), ['#  Order', '|  Dishes:', '|    1. Plum compote', '|    with cream', '|']];
 
-    yield 'task line' => [static fn(self $test, Prompty $p): array => $test->callProtectedLines($p, 'renderTaskLine', '  1. Plum compote with cream'), ['|      1. Plum compote', '|      with cream']];
+    yield 'task line' => [static fn(self $test, Prompty $p): array => $test->callProtectedLines($test->createTask($p), 'renderLine', '  1. Plum compote with cream'), ['|      1. Plum compote', '|      with cream']];
 
-    yield 'task hint' => [static fn(self $test, Prompty $p): array => $test->callProtectedLines($p, 'renderTaskResult', TRUE, $text, [], 'Done'), ['|  Dishes:', '|    1. Plum compote', '|    with cream', '|  + Done', '|']];
+    yield 'task hint' => [static fn(self $test, Prompty $p): array => $test->callProtectedLines($test->createTask($p), 'renderResult', TRUE, $text, [], 'Done'), ['|  Dishes:', '|    1. Plum compote', '|    with cream', '|  + Done', '|']];
   }
 
   public function testWrapReopensStyleAfterTheContinuation(): void {

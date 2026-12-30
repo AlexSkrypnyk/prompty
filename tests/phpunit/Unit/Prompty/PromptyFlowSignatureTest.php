@@ -13,6 +13,7 @@ use AlexSkrypnyk\Prompty\PromptyMultiselectControl;
 use AlexSkrypnyk\Prompty\PromptyPauseControl;
 use AlexSkrypnyk\Prompty\PromptySelectControl;
 use AlexSkrypnyk\Prompty\PromptySuggestControl;
+use AlexSkrypnyk\Prompty\PromptyTask;
 use AlexSkrypnyk\Prompty\PromptyTextControl;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
@@ -52,30 +53,32 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
   }
 
   /**
-   * Tests that a widget, its control and its step belong to the same module.
+   * Tests that a widget, its class and its step belong to the same module.
    *
-   * A step creates the control of its widget, so no build has a step without
+   * A step creates the class of its widget, so no build has a step without
    * its widget.
    */
   #[DataProvider('dataProviderStepIsInModuleOfWidget')]
   #[Group('source')]
-  public function testStepIsInModuleOfWidget(string $name, string $control): void {
+  public function testStepIsInModuleOfWidget(string $name, string $class, ?string $module = NULL): void {
     // A method composed from a trait reports the trait's file.
     $step_file = (string) (new \ReflectionMethod(PromptyFlow::class, $name))->getFileName();
-    /** @var class-string $control */
+    /** @var class-string $class */
     $comments = [
       (string) (new \ReflectionMethod(Prompty::class, $name))->getDocComment(),
-      (string) (new \ReflectionClass($control))->getDocComment(),
+      (string) (new \ReflectionClass($class))->getDocComment(),
       (string) file_get_contents($step_file),
     ];
 
     foreach ($comments as $comment) {
-      $this->assertStringContainsString('* @prompty-module ' . $name . "\n", $comment);
+      $this->assertStringContainsString('* @prompty-module ' . ($module ?? $name) . "\n", $comment);
     }
   }
 
   public static function dataProviderStepIsInModuleOfWidget(): \Iterator {
     yield from self::dataProviderControlMatchesWidget();
+
+    yield 'task' => ['task', PromptyTask::class, 'tasks'];
   }
 
   #[Group('module:text')]
@@ -88,9 +91,9 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
     $widgets = [];
 
     foreach ((new \ReflectionClass(Prompty::class))->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
-      $names = array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), $method->getParameters());
+      $first = $method->getParameters()[0] ?? NULL;
 
-      if ($method->isStatic() && ($names[0] ?? NULL) === 'label') {
+      if ($method->isStatic() && $first?->getName() === 'label') {
         $widgets[] = $method->getName();
       }
     }
@@ -130,6 +133,18 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
   }
 
   /**
+   * Tests that the class of a task takes the parameters of Prompty::task().
+   */
+  #[Group('module:tasks')]
+  public function testTaskClassMatchesWidget(): void {
+    $describe = fn(\ReflectionParameter $parameter): array => [$parameter->getName(), $this->typeNames($parameter), $this->defaultValue($parameter)];
+    $parameters = (new \ReflectionMethod(PromptyTask::class, '__construct'))->getParameters();
+
+    $this->assertSame(['runtime', 'context'], array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), array_splice($parameters, 0, 2)));
+    $this->assertSame(array_map($describe, (new \ReflectionMethod(Prompty::class, 'task'))->getParameters()), array_map($describe, $parameters));
+  }
+
+  /**
    * Tests that a step signature that drifts from its widget is reported.
    *
    * @param \Closure $step
@@ -139,7 +154,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
    */
   #[DataProvider('dataProviderMismatchIsFound')]
   public function testMismatchIsFound(\Closure $step, array $expected): void {
-    $widget = static fn(string $label, string $help = '', ?int $scroll = NULL, ?array $ctx = NULL): null => NULL;
+    $widget = static fn(string $label, string $help = '', ?int $scroll = NULL): null => NULL;
 
     $this->assertSame($expected, $this->findMismatches(new \ReflectionFunction($widget), new \ReflectionFunction($step)));
   }
@@ -185,7 +200,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
       ['Parameters differ: label, help, scroll; label, scroll, help.'],
     ];
 
-    yield 'ctx kept' => [
+    yield 'ctx added' => [
       static fn(string $key, string $label, string $help = '', ?int $scroll = NULL, ?array $ctx = NULL): null => NULL,
       ['Parameters differ: label, help, scroll; label, help, scroll, ctx.'],
     ];
@@ -226,7 +241,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
       $mismatches[] = 'The first parameter is not a required string $key.';
     }
 
-    $widget_parameters = array_values(array_filter($widget->getParameters(), static fn(\ReflectionParameter $parameter): bool => $parameter->getName() !== 'ctx'));
+    $widget_parameters = $widget->getParameters();
     $get_name = static fn(\ReflectionParameter $parameter): string => $parameter->getName();
     $widget_names = array_map($get_name, $widget_parameters);
     $step_names = array_map($get_name, $step_parameters);

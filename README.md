@@ -2127,7 +2127,7 @@ Prompty comes with 3 tools for the script that uses it:
 
 ### Embedding
 
-[`embed.php`](embed.php) minifies `Prompty.php` and writes it into your script, so the script ships as 1 file with no `require_once`. Minifying strips every comment except the [bundle line](#bundle-line) and the license header, drops the static analysis tags from that header, drops blank lines and puts the class body on 1 line. It also drops the interfaces that describe Prompty's own classes, such as `PromptyTasksInterface`, so use `Prompty` and `PromptyFlow` as types in a script that embeds the class. `PromptyStepInterface` stays, because your steps implement it. A script that calls only some of Prompty's features can embed only the [modules](#modules) it needs.
+[`embed.php`](embed.php) minifies `Prompty.php` and writes it into your script, so the script ships as 1 file with no `require_once`. Minifying strips every comment except the [bundle line](#bundle-line) and the license header, drops the static analysis tags from that header, drops blank lines and puts the class body on 1 line. It also drops the interfaces that describe Prompty's own classes, such as `PromptyInterface`, so use `Prompty` and `PromptyFlow` as types in a script that embeds the class. `PromptyStepInterface` stays, because your steps implement it. A script that calls only some of Prompty's features can embed only the [modules](#modules) it needs.
 
 Download `embed.php` with `Prompty.php` from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) assets.
 

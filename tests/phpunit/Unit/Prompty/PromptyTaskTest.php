@@ -6,8 +6,11 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
+use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptyOutput;
+use AlexSkrypnyk\Prompty\PromptyRunningTasks;
+use AlexSkrypnyk\Prompty\PromptyTask;
 use AlexSkrypnyk\Prompty\PromptyTerminal;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
@@ -21,6 +24,8 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
 #[CoversClass(PromptyOutput::class)]
+#[CoversClass(PromptyRunningTasks::class)]
+#[CoversClass(PromptyTask::class)]
 #[CoversClass(PromptyTerminal::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
@@ -192,7 +197,7 @@ final class PromptyTaskTest extends PromptyTestCase {
   #[Group('module:tasks')]
   public function testTaskLive(\Closure $run, bool $is_in_flow, string $expected): void {
     $p = $this->createAndSetInstance([], $is_in_flow);
-    $this->setProperty($p, 'isTerminal', TRUE);
+    $this->setProperty($this->runningTasks($p), 'isTerminal', TRUE);
 
     ob_start();
     $run();
@@ -215,7 +220,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     ];
 
     yield 'in a flow leaves the cursor to the flow' => [
-      fn(): mixed => Prompty::task('Preheating the oven', action: fn(): bool => TRUE, ctx: ['depth' => 0, 'open' => []]),
+      fn(): mixed => Prompty::task('Preheating the oven', action: fn(): bool => TRUE),
       TRUE,
       "|  Preheating the oven\n\033[1A\r\033[J+  Preheating the oven\n|  + Done\n|\n",
     ];
@@ -224,7 +229,7 @@ final class PromptyTaskTest extends PromptyTestCase {
   #[Group('module:tasks')]
   public function testTaskLiveColors(): void {
     $p = $this->createAndSetInstance();
-    $this->setProperty($p, 'isTerminal', TRUE);
+    $this->setProperty($this->runningTasks($p), 'isTerminal', TRUE);
 
     ob_start();
     Prompty::task('Preheating the oven', action: fn(): bool => FALSE);
@@ -239,7 +244,7 @@ final class PromptyTaskTest extends PromptyTestCase {
   public function testTaskSpinnerFrames(string $spinner, string $expected): void {
     $p = $this->createAndSetInstance();
     $this->configureInstance($p, symbols_ascii: ['spinner' => $spinner]);
-    $this->setProperty($p, 'isTerminal', TRUE);
+    $this->setProperty($this->runningTasks($p), 'isTerminal', TRUE);
 
     $output = $this->captureOutput(fn(): mixed => Prompty::task('Preheating the oven', action: fn(): bool => TRUE));
 
@@ -255,7 +260,7 @@ final class PromptyTaskTest extends PromptyTestCase {
   #[Group('module:tasks')]
   public function testTaskLiveExceptionDrawsFailure(): void {
     $p = $this->createAndSetInstance();
-    $this->setProperty($p, 'isTerminal', TRUE);
+    $this->setProperty($this->runningTasks($p), 'isTerminal', TRUE);
 
     ob_start();
 
@@ -280,7 +285,7 @@ final class PromptyTaskTest extends PromptyTestCase {
   #[Group('module:tasks')]
   public function testTaskLiveExceptionInFlowKeepsCursorHidden(): void {
     $p = $this->createAndSetInstance([], TRUE);
-    $this->setProperty($p, 'isTerminal', TRUE);
+    $this->setProperty($this->runningTasks($p), 'isTerminal', TRUE);
 
     $thrown = NULL;
     ob_start();
@@ -288,7 +293,7 @@ final class PromptyTaskTest extends PromptyTestCase {
     try {
       Prompty::task('Preheating the oven', action: function (): never {
         throw new \RuntimeException('The oven door is open.');
-      }, ctx: ['depth' => 0, 'open' => []]);
+      });
     }
     catch (\RuntimeException $runtime_exception) {
       $thrown = $runtime_exception;
@@ -420,7 +425,7 @@ final class PromptyTaskTest extends PromptyTestCase {
   #[Group('module:tasks')]
   public function testLiveTaskTextCallableInvalidErasesTheLabel(): void {
     $p = $this->createAndSetInstance();
-    $this->setProperty($p, 'isTerminal', TRUE);
+    $this->setProperty($this->runningTasks($p), 'isTerminal', TRUE);
     $written = '';
     $this->configureInstance($p, output: function (string $chunk) use (&$written): void {
       $written .= $chunk;
@@ -588,17 +593,103 @@ final class PromptyTaskTest extends PromptyTestCase {
     $this->assertSame(['oven' => TRUE, 'warm' => TRUE], $result);
   }
 
+  /**
+   * Tests that a task called by a callback leaves the step around it alone.
+   *
+   * The condition of the next step runs when the step is settled, so it shows
+   * which outcome the step was settled with.
+   *
+   * @param \Closure $add
+   *   Receives the flow and the callback that runs a failing task, and adds
+   *   the step to it.
+   * @param mixed $answer
+   *   The answer of the step.
+   * @param string $expected
+   *   The rows below the parent step.
+   */
+  #[DataProvider('dataProviderTaskInCallbackIsStandalone')]
+  #[Group('module:select')]
+  #[Group('module:text')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
+  public function testTaskInCallbackIsStandalone(\Closure $add, mixed $answer, string $expected): void {
+    $seen = [];
+    $result = NULL;
+    $output = $this->captureOutput(function () use ($add, &$seen, &$result): void {
+      $flow = Prompty::flow()->select('course', 'Course', options: ['main' => 'Main'], default: 'main')->children();
+      $add($flow, static fn(): mixed => Prompty::task('Checking the fan', action: fn(): bool => FALSE, failure: 'Fan off'));
+      $result = $flow
+        ->confirm('rest', 'Rest before serving?')
+          ->when(function (array $r) use (&$seen): bool {
+            $seen[] = $r['step'];
+
+            return $r['step'] !== FALSE;
+          })
+        ->end()
+        ->run(numbering: TRUE, unicode: FALSE, interactive: FALSE);
+    });
+
+    $this->assertSame([$answer], array_values(array_unique($seen, SORT_REGULAR)));
+    $this->assertSame(['course' => 'main', 'step' => $answer, 'rest' => TRUE], $result);
+    $this->assertSame("+  Course (1)\n|  Main\n|\n|  |\n" . $expected . "|  +  Rest before serving? (1.2)\n|     Yes\n|     \n", $output);
+  }
+
+  public static function dataProviderTaskInCallbackIsStandalone(): \Iterator {
+    $inner = "o  Checking the fan\n|  ! Fan off\n|\n";
+
+    yield 'action' => [
+      static fn(PromptyFlow $flow, \Closure $check): PromptyFlow => $flow->task('step', 'Preheating the oven', action: function () use ($check): bool {
+        $check();
+
+        return TRUE;
+      }, success: 'Oven ready'),
+      TRUE,
+      $inner . "|  +  Preheating the oven (1.1)\n|  |  + Oven ready\n|  |  \n",
+    ];
+
+    yield 'action of a streamed task' => [
+      static fn(PromptyFlow $flow, \Closure $check): PromptyFlow => $flow->task('step', 'Preheating the oven', action: function () use ($check): bool {
+        $check();
+
+        return TRUE;
+      }, success: 'Oven ready', stream: TRUE),
+      TRUE,
+      "|  o  Preheating the oven (1.1)\n|  |    o  Checking the fan\n|  |    |  ! Fan off\n|  |    |\n|  |  \n|  |  + Oven ready\n|  |  \n",
+    ];
+
+    yield 'result text of a task' => [
+      static fn(PromptyFlow $flow, \Closure $check): PromptyFlow => $flow->task('step', 'Preheating the oven', action: fn(): bool => TRUE, success: function () use ($check): string {
+        $check();
+
+        return 'Oven ready';
+      }),
+      TRUE,
+      $inner . "|  +  Preheating the oven (1.1)\n|  |  + Oven ready\n|  |  \n",
+    ];
+
+    yield 'transform of a widget' => [
+      static fn(PromptyFlow $flow, \Closure $check): PromptyFlow => $flow->text('step', 'Dish name', default: 'pear tart', transform: function (string $value) use ($check): string {
+        $check();
+
+        return $value;
+      }),
+      'pear tart',
+      $inner . "|  +  Dish name (1.1)\n|  |  pear tart\n|  |  \n",
+    ];
+  }
+
   #[DataProvider('dataProviderIsLive')]
   #[Group('module:tasks')]
   public function testIsLive(array $config, ?bool $is_terminal, \Closure|string|null $output, bool $expected): void {
     $p = $this->createInstance($config);
-    $this->setProperty($p, 'isTerminal', $is_terminal);
+    $this->setProperty($this->runningTasks($p), 'isTerminal', $is_terminal);
 
     if ($output !== NULL) {
       $this->configureInstance($p, output: $output instanceof \Closure ? $output : fopen($output, 'w'));
     }
 
-    $this->assertSame($expected, $this->callProtected($p, 'isLive'));
+    $this->assertSame($expected, $this->runningTasks($p)->isLive());
   }
 
   public static function dataProviderIsLive(): \Iterator {
@@ -614,24 +705,24 @@ final class PromptyTaskTest extends PromptyTestCase {
   public function testIsLiveDetectsStdout(): void {
     $p = $this->createInstance();
 
-    $this->assertSame(stream_isatty(STDOUT), $this->callProtected($p, 'isLive'));
+    $this->assertSame(stream_isatty(STDOUT), $this->runningTasks($p)->isLive());
   }
 
   /**
    * Tests that only the process that ran the tasks shows the cursor again.
    */
-  #[DataProvider('dataProviderEndTasks')]
+  #[DataProvider('dataProviderRunningTasksEnd')]
   #[Group('module:tasks')]
-  public function testEndTasks(bool $is_owner, array $hidden, string $expected): void {
-    $p = $this->createInstance();
-    $this->setProperty($p, 'taskProcess', $is_owner ? getmypid() : 0);
-    $this->setProperty($p, 'hiddenCursors', $hidden);
+  public function testRunningTasksEnd(bool $is_owner, array $hidden, string $expected): void {
+    $tasks = $this->runningTasks($this->createInstance());
+    $this->setProperty($tasks, 'process', $is_owner ? getmypid() : 0);
+    $this->setProperty($tasks, 'hiddenCursors', $hidden);
 
-    $this->assertSame($expected, $this->captureRaw(fn(): mixed => $this->callProtected($p, 'endTasks')));
-    $this->assertSame($is_owner ? [] : $hidden, $this->getProperty($p, 'hiddenCursors'));
+    $this->assertSame($expected, $this->captureRaw(fn(): mixed => $this->callProtected($tasks, 'end')));
+    $this->assertSame($is_owner ? [] : $hidden, $this->getProperty($tasks, 'hiddenCursors'));
   }
 
-  public static function dataProviderEndTasks(): \Iterator {
+  public static function dataProviderRunningTasksEnd(): \Iterator {
     yield 'cursor hidden' => [TRUE, [NULL], "\033[?25h"];
     yield 'cursor hidden by 2 tasks' => [TRUE, [NULL, NULL], "\033[?25h"];
     yield 'cursor shown' => [TRUE, [], ''];

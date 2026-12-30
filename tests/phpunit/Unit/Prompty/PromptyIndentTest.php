@@ -178,7 +178,11 @@ final class PromptyIndentTest extends PromptyTestCase {
       '|    +    Ring the bell',
       '|    |    + Rung',
       '|    |    ',
-    ], static fn(): mixed => Prompty::task('Ring the bell', static fn(): bool => TRUE, success: 'Rung', ctx: self::STEP_NESTED));
+    ], function (): void {
+      $p = $this->getStaticProperty('instance');
+      $this->assertInstanceOf(Prompty::class, $p);
+      $this->createTask($p, 1, [1 => TRUE], success: 'Rung')->run();
+    });
   }
 
   /**

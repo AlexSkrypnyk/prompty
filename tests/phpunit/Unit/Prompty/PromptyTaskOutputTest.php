@@ -114,7 +114,7 @@ final class PromptyTaskOutputTest extends PromptyTestCase {
   #[DataProvider('dataProviderSpinnerConfigureOutput')]
   public function testSpinnerConfigureOutput(bool $is_live, string $expected): void {
     $p = $this->createAndSetInstance($is_live ? [] : ['interactive' => FALSE]);
-    $this->setProperty($p, 'isTerminal', $is_live);
+    $this->setProperty($this->runningTasks($p), 'isTerminal', $is_live);
     $this->configureInstance($p, output: $this->collectStarted(...));
 
     Prompty::task('Preheating the oven', action: function (): bool {
@@ -158,7 +158,7 @@ final class PromptyTaskOutputTest extends PromptyTestCase {
 
   public function testStreamLiveConfigureOutput(): void {
     $p = $this->createAndSetInstance();
-    $this->setProperty($p, 'isTerminal', TRUE);
+    $this->setProperty($this->runningTasks($p), 'isTerminal', TRUE);
     $this->configureInstance($p, output: $this->collectStarted(...));
 
     Prompty::task('Baking the tart', action: function (): bool {
@@ -174,7 +174,7 @@ final class PromptyTaskOutputTest extends PromptyTestCase {
 
   public function testStreamLiveExceptionConfigureOutput(): void {
     $p = $this->createAndSetInstance();
-    $this->setProperty($p, 'isTerminal', TRUE);
+    $this->setProperty($this->runningTasks($p), 'isTerminal', TRUE);
     $this->configureInstance($p, output: $this->collectStarted(...));
 
     try {

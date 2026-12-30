@@ -51,3 +51,9 @@ The 6 widgets that ask or wait for a key no longer have the internal `ctx` argum
 ## Check nested flows with a custom indent
 
 In 2.x, the `indent` that you set with `spacing` applies to every level of a flow. In 1.x, it moved the top level only. If your script sets `indent` to anything other than 2 spaces, its nested steps move, so update any test that compares their output.
+
+## Check tasks that run inside a callback
+
+In 2.x, a task that you start with `Prompty::task()` inside a callback runs on its own. The callback can be the action of another task, or a `transform` or `validate` closure of a flow step. In 1.x, the outcome of the inner task could reach the conditions of the steps that follow. In 2.x, those conditions get only the answer of the step itself. A task inside the action of a streamed task still draws its lines in that stream.
+
+`Prompty::task()` no longer has a `ctx` argument, which flows used internally. If your script passes `ctx`, remove it.

@@ -7,7 +7,10 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyBase;
 use AlexSkrypnyk\Prompty\PromptyControl;
+use AlexSkrypnyk\Prompty\PromptyRunningTasks;
 use AlexSkrypnyk\Prompty\PromptyRuntime;
+use AlexSkrypnyk\Prompty\PromptyStepContext;
+use AlexSkrypnyk\Prompty\PromptyTask;
 use AlexSkrypnyk\Prompty\PromptyTestTrait;
 use PHPUnit\Framework\TestCase;
 
@@ -91,6 +94,36 @@ abstract class PromptyTestCase extends TestCase {
   protected function configureInstance(Prompty $p, mixed ...$options): void {
     $runtime = $this->promptyRuntime($p);
     $runtime->settings->apply($options, $runtime->input());
+  }
+
+  /**
+   * Return what the tasks of an instance share.
+   */
+  protected function runningTasks(Prompty $p): PromptyRunningTasks {
+    return PromptyRunningTasks::of($this->promptyRuntime($p));
+  }
+
+  /**
+   * Create a task of an instance.
+   *
+   * @param \AlexSkrypnyk\Prompty\Prompty $p
+   *   The instance.
+   * @param int $depth
+   *   The nesting depth of the task.
+   * @param array<int, bool> $open
+   *   Which depth levels have siblings to come.
+   * @param string $success
+   *   The result line.
+   */
+  protected function createTask(Prompty $p, int $depth = 0, array $open = [], string $success = ''): PromptyTask {
+    $runtime = $this->promptyRuntime($p);
+    $context = $this->createStub(PromptyStepContext::class);
+    $context->method('depth')->willReturn($depth);
+    $context->method('open')->willReturn($open);
+    $context->method('settle')->willReturn($open);
+    $context->method('label')->willReturnArgument(0);
+
+    return new PromptyTask($runtime, $context, 'Ring the bell', static fn(): bool => TRUE, success: $success);
   }
 
   /**

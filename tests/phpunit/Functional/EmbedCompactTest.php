@@ -226,7 +226,7 @@ final class EmbedCompactTest extends EmbedTestCase {
 
   public function testClassesAreInternal(): void {
     $paths = array_filter($this->listSources(), fn(string $path): bool => preg_match('/^(?:Control\/(?:.*Control|PromptyInputBuffer|PromptyKeyReader)|(?:Core|Task|Terminal|Text|Display)\/.*|Flow\/Prompty(?:Interim)?StepContext)\.php$/', $path) === 1);
-    $this->assertCount(28, $paths);
+    $this->assertCount(30, $paths);
 
     foreach ($paths as $path) {
       $this->assertStringContainsString("\n * @prompty-internal\n", $this->readFile(self::$root . '/src/' . $path), $path);

@@ -14,7 +14,7 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 ## Architecture
 
 - **Source layout** - `src/Prompty.php` is the composed class. Every other file
-  is in the folder of its module, such as `src/Tasks/` for `tasks`, or in a
+  is in the folder of its module, such as `src/Task/` for `tasks`, or in a
   folder named after what it does, such as `src/Display/`. The build reads
   every folder and takes a module from the tag alone. Folders are not
   namespaces: every file stays in
@@ -42,10 +42,10 @@ git-ignored), `PromptyTestTrait.php` (test helper).
                                Prompty<Name>Control and Prompty<Name>StepTrait
                                of each widget. PromptyOptionsControl is in the
                                `select` module.
-  src/Task/                    PromptyTaskStreams and PromptySpinner, of the
+  src/Task/                    PromptyTask, PromptyRunningTasks,
+                               PromptyTaskStreams and PromptySpinner, of the
                                `tasks` module.
-  src/Tasks/                   PromptyTasksTrait, PromptyTasksStepTrait and an
-                               interface for each.
+  src/Tasks/                   PromptyTasksStepTrait and its interface.
   ```
 
 - **Controls** - `text`, `select`, `multiselect`, `suggest`, `confirm` and
@@ -95,11 +95,12 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 - **Interfaces in payloads** - `embed_payload()` drops an interface that only
   the library's own classes name (`embed_source_without_contracts()`), because
   a payload runs the same without them. An interface used as a type stays.
-- **Modules** - `Prompty` is `PromptyBase` plus the traits of `flow` and
-  `tasks`, in `Prompty<Module>Trait`. `flow` also has `PromptyFlowTreeTrait` and
-  `PromptyStepBackTrait`. Each widget module is a tagged method of `Prompty` and
-  its control class. `table-box` is the tagged methods `table()` and `box()`.
-  `input` holds only classes. `PromptyFlow` is `PromptyFlowBase` plus
+- **Modules** - `Prompty` is `PromptyBase` plus the 3 traits of `flow`:
+  `PromptyFlowTrait`, `PromptyFlowTreeTrait` and `PromptyStepBackTrait`. Each
+  widget module is a tagged method of `Prompty` and its control class. `tasks` is
+  the tagged method `task()` and the classes in `src/Task/`. `table-box` is the
+  tagged methods `table()` and `box()`. `input` holds only classes.
+  `PromptyFlow` is `PromptyFlowBase` plus
   `PromptyFlowTreeStepTrait` and 1 `Prompty<Module>StepTrait` for each widget
   module. State that more than 1 module reads, such as `$pending` and
   `$open`, stays in `PromptyBase`.
@@ -132,9 +133,14 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   `reopenStep()` and `resetStepBack()`. `PromptyModulesTest` lists them.
 - **Singleton** - `static::$instance`, never `new Prompty()`.
 - **Widgets** - `text`, `select`, `multiselect`, `suggest`, `confirm`,
-  `pause` and `task` always run and return their answer. Only `task` takes
-  `ctx`, which a flow passes.
-- **Tasks** - `task()` redraws only when `isLive()`; tests set the `isTerminal`
+  `pause` and `task` always run and return their answer.
+- **Tasks** - `PromptyTask` runs 1 task. It takes the runtime and a
+  `PromptyStepContext`, then the arguments of `Prompty::task()` in the same
+  order. A flow passes the context of the step. `Prompty::task()` passes a
+  neutral one, so a task called inside a callback draws at the top level and
+  leaves the step around it alone. `PromptyRunningTasks::of()` returns what the
+  tasks of 1 runtime share: the streams, the spinner and the hidden cursors. A
+  task redraws only when its `isLive()` is `TRUE`; tests set its `isTerminal`
   property to force it. Otherwise a spinner task prints its label after the
   action, with the final symbol. A streamed task, and a task captured by a
   stream, print the label first. A flow calls a task's action with the answers and
@@ -147,7 +153,7 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   PHP hands that text to the handler of the stream below. Output for a stream or
   callable target never reaches a buffer, so `capture()` feeds it to the stream.
 - **Tasks that end the process** - `exit()` and a fatal error skip `finally`, so
-  the first task registers `endTasks()` as a shutdown function. It stops the
+  the first task registers `PromptyRunningTasks::end()` as a shutdown function. It stops the
   spinners, ends the streams from the innermost out, then shows the cursor,
   because an open stream captures that sequence. `TaskEndTest` runs each case
   in a pseudo-terminal.
@@ -191,7 +197,8 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 - **Terminal sessions** - `PromptyTerminal::begin()` returns `TRUE` to the
   caller that owns the session, and only that caller calls `finish()`. A flow
   and a standalone control begin one, so a widget called inside a callback
-  leaves raw mode as it is. A task never begins one: it calls `suspend()` before its
+  leaves raw mode as it is. It still draws at the top level, because only a step
+  gives it a depth. A task never begins one: it calls `suspend()` before its
   action, and `resume()` after it when `suspend()` returned `TRUE`. A flow or a
   control inside that action begins a session of its own. Every `stty` call goes through `stty()`, which
   `PromptyTerminalTest` overrides.

@@ -75,16 +75,6 @@ class PromptyInterimStepContext extends PromptyStepContext {
   }
 
   /**
-   * Returns the context array of the step.
-   *
-   * @return array<string, mixed>
-   *   The array, for a task that takes it as its 'ctx' argument.
-   */
-  public function ctx(): array {
-    return $this->ctx;
-  }
-
-  /**
    * {@inheritdoc}
    */
   #[\Override]

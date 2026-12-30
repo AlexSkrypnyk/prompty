@@ -148,7 +148,7 @@ final class PromptyTerminalTest extends PromptyTestCase {
   public function testNestedTaskLeavesTheTerminalSuspended(): void {
     $p = $this->createAndSetInstance(['unicode' => FALSE]);
     $terminal = $this->createTerminal('cooked');
-    $this->setProperty($p, 'terminal', $terminal);
+    $this->replaceTerminal($p, $terminal);
     $terminal->begin(TRUE);
     $this->log->exchangeArray([]);
 
@@ -160,6 +160,24 @@ final class PromptyTerminalTest extends PromptyTestCase {
     });
 
     $this->assertSame(['stty cooked', 'inner action', 'outer action', self::RAW], $this->log->getArrayCopy());
+  }
+
+  /**
+   * Give an instance a copy of its runtime with another terminal.
+   *
+   * A runtime creates its terminal, and the property is read-only.
+   */
+  protected function replaceTerminal(Prompty $p, PromptyTerminal $terminal): void {
+    $class = new \ReflectionClass(PromptyRuntime::class);
+    $runtime = $class->newInstanceWithoutConstructor();
+
+    foreach ($class->getProperties() as $property) {
+      if (!$property->isStatic()) {
+        $property->setValue($runtime, $property->getName() === 'terminal' ? $terminal : $property->getValue($this->promptyRuntime($p)));
+      }
+    }
+
+    $this->setProperty($p, 'runtime', $runtime);
   }
 
   public function testReleaseWhileSuspendedRestoresTheTerminal(): void {
