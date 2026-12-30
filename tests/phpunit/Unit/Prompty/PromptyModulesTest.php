@@ -15,7 +15,6 @@ use AlexSkrypnyk\Prompty\PromptyOutput;
 use AlexSkrypnyk\Prompty\PromptyRuntime;
 use AlexSkrypnyk\Prompty\PromptySeams;
 use AlexSkrypnyk\Prompty\PromptyStepBackTrait;
-use AlexSkrypnyk\Prompty\PromptyTasksTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -33,9 +32,6 @@ final class PromptyModulesTest extends PromptyTestCase {
    * The methods a module overrides, with the trait that overrides each.
    */
   protected const array SEAMS = [
-    'outputTarget' => PromptyTasksTrait::class,
-    'captureWrite' => PromptyTasksTrait::class,
-    'isCapturedByStream' => PromptyTasksTrait::class,
     'previousAnswer' => PromptyStepBackTrait::class,
     'requestBack' => PromptyStepBackTrait::class,
     'recordAsked' => PromptyStepBackTrait::class,
@@ -219,12 +215,6 @@ final class PromptyModulesTest extends PromptyTestCase {
   }
 
   public static function dataProviderSeamIsNeutralInBase(): \Iterator {
-    yield 'outputTarget' => ['outputTarget', ['soup'], 'soup'];
-
-    yield 'captureWrite' => ['captureWrite', ['soup', NULL], FALSE];
-
-    yield 'isCapturedByStream' => ['isCapturedByStream', [], FALSE];
-
     yield 'previousAnswer' => ['previousAnswer', [['previous' => 'soup'], 'salad', is_string(...)], 'salad'];
 
     yield 'requestBack' => ['requestBack', ['ctrl-u'], FALSE];

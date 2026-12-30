@@ -12,11 +12,6 @@ namespace AlexSkrypnyk\Prompty;
 trait PromptyTasksTrait {
 
   /**
-   * Microseconds between the frames of a task's spinner.
-   */
-  protected const int SPINNER_INTERVAL = 80000;
-
-  /**
    * Lines of output a live streaming task keeps on screen.
    */
   protected const int STREAM_WINDOW = 5;
@@ -27,29 +22,26 @@ trait PromptyTasksTrait {
   protected ?bool $isTerminal = NULL;
 
   /**
-   * The running streamed tasks, outermost first.
-   *
-   * Each holds the lines its action has written, the text after the last
-   * newline, whether it draws a live window, the closure that draws it after
-   * new output, and the output target it started on. A live window is redrawn
-   * with no argument; otherwise each complete line is passed in to be
-   * printed.
-   *
-   * @var list<array{lines: list<string>, partial: string, is_live: bool, draw: \Closure, output: resource|\Closure|null}>
+   * Captures the output of streamed tasks, or NULL before the first task.
    */
-  protected array $streams = [];
+  protected ?PromptyTaskStreams $taskStreams = NULL;
 
   /**
-   * The index of the stream drawing its output, or NULL when none draws.
-   *
-   * Output written while a stream draws is captured by the stream below it.
+   * Animates the label of the tasks without a stream.
    */
-  protected ?int $streamDrawing = NULL;
+  protected ?PromptySpinner $taskSpinner = NULL;
 
   /**
-   * Output drawn while the stream's buffer handler runs, or NULL outside it.
+   * The output targets of the running tasks that have the cursor hidden.
+   *
+   * @var list<resource|\Closure|null>
    */
-  protected ?string $streamBuffer = NULL;
+  protected array $hiddenCursors = [];
+
+  /**
+   * The process that ends the tasks when it exits, or NULL before the first.
+   */
+  protected ?int $taskProcess = NULL;
 
   /**
    * {@inheritdoc}
@@ -79,7 +71,7 @@ trait PromptyTasksTrait {
     $label = $p->numberLabel($label, $ctx);
     // A task inside a streamed task's action prints its lines into that
     // stream, which cannot hold cursor movement.
-    $is_live = $p->isLive() && !$p->isCapturedByStream();
+    $is_live = $p->isLive() && !$p->taskStreams()->isCapturing();
 
     $outcome = function (mixed $value, ?\Throwable $throwable = NULL) use ($p, $plain_label, $hint, $success, $failure, $open): array {
       $has_succeeded = !$throwable instanceof \Throwable && $value !== FALSE;
@@ -110,17 +102,78 @@ trait PromptyTasksTrait {
     // SIGINT. Outside raw mode, Ctrl+C stops the action and its child processes
     // read a normal terminal.
     $is_suspended = $p->terminal->suspend();
+    $is_cursor_hidden = $is_suspended || ($is_live && $is_standalone);
+    $p->endTasksOnExit();
+
+    if ($is_cursor_hidden) {
+      $p->hiddenCursors[] = $output;
+    }
 
     try {
       return $stream ? $p->runStreamed($label, $action, $outcome, $depth, $open, $is_live) : $p->runSpinner($label, $action, $outcome, $depth, $open, $is_live);
     }
     finally {
+      if ($is_cursor_hidden) {
+        array_pop($p->hiddenCursors);
+      }
+
       if ($is_suspended) {
         $p->terminal->resume();
       }
 
       if ($is_live && $is_standalone) {
         $p->output->drawTo($output, $p->terminal->showCursor(...));
+      }
+    }
+  }
+
+  /**
+   * Returns the streams of the running tasks.
+   */
+  protected function taskStreams(): PromptyTaskStreams {
+    return $this->taskStreams ??= new PromptyTaskStreams($this->output);
+  }
+
+  /**
+   * Returns the spinner of the running tasks.
+   */
+  protected function taskSpinner(): PromptySpinner {
+    return $this->taskSpinner ??= new PromptySpinner();
+  }
+
+  /**
+   * Ends the running tasks when the process exits.
+   */
+  protected function endTasksOnExit(): void {
+    if ($this->taskProcess === NULL) {
+      $this->taskProcess = (int) getmypid();
+      register_shutdown_function($this->endTasks(...));
+    }
+  }
+
+  /**
+   * Stops the spinners, ends the streams and shows the cursor.
+   *
+   * An action that calls exit(), or fails with a fatal error, skips the
+   * finally blocks that do it otherwise.
+   */
+  protected function endTasks(): void {
+    // A process forked by an action inherits the shutdown function, and the
+    // tasks of its parent still run.
+    if (getmypid() !== $this->taskProcess) {
+      return;
+    }
+
+    $this->taskSpinner()->stopAnimations();
+
+    try {
+      $this->taskStreams()->endStreams();
+    }
+    finally {
+      // Last, because an open stream captures the sequence.
+      if ($this->hiddenCursors !== []) {
+        $this->output->drawTo($this->hiddenCursors[0], $this->terminal->showCursor(...));
+        $this->hiddenCursors = [];
       }
     }
   }
@@ -212,13 +265,13 @@ trait PromptyTasksTrait {
     // Without redraw, the label is printed after the action, so it shows the
     // final symbol. An enclosing stream shows each line as it arrives, so the
     // label is printed first there.
-    $is_label_held = !$is_live && !$this->isCapturedByStream();
+    $is_label_held = !$is_live && !$this->taskStreams()->isCapturing();
     $rows = match (TRUE) {
       $is_live => $this->output->printLines($frame(0)),
       $is_label_held => 0,
       default => $this->output->printLines($this->runtime->layout->label($label, 'active', 'cyan', $depth, $open)),
     };
-    $spinner = $is_live ? $this->animate($frame, $rows) : NULL;
+    $spinner = $is_live ? $this->taskSpinner()->animate($output, $frame, $rows) : NULL;
     $value = NULL;
     $thrown = NULL;
 
@@ -234,7 +287,7 @@ trait PromptyTasksTrait {
       $resolved = $outcome($value, $thrown);
     }
     catch (\Throwable $throwable) {
-      $this->stopAnimation($spinner);
+      $this->taskSpinner()->stopAnimation($spinner);
 
       if ($is_live) {
         $this->output->drawTo($output, fn() => $this->output->clearRows($rows));
@@ -243,7 +296,7 @@ trait PromptyTasksTrait {
       throw $throwable;
     }
 
-    $this->stopAnimation($spinner);
+    $this->taskSpinner()->stopAnimation($spinner);
 
     $result = $this->renderTaskResult($resolved['ok'], $resolved['hint'], $resolved['details'], $resolved['message'], '', $depth, $resolved['open']);
     $label_rows = $is_live || $is_label_held ? $this->renderTaskLabel($label, $resolved['ok'], $depth, $resolved['open']) : [];
@@ -284,22 +337,14 @@ trait PromptyTasksTrait {
     $output = $this->settings->current()->output;
     // Printed before the stream starts, so an enclosing stream captures it.
     $rows = $this->output->printLines($this->runtime->layout->label($label, 'active', 'cyan', $depth, $open));
-    $index = count($this->streams);
 
-    $draw = $is_live ? function () use ($index, $label, $depth, $open, &$rows): void {
-      $rows = $this->output->redraw($rows, array_merge($this->runtime->layout->label($label, 'active', 'cyan', $depth, $open), $this->renderTaskWindow($this->streams[$index], $depth, $open)));
+    $draw = $is_live ? function (int $index) use ($label, $depth, $open, &$rows): void {
+      $rows = $this->output->redraw($rows, array_merge($this->runtime->layout->label($label, 'active', 'cyan', $depth, $open), $this->renderTaskWindow($this->taskStreams()->stream($index), $depth, $open)));
     } : function (string $line) use ($depth, $open): void {
       $this->output->printLines($this->renderTaskLine($line, $depth, $open));
     };
 
-    $this->streams[] = ['lines' => [], 'partial' => '', 'is_live' => $is_live, 'draw' => $draw, 'output' => $output];
-
-    $level = ob_get_level();
-    // Chunk size 1 hands every write to the handler as it is made. The handler
-    // is bound to its stream, because PHP passes an inner stream's drawn
-    // output on to the handler of the stream below it.
-    ob_start(fn(string $buffer): string => $this->captureStream($index, $buffer), 1);
-
+    $index = $this->taskStreams()->startStream($output, $is_live, $draw);
     $lines = [];
     $value = NULL;
     $thrown = NULL;
@@ -312,7 +357,7 @@ trait PromptyTasksTrait {
         // Drawn as the failure, then rethrown.
       }
       finally {
-        $lines = $this->endStream($index, $level);
+        $lines = $this->taskStreams()->endStream($index);
       }
 
       /** @var array{ok: bool, hint: string, details: list<string>, message: string, open: array<int, bool>} $resolved */
@@ -351,275 +396,6 @@ trait PromptyTasksTrait {
     }
 
     return $value;
-  }
-
-  /**
-   * Turns a chunk of buffered action output into drawn lines.
-   *
-   * An output handler cannot echo, so captureWrite() collects what is drawn
-   * while the handler runs, and the handler returns it in place of the chunk.
-   *
-   * @param int $index
-   *   The index of the stream the buffer belongs to.
-   * @param string $buffer
-   *   The bytes written since the last call.
-   *
-   * @return string
-   *   The drawn output.
-   */
-  protected function captureStream(int $index, string $buffer): string {
-    $this->streamBuffer = '';
-    $this->feedStream($index, $buffer);
-    $drawn = $this->streamBuffer ?? '';
-    $this->streamBuffer = NULL;
-
-    return $drawn;
-  }
-
-  /**
-   * Splits streamed output into lines and draws each complete one.
-   *
-   * @param int $index
-   *   The index of the stream that receives the output.
-   * @param string $chunk
-   *   The bytes the action wrote.
-   */
-  protected function feedStream(int $index, string $chunk): void {
-    if (!isset($this->streams[$index]) || $chunk === '') {
-      return;
-    }
-
-    // Restored afterwards, since drawing a stream can feed the one below it.
-    $drawing = $this->streamDrawing;
-    $this->streamDrawing = $index;
-    $stream = $this->streams[$index];
-
-    $lines = explode("\n", $stream['partial'] . $chunk);
-    $partial = array_pop($lines);
-
-    // lastFrame() keeps only the text after the last "\r", so a progress meter
-    // that redraws 1 line keeps the partial line short. A trailing "\r" stays,
-    // since the "\n" of a "\r\n" can arrive in the next write.
-    $cut = strrpos(rtrim($partial, "\r"), "\r");
-    $this->streams[$index]['partial'] = $cut === FALSE ? $partial : substr($partial, $cut + 1);
-
-    try {
-      foreach ($lines as $line) {
-        $line = $this->lastFrame($line);
-        $this->streams[$index]['lines'][] = $line;
-
-        if (!$stream['is_live']) {
-          ($stream['draw'])($line);
-        }
-      }
-
-      // A live window also shows the line being written, such as a progress
-      // meter that has not printed its newline yet.
-      if ($stream['is_live']) {
-        ($stream['draw'])();
-      }
-    }
-    finally {
-      $this->streamDrawing = $drawing;
-    }
-  }
-
-  /**
-   * Closes a stream's output buffer, draws its last line and removes it.
-   *
-   * @param int $index
-   *   The index of the stream.
-   * @param int $level
-   *   The output buffering level before the stream's buffer was started.
-   *
-   * @return list<string>
-   *   The lines the stream's action wrote.
-   */
-  protected function endStream(int $index, int $level): array {
-    try {
-      // Buffers the action left open are flushed into the stream's buffer,
-      // and a stream buffer the action already closed is not closed again.
-      while (ob_get_level() > $level + 1) {
-        ob_end_flush();
-      }
-
-      if (ob_get_level() === $level + 1) {
-        ob_end_flush();
-      }
-
-      if ($this->streams[$index]['partial'] !== '') {
-        $this->feedStream($index, "\n");
-      }
-
-      return $this->streams[$index]['lines'];
-    }
-    finally {
-      $this->streams = array_slice($this->streams, 0, $index);
-
-      // A flush that threw leaves the buffers below it open. The stream is
-      // already removed, so its handler draws nothing.
-      while (ob_get_level() > $level) {
-        ob_end_clean();
-      }
-    }
-  }
-
-  /**
-   * Returns what a terminal shows of a line redrawn with carriage returns.
-   *
-   * @param string $line
-   *   A line of output, without its newline.
-   *
-   * @return string
-   *   The text after the last carriage return, ignoring a trailing one.
-   */
-  protected function lastFrame(string $line): string {
-    $line = rtrim($line, "\r");
-    $cut = strrpos($line, "\r");
-
-    return $cut === FALSE ? $line : substr($line, $cut + 1);
-  }
-
-  /**
-   * Starts a child process that redraws the spinner frames.
-   *
-   * @param \Closure $frame
-   *   Receives the frame index and returns the rows of that frame.
-   * @param int $rows
-   *   The number of terminal rows each frame occupies.
-   *
-   * @return int|null
-   *   The child's process ID, or NULL when the spinner cannot animate.
-   */
-  protected function animate(\Closure $frame, int $rows): ?int {
-    $output = $this->settings->current()->output;
-
-    // A buffered echo reaches the terminal after the child's frames, and a
-    // callable target cannot be written from another process.
-    if (!function_exists('pcntl_fork') || !function_exists('posix_kill') || $output instanceof \Closure || ($output === NULL && ob_get_level() > 0)) {
-      return NULL;
-    }
-
-    // @codeCoverageIgnoreStart
-    $parent = getmypid();
-    $pid = pcntl_fork();
-
-    if ($pid !== 0) {
-      return $pid > 0 ? $pid : NULL;
-    }
-
-    $target = $output ?? STDOUT;
-    $index = 0;
-
-    // The loop ends once the parent exits without stopping the child, such as
-    // on a fatal error.
-    while (posix_getppid() === $parent) {
-      usleep(static::SPINNER_INTERVAL);
-      // 1 write per frame, so stopping the child leaves no partial frame.
-      fwrite($target, "\033[{$rows}A\r" . implode(PHP_EOL, $frame(++$index)) . PHP_EOL);
-    }
-
-    // SIGKILL skips shutdown functions and buffer flushes, which belong to the
-    // parent.
-    posix_kill((int) getmypid(), SIGKILL);
-
-    return NULL;
-    // @codeCoverageIgnoreEnd
-  }
-
-  /**
-   * Stops a spinner started by animate() and waits for it to exit.
-   *
-   * @param int|null $pid
-   *   The child's process ID, or NULL when no spinner runs.
-   */
-  protected function stopAnimation(?int $pid): void {
-    if ($pid === NULL) {
-      return;
-    }
-
-    // @codeCoverageIgnoreStart
-    // The child inherits any SIGTERM handler the script installed, which
-    // could keep it running.
-    posix_kill($pid, SIGKILL);
-    pcntl_waitpid($pid, $status);
-    // @codeCoverageIgnoreEnd
-  }
-
-  /**
-   * Returns where output is drawn now.
-   *
-   * While a streamed task runs, the target is the one the outermost stream
-   * started on, since every stream draws into it.
-   *
-   * @param resource|\Closure|null $target
-   *   The target pinned or configured (NULL = echo).
-   *
-   * @return resource|\Closure|null
-   *   The output target (NULL = echo).
-   */
-  #[\Override]
-  public function outputTarget($target) {
-    return $this->streams !== [] ? $this->streams[0]['output'] : $target;
-  }
-
-  /**
-   * Takes a chunk that a running stream collects or draws.
-   *
-   * @param string $chunk
-   *   The bytes to write, escape sequences included.
-   * @param resource|\Closure|null $target
-   *   The target the chunk is drawn on (NULL = echo).
-   *
-   * @return bool
-   *   TRUE when a stream took the chunk, FALSE when it goes to the target.
-   */
-  #[\Override]
-  public function captureWrite(string $chunk, $target): bool {
-    if ($this->streamBuffer !== NULL && $target === NULL) {
-      $this->streamBuffer .= $chunk;
-
-      return TRUE;
-    }
-
-    // Echoed output reaches the stream through its buffer, so only writes to
-    // a stream or callable target are streamed here.
-    $capturing = $this->capturingStream();
-
-    if ($capturing !== NULL && $target !== NULL) {
-      $this->feedStream($capturing, $chunk);
-
-      return TRUE;
-    }
-
-    return FALSE;
-  }
-
-  /**
-   * Checks whether output goes into a streaming task's capture.
-   *
-   * A streaming task draws its action's output, and counts the rows, itself.
-   *
-   * @return bool
-   *   TRUE while a streaming task's action runs, outside the drawing of the
-   *   outermost stream.
-   */
-  #[\Override]
-  public function isCapturedByStream(): bool {
-    return $this->capturingStream() !== NULL;
-  }
-
-  /**
-   * Returns the index of the stream that captures output written now.
-   *
-   * @return int|null
-   *   The stream below the one drawing, or the innermost stream when none
-   *   draws. NULL when output reaches the target.
-   */
-  protected function capturingStream(): ?int {
-    $index = ($this->streamDrawing ?? count($this->streams)) - 1;
-
-    return $index >= 0 ? $index : NULL;
   }
 
   /**
@@ -727,7 +503,7 @@ trait PromptyTasksTrait {
     $lines = $stream['lines'];
 
     if ($stream['partial'] !== '') {
-      $lines[] = $this->lastFrame($stream['partial']);
+      $lines[] = $this->taskStreams()->lastFrame($stream['partial']);
     }
 
     $hidden = max(0, count($lines) - static::STREAM_WINDOW);

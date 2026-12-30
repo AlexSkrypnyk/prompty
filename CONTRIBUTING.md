@@ -73,7 +73,7 @@ The source lives in `src/`, with 1 class, interface or trait per file. `src/Prom
 | `confirm`     | `src/Control/`             | None                      | `PromptyConfirmStepTrait`     |
 | `pause`       | `src/Control/`             | None                      | `PromptyPauseStepTrait`       |
 | `flow`        | `src/Flow/`                | `PromptyFlowTrait`, `PromptyFlowTreeTrait`, `PromptyStepBackTrait` | `PromptyFlowTreeStepTrait` |
-| `tasks`       | `src/Tasks/`               | `PromptyTasksTrait`       | `PromptyTasksStepTrait`       |
+| `tasks`       | `src/Task/`, `src/Tasks/`  | `PromptyTasksTrait`       | `PromptyTasksStepTrait`       |
 | `table-box`   | `src/Display/`             | None                      | None                          |
 
 A control is a widget that waits for a key: `text`, `select`, `multiselect`, `suggest`, `confirm` and `pause`. Each control has its own class in `src/Control/`, such as `PromptyTextControl`. Every control extends the abstract `PromptyControl`, which checks the answer, reads the keys and draws the lines around the input. `select`, `multiselect` and `suggest` extend it through `PromptyOptionsControl`, which adds the scrolling list. `PromptyKeyReader` turns the bytes of the input into key names, and `PromptyInputBuffer` holds the text typed into `text` and `suggest`. The widget method in `Prompty` creates the control with its own arguments, in the same order, and calls the `ask()` method of the control. A control lists its keys for the legend in `legendKeys()`.
@@ -88,7 +88,7 @@ The widget methods, `table()` and `box()` hold their own documentation in `src/P
 
 Each trait and each interface of a module names the module in its docblock with `@prompty-module`. A module that calls another one lists it with `@prompty-requires` in its trait or its control class. A step trait needs no `@prompty-requires`, because a build leaves out a trait or an interface when it leaves out the class that names it. `Prompty::MODULES` lists every module in order.
 
-A class that scripts never call has the `@prompty-internal` tag in its docblock, as every control and every class in `src/Core/`, `src/Terminal/`, `src/Text/` and `src/Display/` does. `embed.php --compact` shortens the names of its public methods and properties, and of the parameters that no call passes by name. The parameters of its constructor keep their names. A name stays as it is when a class without the tag makes it public. A class without the tag counts as public API, so a forgotten tag makes compact files larger but breaks no script.
+A class that scripts never call has the `@prompty-internal` tag in its docblock, as every control and every class in `src/Core/`, `src/Task/`, `src/Terminal/`, `src/Text/` and `src/Display/` does. `embed.php --compact` shortens the names of its public methods and properties, and of the parameters that no call passes by name. The parameters of its constructor keep their names. A name stays as it is when a class without the tag makes it public. A class without the tag counts as public API, so a forgotten tag makes compact files larger but breaks no script.
 
 A method can have a module of its own. When its docblock has `@prompty-module`, a build without that module leaves out the method, its docblock and its attributes. The class keeps its other methods. `Prompty::text()` and `Prompty::table()` are 2 examples.
 

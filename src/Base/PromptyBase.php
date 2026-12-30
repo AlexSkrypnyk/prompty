@@ -116,7 +116,6 @@ abstract class PromptyBase extends PromptySeams {
     $this->text = $this->runtime->text;
     $this->style = $this->runtime->style;
     $this->output = $this->runtime->output;
-    $this->output->captureWith($this);
   }
 
   /**

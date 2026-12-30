@@ -8,6 +8,7 @@ use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptyStyle;
+use AlexSkrypnyk\Prompty\PromptyTaskStreams;
 use AlexSkrypnyk\Prompty\PromptyText;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
@@ -21,6 +22,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
 #[CoversClass(PromptyStyle::class)]
+#[CoversClass(PromptyTaskStreams::class)]
 #[CoversClass(PromptyText::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
@@ -269,7 +271,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     }, stream: TRUE), TRUE);
 
     $this->assertSame("o  Baking the tart\n|    Oven at 180°C\n|    Door\n|\n|  ! The oven door is open.\n|\n", $output);
-    $this->assertSame([], $this->getProperty($p, 'streams'));
+    $this->assertNoStreams($p);
   }
 
   #[DataProvider('dataProviderStreamBufferLevel')]
@@ -501,7 +503,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     }, success: fn(): int => 1, stream: TRUE), FALSE);
 
     $this->assertSame("o  Baking the tart\n\ro  Baking the tart\n|    Oven at 180°C\n\ro  Baking the tart\n|    Oven at 180°C\n", $output);
-    $this->assertSame([], $this->getProperty($p, 'streams'));
+    $this->assertNoStreams($p);
   }
 
   #[Group('module:tasks')]
@@ -514,9 +516,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
       return TRUE;
     }, stream: TRUE));
 
-    $this->assertSame([], $this->getProperty($p, 'streams'));
-    $this->assertNull($this->getProperty($p, 'streamDrawing'));
-    $this->assertNull($this->getProperty($p, 'streamBuffer'));
+    $this->assertNoStreams($p);
   }
 
   #[Group('module:tasks')]
@@ -541,8 +541,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     $output = $this->captureOutput(fn(): mixed => Prompty::task('Baking the tart', action: $action, success: 'Tart baked', stream: TRUE));
 
     $this->assertSame($expected, $output);
-    $this->assertSame([], $this->getProperty($p, 'streams'));
-    $this->assertNull($this->getProperty($p, 'streamDrawing'));
+    $this->assertNoStreams($p);
     $this->assertSame(substr_count($output, "\n"), $this->promptyRuntime($p)->output->rows());
   }
 
@@ -674,7 +673,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
 
     $this->assertSame('', $echoed);
     $this->assertSame("o  Baking the tart\n|    Oven at 180°C\n|    o  Making the pastry\n|    |    Butter rubbed in\n|    |    Rolled thin\n|    |\n|    |  + Pastry made\n|    |\n|    Tart in the oven\n|\n|  + Done\n|\n", $this->promptyNormalizeOutput($written));
-    $this->assertSame([], $this->getProperty($p, 'streams'));
+    $this->assertNoStreams($p);
   }
 
   public static function dataProviderStreamNestedToTarget(): \Iterator {
@@ -702,7 +701,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     }, success: 'Tart baked', stream: TRUE));
 
     $this->assertSame("o  Baking the tart\n|    o  Making the pastry\n|    |    Butter too warm\n|    |\n|    |  ! The butter melted.\n|    |\n|    Pastry made again\n|\n|  + Tart baked\n|\n", $output);
-    $this->assertSame([], $this->getProperty($p, 'streams'));
+    $this->assertNoStreams($p);
   }
 
   #[Group('module:tasks')]
@@ -724,7 +723,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
           Prompty::output(['Butter too warm']);
         }
         catch (\RuntimeException) {
-          $drawing[] = $this->getProperty($p, 'streamDrawing');
+          $drawing[] = $this->getProperty($this->streams($p), 'drawing');
         }
 
         Prompty::output(['Butter rubbed in']);
@@ -737,7 +736,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
 
     $this->assertSame([NULL], $drawing);
     $this->assertSame("o  Baking the tart\n|    o  Making the pastry\n|    |    Butter rubbed in\n|    |\n|    |  + Pastry made\n|    |\n|\n|  + Tart baked\n|\n", $this->promptyNormalizeOutput($written));
-    $this->assertNull($this->getProperty($p, 'streamDrawing'));
+    $this->assertNoStreams($p);
   }
 
   #[DataProvider('dataProviderStreamEndException')]
@@ -772,7 +771,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     Prompty::output(['Oven off']);
 
     $this->assertSame($before, $after);
-    $this->assertSame([], $this->getProperty($p, 'streams'));
+    $this->assertNoStreams($p);
     $this->assertSame("o  Baking the tart\nOven off\n", $this->promptyNormalizeOutput($written));
   }
 
@@ -825,47 +824,12 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     ];
 
     $this->assertSame("\033[?25l" . implode('', $frames) . "\033[?25h", str_replace(PHP_EOL, "\n", $this->stripColors($output)));
-    $this->assertSame([], $this->getProperty($p, 'streams'));
+    $this->assertNoStreams($p);
   }
 
   public static function dataProviderStreamNestedLive(): \Iterator {
     yield 'success collapses' => [TRUE, "\033[7A\r\033[J+  Baking the tart\n|  + Tart baked (8 lines)\n|\n"];
     yield 'failure expands' => [FALSE, "\033[7A\r\033[Jo  Baking the tart\n|    o  Making the pastry\n|    |    Butter rubbed in\n|    |    o  Weighing the flour\n|    |    |  + Flour weighed\n|    |    |\n|    |\n|    |  + Pastry made\n|    |\n|\n|  ! Tart burnt\n|\n"];
-  }
-
-  #[Group('module:tasks')]
-  public function testFeedStreamWithoutStream(): void {
-    $p = $this->createAndSetInstance();
-
-    $this->callProtected($p, 'feedStream', 0, "Oven at 180°C\n");
-
-    $this->assertSame([], $this->getProperty($p, 'streams'));
-    $this->assertNull($this->getProperty($p, 'streamDrawing'));
-  }
-
-  #[DataProvider('dataProviderFeedStreamPartial')]
-  #[Group('module:tasks')]
-  public function testFeedStreamPartial(array $chunks, string $expected): void {
-    $p = $this->createAndSetInstance();
-    $this->setProperty($p, 'streams', [['lines' => [], 'partial' => '', 'is_live' => FALSE, 'draw' => static function (): void {}, 'output' => NULL]]);
-
-    foreach ($chunks as $chunk) {
-      $this->callProtected($p, 'feedStream', 0, $chunk);
-    }
-
-    /** @var array<int, array{partial: string}> $streams */
-    $streams = $this->getProperty($p, 'streams');
-    $this->assertSame($expected, $streams[0]['partial']);
-  }
-
-  public static function dataProviderFeedStreamPartial(): \Iterator {
-    yield 'no carriage return' => [['Rising', ' 20%'], 'Rising 20%'];
-    yield 'frames in 1 write' => [["Rising 20%\rRising 70%\rRising"], 'Rising'];
-    yield 'frames across writes' => [["Rising 20%\r", "Rising 70%\r", 'Rising 100%'], 'Rising 100%'];
-    yield 'trailing carriage return is kept' => [["Rising 20%\rRising 70%\r"], "Rising 70%\r"];
-    yield 'trailing carriage returns are kept' => [["Rising 20%\r\r"], "Rising 20%\r\r"];
-    yield 'meter of many frames' => [array_fill(0, 500, "Rising 20%\r"), "Rising 20%\r"];
-    yield 'text after the last newline' => [["Oven at 180°C\nRising 20%\rRising"], 'Rising'];
   }
 
   #[DataProvider('dataProviderFitRow')]
@@ -923,6 +887,27 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
    */
   protected function stripColors(string $text): string {
     return preg_replace('/\033\[[0-9;]*m/', '', $text) ?? $text;
+  }
+
+  /**
+   * Return the streams that an instance draws its tasks with.
+   */
+  protected function streams(Prompty $p): PromptyTaskStreams {
+    $streams = $this->callProtected($p, 'taskStreams');
+    $this->assertInstanceOf(PromptyTaskStreams::class, $streams);
+
+    return $streams;
+  }
+
+  /**
+   * Assert that no stream is open or captures output.
+   */
+  protected function assertNoStreams(Prompty $p): void {
+    $streams = $this->streams($p);
+    $this->assertSame([], $this->getProperty($streams, 'streams'));
+    $this->assertNull($this->getProperty($streams, 'drawing'));
+    $this->assertNull($this->getProperty($streams, 'buffer'));
+    $this->assertNull($this->getProperty($this->promptyRuntime($p)->output, 'capture'));
   }
 
 }

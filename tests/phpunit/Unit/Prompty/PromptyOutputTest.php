@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyCapture;
 use AlexSkrypnyk\Prompty\PromptyConfig;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptyOutput;
-use AlexSkrypnyk\Prompty\PromptySeams;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -486,9 +486,10 @@ final class PromptyOutputTest extends PromptyTestCase {
     $this->assertSame('', $configured);
   }
 
+  #[Group('module:tasks')]
   public function testCapturedRowsAreNotCounted(): void {
     $output = $this->createOutput($written);
-    $seams = new class() extends PromptySeams {
+    $capture = new class() extends PromptyCapture {
 
       /**
        * Whether output is captured.
@@ -500,38 +501,51 @@ final class PromptyOutputTest extends PromptyTestCase {
        */
       public string $captured = '';
 
+      /**
+       * Receives the chunks that are not captured.
+       */
+      public ?\Closure $target = NULL;
+
       #[\Override]
-      public function captureWrite(string $chunk, $target): bool {
+      public function target(): ?\Closure {
+        return $this->target;
+      }
+
+      #[\Override]
+      public function capture(string $chunk): bool {
         $this->captured .= $this->isCapturing ? $chunk : '';
 
         return $this->isCapturing;
       }
 
       #[\Override]
-      public function isCapturedByStream(): bool {
+      public function isCapturing(): bool {
         return $this->isCapturing;
       }
 
-      #[\Override]
-      public function numberLabel(string $label, array $ctx): string {
-        return $label;
-      }
-
     };
-    $output->captureWith($seams);
+    $target = '';
+    $capture->target = $this->collect($target);
+    $output->captureWith($capture);
     $output->printLines(['Soup']);
 
-    $seams->isCapturing = TRUE;
+    $capture->isCapturing = TRUE;
     $this->assertSame(2, $output->printLines(['Salad', 'Tart']), 'The rows drawn are returned, to erase them later.');
     $output->clearRows(1);
 
     $this->assertSame(1, $output->rows());
-    $this->assertSame('Soup' . PHP_EOL, $written);
-    $this->assertSame('Salad' . PHP_EOL . 'Tart' . PHP_EOL . "\033[1A\r\033[J", $seams->captured);
+    $this->assertSame('Soup' . PHP_EOL, $target);
+    $this->assertSame('Salad' . PHP_EOL . 'Tart' . PHP_EOL . "\033[1A\r\033[J", $capture->captured);
 
-    $seams->isCapturing = FALSE;
+    $capture->isCapturing = FALSE;
     $output->printLines(['Pie']);
     $this->assertSame(2, $output->rows());
+    $this->assertSame('', $written, 'The capture names the target while it is attached.');
+
+    $output->captureWith(NULL);
+    $output->printLines(['Bread']);
+    $this->assertSame(3, $output->rows());
+    $this->assertSame('Bread' . PHP_EOL, $written);
 
     $output->resetRows();
     $this->assertSame(0, $output->rows());

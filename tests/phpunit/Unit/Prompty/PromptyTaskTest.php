@@ -617,34 +617,25 @@ final class PromptyTaskTest extends PromptyTestCase {
     $this->assertSame(stream_isatty(STDOUT), $this->callProtected($p, 'isLive'));
   }
 
-  #[DataProvider('dataProviderAnimateDoesNotFork')]
+  /**
+   * Tests that only the process that ran the tasks shows the cursor again.
+   */
+  #[DataProvider('dataProviderEndTasks')]
   #[Group('module:tasks')]
-  public function testAnimateDoesNotFork(mixed $output): void {
+  public function testEndTasks(bool $is_owner, array $hidden, string $expected): void {
     $p = $this->createInstance();
+    $this->setProperty($p, 'taskProcess', $is_owner ? getmypid() : 0);
+    $this->setProperty($p, 'hiddenCursors', $hidden);
 
-    if ($output !== NULL) {
-      $this->configureInstance($p, output: $output);
-    }
-
-    ob_start();
-    $pid = $this->callProtected($p, 'animate', fn(int $index): array => ['frame'], 1);
-    ob_end_clean();
-
-    $this->assertNull($pid);
+    $this->assertSame($expected, $this->captureRaw(fn(): mixed => $this->callProtected($p, 'endTasks')));
+    $this->assertSame($is_owner ? [] : $hidden, $this->getProperty($p, 'hiddenCursors'));
   }
 
-  public static function dataProviderAnimateDoesNotFork(): \Iterator {
-    yield 'buffered echo' => [NULL];
-    yield 'callable target' => [fn(string $chunk): null => NULL];
-  }
-
-  #[Group('module:tasks')]
-  public function testStopAnimationWithoutSpinner(): void {
-    $p = $this->createInstance();
-
-    $this->callProtected($p, 'stopAnimation', NULL);
-
-    $this->expectNotToPerformAssertions();
+  public static function dataProviderEndTasks(): \Iterator {
+    yield 'cursor hidden' => [TRUE, [NULL], "\033[?25h"];
+    yield 'cursor hidden by 2 tasks' => [TRUE, [NULL, NULL], "\033[?25h"];
+    yield 'cursor shown' => [TRUE, [], ''];
+    yield 'forked process' => [FALSE, [NULL], ''];
   }
 
   public function testClearRows(): void {

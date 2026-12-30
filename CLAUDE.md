@@ -26,7 +26,8 @@ git-ignored), `PromptyTestTrait.php` (test helper).
                                PromptyManifestInterface.
   src/Core/                    PromptyConfig, PromptySettings and
                                PromptyRuntime.
-  src/Terminal/                PromptyTerminal and PromptyOutput.
+  src/Terminal/                PromptyTerminal, PromptyOutput and
+                               PromptyCapture.
   src/Text/                    PromptyText and PromptyStyle.
   src/Display/                 PromptyLayout, PromptyBanner and PromptyNote, and
                                PromptyFrame, PromptyTable and PromptyBox of the
@@ -41,6 +42,8 @@ git-ignored), `PromptyTestTrait.php` (test helper).
                                Prompty<Name>Control and Prompty<Name>StepTrait
                                of each widget. PromptyOptionsControl is in the
                                `select` module.
+  src/Task/                    PromptyTaskStreams and PromptySpinner, of the
+                               `tasks` module.
   src/Tasks/                   PromptyTasksTrait, PromptyTasksStepTrait and an
                                interface for each.
   ```
@@ -122,9 +125,8 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   does. It calls a seam instead: a method of `PromptySeams`, the
   parent of `PromptyBase`, that exactly 1 module overrides. `PromptySeams`
   returns a neutral result, or declares the seam abstract when the result needs
-  the state of `PromptyBase`. A seam that `PromptyInterimStepContext` or
-  `PromptyOutput` calls is public. Every override has `#[\Override]`. Tasks override `outputTarget()`, `captureWrite()` and `isCapturedByStream()`;
-  the flow tree `numberLabel()`, `settleOpen()`
+  the state of `PromptyBase`. A seam that `PromptyInterimStepContext` calls is
+  public. Every override has `#[\Override]`. The flow tree overrides `numberLabel()`, `settleOpen()`
   and the seams under "Flow tree"; step back `previousAnswer()`, `requestBack()`, `recordAsked()`,
   `recordInput()`, `backTarget()`, `openStep()`,
   `reopenStep()` and `resetStepBack()`. `PromptyModulesTest` lists them.
@@ -137,10 +139,18 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   action, with the final symbol. A streamed task, and a task captured by a
   stream, print the label first. A flow calls a task's action with the answers and
   stores its outcome as a bool. An action's exception draws the failure line,
-  then is rethrown. The spinner runs in a `pcntl_fork()` child. `stream: TRUE` captures output with
-  `ob_start()` at chunk size 1; a buffer handler can't echo, so
-  `captureWrite()` collects drawn output in `$streamBuffer` for the handler to
-  return.
+  then is rethrown. `PromptySpinner` runs in a `pcntl_fork()` child.
+- **Task streams** - `PromptyTaskStreams` holds the open streams, and is the
+  `PromptyCapture` of the output while there is one. A stream captures echoed
+  output with `ob_start()` at chunk size 1; a buffer handler can't echo, so
+  `capture()` collects drawn output in `$buffer` for the handler to return.
+  PHP hands that text to the handler of the stream below. Output for a stream or
+  callable target never reaches a buffer, so `capture()` feeds it to the stream.
+- **Tasks that end the process** - `exit()` and a fatal error skip `finally`, so
+  the first task registers `endTasks()` as a shutdown function. It stops the
+  spinners, ends the streams from the innermost out, then shows the cursor,
+  because an open stream captures that sequence. `TaskEndTest` runs each case
+  in a pseudo-terminal.
 - **Configuration** - `PromptyConfig` holds every value, its default and its
   check, and never changes. `with()` checks the values it is given and returns
   a new object, so a rejected value changes nothing. `PromptySettings` holds
@@ -175,8 +185,9 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 - **Output** - `PromptyOutput::write()` is the only way to the output target.
   `printLines()` and `clearRows()` count the rows on screen, except captured
   ones. `drawTo()` pins a target for 1 draw, and `mute()` drops printed lines
-  during a replay. `Prompty` hands itself to `captureWith()`, so the output can
-  call the 3 seams of the tasks module.
+  during a replay. `captureWith()` attaches a `PromptyCapture`, which takes
+  each write or names its target. A build without `tasks` keeps that abstract
+  class and never extends it.
 - **Terminal sessions** - `PromptyTerminal::begin()` returns `TRUE` to the
   caller that owns the session, and only that caller calls `finish()`. A flow
   and a standalone control begin one, so a widget called inside a callback

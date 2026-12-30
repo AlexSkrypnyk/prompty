@@ -285,12 +285,13 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   public static function dataProviderBuildModules(): \Iterator {
-    $core = ['Prompty', 'PromptySeams', 'PromptyBase', 'PromptyConfig', 'PromptySettings', 'PromptyRuntime', 'PromptyTerminal', 'PromptyOutput', 'PromptyText', 'PromptyStyle', 'PromptyLayout', 'PromptyBanner', 'PromptyNote', 'PromptyStepContext'];
+    $core = ['Prompty', 'PromptySeams', 'PromptyBase', 'PromptyConfig', 'PromptySettings', 'PromptyRuntime', 'PromptyTerminal', 'PromptyOutput', 'PromptyCapture', 'PromptyText', 'PromptyStyle', 'PromptyLayout', 'PromptyBanner', 'PromptyNote', 'PromptyStepContext'];
     $flow = [...$core, 'PromptyFlowBase', 'PromptyFlow', 'PromptyInterimStepContext', 'PromptyStepInterface'];
     $flow_contracts = ['PromptyFlowInterface', 'PromptyFlowBuilderInterface', 'PromptyFlowTreeStepInterface'];
     $base = ['PromptyInterface', 'PromptyManifestInterface'];
     $input = ['PromptyControl', 'PromptyInputBuffer', 'PromptyKeyReader'];
     $frames = ['PromptyFrame', 'PromptyTable', 'PromptyBox'];
+    $tasks = ['PromptyTaskStreams', 'PromptySpinner'];
     $select = ['PromptyOptionsControl', 'PromptySelectControl', 'PromptyMultiselectControl'];
     $all = [
       ...$flow,
@@ -301,6 +302,7 @@ final class BuildScriptTest extends FunctionalTestCase {
       'PromptyConfirmControl',
       'PromptyPauseControl',
       ...$frames,
+      ...$tasks,
       ...$base,
       ...self::interfaces('Flow', 'Tasks'),
       'PromptyFlowBuilderInterface',
@@ -314,7 +316,7 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     yield 'slim' => [['--edition=slim'], 'base,input,text,select,multiselect,confirm,flow', $slim];
 
-    yield 'output' => [['--edition=output'], 'base,tasks,table-box', [...$core, ...$frames, ...$base, ...self::interfaces('Tasks')]];
+    yield 'output' => [['--edition=output'], 'base,tasks,table-box', [...$core, ...$frames, ...$tasks, ...$base, ...self::interfaces('Tasks')]];
 
     yield 'base alone' => [['--modules=base'], 'base', [...$core, ...$base]];
 
