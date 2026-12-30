@@ -496,6 +496,8 @@ class Prompty extends PromptyBase implements
    * @prompty-module flow
    */
   public static function flow(): PromptyFlow {
+    // The instance is looked up when the flow runs, because it can be replaced
+    // after the flow is built.
     return new PromptyFlow(static fn(array $steps, array $options): ?array => (new PromptyFlowRunner(static::instance()->runtime))->runSteps($steps, $options));
   }
 

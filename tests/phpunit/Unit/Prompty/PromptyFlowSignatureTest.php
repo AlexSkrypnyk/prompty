@@ -61,13 +61,11 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
   #[DataProvider('dataProviderStepIsInModuleOfWidget')]
   #[Group('source')]
   public function testStepIsInModuleOfWidget(string $name, string $class, ?string $module = NULL): void {
-    // A method composed from a trait reports the trait's file.
-    $step_file = (string) (new \ReflectionMethod(PromptyFlow::class, $name))->getFileName();
     /** @var class-string $class */
     $comments = [
       (string) (new \ReflectionMethod(Prompty::class, $name))->getDocComment(),
       (string) (new \ReflectionClass($class))->getDocComment(),
-      (string) file_get_contents($step_file),
+      (string) (new \ReflectionMethod(PromptyFlow::class, $name))->getDocComment(),
     ];
 
     foreach ($comments as $comment) {

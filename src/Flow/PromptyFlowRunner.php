@@ -11,6 +11,7 @@ namespace AlexSkrypnyk\Prompty;
  * its own, so it leaves the answers, the tree and the journal alone.
  *
  * @prompty-module flow
+ * @prompty-requires input
  * @prompty-internal
  *
  * @phpstan-import-type PromptyAnswers from Prompty

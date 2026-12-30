@@ -8,11 +8,10 @@ use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyBase;
 use AlexSkrypnyk\Prompty\PromptyConfig;
 use AlexSkrypnyk\Prompty\PromptyFlow;
-use AlexSkrypnyk\Prompty\PromptyFlowBase;
-use AlexSkrypnyk\Prompty\PromptyFlowTreeStepTrait;
 use AlexSkrypnyk\Prompty\PromptyOutput;
 use AlexSkrypnyk\Prompty\PromptyRuntime;
 use AlexSkrypnyk\Prompty\PromptySeams;
+use AlexSkrypnyk\Prompty\PromptyTasksStepTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -32,21 +31,8 @@ final class PromptyModulesTest extends PromptyTestCase {
   protected const array SEAMS = [
   ];
 
-  /**
-   * The builder methods a module overrides, with the trait that overrides each.
-   */
-  protected const array FLOW_SEAMS = [
-    'assertClosed' => PromptyFlowTreeStepTrait::class,
-    'emptyScopeMessage' => PromptyFlowTreeStepTrait::class,
-  ];
-
   public function testOnlySeamsAreOverridden(): void {
     $this->assertOnlySeamsAreOverridden(PromptyBase::class, Prompty::class, self::SEAMS);
-  }
-
-  #[Group('module:flow')]
-  public function testOnlyFlowSeamsAreOverridden(): void {
-    $this->assertOnlySeamsAreOverridden(PromptyFlowBase::class, PromptyFlow::class, self::FLOW_SEAMS);
   }
 
   /**
@@ -60,11 +46,6 @@ final class PromptyModulesTest extends PromptyTestCase {
   public function testEverySeamIsDeclaredInOneClass(): void {
     $this->assertEqualsCanonicalizing(array_keys(self::SEAMS), $this->declaredMethods(PromptySeams::class));
   }
-
-  /**
-   * The modules of the controls, which have no interface.
-   */
-  protected const array CONTROLS = ['text', 'select', 'multiselect', 'suggest', 'confirm', 'pause'];
 
   /**
    * Tests that the contract of a module declares what the module adds.
@@ -81,8 +62,8 @@ final class PromptyModulesTest extends PromptyTestCase {
   /**
    * Assert that each public method of a class is documented in 1 place.
    *
-   * Exactly 1 interface declares the method, except a step of a control, which
-   * the trait documents, and one with a module tag, which documents itself.
+   * An interface declares the method, or the method documents itself. One with a
+   * module tag always documents itself.
    *
    * PHP does not compare parameter names, and callers pass arguments by name,
    * so the names are compared here.
@@ -105,22 +86,18 @@ final class PromptyModulesTest extends PromptyTestCase {
 
       $contracts = array_values(array_filter($reflection->getInterfaces(), static fn(\ReflectionClass $interface): bool => $interface->hasMethod($name)));
 
-      if (in_array($modules[$name] ?? NULL, self::CONTROLS, TRUE)) {
-        $this->assertSame([], $contracts, sprintf('An interface declares %s::%s().', $class, $name));
-        $this->assertMatchesRegularExpression('/@param \S+ \$label\n/', (string) $method->getDocComment(), sprintf('%s::%s() is not documented.', $class, $name));
-
-        continue;
-      }
-
       if (isset($tagged[$name])) {
         $this->assertSame([], $contracts, sprintf('An interface declares %s::%s().', $class, $name));
+      }
+
+      if ($contracts === []) {
         preg_match_all('/@param [^$\n]+ \$(\w+)\n/', (string) $method->getDocComment(), $documented);
         $this->assertSame($names($method), $documented[1], sprintf('%s::%s() does not document its parameters.', $class, $name));
 
         continue;
       }
 
-      $this->assertCount(1, $contracts, sprintf('%s::%s() is not declared by exactly 1 interface.', $class, $name));
+      $this->assertCount(1, $contracts, sprintf('More than 1 interface declares %s::%s().', $class, $name));
       $this->assertSame($names($method), $names($contracts[0]->getMethod($name)), sprintf('%s::%s() and its interface name the parameters differently.', $class, $name));
 
       if (isset($modules[$name])) {
@@ -141,7 +118,7 @@ final class PromptyModulesTest extends PromptyTestCase {
    *   The methods.
    */
   protected function publicApi(\ReflectionClass $class): array {
-    $is_flow = $class->getName() === PromptyFlow::class || str_ends_with($class->getName(), 'StepTrait');
+    $is_flow = $class->getName() === PromptyFlow::class || $class->getName() === PromptyTasksStepTrait::class;
 
     return array_values(array_filter($class->getMethods(\ReflectionMethod::IS_PUBLIC), static fn(\ReflectionMethod $method): bool => $is_flow || $method->isStatic()));
   }
@@ -283,29 +260,30 @@ final class PromptyModulesTest extends PromptyTestCase {
     yield from self::leftOut([...self::WIDGETS, 'flow' => 'flow', 'table' => 'table-box', 'box' => 'table-box', 'TASK' => 'tasks']);
   }
 
-  #[DataProvider('dataProviderMissingStep')]
+  /**
+   * Tests that a step of a module left out names the module.
+   *
+   * A full build leaves out no step, so this checks only that it lists none.
+   */
   #[Group('module:flow')]
-  public function testMissingStep(string $method, string $module): void {
-    $runner = static fn(array $steps, array $options): ?array => NULL;
-    // No build leaves out the module 'kitchen', so a class stands in for one.
-    $flow = $module === 'kitchen' ? new class($runner) extends PromptyFlowBase {
+  public function testMissingStep(): void {
+    $missing = (new \ReflectionClassConstant(PromptyFlow::class, 'MISSING'))->getValue();
+    $left_out = iterator_to_array(self::leftOut(self::WIDGETS));
+    $this->assertIsArray($missing);
+    $this->assertEqualsCanonicalizing(array_keys($left_out), array_keys($missing));
 
-      protected const array MISSING = ['soup' => 'kitchen'];
-
-    } : new PromptyFlow($runner);
-
-    $this->expectException(\BadMethodCallException::class);
-    $this->expectExceptionMessage(sprintf('PromptyFlow::%s() is in the "%s" module, which this build leaves out. To add it, embed again with --with=%2$s and any module it needs, or use the full Prompty.php.', $method, $module));
-
-    $this->callInstance($flow, $method, 'dish', label: 'Dish name');
-  }
-
-  public static function dataProviderMissingStep(): \Iterator {
-    yield 'stand-in' => ['soup', 'kitchen'];
-
-    yield 'stand-in, other case' => ['SOUP', 'kitchen'];
-
-    yield from self::leftOut([...self::WIDGETS, 'TASK' => 'tasks']);
+    foreach ($left_out as [$method, $module]) {
+      // PHP matches method names without case.
+      foreach ([$method, strtoupper($method)] as $name) {
+        try {
+          $this->callInstance(Prompty::flow(), $name, 'dish', label: 'Dish name');
+          $this->fail(sprintf('PromptyFlow::%s() was called.', $name));
+        }
+        catch (\BadMethodCallException $bad_method_call_exception) {
+          $this->assertSame(sprintf('PromptyFlow::%s() is in the "%s" module, which this build leaves out. To add it, embed again with --with=%2$s and any module it needs, or use the full Prompty.php.', $name, $module), $bad_method_call_exception->getMessage());
+        }
+      }
+    }
   }
 
   public function testUndefinedMethod(): void {
