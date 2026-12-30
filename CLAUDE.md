@@ -262,9 +262,15 @@ it from the repository. `release.yml` builds it from `src/` at the tag.
 others by path, with each class after the class it extends. It fails when a file
 doesn't hold exactly 1 declaration, when a class extends one that `src/` doesn't
 have, or when `MODULES` and the tags differ. `Prompty` comes first, because
-`embed.php` takes the license header from the first class. A parent comes before
+`embed.php` keeps only the docblock of the first class. A parent comes before
 its child, because PHP declares a class early only after its parent. Run
 `composer dump-autoload` after you add or move a file.
+
+`FILE_HEADER` in `scripts/build.php` holds the title and the license notice of
+the files that people embed or download. The build replaces the summary line of
+the `Prompty` docblock with it, and fails when it can't. Never add either to
+`src/`: the Composer package has `LICENSE`. Never pass a file of `src/` to
+`embed.php --source`, because it holds 1 class and no notice.
 
 `composer build` also writes every release file to the git-ignored `build/`,
 through `scripts/build-release.php`, which empties the directory first. The

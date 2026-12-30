@@ -92,6 +92,55 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->assertEqualsCanonicalizing(array_map(static fn(string $path): string => basename($path, '.php'), $this->listSources()), $declarations[1]);
   }
 
+  public function testSourcesHoldNoFileHeader(): void {
+    $this->assertStringContainsString("\n/**\n * " . self::SOURCE_SUMMARY . "\n *\n", (string) file_get_contents(self::$root . '/src/Prompty.php'));
+
+    foreach ($this->listSources() as $path) {
+      $this->assertDoesNotMatchRegularExpression('/🧙|zero-dependency|copyright|@license|permission is|this notice/iu', (string) file_get_contents(self::$root . '/src/' . $path), $path);
+    }
+  }
+
+  /**
+   * Tests that the header opens the docblock of the first class in every build.
+   *
+   * @param list<string> $flags
+   *   The flags that name the build.
+   */
+  #[DataProvider('dataProviderBuildAddsFileHeader')]
+  public function testBuildAddsFileHeader(array $flags): void {
+    $this->runBuild(...$flags, ...[$this->sourceDir, $this->output]);
+    $this->assertProcessSuccessful();
+
+    $content = (string) file_get_contents($this->output);
+    $this->assertHoldsFileHeaderOnce($content);
+    $this->assertStringContainsString("\n/**\n" . self::FILE_HEADER . " *\n * @phpstan-type ", $content);
+  }
+
+  public static function dataProviderBuildAddsFileHeader(): \Iterator {
+    yield 'no flag' => [[]];
+
+    yield 'edition' => [['--edition=slim']];
+
+    yield 'modules' => [['--modules=base']];
+
+    yield 'version' => [['--version=1.2.3']];
+  }
+
+  /**
+   * Tests that the package that Composer installs holds the license.
+   */
+  public function testPackageHoldsLicense(): void {
+    $archive = self::$tmp . '/package.tar';
+    $this->processRun('git', ['-C', self::$root, 'archive', '--worktree-attributes', '--format=tar', '--output=' . $archive, 'HEAD']);
+    $this->assertProcessSuccessful();
+
+    $package = new \PharData($archive);
+    $this->assertTrue(isset($package['src/Prompty.php']));
+    $this->assertFalse(isset($package['scripts/build.php']));
+    $this->assertTrue(isset($package['LICENSE']));
+    $this->assertStringContainsString('Permission is hereby granted', (string) file_get_contents('phar://' . $archive . '/LICENSE'));
+  }
+
   public function testBuildReadsDirectoryNamedLikeGlobPattern(): void {
     $source_dir = self::$tmp . '/src[1]';
     rename($this->sourceDir, $source_dir);
@@ -133,6 +182,17 @@ final class BuildScriptTest extends FunctionalTestCase {
 
   public static function dataProviderBuildRejectsSources(): \Iterator {
     yield 'missing entry class' => ['Prompty.php', NULL, 'has no Prompty.php'];
+
+    $preamble = "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n";
+    $unplaced = 'Could not add the file header. Prompty.php has to open with a docblock directly above its class';
+
+    yield 'entry class without a docblock' => ['Prompty.php', $preamble . "final class Prompty {}\n", $unplaced];
+
+    yield 'entry class with a docblock of 1 line' => ['Prompty.php', $preamble . "/** Takes orders. */\nfinal class Prompty {}\n", $unplaced];
+
+    yield 'entry class with a summary of 2 lines' => ['Prompty.php', $preamble . "/**\n * Takes orders\n * for the kitchen.\n */\nfinal class Prompty {}\n", $unplaced];
+
+    yield 'entry class with code under its docblock' => ['Prompty.php', $preamble . "/**\n * Takes orders.\n */\nconst DISH = 'soup';\n\nfinal class Prompty {}\n", $unplaced];
 
     yield 'missing parent' => ['Control/PromptyControl.php', NULL, 'has no PromptyControl.php'];
 

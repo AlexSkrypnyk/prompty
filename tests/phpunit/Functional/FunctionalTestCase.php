@@ -24,6 +24,36 @@ abstract class FunctionalTestCase extends TestCase {
   use TuiTrait;
 
   /**
+   * The title and the license notice that every copy of the class file holds.
+   */
+  protected const string FILE_HEADER = <<<'HEADER'
+ * 🧙Prompty - Zero-dependency interactive CLI prompt library.
+ *
+ * Copy the contents of this file directly into your script, preserving
+ * this header.
+ *
+ * @license MIT
+ * @see LICENSE file for full license text.
+ *
+ * Copyright (c) 2026 Alex Skrypnyk
+ * https://github.com/AlexSkrypnyk/prompty
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software to deal in it without restriction, including the rights to
+ * use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies, subject to the following condition:
+ *
+ * This notice must be included in all copies of this file, including when
+ * used as a part of other files.
+
+HEADER;
+
+  /**
+   * The summary of Prompty in src/, which the file header replaces.
+   */
+  protected const string SOURCE_SUMMARY = 'The static API of the library.';
+
+  /**
    * Whether this process has built the root Prompty.php.
    */
   protected static bool $isBuilt = FALSE;
@@ -98,6 +128,17 @@ abstract class FunctionalTestCase extends TestCase {
     sort($paths);
 
     return $paths;
+  }
+
+  /**
+   * Assert that a content holds the file header exactly once.
+   */
+  protected function assertHoldsFileHeaderOnce(string $content, string $message = ''): void {
+    $this->assertSame(1, substr_count($content, self::FILE_HEADER), $message);
+    $this->assertSame(1, substr_count($content, 'Zero-dependency interactive CLI prompt library'), $message);
+    $this->assertSame(1, substr_count($content, 'Copyright (c)'), $message);
+    $this->assertSame(1, substr_count($content, '@license'), $message);
+    $this->assertStringNotContainsString(self::SOURCE_SUMMARY, $content, $message);
   }
 
   /**
