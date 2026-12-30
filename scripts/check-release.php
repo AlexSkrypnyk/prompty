@@ -46,7 +46,7 @@ function main(array $argv): void {
   check_content($dir);
 
   // A release lists no checksum for a custom set, so it proves the rebuild.
-  $sets = ['custom' => ['--edition=slim', '--with=tasks,legend']];
+  $sets = ['custom' => ['--edition=slim', '--with=tasks,pause']];
 
   foreach (release_class_files() as $edition => $file) {
     $sets[$edition] = ['--edition=' . $edition];

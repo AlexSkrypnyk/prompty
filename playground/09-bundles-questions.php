@@ -11,9 +11,8 @@
  * php playground/09-bundles-questions.php build/Prompty.slim.min.php
  * @endcode
  *
- * Every bundle runs the same calls. A bundle without the "flow-tree" module
- * draws no step numbers, and 1 without "legend" draws no keys under a widget.
- * Prompty::has() guards the calls to a module that a bundle can leave out.
+ * Every bundle runs the same calls. Prompty::has() guards the calls to a module
+ * that a bundle can leave out.
  */
 
 declare(strict_types=1);

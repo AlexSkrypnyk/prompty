@@ -215,7 +215,6 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
   #[Group('module:confirm')]
   #[Group('module:pause')]
   #[Group('module:flow')]
-  #[Group('module:flow-tree')]
   public function testPauseInFlowNestedAndNumbered(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::flow()
       ->select('course', 'Course', options: ['main' => 'Main', 'dessert' => 'Dessert'])

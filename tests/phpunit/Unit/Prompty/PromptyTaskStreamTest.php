@@ -311,7 +311,6 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
   #[Group('module:confirm')]
   #[Group('module:flow')]
   #[Group('module:tasks')]
-  #[Group('module:flow-tree')]
   public function testStreamInFlow(): void {
     $result = NULL;
     $output = $this->captureOutput(function () use (&$result): void {

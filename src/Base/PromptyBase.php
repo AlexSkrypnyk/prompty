@@ -153,7 +153,7 @@ abstract class PromptyBase extends PromptySeams {
   /**
    * Whether each depth level of the tree has siblings to come.
    *
-   * The walk hands it to every widget. The flow-tree module fills it.
+   * The walk hands it to every widget. The flow module fills it.
    *
    * @var array<int, bool>
    */

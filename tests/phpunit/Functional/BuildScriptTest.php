@@ -16,7 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('functional')]
 final class BuildScriptTest extends FunctionalTestCase {
 
-  protected const string ALL_MODULES = 'base,input,text,select,multiselect,suggest,confirm,pause,legend,flow,flow-tree,step-back,tasks,table-box';
+  protected const string ALL_MODULES = 'base,input,text,select,multiselect,suggest,confirm,pause,flow,tasks,table-box';
 
   /**
    * Path to a copy of src/ that a test can change.
@@ -184,9 +184,9 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   public static function dataProviderBuildChecksFolders(): \Iterator {
-    yield 'another module' => ['Control/Text/PromptyTextTrait.php', 'Legend/PromptyTextTrait.php', 'Legend/PromptyTextTrait.php is in the "text" module, so it belongs in Control/Text/.'];
+    yield 'another module' => ['Control/Text/PromptyTextTrait.php', 'Tasks/PromptyTextTrait.php', 'Tasks/PromptyTextTrait.php is in the "text" module, so it belongs in Control/Text/.'];
 
-    yield 'no folder' => ['FlowTree/PromptyFlowTreeTrait.php', 'PromptyFlowTreeTrait.php', 'PromptyFlowTreeTrait.php is in the "flow-tree" module, so it belongs in FlowTree/.'];
+    yield 'no folder' => ['TableBox/PromptyTableBoxTrait.php', 'PromptyTableBoxTrait.php', 'PromptyTableBoxTrait.php is in the "table-box" module, so it belongs in TableBox/.'];
 
     yield 'control outside its folder' => ['Control/Text/PromptyTextControl.php', 'Control/PromptyTextControl.php', 'Control/PromptyTextControl.php is in the "text" module, so it belongs in Control/Text/.'];
 
@@ -221,11 +221,13 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   public static function dataProviderBuildRejectsModuleList(): \Iterator {
-    yield 'module not listed' => ['Prompty.php', "    'legend',\n", '', 'legend'];
+    yield 'module not listed' => ['Prompty.php', "    'tasks',\n", '', 'tasks'];
 
-    yield 'module without a trait' => ['Prompty.php', "    'legend',\n", "    'legend',\n    'soup',\n", 'soup'];
+    yield 'module without a trait' => ['Prompty.php', "    'tasks',\n", "    'tasks',\n    'soup',\n", 'soup'];
 
-    yield 'tag with another name' => ['Legend/PromptyLegendTrait.php', '@prompty-module legend', '@prompty-module soup', 'legend, soup'];
+    yield 'module listed under another name' => ['Prompty.php', "    'tasks',\n", "    'soup',\n", 'soup, tasks'];
+
+    yield 'tag with another name' => ['Tasks/PromptyTasksTrait.php', '@prompty-module tasks', '@prompty-module soup', 'soup'];
   }
 
   /**
@@ -266,13 +268,13 @@ final class BuildScriptTest extends FunctionalTestCase {
 
   public static function dataProviderBuildModules(): \Iterator {
     $core = ['Prompty', 'PromptySeams', 'PromptyBase'];
-    $flow = [...$core, 'PromptyFlowBase', 'PromptyFlow'];
-    $tree = [...$flow, 'PromptyStepInterface'];
+    $flow = [...$core, 'PromptyFlowBase', 'PromptyFlow', 'PromptyStepInterface'];
+    $flow_contracts = ['PromptyFlowInterface', 'PromptyFlowBuilderInterface', 'PromptyFlowTreeStepInterface'];
     $base = ['PromptyInterface', 'PromptyManifestInterface'];
     $input = ['PromptyControl', 'PromptyInputBuffer'];
     $select = ['PromptyOptionsControl', 'PromptySelectControl', 'PromptyMultiselectControl'];
     $all = [
-      ...$tree,
+      ...$flow,
       ...$input,
       'PromptyTextControl',
       ...$select,
@@ -284,7 +286,7 @@ final class BuildScriptTest extends FunctionalTestCase {
       'PromptyFlowBuilderInterface',
       ...self::interfaces('TasksStep', 'FlowTreeStep'),
     ];
-    $slim = [...$flow, ...$input, 'PromptyTextControl', ...$select, 'PromptyConfirmControl', ...$base, 'PromptyFlowInterface', 'PromptyFlowBuilderInterface'];
+    $slim = [...$flow, ...$input, 'PromptyTextControl', ...$select, 'PromptyConfirmControl', ...$base, ...$flow_contracts];
 
     yield 'no flag' => [[], self::ALL_MODULES, $all];
 
@@ -298,9 +300,7 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     yield 'base added, other order' => [['--modules=text,input'], 'base,input,text', [...$core, ...$input, 'PromptyTextControl', ...$base]];
 
-    yield 'flow without a widget' => [['--modules=flow,input'], 'base,input,flow', [...$flow, ...$input, ...$base, 'PromptyFlowInterface', 'PromptyFlowBuilderInterface']];
-
-    yield 'flow-tree' => [['--modules=flow-tree,flow,input'], 'base,input,flow,flow-tree', [...$tree, ...$input, ...$base, 'PromptyFlowInterface', 'PromptyFlowBuilderInterface', 'PromptyFlowTreeStepInterface']];
+    yield 'flow without a widget' => [['--modules=flow,input'], 'base,input,flow', [...$flow, ...$input, ...$base, ...$flow_contracts]];
   }
 
   /**
@@ -321,13 +321,13 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   public static function dataProviderBuildRejectsModules(): \Iterator {
-    yield 'unknown module' => [['--modules=text,soup'], 'Unknown module "soup". The modules in the class file are: base, input, text, select, multiselect, suggest, confirm, pause, legend, flow, flow-tree, step-back, tasks, table-box.'];
+    yield 'unknown module' => [['--modules=text,soup'], 'Unknown module "soup". The modules in the class file are: base, input, text, select, multiselect, suggest, confirm, pause, flow, tasks, table-box.'];
 
     yield 'unknown edition' => [['--edition=soup'], 'Unknown edition "soup". The editions are: full, slim, output.'];
 
     yield 'unmet dependency' => [['--modules=text'], 'Module "text" needs "input", which the set leaves out.'];
 
-    yield 'unmet dependencies of 2 modules' => [['--modules=suggest,step-back'], 'Module "suggest" needs "input" and "select", which the set leaves out. Module "step-back" needs "flow", which the set leaves out.'];
+    yield 'unmet dependencies of 2 modules' => [['--modules=suggest,flow'], 'Module "suggest" needs "input" and "select", which the set leaves out. Module "flow" needs "input", which the set leaves out.'];
   }
 
   #[DataProvider('dataProviderBuildRejectsSharedSeam')]
@@ -337,7 +337,7 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->runBuild($flag, $this->sourceDir, $this->output);
 
     $this->assertProcessFailed();
-    $this->assertProcessErrorOutputContains('Modules "legend" and "tasks" both override Prompty::renderLegend(). Only 1 module can override a method.');
+    $this->assertProcessErrorOutputContains('Modules "input" and "tasks" both override Prompty::renderLegend(). Only 1 module can override a method.');
     $this->assertFileDoesNotExist($this->output);
 
     $this->runBuild('--modules=tasks', $this->sourceDir, $this->output);
@@ -347,7 +347,7 @@ final class BuildScriptTest extends FunctionalTestCase {
   public static function dataProviderBuildRejectsSharedSeam(): \Iterator {
     yield 'every module' => ['--edition=full'];
 
-    yield 'the 2 modules' => ['--modules=legend,tasks'];
+    yield 'the 2 modules' => ['--modules=input,tasks'];
   }
 
   /**

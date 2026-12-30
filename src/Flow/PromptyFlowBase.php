@@ -8,11 +8,11 @@ namespace AlexSkrypnyk\Prompty;
  * Holds what a flow builder needs, whatever modules the build has.
  *
  * That is the intro, conditions and the run. Each widget module adds its step
- * method with a trait, and the flow-tree module adds the methods that shape
+ * method with a trait, and PromptyFlowTreeStepTrait adds the methods that shape
  * the tree.
  *
- * A method that a module extends is a seam: here it does nothing beyond what a
- * build without that module needs, and exactly 1 module overrides it.
+ * A method that a trait extends is a seam: here it does nothing beyond what a
+ * flow without that trait needs, and exactly 1 trait overrides it.
  *
  * @prompty-module flow
  *
@@ -32,12 +32,12 @@ abstract class PromptyFlowBase implements PromptyFlowBuilderInterface {
     'confirm' => 'confirm',
     'pause' => 'pause',
     'task' => 'tasks',
-    'section' => 'flow-tree',
-    'note' => 'flow-tree',
-    'add' => 'flow-tree',
-    'unnumbered' => 'flow-tree',
-    'children' => 'flow-tree',
-    'end' => 'flow-tree',
+    'section' => 'flow',
+    'note' => 'flow',
+    'add' => 'flow',
+    'unnumbered' => 'flow',
+    'children' => 'flow',
+    'end' => 'flow',
   ];
 
   /**
@@ -286,7 +286,7 @@ abstract class PromptyFlowBase implements PromptyFlowBuilderInterface {
   /**
    * Seam: builds the message for a call that needs an entry in an empty scope.
    *
-   * The flow-tree module extends it with the open step.
+   * PromptyFlowTreeStepTrait extends it with the open step.
    *
    * @param string $action
    *   What the call does, starting with its name.
@@ -299,7 +299,9 @@ abstract class PromptyFlowBase implements PromptyFlowBuilderInterface {
   }
 
   /**
-   * Seam: rejects a flow with an open scope. The flow-tree module overrides it.
+   * Seam: rejects a flow with an open scope.
+   *
+   * PromptyFlowTreeStepTrait overrides it.
    */
   protected function assertClosed(): void {
   }

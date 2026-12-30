@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('functional')]
 final class BundleTest extends EmbedTestCase {
 
-  protected const string ALL_MODULES = 'base,input,text,select,multiselect,suggest,confirm,pause,legend,flow,flow-tree,step-back,tasks,table-box';
+  protected const string ALL_MODULES = 'base,input,text,select,multiselect,suggest,confirm,pause,flow,tasks,table-box';
 
   /**
    * Tests the line of a class file with comments, and the command in it.
@@ -84,11 +84,11 @@ final class BundleTest extends EmbedTestCase {
 
     yield 'slim' => [['--edition=slim'], 'slim edition, min. Modules: base,input,text,select,multiselect,confirm,flow. Rebuild: php embed.php --edition=slim --stdout Prompty.slim.min.php'];
 
-    yield 'slim with modules' => [['--edition=slim', '--with=tasks,legend', '--compact'], 'custom modules, compact. Modules: base,input,text,select,multiselect,confirm,legend,flow,tasks. Rebuild: php embed.php --compact --edition=slim --with=legend,tasks --stdout Prompty.custom.compact.php'];
+    yield 'slim with modules' => [['--edition=slim', '--with=tasks,pause', '--compact'], 'custom modules, compact. Modules: base,input,text,select,multiselect,confirm,pause,flow,tasks. Rebuild: php embed.php --compact --edition=slim --with=pause,tasks --stdout Prompty.custom.compact.php'];
 
     yield 'output without a module' => [['--edition=output', '--without=tasks'], 'custom modules, min. Modules: base,table-box. Rebuild: php embed.php --edition=output --without=tasks --stdout Prompty.custom.min.php'];
 
-    yield 'full without a module' => [['--without=suggest'], 'custom modules, min. Modules: base,input,text,select,multiselect,confirm,pause,legend,flow,flow-tree,step-back,tasks,table-box. Rebuild: php embed.php --edition=slim --with=pause,legend,flow-tree,step-back,tasks,table-box --stdout Prompty.custom.min.php'];
+    yield 'full without a module' => [['--without=suggest'], 'custom modules, min. Modules: base,input,text,select,multiselect,confirm,pause,flow,tasks,table-box. Rebuild: php embed.php --edition=slim --with=pause,tasks,table-box --stdout Prompty.custom.min.php'];
   }
 
   public function testReducedClassFileWritesSameCode(): void {
@@ -194,7 +194,7 @@ final class BundleTest extends EmbedTestCase {
   public static function dataProviderPlaygroundQuestions(): \Iterator {
     yield 'full' => ['full', ['Dish name (1)', 'Course (2)', 'Send order? (3)', 'Order sent!', 'enter confirm', 'Table set', 'Pear tart'], ['This bundle']];
 
-    yield 'slim' => ['slim', ['Dish name', 'Course', 'Send order?', 'Order sent!', 'runs no tasks', 'draws no tables'], ['Dish name (1)', 'enter confirm', 'Table set']];
+    yield 'slim' => ['slim', ['Dish name (1)', 'Course (2)', 'Send order? (3)', 'Order sent!', 'enter confirm', 'runs no tasks', 'draws no tables'], ['Table set']];
 
     yield 'output' => ['output', ['asks no questions', 'Table set', 'Pear tart'], ['Dish name', 'runs no tasks', 'draws no tables']];
   }

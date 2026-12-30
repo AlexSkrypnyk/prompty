@@ -107,7 +107,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
   #[Group('module:pause')]
-  #[Group('module:step-back')]
+  #[Group('module:flow')]
   #[Group('module:tasks')]
   #[Group('module:select')]
   public function testStepBack(\Closure $build, string $keystrokes, string $straight_through, ?array $expected): void {
@@ -178,42 +178,40 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
       ['table' => '12', 'guest' => 'Ann'],
     ];
 
-    if (Prompty::has('flow-tree')) {
-      yield 'first child reopens the parent' => [
-        static fn(PromptyFlow $flow): PromptyFlow => $flow
-          ->select('course', 'Course', options: self::COURSES)
-            ->children()
-              ->text('dish', 'Dish name')
-            ->end(),
-        self::KEY_DOWN . $enter . 'Stew' . $u . self::KEY_DOWN . $enter . 'Tart' . $enter,
-        self::KEY_DOWN . self::KEY_DOWN . $enter . 'Tart' . $enter,
-        ['course' => 'dessert', 'dish' => 'Tart'],
-      ];
+    yield 'first child reopens the parent' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->select('course', 'Course', options: self::COURSES)
+          ->children()
+            ->text('dish', 'Dish name')
+          ->end(),
+      self::KEY_DOWN . $enter . 'Stew' . $u . self::KEY_DOWN . $enter . 'Tart' . $enter,
+      self::KEY_DOWN . self::KEY_DOWN . $enter . 'Tart' . $enter,
+      ['course' => 'dessert', 'dish' => 'Tart'],
+    ];
 
-      yield 'sibling after children reopens the parent, not a child' => [
-        static fn(PromptyFlow $flow): PromptyFlow => $flow
-          ->select('course', 'Course', options: self::COURSES)
-            ->children()
-              ->text('dish', 'Dish name')
-            ->end()
-          ->text('guest', 'Guest name'),
-        $enter . 'Soup' . $enter . $u . self::KEY_DOWN . $enter . $enter . 'Ann' . $enter,
-        self::KEY_DOWN . $enter . 'Soup' . $enter . 'Ann' . $enter,
-        ['course' => 'main', 'dish' => 'Soup', 'guest' => 'Ann'],
-      ];
+    yield 'sibling after children reopens the parent, not a child' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->select('course', 'Course', options: self::COURSES)
+          ->children()
+            ->text('dish', 'Dish name')
+          ->end()
+        ->text('guest', 'Guest name'),
+      $enter . 'Soup' . $enter . $u . self::KEY_DOWN . $enter . $enter . 'Ann' . $enter,
+      self::KEY_DOWN . $enter . 'Soup' . $enter . 'Ann' . $enter,
+      ['course' => 'main', 'dish' => 'Soup', 'guest' => 'Ann'],
+    ];
 
-      yield 'second child reopens the first child' => [
-        static fn(PromptyFlow $flow): PromptyFlow => $flow
-          ->select('course', 'Course', options: self::COURSES)
-            ->children()
-              ->text('dish', 'Dish name')
-              ->text('note', 'Note for the kitchen')
-            ->end(),
-        $enter . 'Soup' . $enter . $u . 's' . $enter . 'Hot' . $enter,
-        $enter . 'Soups' . $enter . 'Hot' . $enter,
-        ['course' => 'starter', 'dish' => 'Soups', 'note' => 'Hot'],
-      ];
-    }
+    yield 'second child reopens the first child' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->select('course', 'Course', options: self::COURSES)
+          ->children()
+            ->text('dish', 'Dish name')
+            ->text('note', 'Note for the kitchen')
+          ->end(),
+      $enter . 'Soup' . $enter . $u . 's' . $enter . 'Hot' . $enter,
+      $enter . 'Soups' . $enter . 'Hot' . $enter,
+      ['course' => 'starter', 'dish' => 'Soups', 'note' => 'Hot'],
+    ];
 
     yield 'changed answer hides a later step' => [
       static fn(PromptyFlow $flow): PromptyFlow => $flow
@@ -236,39 +234,37 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
       ['course' => 'main', 'dish' => 'stew', 'guest' => 'Ann'],
     ];
 
-    if (Prompty::has('flow-tree')) {
-      yield 'section heading stays drawn once' => [
-        static fn(PromptyFlow $flow): PromptyFlow => $flow
-          ->text('guest', 'Guest name')
-          ->section('Kitchen')
-          ->text('note', 'Note for the kitchen'),
-        'Ann' . $enter . 'Ho' . $u . 'e' . $enter . 'Hot' . $enter,
-        'Anne' . $enter . 'Hot' . $enter,
-        ['guest' => 'Anne', 'note' => 'Hot'],
-      ];
+    yield 'section heading stays drawn once' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->text('guest', 'Guest name')
+        ->section('Kitchen')
+        ->text('note', 'Note for the kitchen'),
+      'Ann' . $enter . 'Ho' . $u . 'e' . $enter . 'Hot' . $enter,
+      'Anne' . $enter . 'Hot' . $enter,
+      ['guest' => 'Anne', 'note' => 'Hot'],
+    ];
 
-      yield 'section heading over the reopened step' => [
-        static fn(PromptyFlow $flow): PromptyFlow => $flow
-          ->section('Guest')
-          ->text('guest', 'Guest name')
-          ->text('note', 'Note for the kitchen'),
-        'Ann' . $enter . $u . $enter . 'Hot' . $enter,
-        'Ann' . $enter . 'Hot' . $enter,
-        ['guest' => 'Ann', 'note' => 'Hot'],
-      ];
+    yield 'section heading over the reopened step' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->section('Guest')
+        ->text('guest', 'Guest name')
+        ->text('note', 'Note for the kitchen'),
+      'Ann' . $enter . $u . $enter . 'Hot' . $enter,
+      'Ann' . $enter . 'Hot' . $enter,
+      ['guest' => 'Ann', 'note' => 'Hot'],
+    ];
 
-      yield 'children of a parent that asked nothing' => [
-        static fn(PromptyFlow $flow): PromptyFlow => $flow
-          ->select('course', 'Course', options: self::COURSES, discovered: 'main')
-            ->children()
-              ->text('dish', 'Dish name')
-            ->end()
-          ->text('guest', 'Guest name'),
-        'Stew' . $enter . 'An' . $u . 's' . $enter . 'Ann' . $enter,
-        'Stews' . $enter . 'Ann' . $enter,
-        ['course' => 'main', 'dish' => 'Stews', 'guest' => 'Ann'],
-      ];
-    }
+    yield 'children of a parent that asked nothing' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->select('course', 'Course', options: self::COURSES, discovered: 'main')
+          ->children()
+            ->text('dish', 'Dish name')
+          ->end()
+        ->text('guest', 'Guest name'),
+      'Stew' . $enter . 'An' . $u . 's' . $enter . 'Ann' . $enter,
+      'Stews' . $enter . 'Ann' . $enter,
+      ['course' => 'main', 'dish' => 'Stews', 'guest' => 'Ann'],
+    ];
 
     yield 'streamed task output is counted once' => [
       static fn(PromptyFlow $flow): PromptyFlow => $flow
@@ -327,7 +323,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
-  #[Group('module:step-back')]
+  #[Group('module:flow')]
   #[Group('module:select')]
   public function testWidgetReopensWithItsAnswer(\Closure $widget, string $answer, mixed $expected): void {
     $build = static fn(PromptyFlow $flow): PromptyFlow => $widget($flow)->text('note', 'Note for the kitchen');
@@ -359,7 +355,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
-  #[Group('module:step-back')]
+  #[Group('module:flow')]
   #[Group('module:select')]
   public function testWidgetStepsBack(\Closure $widget, string $answer, mixed $expected): void {
     $build = static fn(PromptyFlow $flow): PromptyFlow => $widget($flow->text('guest', 'Guest name'));
@@ -381,9 +377,8 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
-  #[Group('module:step-back')]
+  #[Group('module:flow')]
   #[Group('module:select')]
-  #[Group('module:flow-tree')]
   public function testPreviousAnswerThatNoLongerFits(\Closure $widget, mixed $expected): void {
     // The provider is asked for its widget each time the step is reached, so
     // the second build can change the options or the widget itself.
@@ -450,7 +445,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   }
 
   #[Group('module:text')]
-  #[Group('module:step-back')]
+  #[Group('module:flow')]
   public function testLaterStepWithTransformKeepsItsInput(): void {
     $build = static fn(PromptyFlow $flow): PromptyFlow => $flow
       ->text('guest', 'Guest name')
@@ -463,7 +458,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   }
 
   #[Group('module:text')]
-  #[Group('module:step-back')]
+  #[Group('module:flow')]
   public function testReplayEndsAtStepWithoutPreviousAnswer(): void {
     $should_show = FALSE;
     $build = static function (PromptyFlow $flow) use (&$should_show): PromptyFlow {
@@ -491,7 +486,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:select')]
-  #[Group('module:step-back')]
+  #[Group('module:flow')]
   public function testSkippedStepShownAgainKeepsItsFirstAnswer(): void {
     $build = static fn(PromptyFlow $flow): PromptyFlow => $flow
       ->select('course', 'Course', options: self::COURSES)
@@ -512,7 +507,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   }
 
   #[Group('module:text')]
-  #[Group('module:step-back')]
+  #[Group('module:flow')]
   #[Group('module:tasks')]
   public function testTaskAfterReopenedStepRunsAgain(): void {
     $runs = [];
@@ -535,7 +530,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   }
 
   #[Group('module:text')]
-  #[Group('module:step-back')]
+  #[Group('module:flow')]
   #[Group('module:tasks')]
   public function testTaskBeforeReopenedStepIsNotRunAgain(): void {
     $runs = 0;
@@ -557,7 +552,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   }
 
   #[Group('module:text')]
-  #[Group('module:step-back')]
+  #[Group('module:flow')]
   public function testEraseMovesUpTheRowsDrawnSinceTheReopenedStep(): void {
     $r = $this->runFlow(self::textSteps(), 'Ann' . self::KEY_ENTER . self::KEY_CTRL_U . self::KEY_ENTER . '4' . self::KEY_ENTER . 'Hot' . self::KEY_ENTER);
 
@@ -567,8 +562,6 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderLegendListsTheBackKey')]
   #[Group('module:text')]
-  #[Group('module:legend')]
-  #[Group('module:step-back')]
   #[Group('module:flow')]
   public function testLegendListsTheBackKey(array $config, ?string $expected): void {
     $stream = $this->installKeystrokes('Ann' . self::KEY_ENTER . 'Hot' . self::KEY_ENTER, FALSE);
@@ -622,8 +615,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:confirm')]
-  #[Group('module:step-back')]
-  #[Group('module:flow-tree')]
+  #[Group('module:flow')]
   public function testNoteClosureResolvedAgainAfterBack(): void {
     $calls = [];
     $message = static function (array $r) use (&$calls): string {
@@ -643,7 +635,6 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:confirm')]
   #[Group('module:flow')]
-  #[Group('module:flow-tree')]
   public function testNoteClosureNotCalledWhenReplayed(): void {
     $calls = [];
     $message = static function (array $r) use (&$calls): string {
@@ -661,7 +652,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderBackKeySetting')]
   #[Group('module:text')]
-  #[Group('module:step-back')]
+  #[Group('module:flow')]
   public function testBackKeySetting(?string $back_key, string $keystrokes, array $expected): void {
     $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow->text('guest', 'Guest name')->text('table', 'Table'), $keystrokes, $back_key);
 
@@ -770,7 +761,6 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
   /**
    * Tests stepping back without a widget, so the module runs on its own.
    */
-  #[Group('module:step-back')]
   #[Group('module:flow')]
   public function testStepsBackWithoutWidget(): void {
     $this->installKeystrokes('a' . self::KEY_CTRL_U . 'bc', FALSE);

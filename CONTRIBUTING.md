@@ -61,21 +61,18 @@ Consumers get the library as 1 file with no dependencies, by design. A change th
 
 The source lives in `src/`, with 1 class, interface or trait per file. `src/Prompty.php` is the main class, and every other file is in the folder of its module. Files that every build has are in `src/Base/`. The build fails when a file is in the wrong folder. All the files share 1 namespace. `composer build` assembles it into the root `Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from `src/` at the tag.
 
-`Prompty` is composed: `PromptyBase` holds what every build needs, and each module adds its feature with a trait. `PromptyFlow` is composed the same way, from `PromptyFlowBase`, 1 step trait per widget module and the step trait of `flow-tree`:
+`Prompty` is composed: `PromptyBase` holds what every build needs, and each module adds its feature with 1 or more traits. `PromptyFlow` is composed the same way, from `PromptyFlowBase`, 1 step trait per widget module and `PromptyFlowTreeStepTrait`:
 
 | Module        | Folder                     | Trait in `Prompty`        | Trait in `PromptyFlow`        |
 |---------------|----------------------------|---------------------------|-------------------------------|
-| `input`       | `src/Control/`             | `PromptyInputTrait`       | None                          |
+| `input`       | `src/Control/`             | `PromptyInputTrait`, `PromptyLegendTrait` | None          |
 | `text`        | `src/Control/Text/`        | `PromptyTextTrait`        | `PromptyTextStepTrait`        |
 | `select`      | `src/Control/Select/`      | `PromptySelectTrait`      | `PromptySelectStepTrait`      |
 | `multiselect` | `src/Control/Multiselect/` | `PromptyMultiselectTrait` | `PromptyMultiselectStepTrait` |
 | `suggest`     | `src/Control/Suggest/`     | `PromptySuggestTrait`     | `PromptySuggestStepTrait`     |
 | `confirm`     | `src/Control/Confirm/`     | `PromptyConfirmTrait`     | `PromptyConfirmStepTrait`     |
 | `pause`       | `src/Control/Pause/`       | `PromptyPauseTrait`       | `PromptyPauseStepTrait`       |
-| `legend`      | `src/Legend/`              | `PromptyLegendTrait`      | None                          |
-| `flow`        | `src/Flow/`                | `PromptyFlowTrait`        | None                          |
-| `flow-tree`   | `src/FlowTree/`            | `PromptyFlowTreeTrait`    | `PromptyFlowTreeStepTrait`    |
-| `step-back`   | `src/StepBack/`            | `PromptyStepBackTrait`    | None                          |
+| `flow`        | `src/Flow/`                | `PromptyFlowTrait`, `PromptyFlowTreeTrait`, `PromptyStepBackTrait` | `PromptyFlowTreeStepTrait` |
 | `tasks`       | `src/Tasks/`               | `PromptyTasksTrait`       | `PromptyTasksStepTrait`       |
 | `table-box`   | `src/TableBox/`            | `PromptyTableBoxTrait`    | None                          |
 
@@ -83,9 +80,9 @@ A control is a widget that waits for a key: `text`, `select`, `multiselect`, `su
 
 A control draws through the `Prompty` instance, so the methods it calls there are public. Applications call the static methods only, because they can't get the instance.
 
-The trait of a control holds the documentation of its public method. Each other public method is declared by 1 interface, which holds its documentation. That interface is in the folder of the trait and has a matching name, as `PromptyTasksTrait` has `PromptyTasksInterface`. `Prompty` and `PromptyFlow` implement the interfaces of the traits they use. `src/Base/` holds `PromptyInterface`, for the methods every build has, and `PromptyManifestInterface`, for `version()` and `has()`. In `src/Flow/`, `PromptyFlowBuilderInterface` declares `intro()`, `when()` and `run()`. Applications implement 1 interface, `PromptyStepInterface` in `src/FlowTree/`.
+The trait of a control holds the documentation of its public method. Each other public method is declared by 1 interface, which holds its documentation. That interface is in the folder of the trait and has a matching name, as `PromptyTasksTrait` has `PromptyTasksInterface`. `Prompty` and `PromptyFlow` implement the interfaces of the traits they use. `src/Base/` holds `PromptyInterface`, for the methods every build has, and `PromptyManifestInterface`, for `version()` and `has()`. In `src/Flow/`, `PromptyFlowBuilderInterface` declares `intro()`, `when()` and `run()`. Applications implement 1 interface, `PromptyStepInterface` in `src/Flow/`.
 
-`PromptyBase` calls no module directly. Where it needs one, it calls a seam: a method that 1 module overrides. `PromptySeams`, the parent of `PromptyBase`, declares them with the result a build without the module needs. An override carries `#[\Override]`, so PHP rejects one that matches no seam. The `flow` module reaches `flow-tree` through seams too, and `PromptyFlowBase` declares the 2 seams of the builder.
+`PromptyBase` calls no module directly. Where it needs one, it calls a seam: a method that 1 module overrides. `PromptySeams`, the parent of `PromptyBase`, declares them with the result a build without the module needs. An override carries `#[\Override]`, so PHP rejects one that matches no seam. `PromptyFlowTrait` reaches the tree and step back through seams too, and `PromptyFlowBase` declares the 2 seams of the builder.
 
 Each trait and each interface of a module names the module in its docblock with `@prompty-module`. A module that calls another one lists it with `@prompty-requires` in its trait. A step trait needs no `@prompty-requires`, because a build leaves out a trait or an interface when it leaves out the class that names it. `Prompty::MODULES` lists every module in order.
 
@@ -124,7 +121,7 @@ A build can hold some of the modules. To build a named edition or a set of your 
 
 ```bash
 composer build -- --edition=slim
-composer build -- --modules=input,text,legend
+composer build -- --modules=input,text,pause
 ```
 
 Composer drops an option that comes before `--` without a message, and `composer build` then builds every module. These builds go to `.artifacts/build/slim/Prompty.php` and `.artifacts/build/custom/Prompty.php`, which are git-ignored. To write elsewhere, add the source directory and an output path. None of these builds change `build/`.
@@ -210,7 +207,7 @@ composer build
 php playground/05-flows-nested.php
 ```
 
-To try 1 bundle, pass its path to `09-bundles-questions.php`. The output shows what the bundle leaves out, such as the step numbers and the key legend in `slim`:
+To try 1 bundle, pass its path to `09-bundles-questions.php`. The output shows what the bundle leaves out, such as the task and the table in `slim`:
 
 ```bash
 php playground/09-bundles-questions.php build/Prompty.slim.min.php
@@ -228,7 +225,7 @@ CI runs every demo on each PHP version it tests, with 10 <kbd>Enter</kbd> presse
 
 ### The embedded demos
 
-Consumer scripts run an embedded copy of Prompty, so that copy has to keep working. `05-flows-embed.php` is the demo that tests it for the `full` edition. It numbers its steps, which `slim` leaves out, so `starter.php` tests `slim`. `03-output-embed.php` asks nothing, so it tests the `output` edition. Embedding `05-flows-embed.php` writes `05-flows-embed.dist.php`, which carries the class inline and runs from any directory. To build the copy and run both versions:
+Consumer scripts run an embedded copy of Prompty, so that copy has to keep working. `05-flows-embed.php` is the demo that tests it for the `full` edition. `starter.php` tests the `slim` edition. `03-output-embed.php` asks nothing, so it tests the `output` edition. Embedding `05-flows-embed.php` writes `05-flows-embed.dist.php`, which carries the class inline and runs from any directory. To build the copy and run both versions:
 
 ```bash
 composer build

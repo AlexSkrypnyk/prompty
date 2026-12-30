@@ -7,7 +7,7 @@ namespace AlexSkrypnyk\Prompty;
 /**
  * Draws the keys a widget accepts below it.
  *
- * @prompty-module legend
+ * @prompty-module input
  */
 trait PromptyLegendTrait {
 

@@ -293,7 +293,7 @@ final class PromptyModulesTest extends PromptyTestCase {
       $modules[] = $this->moduleOf($trait);
     }
 
-    $this->assertSame(Prompty::MODULES, $modules);
+    $this->assertSame(Prompty::MODULES, array_values(array_unique($modules)));
   }
 
   /**
@@ -347,7 +347,7 @@ final class PromptyModulesTest extends PromptyTestCase {
     yield from self::widgetModules();
 
     foreach (['section', 'note', 'add', 'unnumbered', 'children', 'end'] as $name) {
-      yield $name => [$name, 'flow-tree'];
+      yield $name => [$name, 'flow'];
     }
 
     yield 'other case' => ['TASK', 'tasks'];

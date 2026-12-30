@@ -146,7 +146,6 @@ final class PromptyDefaultTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderSteppingBackEditsTheEarlierAnswer')]
   #[Group('module:text')]
-  #[Group('module:step-back')]
   #[Group('module:flow')]
   public function testSteppingBackEditsTheEarlierAnswer(string $keystrokes, string $expected): void {
     $result = NULL;
