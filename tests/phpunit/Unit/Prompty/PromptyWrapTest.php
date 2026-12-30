@@ -170,6 +170,19 @@ final class PromptyWrapTest extends PromptyTestCase {
   }
 
   /**
+   * Tests that the time to measure and wrap 1 cluster grows with its length.
+   */
+  public function testLongClusterIsFast(): void {
+    $printer = $this->promptyRuntime($this->createInstance(['width' => 40]))->text;
+    $cluster = "\u{1F469}" . str_repeat("\u{200D}\u{1F373}", 40000);
+    $start = hrtime(TRUE);
+
+    $this->assertSame(2, $printer->displayWidth($cluster));
+    $this->assertCount(1, $printer->wrap('', $cluster, ''));
+    $this->assertLessThan(3, (hrtime(TRUE) - $start) / 1e9);
+  }
+
+  /**
    * Tests that wrapping counts the columns that displayWidth() measures.
    *
    * @param string $text
