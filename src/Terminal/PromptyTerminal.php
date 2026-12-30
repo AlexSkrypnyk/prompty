@@ -155,12 +155,13 @@ class PromptyTerminal {
    * Leaves raw mode without ending the session.
    *
    * The outermost session also shows the cursor. A later one leaves the
-   * terminal suspended for the session around it.
+   * terminal suspended for the session around it, and nothing changes while
+   * the terminal is suspended already.
    *
    * @prompty-module input
    */
   public function restore(): void {
-    if ($this->sessions > 1) {
+    if ($this->isSuspended || $this->sessions > 1) {
       $this->suspend();
 
       return;

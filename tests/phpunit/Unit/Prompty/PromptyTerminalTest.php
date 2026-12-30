@@ -131,6 +131,19 @@ final class PromptyTerminalTest extends PromptyTestCase {
     yield 'restored for an exception, then finished' => [TRUE];
   }
 
+  public function testRestoreWhileSuspendedKeepsTheSavedSettings(): void {
+    $terminal = $this->createTerminal('cooked');
+    $terminal->begin(TRUE);
+    $terminal->suspend();
+    $this->log->exchangeArray([]);
+
+    $terminal->restore();
+    $this->assertSame([], $this->log->getArrayCopy());
+
+    $terminal->resume();
+    $this->assertSame([self::RAW], $this->log->getArrayCopy());
+  }
+
   public function testReleaseWhileSuspendedShowsTheCursor(): void {
     $terminal = $this->createTerminal('cooked');
     $terminal->begin(TRUE);
