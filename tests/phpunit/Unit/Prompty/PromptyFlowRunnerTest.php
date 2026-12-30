@@ -166,6 +166,52 @@ final class PromptyFlowRunnerTest extends PromptyTestCase {
   }
 
   /**
+   * Tests a later sibling whose condition fails until a child is answered.
+   *
+   * @param list<string>|null $extras
+   *   The answer of the child, or NULL when its condition skips it.
+   * @param int $depth
+   *   The depth of the step with the child.
+   * @param array<string, mixed>|null $expected
+   *   The answers, or NULL when the flow throws.
+   */
+  #[DataProvider('dataProviderConditionReadsChildLater')]
+  public function testConditionReadsChildLater(?array $extras, int $depth, ?array $expected): void {
+    $steps = [
+      $this->step('course', static fn(): string => 'dessert', NULL, [$this->step('extras', static fn(): ?array => $extras, static fn(): bool => $extras !== NULL)]),
+      $this->step('note', static fn(): string => 'both', static fn(array $r): bool => count($r['extras']) > 1),
+    ];
+
+    if ($depth > 0) {
+      $steps = [$this->step('dish', static fn(): string => 'tart', NULL, $steps)];
+    }
+
+    if ($expected === NULL) {
+      $this->expectException(\TypeError::class);
+    }
+
+    $this->assertSame($expected, (new PromptyFlowRunner($this->runtime))->runSteps($steps, self::OPTIONS));
+    $this->assertFlowReleased();
+  }
+
+  public static function dataProviderConditionReadsChildLater(): \Iterator {
+    $answers = ['course' => 'dessert', 'extras' => ['cream', 'berries'], 'note' => 'both'];
+
+    yield 'due' => [['cream', 'berries'], 0, $answers];
+
+    yield 'nested, due' => [['cream', 'berries'], 1, ['dish' => 'tart'] + $answers];
+
+    yield 'not due' => [['cream'], 0, ['course' => 'dessert', 'extras' => ['cream'], 'note' => NULL]];
+
+    yield 'nested, not due' => [['cream'], 1, ['dish' => 'tart', 'course' => 'dessert', 'extras' => ['cream'], 'note' => NULL]];
+
+    // The error is real here, because the skipped child never gets an answer.
+    yield 'child is skipped' => [NULL, 0, NULL];
+
+    yield 'nested, child is skipped' => [NULL, 1, NULL];
+  }
+
+  /**
    * Tests that a flow a step runs leaves the flow around it alone.
    */
   public function testFlowInsideStep(): void {
@@ -335,12 +381,14 @@ final class PromptyFlowRunnerTest extends PromptyTestCase {
    *   Receives the runtime and the context, and returns the answer.
    * @param \Closure|null $condition
    *   The condition.
+   * @param list<array<string, mixed>> $children
+   *   The children.
    *
    * @return array<string, mixed>
    *   The step array.
    */
-  protected function step(string $key, \Closure $call, ?\Closure $condition = NULL): array {
-    return ['__key' => $key, '__call' => $call, '__children' => [], '__condition' => $condition];
+  protected function step(string $key, \Closure $call, ?\Closure $condition = NULL, array $children = []): array {
+    return ['__key' => $key, '__call' => $call, '__children' => $children, '__condition' => $condition];
   }
 
 }

@@ -479,7 +479,7 @@ class PromptyTask {
     $hidden = max(0, count($lines) - static::STREAM_WINDOW);
     $indent = $this->runtime->settings->current()->spacing['indent'];
     $body = $this->gutter();
-    $rows = $hidden > 0 ? [$body . $this->runtime->style->color($this->runtime->style->symbol('scroll_up') . ' ' . $hidden . ' ' . $this->runtime->style->label('more'), 'dim')] : [];
+    $rows = $hidden > 0 ? [$body . $this->runtime->style->more('scroll_up', $hidden)] : [];
 
     $ellipsis = $this->runtime->style->mark('ellipsis', 'dim');
 

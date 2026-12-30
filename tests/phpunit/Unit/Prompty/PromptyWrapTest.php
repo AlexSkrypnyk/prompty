@@ -74,6 +74,18 @@ final class PromptyWrapTest extends PromptyTestCase {
     yield 'combining mark' => ["e\u{0301}", 1];
     yield 'leading combining mark' => ["\u{0301}e", 1];
     yield 'zero-width space' => ["\u{200B}", 0];
+    yield 'spacing mark' => ["\u{0915}\u{093F}", 2];
+    yield '2 spacing marks' => ["\u{0D15}\u{0D46}\u{0D3E}", 3];
+    yield 'leading spacing mark' => ["\u{093F}", 1];
+    yield 'letters with a joiner' => ["\u{0915}\u{094D}\u{200D}\u{0937}", 2];
+    yield 'emoji with a joiner and a letter' => ["\u{1F469}\u{200D}a", 3];
+    yield 'letter with a joiner and an emoji' => ["a\u{200D}\u{1F373}", 3];
+    yield 'narrow emoji with a joiner' => ["\u{2764}\u{FE0F}\u{200D}\u{1F525}", 2];
+    yield 'joined emoji with skin tones' => ["\u{1F469}\u{1F3FD}\u{200D}\u{1F91D}\u{200D}\u{1F469}\u{1F3FB}", 2];
+    yield 'longest emoji sequence' => ["\u{1F469}\u{1F3FD}\u{200D}\u{2764}\u{FE0F}\u{200D}\u{1F48B}\u{200D}\u{1F468}\u{1F3FD}", 2];
+    yield 'letter and a skin tone' => ["a\u{1F3FD}", 3];
+    yield 'space and a skin tone' => [" \u{1F3FD}", 3];
+    yield 'color sequence inside a flag' => ["\u{1F1FA}\033[2m\u{1F1E6}", 2];
     yield 'invalid utf-8' => ["Plum\xff", 5];
   }
 
@@ -135,9 +147,105 @@ final class PromptyWrapTest extends PromptyTestCase {
 
     yield 'combining marks break with their letter' => [6, '|  ', "e\u{0301}e\u{0301}e\u{0301}e\u{0301}", '|  ', ['|  ' . "e\u{0301}e\u{0301}e\u{0301}", '|  ' . "e\u{0301}"]];
 
+    yield 'spacing marks break with their letter' => [7, '|  ', "\u{0915}\u{093F}\u{0915}\u{093F}\u{0915}\u{093F}", '|  ', ['|  ' . "\u{0915}\u{093F}\u{0915}\u{093F}", '|  ' . "\u{0915}\u{093F}"]];
+
+    yield 'spacing mark that does not fit takes its letter along' => [6, '|  ', "a\u{0915}\u{093F}\u{0915}\u{093F}", '|  ', ['|  ' . "a\u{0915}\u{093F}", '|  ' . "\u{0915}\u{093F}"]];
+
+    yield 'letters with a joiner break apart' => [4, '|  ', "\u{0915}\u{094D}\u{200D}\u{0937}", '|  ', ['|  ' . "\u{0915}\u{094D}\u{200D}", '|  ' . "\u{0937}"]];
+
+    yield 'color sequence inside a flag' => [6, '|  ', "\u{1F1FA}\033[2m\u{1F1E6}\u{1F1FA}\u{1F1E6}", '|  ', ['|  ' . "\u{1F1FA}\033[2m\u{1F1E6}", '|  ' . "\033[2m\u{1F1FA}\u{1F1E6}"]];
+
+    yield 'color sequence inside joined emoji' => [6, '|  ', "\u{1F469}\u{200D}\033[2m\u{1F373}\u{1F350}", '|  ', ['|  ' . "\u{1F469}\u{200D}\033[2m\u{1F373}", '|  ' . "\033[2m\u{1F350}"]];
+
+    yield 'color sequence before a spacing mark' => [6, '|  ', "a\u{0915}\033[2m\u{093F}\u{0915}\u{093F}", '|  ', ['|  ' . "a\u{0915}\033[2m\u{093F}", '|  ' . "\033[2m\u{0915}\u{093F}"]];
+
+    yield 'color sequence before a variation selector' => [6, '|  ', "\u{2764}\033[2m\u{FE0F}ab", '|  ', ['|  ' . "\u{2764}\033[2m\u{FE0F}a", '|  ' . "\033[2mb"]];
+
+    yield 'space that carries a mark is not a break' => [8, '|  ', "Plum \u{0301}tart", '|  ', ['|  ' . "Plum \u{0301}", '|  tart']];
+
+    yield 'cluster wider than the row stays whole' => [4, '|  ', "\u{1F1FA}\033[2m\u{1F1E6}a", '|  ', ['|  ' . "\u{1F1FA}\033[2m\u{1F1E6}", '|  ' . "\033[2ma"]];
+
     yield 'gutter fills the width' => [3, '|  ', 'Plum compote', '|  ', ['|  Plum compote']];
 
     yield 'continuation fills the width' => [8, '|', 'Plum compote', '|       ', ['|Plum compote']];
+  }
+
+  /**
+   * Tests that characters that keep joining wrap at the width, and in time.
+   *
+   * @param string $first
+   *   The first character.
+   * @param string $joined
+   *   The text that joins it, which is repeated.
+   */
+  #[DataProvider('dataProviderWrapLongCluster')]
+  public function testWrapLongCluster(string $first, string $joined): void {
+    $printer = $this->promptyRuntime($this->createInstance(['width' => 40]))->text;
+    $text = $first . str_repeat($joined, 20000);
+    $start = hrtime(TRUE);
+    $width = $printer->displayWidth($text);
+    $rows = $printer->wrapWithin('', $text, '', 10, 10);
+
+    $this->assertLessThan(3, (hrtime(TRUE) - $start) / 1e9);
+    $this->assertSame($text, implode('', $rows));
+    $this->assertSame($width, array_sum(array_map($printer->displayWidth(...), $rows)));
+
+    foreach (array_unique($rows) as $row) {
+      $this->assertLessThanOrEqual(10, $printer->displayWidth($row));
+    }
+  }
+
+  public static function dataProviderWrapLongCluster(): \Iterator {
+    yield 'spacing marks' => ["\u{0915}", "\u{093F}"];
+    yield 'spacing marks after a wide character' => ["\u{65E5}", "\u{093F}"];
+    yield 'combining marks' => ['e', "\u{0301}"];
+    yield 'joined emoji' => ["\u{1F469}", "\u{200D}\u{1F373}"];
+    yield 'joined narrow emoji' => ["\u{2764}", "\u{200D}\u{2764}"];
+    yield 'skin tones' => ["\u{1F44D}", "\u{1F3FD}"];
+    yield 'joiners' => ['a', "\u{200D}"];
+  }
+
+  /**
+   * Tests that wrapping counts the columns that displayWidth() measures.
+   *
+   * @param string $text
+   *   The text to wrap.
+   */
+  #[DataProvider('dataProviderWrapAgreesWithDisplayWidth')]
+  public function testWrapAgreesWithDisplayWidth(string $text): void {
+    $printer = $this->promptyRuntime($this->createInstance(['width' => 40]))->text;
+    $styled = implode("\033[2m", mb_str_split($text));
+
+    foreach ([$text, $styled] as $content) {
+      $runs = $this->callProtected($printer, 'wrapRuns', $content);
+      $this->assertIsArray($runs);
+      $this->assertSame($printer->displayWidth($text), array_sum(array_column($runs, 'width')));
+      $this->assertSame($printer->displayWidth($text), $printer->displayWidth($content));
+
+      for ($columns = 3; $columns < 12; $columns++) {
+        foreach ($printer->wrapWithin('', $content, '', $columns, $columns) as $row) {
+          $this->assertLessThanOrEqual($columns, $printer->displayWidth($row));
+        }
+      }
+    }
+  }
+
+  public static function dataProviderWrapAgreesWithDisplayWidth(): \Iterator {
+    yield 'latin' => ["Cre\u{0300}me bru\u{0302}le\u{0301}e"];
+
+    yield 'devanagari' => ["\u{0939}\u{093F}\u{0928}\u{094D}\u{0926}\u{0940} \u{0915}\u{094D}\u{200D}\u{0937}"];
+
+    yield 'malayalam' => ["\u{0D15}\u{0D4A}\u{0D1A}\u{0D4D}\u{0D1A}\u{0D3F} \u{0D2E}\u{0D40}\u{0D7B}"];
+
+    yield 'arabic with a joiner' => ["\u{0647}\u{200D} \u{0644}\u{0628}\u{0646}"];
+
+    yield 'japanese' => ['日本語のお茶'];
+
+    yield 'emoji' => ["\u{1F469}\u{200D}\u{1F373} \u{1F44D}\u{1F3FD} \u{2764}\u{FE0F}\u{200D}\u{1F525} 1\u{FE0F}\u{20E3}"];
+
+    yield 'flags' => ["\u{1F1FA}\u{1F1E6}\u{1F1EB}\u{1F1F7}\u{1F1E6} \u{1F3F4}\u{200D}\u{2620}\u{FE0F}"];
+
+    yield 'marks without a letter' => ["\u{093F} \u{0301} \u{FE0F} \u{200D} \u{1F3FD}"];
   }
 
   /**
@@ -171,6 +279,8 @@ final class PromptyWrapTest extends PromptyTestCase {
     yield 'drops leading spaces that leave no room' => [6, '   Plum tart', ['|     ', '|  Plu', '|  m', '|  tar', '|  t']];
 
     yield 'drops leading spaces that leave no room for a wide character' => [8, '    日本', ['|      ', '|  日本']];
+
+    yield 'drops leading spaces that leave no room for a spacing mark' => [8, "    \u{0915}\u{093F}\u{0915}\u{093F}", ['|      ', "|  \u{0915}\u{093F}\u{0915}\u{093F}"]];
 
     yield 'keeps leading spaces that leave room for a wide character' => [9, '    日本', ['|      ', '|      日', '|      本']];
   }

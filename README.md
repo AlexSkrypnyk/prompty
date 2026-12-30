@@ -1207,6 +1207,8 @@ Every step the flow declares gets an answer. A skipped step answers `null`, and 
 
 A step the flow hasn't reached yet has no key in the answers, so `null` always means the step was skipped. A later condition can read a skipped step's key without a `??` guard.
 
+To draw the bar beside the children, Prompty tests the conditions of the steps after them before it asks the children. The children answer `null` in that test. A condition that raises a warning or throws then counts as one that may pass, so the bar stays. When the flow reaches the step, Prompty calls the condition again, and any error surfaces there.
+
 </details>
 
 ### Steps built from earlier answers
@@ -2196,8 +2198,8 @@ Prompty is made of modules, and a first embed takes all of them. To make the emb
 | Edition  | Modules                                                                 | Size    | With `--compact` |
 |----------|-------------------------------------------------------------------------|---------|------------------|
 | `full`   | Every module                                                            | 125 KB  | 85 KB            |
-| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 94 KB   | 65 KB            |
-| `output` | `base`, `tasks`, `table-box`                                            | 62 KB   | 41 KB            |
+| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 95 KB   | 65 KB            |
+| `output` | `base`, `tasks`, `table-box`                                            | 62 KB   | 42 KB            |
 
 For example, [`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) runs on `slim`:
 

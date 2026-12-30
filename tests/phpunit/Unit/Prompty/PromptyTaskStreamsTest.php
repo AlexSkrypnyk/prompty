@@ -78,6 +78,39 @@ final class PromptyTaskStreamsTest extends PromptyTestCase {
   }
 
   /**
+   * Tests that showing and hiding the cursor adds nothing to a stream.
+   *
+   * @param bool $is_echo
+   *   Whether the output is echoed, or written to a callable target.
+   */
+  #[DataProvider('dataProviderCursorIsNotStreamed')]
+  public function testCursorIsNotStreamed(bool $is_echo): void {
+    $runtime = $this->promptyRuntime($this->createInstance());
+    $streams = new PromptyTaskStreams($runtime->output);
+    $lines = [];
+    $written = '';
+
+    $this->captureOutput(function () use ($runtime, $streams, $is_echo, &$lines, &$written): void {
+      $index = $streams->startStream($is_echo ? NULL : static fn(string $chunk): null => NULL, FALSE, static fn(string $line): null => NULL);
+      $runtime->terminal->hideCursor();
+      $runtime->output->write("Butter rubbed in\n");
+      $runtime->terminal->showCursor();
+      $lines = $streams->endStream($index);
+      $runtime->output->drawTo(static function (string $chunk) use (&$written): void {
+        $written .= $chunk;
+      }, $runtime->terminal->showCursor(...));
+    });
+
+    $this->assertSame(['Butter rubbed in'], $lines);
+    $this->assertSame("\033[?25h", $written, 'The cursor is shown once no stream is open.');
+  }
+
+  public static function dataProviderCursorIsNotStreamed(): \Iterator {
+    yield 'echo' => [TRUE];
+    yield 'callable' => [FALSE];
+  }
+
+  /**
    * Tests that the handler of a stream that has ended draws nothing.
    */
   public function testHandlerWithoutStream(): void {

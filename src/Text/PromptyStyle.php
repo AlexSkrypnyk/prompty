@@ -178,6 +178,21 @@ class PromptyStyle {
   }
 
   /**
+   * Renders the count of rows that a list or a window hides on 1 side.
+   *
+   * @param string $symbol
+   *   The name of the arrow symbol.
+   * @param int $hidden
+   *   The number of hidden rows.
+   *
+   * @return string
+   *   The dimmed arrow, count and label.
+   */
+  public function more(string $symbol, int $hidden): string {
+    return $this->color($this->symbol($symbol) . ' ' . $hidden . ' ' . $this->label('more'), 'dim');
+  }
+
+  /**
    * Returns a symbol of the active symbol set.
    *
    * @param string $name

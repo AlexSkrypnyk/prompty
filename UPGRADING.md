@@ -63,6 +63,13 @@ A condition or a closure can read the answer of an earlier step that its own con
 - For a class that extends `Prompty` to add helpers, remove the `extends` part and call `Prompty` by name from its methods.
 - For a class that extends `PromptyFlow` to reuse steps, implement [`PromptyStepInterface`](README.md#step-providers) and add the step with `add()`.
 
+## Check calls to is_callable()
+
+In 2.x, `is_callable()` returns `TRUE` for any method name of `Prompty` or `PromptyFlow`, including a misspelled one. Calling a method that doesn't exist throws a `BadMethodCallException`. If your script uses `is_callable()` to find out what Prompty can do, replace it:
+
+- To check for a [module](README.md#modules), call `Prompty::has('tasks')`.
+- To check for a method, call `method_exists(Prompty::class, 'task')`. For a flow, pass the flow object in place of the class.
+
 ## Check nested flows with a custom indent
 
 In 2.x, the `indent` that you set with `spacing` applies to every level of a flow. In 1.x, it moved the top level only. If your script sets `indent` to anything other than 2 spaces, its nested steps move, so update any test that compares their output.

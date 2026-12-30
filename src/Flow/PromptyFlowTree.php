@@ -131,13 +131,16 @@ class PromptyFlowTree {
    *   Flow steps to test.
    * @param array<string, mixed> $results
    *   The answers each condition is tested against.
+   * @param bool $is_early
+   *   Whether an answer can still change before the steps are reached. A
+   *   condition that raises an error then counts as one that may pass.
    *
    * @return bool
    *   TRUE when at least 1 step is unconditional or its condition passes.
    */
-  public function isAnyDue(array $steps, array $results): bool {
+  public function isAnyDue(array $steps, array $results, bool $is_early = FALSE): bool {
     foreach ($steps as $step) {
-      if ($this->isDue($step, $results)) {
+      if ($is_early ? $this->predict($step, $results) !== FALSE : $this->isDue($step, $results)) {
         return TRUE;
       }
 
@@ -246,7 +249,8 @@ class PromptyFlowTree {
    *
    * Later siblings' conditions run against the answers each will see when
    * reached, except that the step's children are not answered yet. Each child
-   * counts as skipped, so its key exists.
+   * counts as skipped, so its key exists. A condition that raises an error
+   * without the answer of a child leaves the connector open.
    *
    * @param array<string, mixed> $step
    *   The step array.
@@ -269,7 +273,7 @@ class PromptyFlowTree {
     $children = $step['__children'];
     $results[$key] = $answer;
 
-    $this->mark($depth, !$this->isAnyDue($rest, $this->withSkipped($results, $children)));
+    $this->mark($depth, !$this->isAnyDue($rest, $this->withSkipped($results, $children), $children !== []));
 
     return $this->open;
   }
@@ -380,24 +384,24 @@ class PromptyFlowTree {
    *   The number of numbered steps whose condition is absent or passes.
    */
   protected function dueCount(array $steps, array $results): int {
-    return count(array_filter($steps, fn(array $step): bool => $this->isNumbered($step) && $this->isPredictedDue($step, $results)));
+    return count(array_filter($steps, fn(array $step): bool => $this->isNumbered($step) && $this->predict($step, $results)));
   }
 
   /**
    * Tests a step's condition before the answers it reads can exist.
    *
-   * A warning or an exception counts as a failed condition. The step's own
-   * evaluation, when the walk reaches it, runs unguarded.
+   * The step's own evaluation, when the walk reaches it, runs unguarded.
    *
    * @param array<string, mixed> $step
    *   The step array.
    * @param array<string, mixed> $results
    *   The answers so far.
    *
-   * @return bool
-   *   TRUE when the step is due and its condition raises no error.
+   * @return bool|null
+   *   TRUE when the step is due, or NULL when its condition raises a warning
+   *   or an exception.
    */
-  protected function isPredictedDue(array $step, array $results): bool {
+  protected function predict(array $step, array $results): ?bool {
     set_error_handler(static function (int $severity, string $message): never {
       throw new \ErrorException($message, 0, $severity);
     });
@@ -406,7 +410,7 @@ class PromptyFlowTree {
       return $this->isDue($step, $results);
     }
     catch (\Throwable) {
-      return FALSE;
+      return NULL;
     }
     finally {
       restore_error_handler();

@@ -157,7 +157,7 @@ class PromptyRunningTasks {
     $this->hiddenCursors = [];
 
     try {
-      // Last, because an open stream captures the sequence.
+      // Last, because an open stream drops the sequence.
       $this->runtime->output->drawTo($output, $this->runtime->terminal->showCursor(...));
     }
     catch (\Throwable) {

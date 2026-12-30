@@ -153,6 +153,57 @@ final class PromptyFlowTreeTest extends PromptyTestCase {
   }
 
   /**
+   * Tests a later sibling whose condition can fail before a child is answered.
+   *
+   * @param \Closure $condition
+   *   The condition of the later sibling.
+   * @param array<int, bool> $expected
+   *   The open connectors.
+   */
+  #[DataProvider('dataProviderSettleBeforeChildren')]
+  public function testSettleBeforeChildren(\Closure $condition, array $expected): void {
+    $tree = $this->createTree();
+    $step = $this->step('course', NULL, [$this->step('extras')]);
+    $handler = set_error_handler(static fn(): bool => FALSE);
+    restore_error_handler();
+
+    $this->assertSame($expected, $tree->settle($step, [$this->step('note', $condition)], 1, 'dessert', ['dish' => 'tart']));
+
+    $this->assertSame($handler, set_error_handler(static fn(): bool => FALSE), 'The error handler is back.');
+    restore_error_handler();
+  }
+
+  public static function dataProviderSettleBeforeChildren(): \Iterator {
+    yield 'due' => [static fn(array $r): bool => $r['course'] === 'dessert', [1 => TRUE]];
+
+    yield 'not due' => [static fn(array $r): bool => $r['course'] === 'soup', []];
+
+    yield 'not due without the child' => [static fn(array $r): bool => $r['extras'] !== NULL, []];
+
+    yield 'type error' => [static fn(array $r): bool => count($r['extras']) > 1, [1 => TRUE]];
+
+    yield 'exception' => [static fn(array $r): bool => $r['extras'] !== NULL ? FALSE : throw new \RuntimeException('Oven is cold.'), [1 => TRUE]];
+
+    yield 'warning' => [static function (array $r): bool {
+      foreach ($r['extras'] as $extra) {
+        return $extra === 'cream';
+      }
+
+      return FALSE;
+    }, [1 => TRUE]];
+  }
+
+  /**
+   * Tests that a step without children settles on the exact answers.
+   */
+  public function testSettleWithoutChildrenRaisesError(): void {
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('Oven is cold.');
+
+    $this->createTree()->settle($this->step('dish'), [$this->step('note', static fn(array $r): never => throw new \RuntimeException('Oven is cold.'))], 1, 'tart', []);
+  }
+
+  /**
    * Tests the rows of a section or a note, and when it is left out.
    *
    * @param array<string, mixed> $entry

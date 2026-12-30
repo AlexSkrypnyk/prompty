@@ -132,7 +132,7 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 - **Tasks that end the process** - `exit()` and a fatal error skip `finally`, so
   the first task registers `PromptyRunningTasks::end()` as a shutdown function. It stops the
   spinners, ends the streams from the innermost out, then shows the cursor,
-  because an open stream captures that sequence. `TaskEndTest` runs each case
+  because an open stream drops that sequence. `TaskEndTest` runs each case
   in a pseudo-terminal.
 - **Configuration** - `PromptyConfig` holds every value, its default and its
   check, and never changes. `with()` checks the values it is given and returns
