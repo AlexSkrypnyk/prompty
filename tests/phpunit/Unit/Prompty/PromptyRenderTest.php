@@ -648,6 +648,13 @@ EXPECTED,
     yield 'unicode bar' => [TRUE, '│'];
   }
 
+  public function testMore(): void {
+    $style = $this->promptyRuntime($this->createInstance(['ansi' => TRUE, 'unicode' => FALSE, 'labels' => ['more' => 'jars']]))->style;
+
+    $this->assertSame($style->color('^ 3 jars', 'dim'), $style->more('scroll_up', 3));
+    $this->assertSame($style->color('v 12 jars', 'dim'), $style->more('scroll_down', 12));
+  }
+
   public function testBarHasGrayColor(): void {
     $p = $this->createInstance();
 

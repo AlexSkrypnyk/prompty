@@ -159,7 +159,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
    *   The row, blank when nothing is hidden.
    */
   protected function hiddenLine(string $symbol, int $hidden): string {
-    return $this->prefix() . ($hidden > 0 ? $this->pointer(FALSE) . $this->style->color($this->style->symbol($symbol) . ' ' . $hidden . ' ' . $this->style->label('more'), 'dim') : '');
+    return $this->prefix() . ($hidden > 0 ? $this->pointer(FALSE) . $this->style->more($symbol, $hidden) : '');
   }
 
   /**
