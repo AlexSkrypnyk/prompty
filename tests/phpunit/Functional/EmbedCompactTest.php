@@ -1,0 +1,222 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AlexSkrypnyk\Prompty\Tests\Functional;
+
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+
+/**
+ * Functional tests for the names that embed.php --compact changes.
+ */
+#[CoversNothing]
+#[Group('functional')]
+final class EmbedCompactTest extends EmbedTestCase {
+
+  /**
+   * Tests which names compacting keeps, and that the code still runs.
+   *
+   * @param string $classes
+   *   The classes of the class file.
+   * @param string $call
+   *   The expression that uses them.
+   * @param mixed $expected
+   *   What the expression returns, before and after compacting.
+   * @param list<string> $kept
+   *   Names the compacted code has to hold.
+   * @param list<string> $renamed
+   *   Names the compacted code must not hold.
+   */
+  #[DataProvider('dataProviderNames')]
+  public function testNames(string $classes, string $call, mixed $expected, array $kept, array $renamed): void {
+    $source = self::$tmp . '/Kitchen.php';
+    $compacted = self::$tmp . '/Kitchen.compact.php';
+    file_put_contents($source, "<?php\n\ndeclare(strict_types=1);\n\nnamespace Kitchen;\n\n" . $classes . "\n");
+
+    $this->runEmbed('--compact', '--source', $source, '--stdout', $compacted);
+
+    foreach ([$source, $compacted] as $path) {
+      $this->processRun('php', ['-r', 'require $argv[1]; echo json_encode(' . $call . ');', $path]);
+      $this->assertProcessSuccessful();
+      $this->assertSame($expected, json_decode($this->processGet()->getOutput(), TRUE), basename($path));
+    }
+
+    preg_match_all('/\w+/', $this->readFile($compacted), $words);
+    $this->assertSame([], array_values(array_diff($kept, $words[0])), 'Names that compacting has to keep.');
+    $this->assertSame([], array_values(array_intersect($renamed, $words[0])), 'Names that compacting has to change.');
+  }
+
+  public static function dataProviderNames(): \Iterator {
+    $api = "/**\n * Takes orders.\n */\nclass Kitchen {\n%s\n}\n\n";
+    $internal = "/**\n * Cooks.\n *\n * @prompty-internal\n */\n%s {\n%s\n}\n\n";
+
+    yield 'public members of an internal class' => [
+      sprintf($api, 'public static function order(string $dish): string { $cook = new Cook(); $cook->plate = "warm"; return $cook->serve($dish) . $cook->plate; }')
+      . sprintf($internal, 'class Cook', 'public string $plate = ""; public function serve(string $dish): string { return $this->garnish($dish); } protected function garnish(string $meal): string { return $meal . " with herbs, "; }'),
+      '\Kitchen\Kitchen::order(dish: "soup")', 'soup with herbs, warm',
+      ['order', 'dish'], ['plate', 'serve', 'garnish', 'meal'],
+    ];
+
+    yield 'untagged class' => [
+      sprintf($api, 'public static function order(): string { return (new Cook())->serve("soup"); }')
+      . "/**\n * Cooks.\n */\nclass Cook {\n  public string \$plate = 'warm';\n  public function serve(string \$dish): string { return \$dish . \$this->plate; }\n}\n",
+      '(new \Kitchen\Cook())->serve(dish: "tea") . \Kitchen\Kitchen::order()', 'teawarmsoupwarm',
+      ['serve', 'plate', 'dish'], [],
+    ];
+
+    yield 'tag on a method, a trait and in a sentence' => [
+      sprintf($api, "use Pantry;\n\n/**\n * Serves.\n *\n * @prompty-internal\n */\npublic function order(string \$dish): string { return \$this->fetch(\$dish); }")
+      . sprintf($internal, 'trait Pantry', 'public function fetch(string $item): string { return $item; }')
+      . "/**\n * Cooks, and is not '@prompty-internal'.\n */\nclass Cook {\n  public function serve(string \$meal): string { return \$meal; }\n}\n",
+      '(new \Kitchen\Kitchen())->order(dish: "soup") . (new \Kitchen\Kitchen())->fetch(item: "salt") . (new \Kitchen\Cook())->serve(meal: "tea")', 'soupsalttea',
+      ['order', 'dish', 'fetch', 'item', 'serve', 'meal'], [],
+    ];
+
+    yield 'internal and protected members that share a public name' => [
+      sprintf($api, 'public string $plate = "deep"; public static function order(): string { return (new Cook())->serve("soup") . (new self())->plate; } public function serve(string $dish): string { return $dish; }')
+      . sprintf($internal, 'class Cook', 'public string $plate = "flat, "; public function serve(string $dish): string { return $this->order($dish) . $this->plate; } protected function order(string $meal): string { return $meal; }'),
+      '\Kitchen\Kitchen::order() . (new \Kitchen\Kitchen())->serve(dish: "tea") . (new \Kitchen\Kitchen())->plate', 'soupflat, deepteadeep',
+      ['order', 'serve', 'plate', 'dish'], [],
+    ];
+
+    yield 'method names in another case' => [
+      sprintf($api, 'public static function order(): string { return (new Cook())->SERVE() . (new Cook())->ORDER(); }')
+      . sprintf($internal, 'class Cook', 'public function serve(): string { return "soup"; } public function Order(): string { return "tea"; }'),
+      '\Kitchen\Kitchen::order()', 'souptea',
+      ['order'], ['serve', 'SERVE'],
+    ];
+
+    yield 'constructor of an internal class' => [
+      sprintf($api, 'public static function order(array $arguments): string { return (new Cook(...$arguments))->serve() . Cook::hire(...$arguments)->serve(); }')
+      . sprintf($internal, 'class Cook', 'protected string $meal; public function __construct(string $dish, string $side = "bread") { $this->meal = $dish . $side; } public static function hire(string $side, string $dish): self { return new self(dish: $dish, side: $side); } public function serve(): string { return $this->meal; }'),
+      '\Kitchen\Kitchen::order(["side" => "rice", "dish" => "stew"])', 'stewricestewrice',
+      ['dish', 'side'], ['hire', 'serve', 'meal'],
+    ];
+
+    yield 'arguments passed by name and unpacked' => [
+      sprintf($api, 'public static function order(): string { $cook = new Cook(); return $cook->serve(dish: "soup") . $cook->clear([...["a", "b"]]) . $cook->plate(...["meal" => "stew", "side" => "rice"]); }')
+      . sprintf($internal, 'class Cook', 'public function serve(string $starter = "tea", string $dish = ""): string { return $starter . $dish; } public function plate(string $side, string $meal): string { return $meal . $side; } public function clear(array $dirty): int { return count($dirty); }'),
+      '\Kitchen\Kitchen::order()', 'teasoup2stewrice',
+      ['dish', 'side', 'meal'], ['starter', 'dirty', 'serve', 'clear', 'plate'],
+    ];
+
+    yield 'closures, static, nullsafe, self and parent calls' => [
+      sprintf($api, 'public static function order(?Cook $cook = NULL): array { $cook ??= new Baker(); $none = NULL; $later = $cook->serve(...); $hire = Cook::hire(...); return [$later("soup"), $hire()?->serve("tea"), $none?->serve("stew"), array_map($cook->serve(...), ["tart"]), $cook::$count]; }')
+      . sprintf($internal, 'class Cook', 'public static int $count = 0; public static function hire(): ?static { self::$count++; return new static(); } public function serve(string $dish): string { return static::label($dish); } public static function label(string $word): string { return self::shout($word); } public static function shout(string $word): string { return strtoupper($word); }')
+      . sprintf($internal, 'class Baker extends Cook', 'public function serve(string $dish): string { return "baked " . parent::serve($dish); } public static function label(string $word): string { return "{$word} " . parent::label($word); }'),
+      '\Kitchen\Kitchen::order()', ['baked soup SOUP', 'TEA', NULL, ['baked tart TART'], 1],
+      ['order'], ['serve', 'hire', 'label', 'shout', 'count', 'word'],
+    ];
+
+    yield 'inherited and overridden across internal classes' => [
+      sprintf($api, 'public static function order(): string { return (new Baker())->serve("tart") . (new Baker())->clean(); }')
+      . sprintf($internal, 'abstract class Cook', 'abstract public function cook(string $meal): string; public function serve(string $meal): string { return $this->cook($meal) . $this->side(); } protected function side(): string { return " alone"; } public function clean(): string { return " on tables"; }')
+      . sprintf($internal, 'class Baker extends Cook', '#[\Override] public function cook(string $meal): string { return "baked " . $meal; } #[\Override] public function side(): string { return " with cream"; }'),
+      '\Kitchen\Kitchen::order()', 'baked tart with cream on tables',
+      ['order'], ['cook', 'serve', 'side', 'clean', 'meal'],
+    ];
+
+    yield 'internal class that extends a public one' => [
+      sprintf($api, 'public static function hire(): self { return new Cook(); } public function serve(string $dish): string { return $dish; }')
+      . sprintf($internal, 'class Cook extends Kitchen', 'public function serve(string $dish): string { return $this->garnish($dish); } public function garnish(string $meal): string { return $meal . " with herbs"; }'),
+      '\Kitchen\Kitchen::hire()->serve(dish: "soup")', 'soup with herbs',
+      ['hire', 'serve', 'dish'], ['garnish', 'meal'],
+    ];
+
+    yield 'public class that extends an internal one' => [
+      sprintf($internal, 'abstract class Worker', 'public function rest(string $place): string { return $place; }')
+      . sprintf($internal, 'abstract class Cook extends Worker', 'public function serve(string $dish): string { return $dish; }')
+      . "/**\n * Takes orders.\n */\nclass Kitchen extends Cook {\n}\n\n"
+      . sprintf($internal, 'class Baker', 'public function bake(): string { return "tart"; }'),
+      '(new \Kitchen\Kitchen())->serve(dish: "soup") . (new \Kitchen\Kitchen())->rest(place: "yard") . count(get_class_methods(\Kitchen\Baker::class))', 'soupyard1',
+      ['serve', 'dish', 'rest', 'place'], ['bake'],
+    ];
+
+    yield 'internal classes with a parent or an interface of PHP' => [
+      sprintf($api, 'public static function order(): array { return [count(new Tray()), count(new Rack(["a", "b"])), (new Cook())->serve()]; }')
+      . sprintf($internal, 'class Tray implements \Countable', 'public function count(): int { return 7; }')
+      . sprintf($internal, 'class Shelf extends \ArrayObject', 'public function dust(): string { return "clean"; }')
+      . sprintf($internal, 'class Rack extends Shelf', 'public function count(): int { return parent::count() * 2; }')
+      . sprintf($internal, 'class Cook', 'public function serve(): string { return "soup"; }'),
+      '\Kitchen\Kitchen::order()', [7, 4, 'soup'],
+      ['count', 'dust'], ['serve'],
+    ];
+  }
+
+  /**
+   * Tests that each edition prints the same before and after compacting.
+   */
+  #[DataProvider('dataProviderEditionRunsCompacted')]
+  public function testEditionRunsCompacted(string $edition, string $keystrokes, string $expected): void {
+    $build = $this->buildSource('edition', '--edition=' . $edition);
+    $compacted = self::$tmp . '/Prompty.compact.php';
+    $this->runEmbed('--compact', '--source', $build, '--stdout', $compacted);
+
+    $runs = [];
+
+    foreach ([$build, $compacted] as $path) {
+      $runs[] = $this->runWithKeystrokes(sprintf('php %s %s', escapeshellarg(self::$root . '/tests/phpunit/Fixtures/edition-calls.php'), escapeshellarg($path)), $keystrokes);
+    }
+
+    $this->assertSame(['', 0], [$runs[0]['stderr'], $runs[0]['exit_code']]);
+    $this->assertStringContainsString($expected, $runs[0]['stdout']);
+    $this->assertSame($runs[0], $runs[1]);
+  }
+
+  public static function dataProviderEditionRunsCompacted(): \Iterator {
+    $enter = self::KEYS['ENTER'];
+    $down = self::KEYS['DOWN'];
+    // A rejected answer, then the cursor moved into the text of a valid one.
+    $text = 'stew' . $enter . "\177\177\177\177" . 'art' . "\033[D\033[D\033[D" . 't' . $enter;
+    $select = $down . $down . $down . $enter;
+    // The list opens on 'Herbs', which is checked. Clearing it is rejected.
+    $multiselect = ' ' . $enter . $down . ' ' . $down . ' ' . $enter;
+
+    yield 'full' => [
+      'full', $text . $select . $multiselect . 'pea' . $down . $down . $enter . $enter . $enter . $enter . $down . $enter . $enter,
+      '{"text":"tart","discovered":"tart","select":"main","multiselect":["olives","bread"],"suggest":"Pear sorbet","confirm":true,"pause":true,"flow":{"dish":"soup","course":"main","warm":true},"task":"pear","stream":false}',
+    ];
+
+    yield 'slim' => [
+      'slim', $text . $select . $multiselect . $enter . $enter . $down . $enter,
+      '{"text":"tart","discovered":"tart","select":"main","multiselect":["olives","bread"],"confirm":true,"flow":{"dish":"soup","course":"main"}}',
+    ];
+
+    yield 'output' => ['output', '', '{"task":"pear","stream":false}'];
+  }
+
+  /**
+   * Tests that a renamed method shares no name with a method of a PHP class.
+   *
+   * A call does not name the class it calls, so compacting would rename the
+   * call to the PHP method too.
+   */
+  public function testRenamedMethodsAreNotPhpMethods(): void {
+    $this->processRun('php', [self::$root . '/tests/phpunit/Fixtures/compact-names.php', $this->buildSource()]);
+    $this->assertProcessSuccessful();
+
+    /** @var array{renamed: list<string>, php: array<string, list<string>>} $names */
+    $names = json_decode($this->processGet()->getOutput(), TRUE, 512, JSON_THROW_ON_ERROR);
+
+    $this->assertContains('ask', $names['renamed']);
+    $this->assertContains('getMessage', $names['php']['Throwable']);
+
+    $renamed = array_map(strtolower(...), $names['renamed']);
+
+    foreach ($names['php'] as $class => $methods) {
+      $this->assertSame([], array_values(array_intersect(array_map(strtolower(...), $methods), $renamed)), sprintf('Methods of src/ that --compact renames and that \%s has. Give them another name.', $class));
+    }
+  }
+
+  public function testControlClassesAreInternal(): void {
+    $paths = array_filter($this->listSources(), fn(string $path): bool => preg_match('/^Control\/(?:.*Control|PromptyInputBuffer)\.php$/', $path) === 1);
+    $this->assertCount(9, $paths);
+
+    foreach ($paths as $path) {
+      $this->assertStringContainsString("\n * @prompty-internal\n", $this->readFile(self::$root . '/src/' . $path), $path);
+    }
+  }
+
+}

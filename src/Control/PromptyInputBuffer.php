@@ -8,6 +8,7 @@ namespace AlexSkrypnyk\Prompty;
  * Holds the text a user types, split at the cursor.
  *
  * @prompty-module input
+ * @prompty-internal
  */
 class PromptyInputBuffer {
 

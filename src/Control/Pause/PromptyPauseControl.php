@@ -8,6 +8,7 @@ namespace AlexSkrypnyk\Prompty;
  * Waits for a key.
  *
  * @prompty-module pause
+ * @prompty-internal
  *
  * @extends \AlexSkrypnyk\Prompty\PromptyControl<bool>
  */
