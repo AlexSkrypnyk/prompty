@@ -155,6 +155,10 @@ final class TaskEndTest extends FunctionalTestCase {
       $offset = $position + strlen($text);
     }
 
+    if ($exit_code > 0 && !str_contains($tasks, 'spinner')) {
+      $this->assertStringContainsString("Butter rubbed in\n[process ended]", $plain, 'A row is drawn after the last line of the action.');
+    }
+
     return $stdout;
   }
 

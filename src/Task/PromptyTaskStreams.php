@@ -196,6 +196,12 @@ class PromptyTaskStreams extends PromptyCapture {
    */
   #[\Override]
   public function capture(string $chunk): bool {
+    // The cursor sequences of a flow or a widget are not text of the action,
+    // and would leave an empty line. The task shows the cursor when it ends.
+    if ($this->isCapturing() && in_array($chunk, ["\033[?25h", "\033[?25l"], TRUE)) {
+      return TRUE;
+    }
+
     // Echoed output reaches the stream through its buffer, so only writes to
     // a stream or callable target are streamed here.
     if ($this->target() === NULL) {
