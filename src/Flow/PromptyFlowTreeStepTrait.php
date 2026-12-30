@@ -61,10 +61,13 @@ trait PromptyFlowTreeStepTrait {
         throw new \UnexpectedValueException(sprintf('Step "%s" names the widget "%s". A step provider names 1 of: %s.', $key, $widget, implode(', ', array_keys($widgets))));
       }
 
+      // A full build has every widget, so only a reduced build runs this.
+      // @codeCoverageIgnoreStart
       if (!Prompty::has($widget)) {
         // Names the module that holds the widget.
         Prompty::__callStatic($widget, []);
       }
+      // @codeCoverageIgnoreEnd
 
       $arguments = $step->arguments($context->results());
 
