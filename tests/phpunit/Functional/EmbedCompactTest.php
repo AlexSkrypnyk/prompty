@@ -187,8 +187,8 @@ final class EmbedCompactTest extends EmbedTestCase {
     ];
 
     yield 'slim' => [
-      'slim', $text . $select . $multiselect . $enter . $enter . $down . $enter,
-      '{"text":"tart","discovered":"tart","select":"main","multiselect":["olives","bread"],"confirm":true,"flow":{"dish":"soup","course":"main"}}',
+      'slim', $text . $select . $multiselect . $enter . $enter . $down . $enter . $enter,
+      '{"text":"tart","discovered":"tart","select":"main","multiselect":["olives","bread"],"confirm":true,"flow":{"dish":"soup","course":"main","warm":true}}',
     ];
 
     yield 'output' => ['output', '', '{"task":"pear","stream":false}'];

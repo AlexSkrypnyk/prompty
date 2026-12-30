@@ -49,16 +49,14 @@ if (Prompty::has('pause')) {
 }
 
 if (Prompty::has('flow')) {
-  $flow = Prompty::flow()
+  $answers['flow'] = Prompty::flow()
     ->text('dish', 'Dish', default: fn(array $answers): string => 'soup')
     ->select('course', 'Course', options: $options)
-    ->when(fn(array $answers): bool => $answers['dish'] !== '');
-
-  if (Prompty::has('flow-tree')) {
-    $flow->children()->confirm('warm', 'Serve warm?')->end();
-  }
-
-  $answers['flow'] = $flow->run(intro: 'Compose an order', outro: 'Order sent!', cancelled: 'Order cancelled.');
+    ->when(fn(array $answers): bool => $answers['dish'] !== '')
+      ->children()
+        ->confirm('warm', 'Serve warm?')
+      ->end()
+    ->run(intro: 'Compose an order', outro: 'Order sent!', cancelled: 'Order cancelled.');
 }
 
 if (Prompty::has('tasks')) {
