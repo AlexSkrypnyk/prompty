@@ -220,7 +220,7 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
       $running = $this->getStaticProperty('instance');
       $width = Prompty::config()['width'];
 
-      return Prompty::text('Dish name', default: 'pear tart', ctx: $this->defaultCtx());
+      return Prompty::text('Dish name', default: 'pear tart');
     }, self::KEY_ENTER);
 
     $this->assertSame('pear tart', $r['result']);

@@ -187,7 +187,7 @@ final class PromptyInputEditTest extends PromptyTestCase {
   #[DataProvider('dataProviderTextEdit')]
   #[Group('module:text')]
   public function testTextEdit(string $keystrokes, string $default, string $expected): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', default: $default, ctx: $this->defaultCtx()), $keystrokes . self::KEY_ENTER);
+    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', default: $default), $keystrokes . self::KEY_ENTER);
 
     $this->assertSame($expected, $r['result']);
   }
@@ -207,7 +207,7 @@ final class PromptyInputEditTest extends PromptyTestCase {
 
   #[Group('module:text')]
   public function testTextMovesTheCursorWithoutClearingTheError(): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', required: TRUE, ctx: $this->defaultCtx()), self::KEY_ENTER . self::KEY_LEFT . 'x' . self::KEY_ENTER);
+    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', required: TRUE), self::KEY_ENTER . self::KEY_LEFT . 'x' . self::KEY_ENTER);
     $output = $this->stripAnsi($r['output']);
 
     $this->assertSame('x', $r['result']);
@@ -217,7 +217,7 @@ final class PromptyInputEditTest extends PromptyTestCase {
   #[DataProvider('dataProviderSuggestEdit')]
   #[Group('module:suggest')]
   public function testSuggestEdit(string $keystrokes, string $default, string $expected): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::suggest('Dessert', options: ['Pear Tart', 'Plum Compote'], default: $default, ctx: $this->defaultCtx()), $keystrokes . self::KEY_ENTER);
+    $r = $this->promptyRun(fn(): mixed => Prompty::suggest('Dessert', options: ['Pear Tart', 'Plum Compote'], default: $default), $keystrokes . self::KEY_ENTER);
 
     $this->assertSame($expected, $r['result']);
   }

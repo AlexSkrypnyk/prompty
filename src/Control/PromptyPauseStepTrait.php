@@ -48,7 +48,7 @@ trait PromptyPauseStepTrait {
       'erase' => $erase,
     ];
 
-    return $this->addWidget($key, Prompty::pause(...), $resolved);
+    return $this->addWidget($key, PromptyPauseControl::class, $resolved);
   }
 
 }

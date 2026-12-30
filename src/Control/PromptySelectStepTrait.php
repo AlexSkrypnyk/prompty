@@ -5,27 +5,31 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty;
 
 /**
- * Adds the text input step to a flow builder.
+ * Adds the single-select step to a flow builder.
  *
- * @prompty-module text
+ * @prompty-module select
  */
-trait PromptyTextStepTrait {
+trait PromptySelectStepTrait {
 
   /**
-   * Adds a text input step.
+   * Adds a single-select step.
    *
    * @param string $key
    *   The step key the answer is stored under.
    * @param string|\Closure $label
    *   The widget label.
+   * @param array<int|string, string>|\Closure $options
+   *   Map of option key to display label.
    * @param string|\Closure $default
-   *   Pre-filled value that the first printable key replaces.
-   * @param string|\Closure $placeholder
-   *   Placeholder text shown while the input is empty. It is never the answer.
+   *   Option key to focus initially.
    * @param string|\Closure $description
    *   Optional description rendered below the label.
+   * @param array<int|string, string>|\Closure $hints
+   *   Map of option key to hint text.
+   * @param int|\Closure|null $scroll
+   *   Options drawn at once. NULL uses the configured value.
    * @param string|\Closure $help
-   *   Optional help rendered below the input.
+   *   Optional help rendered below the options.
    * @param mixed $discovered
    *   Pre-filled value that bypasses interactive input.
    * @param callable|null $transform
@@ -38,14 +42,16 @@ trait PromptyTextStepTrait {
    * @return static
    *   The flow.
    *
-   * @see \AlexSkrypnyk\Prompty\Prompty::text()
+   * @see \AlexSkrypnyk\Prompty\Prompty::select()
    */
-  public function text(
+  public function select(
     string $key,
     string|\Closure $label,
+    array|\Closure $options = [],
     string|\Closure $default = '',
-    string|\Closure $placeholder = '',
     string|\Closure $description = '',
+    array|\Closure $hints = [],
+    int|\Closure|null $scroll = NULL,
     string|\Closure $help = '',
     mixed $discovered = NULL,
     ?callable $transform = NULL,
@@ -54,9 +60,11 @@ trait PromptyTextStepTrait {
   ): static {
     $resolved = [
       'label' => $label,
+      'options' => $options,
       'default' => $default,
-      'placeholder' => $placeholder,
       'description' => $description,
+      'hints' => $hints,
+      'scroll' => $scroll,
       'help' => $help,
       'discovered' => $discovered,
       'required' => $required,
@@ -64,7 +72,7 @@ trait PromptyTextStepTrait {
 
     $fixed = ['transform' => $transform, 'validate' => $validate];
 
-    return $this->addWidget($key, Prompty::text(...), $resolved, $fixed);
+    return $this->addWidget($key, PromptySelectControl::class, $resolved, $fixed);
   }
 
 }

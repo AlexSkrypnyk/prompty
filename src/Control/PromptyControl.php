@@ -9,11 +9,10 @@ namespace AlexSkrypnyk\Prompty;
  *
  * Holds what every control shares: the answer given without input, the
  * transform, required and validate checks, the key loop, and the lines around
- * the control's own input. A control adds an ask() method, which takes its own
- * arguments and ends with answer().
+ * the control's own input. The constructor of a control checks its arguments
+ * and sets $given.
  *
- * A control reads keys and renders its lines through the Prompty instance,
- * which keeps the state of the running flow.
+ * The step context answers every question about the flow.
  *
  * @template T of string|bool|list<string>
  *
@@ -21,11 +20,6 @@ namespace AlexSkrypnyk\Prompty;
  * @prompty-internal
  */
 abstract class PromptyControl {
-
-  /**
-   * The instance the control reads and renders through.
-   */
-  protected Prompty $prompty;
 
   /**
    * What the control shares with the rest of the library.
@@ -41,6 +35,11 @@ abstract class PromptyControl {
    * Applies the configured colors, symbols and labels.
    */
   protected PromptyStyle $style;
+
+  /**
+   * Reads the keys that answer.
+   */
+  protected PromptyKeyReader $reader;
 
   /**
    * The label as given, which error messages name the control by.
@@ -68,6 +67,13 @@ abstract class PromptyControl {
   protected mixed $discovered;
 
   /**
+   * The input that $discovered supplies, or NULL when there is none.
+   *
+   * @var T|null
+   */
+  protected string|bool|array|null $given = NULL;
+
+  /**
    * Changes the answer before it is checked, or NULL.
    */
   protected ?\Closure $transform;
@@ -83,11 +89,9 @@ abstract class PromptyControl {
   protected ?\Closure $validate;
 
   /**
-   * The flow context, empty outside a flow.
-   *
-   * @var array<string, mixed>
+   * The context of the step, or a neutral one outside a flow.
    */
-  protected array $ctx;
+  protected PromptyStepContext $context;
 
   /**
    * The nesting depth in the flow.
@@ -109,10 +113,10 @@ abstract class PromptyControl {
   /**
    * Constructs a control.
    *
-   * @param \AlexSkrypnyk\Prompty\Prompty $prompty
-   *   The instance to read and render through.
    * @param PromptyRuntime $runtime
    *   The runtime of the instance.
+   * @param PromptyStepContext $context
+   *   The context of the step, or a neutral one outside a flow.
    * @param string $label
    *   The label.
    * @param string $description
@@ -120,19 +124,17 @@ abstract class PromptyControl {
    * @param string $help
    *   The help, or '' for none.
    * @param mixed $discovered
-   *   The value that answers without input. NULL takes the one in $ctx.
+   *   The value that answers without input. NULL takes the one of the step.
    * @param callable|null $transform
    *   Receives the answer and returns the one to use.
    * @param bool|string $required
    *   TRUE or a message to reject an empty answer.
    * @param callable|null $validate
    *   Receives the answer and the flow results, and returns NULL or an error.
-   * @param array<string, mixed>|null $ctx
-   *   The flow context, or NULL outside a flow.
    */
   public function __construct(
-    Prompty $prompty,
     PromptyRuntime $runtime,
+    PromptyStepContext $context,
     string $label,
     string $description = '',
     string $help = '',
@@ -140,28 +142,22 @@ abstract class PromptyControl {
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
-    ?array $ctx = NULL,
   ) {
-    $this->prompty = $prompty;
     $this->runtime = $runtime;
     $this->text = $runtime->text;
     $this->style = $runtime->style;
-    $this->ctx = $ctx ?? [];
+    $this->reader = new PromptyKeyReader($runtime);
+    $this->context = $context;
     $this->label = $label;
-    $this->drawnLabel = $prompty->numberLabel($label, $this->ctx);
+    $this->drawnLabel = $context->label($label);
     $this->description = $description;
     $this->help = $help;
-    $this->discovered = $discovered ?? $this->ctx['discovered'] ?? NULL;
+    $this->discovered = $discovered ?? $context->discovered();
     $this->transform = $transform === NULL ? NULL : $transform(...);
     $this->required = $required;
     $this->validate = $validate === NULL ? NULL : $validate(...);
-
-    /** @var int $depth */
-    $depth = $this->ctx['depth'] ?? 0;
-    $this->depth = $depth;
-    /** @var array<int, bool> $open */
-    $open = $this->ctx['open'] ?? [];
-    $this->open = $open;
+    $this->depth = $context->depth();
+    $this->open = $context->open();
   }
 
   /**
@@ -223,25 +219,75 @@ abstract class PromptyControl {
   abstract protected function inputLines(): array;
 
   /**
-   * Returns the name the legend knows the control's keys by.
+   * Returns the keys the legend lists, without the back key.
+   *
+   * @return list<string>
+   *   What each key does, after the key. A blank entry is left out.
    */
-  abstract protected function legendName(): string;
+  protected function legendKeys(): array {
+    return [$this->style->label('legend_enter')];
+  }
 
   /**
-   * Returns the text that answers without input.
+   * Returns a legend entry that starts with a symbol.
+   *
+   * @param string $action
+   *   The label name after 'legend_'.
+   * @param string $symbol
+   *   The symbol name after 'legend_'.
+   *
+   * @return string
+   *   The entry, or '' when the label is empty.
+   */
+  protected function legendKey(string $action, string $symbol): string {
+    $label = $this->style->label('legend_' . $action);
+
+    return $label === '' ? '' : $this->style->symbol('legend_' . $symbol) . ' ' . $label;
+  }
+
+  /**
+   * Renders the keys the control accepts, drawn like help.
+   *
+   * An entry with a blank label is left out. The back key is last, and only
+   * where it steps back.
+   *
+   * @return array<int, string>
+   *   The lines, or none when the legend is off.
+   */
+  protected function legendLines(): array {
+    $config = $this->runtime->settings->current();
+
+    if (!$config->showLegend) {
+      return [];
+    }
+
+    $keys = $this->legendKeys();
+    $back = $this->style->label('legend_back');
+
+    if ($back !== '' && $this->context->canStepBack()) {
+      $keys[] = str_replace('-', '+', $config->backKey) . ' ' . $back;
+    }
+
+    $keys = array_filter($keys, static fn(string $key): bool => trim($key) !== '');
+
+    return $this->runtime->layout->help(implode(' ' . $this->style->symbol('legend_separator') . ' ', $keys), $this->depth, $this->open);
+  }
+
+  /**
+   * Returns the text that the discovered value supplies.
    *
    * @param string $default
    *   The text that takes the place of a blank discovered value.
    *
    * @return string|null
-   *   The text, or NULL when the user is asked.
+   *   The text, or NULL when there is no discovered value.
    */
   protected function givenText(string $default): ?string {
-    if ($this->discovered === NULL && $this->isInteractive()) {
+    if ($this->discovered === NULL) {
       return NULL;
     }
 
-    /** @var int|float|string|bool|null $discovered */
+    /** @var int|float|string|bool $discovered */
     $discovered = $this->discovered;
     $text = trim($this->text->printable((string) $discovered));
 
@@ -249,18 +295,18 @@ abstract class PromptyControl {
   }
 
   /**
-   * Answers with a value known upfront, or asks the user.
+   * Answers with the discovered value, or asks the user.
    *
-   * @param T|null $input
-   *   The discovered value, or the default when no input is read. NULL asks.
+   * When no input is read, the default answers in place of the user.
    *
    * @return T|null
    *   The answer, or NULL when the user cancels or steps back.
    *
    * @throws \InvalidArgumentException
-   *   When $input is not a valid answer.
+   *   When the discovered value or the default is not a valid answer.
    */
-  protected function answer(mixed $input): string|bool|array|null {
+  public function ask(): string|bool|array|null {
+    $input = $this->given ?? ($this->runtime->settings->current()->isInteractive ? NULL : $this->input());
     $answer = NULL;
 
     // Checked before raw mode is entered, so a rejected value cannot leave the
@@ -292,9 +338,13 @@ abstract class PromptyControl {
     $rows = $this->runtime->output->printLines($this->activeLines());
 
     while (TRUE) {
-      $key = $this->prompty->readKey($this->isAsking());
+      if ($this->isAsking()) {
+        $this->context->recordAsked();
+      }
 
-      if ($this->prompty->requestBack($key)) {
+      $key = $this->reader->readKey();
+
+      if ($this->context->requestBack($key)) {
         return NULL;
       }
 
@@ -310,7 +360,7 @@ abstract class PromptyControl {
         $this->error = $this->check($answer);
 
         if ($this->error === NULL) {
-          $this->prompty->recordInput($input);
+          $this->context->recordInput($input);
 
           return $this->accept($answer, $rows);
         }
@@ -340,19 +390,12 @@ abstract class PromptyControl {
     // A cancelling answer ends the flow, so later steps' conditions stay
     // unevaluated.
     if (!$is_cancelling) {
-      $this->open = $this->prompty->settleOpen($answer, $this->open);
+      $this->open = $this->context->settle($answer);
     }
 
     $this->runtime->output->redraw($rows, $this->completedLines($answer));
 
     return $is_cancelling ? NULL : $answer;
-  }
-
-  /**
-   * Checks whether the control reads input.
-   */
-  protected function isInteractive(): bool {
-    return $this->runtime->settings->current()->isInteractive;
   }
 
   /**
@@ -415,7 +458,7 @@ abstract class PromptyControl {
       ...$this->inputLines(),
       ...$this->runtime->layout->error($this->error, $this->depth, $this->open),
       ...$this->runtime->layout->help($this->help, $this->depth, $this->open),
-      ...$this->prompty->renderLegend($this->legendName(), $this->depth, $this->open),
+      ...$this->legendLines(),
       $this->prefix(),
     ];
   }
@@ -548,7 +591,7 @@ abstract class PromptyControl {
         $error = is_string($this->required) && trim($this->text->printable($this->required)) !== '' ? trim($this->required) : $this->style->label('required');
       }
       elseif ($this->validate instanceof \Closure) {
-        $error = ($this->validate)($answer, $this->ctx['results'] ?? []);
+        $error = ($this->validate)($answer, $this->context->results());
 
         if ($error !== NULL && !is_string($error)) {
           throw new \UnexpectedValueException($this->text->printable(sprintf('Validator for "%s" returned %s. A validator returns NULL for a valid answer or an error message string.', $this->label, get_debug_type($error))));

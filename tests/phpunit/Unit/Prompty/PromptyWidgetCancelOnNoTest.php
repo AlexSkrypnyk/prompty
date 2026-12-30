@@ -30,7 +30,7 @@ final class PromptyWidgetCancelOnNoTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderWidgetAnswer')]
   public function testWidgetAnswer(\Closure $widget, string $keystrokes, ?bool $expected, string $expected_output, array $config = []): void {
-    $r = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), $keystrokes, $config);
+    $r = $this->promptyRun(fn(): mixed => $widget(), $keystrokes, $config);
 
     $this->assertSame($expected, $r['result']);
     $this->assertStringContainsString($expected_output, $r['output']);
@@ -38,19 +38,19 @@ final class PromptyWidgetCancelOnNoTest extends PromptyTestCase {
   }
 
   public static function dataProviderWidgetAnswer(): \Iterator {
-    $confirm = static fn(array $ctx): mixed => Prompty::confirm('Send order?', cancel_on_no: TRUE, ctx: $ctx);
-    $confirm_no = static fn(array $ctx): mixed => Prompty::confirm('Send order?', default: FALSE, cancel_on_no: TRUE, ctx: $ctx);
+    $confirm = static fn(): mixed => Prompty::confirm('Send order?', cancel_on_no: TRUE);
+    $confirm_no = static fn(): mixed => Prompty::confirm('Send order?', default: FALSE, cancel_on_no: TRUE);
 
     yield 'no by arrow key' => [$confirm, self::KEY_RIGHT . self::KEY_ENTER, NULL, "+  Send order?\n|  No\n"];
     yield 'no by n key' => [$confirm, 'n' . self::KEY_ENTER, NULL, "+  Send order?\n|  No\n"];
     yield 'no by default' => [$confirm_no, self::KEY_ENTER, NULL, "+  Send order?\n|  No\n"];
     yield 'yes' => [$confirm, self::KEY_ENTER, TRUE, "+  Send order?\n|  Yes\n"];
-    yield 'no without the argument' => [static fn(array $ctx): mixed => Prompty::confirm('Send order?', default: FALSE, ctx: $ctx), self::KEY_ENTER, FALSE, "+  Send order?\n|  No\n"];
-    yield 'no from discovered' => [static fn(array $ctx): mixed => Prompty::confirm('Send order?', cancel_on_no: TRUE, discovered: 'no', ctx: $ctx), '', NULL, "+  Send order?\n|  No\n"];
-    yield 'yes from discovered' => [static fn(array $ctx): mixed => Prompty::confirm('Send order?', cancel_on_no: TRUE, discovered: 'yes', ctx: $ctx), '', TRUE, "+  Send order?\n|  Yes\n"];
+    yield 'no without the argument' => [static fn(): mixed => Prompty::confirm('Send order?', default: FALSE), self::KEY_ENTER, FALSE, "+  Send order?\n|  No\n"];
+    yield 'no from discovered' => [static fn(): mixed => Prompty::confirm('Send order?', cancel_on_no: TRUE, discovered: 'no'), '', NULL, "+  Send order?\n|  No\n"];
+    yield 'yes from discovered' => [static fn(): mixed => Prompty::confirm('Send order?', cancel_on_no: TRUE, discovered: 'yes'), '', TRUE, "+  Send order?\n|  Yes\n"];
     yield 'no from default, non-interactive' => [$confirm_no, '', NULL, "+  Send order?\n|  No\n", ['interactive' => FALSE]];
-    yield 'no after transform' => [static fn(array $ctx): mixed => Prompty::confirm('Send order?', cancel_on_no: TRUE, transform: static fn(bool $answer): bool => !$answer, ctx: $ctx), self::KEY_ENTER, NULL, "+  Send order?\n|  No\n"];
-    yield 'yes after transform' => [static fn(array $ctx): mixed => Prompty::confirm('Send order?', cancel_on_no: TRUE, transform: static fn(bool $answer): bool => !$answer, ctx: $ctx), self::KEY_RIGHT . self::KEY_ENTER, TRUE, "+  Send order?\n|  Yes\n"];
+    yield 'no after transform' => [static fn(): mixed => Prompty::confirm('Send order?', cancel_on_no: TRUE, transform: static fn(bool $answer): bool => !$answer), self::KEY_ENTER, NULL, "+  Send order?\n|  No\n"];
+    yield 'yes after transform' => [static fn(): mixed => Prompty::confirm('Send order?', cancel_on_no: TRUE, transform: static fn(bool $answer): bool => !$answer), self::KEY_RIGHT . self::KEY_ENTER, TRUE, "+  Send order?\n|  Yes\n"];
   }
 
   #[DataProvider('dataProviderLaterConditionsNotRun')]
@@ -86,7 +86,7 @@ final class PromptyWidgetCancelOnNoTest extends PromptyTestCase {
   public function testValidatorRejectingNoKeepsWidgetActive(): void {
     $validate = static fn(bool $answer): ?string => $answer ? NULL : 'Send the order to continue.';
 
-    $r = $this->promptyRun(fn(): mixed => Prompty::confirm('Send order?', default: FALSE, cancel_on_no: TRUE, validate: $validate, ctx: $this->defaultCtx()), self::KEY_ENTER . 'y' . self::KEY_ENTER);
+    $r = $this->promptyRun(fn(): mixed => Prompty::confirm('Send order?', default: FALSE, cancel_on_no: TRUE, validate: $validate), self::KEY_ENTER . 'y' . self::KEY_ENTER);
 
     $this->assertTrue($r['result']);
     $this->assertStringContainsString('Send the order to continue.', $r['output']);

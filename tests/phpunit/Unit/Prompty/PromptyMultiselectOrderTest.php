@@ -8,6 +8,7 @@ use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptyMultiselectControl;
+use AlexSkrypnyk\Prompty\PromptyStepContext;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -32,11 +33,8 @@ final class PromptyMultiselectOrderTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderOrdered')]
   public function testOrdered(array $keys, string|\Closure $order, array $options, array $default_keys, array $expected): void {
-    $p = $this->createInstance();
-    $control = new PromptyMultiselectControl($p, $this->promptyRuntime($p), 'Extras');
-    $this->setProperty($control, 'options', $options);
-    $this->setProperty($control, 'order', $order);
-    $this->setProperty($control, 'defaultKeys', $default_keys);
+    $runtime = $this->promptyRuntime($this->createInstance());
+    $control = new PromptyMultiselectControl($runtime, new PromptyStepContext($runtime->text), 'Extras', $options, $default_keys, order: $order);
 
     $this->assertSame($expected, $this->callProtected($control, 'ordered', $keys));
   }
@@ -70,7 +68,6 @@ final class PromptyMultiselectOrderTest extends PromptyTestCase {
       default: ['herbs', 'bread'],
       order: static fn(string $a, string $b): int => strcmp(self::EXTRAS[$b], self::EXTRAS[$a]),
       discovered: $discovered,
-      ctx: $this->defaultCtx(),
     ), $keystrokes);
 
     $this->assertSame($expected, $r['result']);
@@ -93,7 +90,6 @@ final class PromptyMultiselectOrderTest extends PromptyTestCase {
       default: ['herbs', 'bread'],
       order: static fn(string $a, string $b): mixed => $returned,
       discovered: $discovered,
-      ctx: $this->defaultCtx(),
     ), $keystrokes);
   }
 
@@ -109,7 +105,6 @@ final class PromptyMultiselectOrderTest extends PromptyTestCase {
       options: self::EXTRAS,
       order: static fn(string $a, string $b): mixed => 'never called',
       discovered: ['olives'],
-      ctx: $this->defaultCtx(),
     ));
 
     $this->assertSame(['olives'], $r['result']);
@@ -121,7 +116,6 @@ final class PromptyMultiselectOrderTest extends PromptyTestCase {
       options: self::EXTRAS,
       default: ['herbs', 'bread'],
       order: $order,
-      ctx: $this->defaultCtx(),
     ), $keystrokes);
 
     $this->assertSame($expected, $r['result']);
@@ -156,19 +150,18 @@ final class PromptyMultiselectOrderTest extends PromptyTestCase {
   }
 
   public function testInteractiveCompletedLineFollowsTheOrder(): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: ['herbs', 'bread'], order: 'default', ctx: $this->defaultCtx()), self::KEY_ENTER);
+    $r = $this->promptyRun(fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: ['herbs', 'bread'], order: 'default'), self::KEY_ENTER);
 
     $this->assertStringContainsString('Herbs, Bread', $r['output']);
   }
 
   #[DataProvider('dataProviderDiscovered')]
-  public function testDiscovered(mixed $discovered, ?string $ctx_discovered, string $order, array $expected): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::multiselect('Extras',
+  public function testDiscovered(mixed $discovered, ?string $environment, string $order, array $expected): void {
+    $r = $this->promptyRun(fn(): mixed => self::askStep(['discovered' => $environment], 'multiselect', 'Extras',
       options: self::EXTRAS,
       default: ['herbs', 'bread'],
       order: $order,
       discovered: $discovered,
-      ctx: $this->defaultCtx(['discovered' => $ctx_discovered]),
     ));
 
     $this->assertSame($expected, $r['result']);
@@ -185,8 +178,8 @@ final class PromptyMultiselectOrderTest extends PromptyTestCase {
     yield 'comma string, default' => ['butter,olives,herbs', NULL, 'default', ['herbs', 'olives', 'butter']];
     yield 'comma string, selection' => ['butter,olives,herbs', NULL, 'selection', ['butter', 'olives', 'herbs']];
 
-    yield 'ctx value, default' => [NULL, 'butter,bread', 'default', ['bread', 'butter']];
-    yield 'ctx value, selection' => [NULL, 'butter,bread', 'selection', ['butter', 'bread']];
+    yield 'environment value, default' => [NULL, 'butter,bread', 'default', ['bread', 'butter']];
+    yield 'environment value, selection' => [NULL, 'butter,bread', 'selection', ['butter', 'bread']];
 
     yield 'duplicates keep the first position' => [['herbs', 'bread', 'herbs'], NULL, 'selection', ['herbs', 'bread']];
   }
@@ -250,7 +243,6 @@ final class PromptyMultiselectOrderTest extends PromptyTestCase {
 
           return NULL;
         },
-        ctx: $this->defaultCtx(),
       );
     }, self::KEY_ENTER);
 
@@ -264,7 +256,6 @@ final class PromptyMultiselectOrderTest extends PromptyTestCase {
       default: ['butter', 'olives'],
       scroll: 2,
       order: 'default',
-      ctx: $this->defaultCtx(),
     ), self::KEY_SPACE . self::KEY_ENTER);
 
     // Focus opens on 'olives', so the space unchecks it.
@@ -274,7 +265,7 @@ final class PromptyMultiselectOrderTest extends PromptyTestCase {
   #[DataProvider('dataProviderInvalidOrder')]
   public function testInvalidOrder(string $order): void {
     $this->assertWidgetRejects(
-      fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, order: $order, ctx: $this->defaultCtx()),
+      fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, order: $order),
       sprintf('Order "%s" for "Extras" is not valid. Use "options", "default" or "selection".', $order),
     );
   }

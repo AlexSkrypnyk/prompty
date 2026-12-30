@@ -32,21 +32,26 @@ final class PromptyLegendTest extends PromptyTestCase {
   /**
    * Context of a nested widget with a following sibling.
    */
-  protected const array CTX_AT_DEPTH = ['depth' => 1, 'is_last' => FALSE, 'open' => [1 => TRUE]];
+  protected const array STEP_AT_DEPTH = ['depth' => 1, 'open' => [1 => TRUE]];
 
-  #[DataProvider('dataProviderRenderLegend')]
-  #[Group('module:input')]
-  public function testRenderLegend(string $widget, bool $unicode, array $configure, int $depth, array $open, array $expected): void {
-    $p = $this->createAndSetInstance(['unicode' => $unicode, 'ansi' => FALSE, 'legend' => TRUE]);
+  #[DataProvider('dataProviderLegendLines')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
+  #[Group('module:pause')]
+  #[Group('module:select')]
+  public function testLegendLines(string $widget, bool $unicode, array $configure, int $depth, array $open, array $expected): void {
+    $this->createAndSetInstance(['unicode' => $unicode, 'ansi' => FALSE, 'legend' => TRUE]);
 
     if ($configure !== []) {
       Prompty::configure(...$configure);
     }
 
-    $this->assertSame($expected, $this->callProtectedLines($p, 'renderLegend', $widget, $depth, $open));
+    $this->assertSame($expected, $this->legendLines($widget, ['depth' => $depth, 'open' => $open]));
   }
 
-  public static function dataProviderRenderLegend(): \Iterator {
+  public static function dataProviderLegendLines(): \Iterator {
     yield 'text ascii' => ['text', FALSE, [], 0, [], ['|', '|  enter confirm']];
     yield 'select ascii' => ['select', FALSE, [], 0, [], ['|', '|  up/down move - enter confirm']];
     yield 'multiselect ascii' => ['multiselect', FALSE, [], 0, [], ['|', '|  up/down move - space toggle - enter confirm']];
@@ -72,11 +77,32 @@ final class PromptyLegendTest extends PromptyTestCase {
     yield 'wraps to the width' => ['multiselect', FALSE, ['width' => 24], 0, [], ['|', '|  up/down move - space', '|  toggle - enter', '|  confirm']];
   }
 
-  #[Group('module:input')]
-  public function testRenderLegendIsDim(): void {
-    $p = $this->createAndSetInstance(['unicode' => FALSE, 'ansi' => TRUE, 'legend' => TRUE]);
+  /**
+   * Render the legend of a control.
+   *
+   * @param string $widget
+   *   The widget method, or 'pause_enter' for a pause that takes only Enter.
+   * @param array{depth?: int, open?: array<int, bool>} $step
+   *   What the context of the step returns.
+   *
+   * @return string[]
+   *   The lines.
+   */
+  protected function legendLines(string $widget, array $step = []): array {
+    $arguments = match ($widget) {
+      'select', 'multiselect', 'suggest' => ['options' => self::COURSES],
+      'pause_enter' => ['enter_only' => TRUE],
+      default => [],
+    };
 
-    $lines = $this->callProtectedLines($p, 'renderLegend', 'text', 0, []);
+    return $this->callProtectedLines(self::createControl($step, explode('_', $widget)[0], 'Course', ...$arguments), 'legendLines');
+  }
+
+  #[Group('module:text')]
+  public function testLegendIsDim(): void {
+    $this->createAndSetInstance(['unicode' => FALSE, 'ansi' => TRUE, 'legend' => TRUE]);
+
+    $lines = $this->legendLines('text');
 
     $this->assertCount(2, $lines);
     $this->assertStringContainsString("\033[2menter confirm\033[0m", $lines[1]);
@@ -89,34 +115,34 @@ final class PromptyLegendTest extends PromptyTestCase {
   #[Group('module:confirm')]
   #[Group('module:pause')]
   #[Group('module:select')]
-  public function testWidgetDrawsLegend(\Closure $widget, array $ctx_overrides, string $expected): void {
-    $r = $this->promptyRun(fn(): mixed => $widget($this->ctx($ctx_overrides)), self::KEY_ESCAPE, ['legend' => TRUE]);
+  public function testWidgetDrawsLegend(\Closure $widget, array $step, string $expected): void {
+    $r = $this->promptyRun(fn(): mixed => $widget($step), self::KEY_ESCAPE, ['legend' => TRUE]);
 
     $this->assertNull($r['result']);
     $this->assertSame(1, substr_count($r['output'], $expected));
   }
 
   public static function dataProviderWidgetDrawsLegend(): \Iterator {
-    $text = static fn(array $ctx): mixed => Prompty::text('Dish name', placeholder: 'pear tart', ctx: $ctx);
-    $select = static fn(array $ctx): mixed => Prompty::select('Course', options: self::COURSES, ctx: $ctx);
-    $multiselect = static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, ctx: $ctx);
-    $suggest = static fn(array $ctx): mixed => Prompty::suggest('Dish', options: self::DISHES, ctx: $ctx);
-    $confirm = static fn(array $ctx): mixed => Prompty::confirm('Send order?', ctx: $ctx);
-    $pause = static fn(array $ctx): mixed => Prompty::pause('Press any key to start the order...', ctx: $ctx);
-    $pause_enter = static fn(array $ctx): mixed => Prompty::pause('Press Enter to send the order to the kitchen', enter_only: TRUE, ctx: $ctx);
+    $text = static fn(array $step): mixed => self::askStep($step, 'text', 'Dish name', placeholder: 'pear tart');
+    $select = static fn(array $step): mixed => self::askStep($step, 'select', 'Course', options: self::COURSES);
+    $multiselect = static fn(array $step): mixed => self::askStep($step, 'multiselect', 'Extras', options: self::EXTRAS);
+    $suggest = static fn(array $step): mixed => self::askStep($step, 'suggest', 'Dish', options: self::DISHES);
+    $confirm = static fn(array $step): mixed => self::askStep($step, 'confirm', 'Send order?');
+    $pause = static fn(array $step): mixed => self::askStep($step, 'pause', 'Press any key to start the order...');
+    $pause_enter = static fn(array $step): mixed => self::askStep($step, 'pause', 'Press Enter to send the order to the kitchen', enter_only: TRUE);
 
     yield 'text' => [$text, [], "|  pear tart█\n|\n|  enter confirm\n|\n"];
-    yield 'text nested' => [$text, self::CTX_AT_DEPTH, "|  |  pear tart█\n|  |  \n|  |  enter confirm\n|  |  \n"];
+    yield 'text nested' => [$text, self::STEP_AT_DEPTH, "|  |  pear tart█\n|  |  \n|  |  enter confirm\n|  |  \n"];
     yield 'select' => [$select, [], "|  ( ) Dessert\n|\n|  up/down move - enter confirm\n|\n"];
-    yield 'select nested' => [$select, self::CTX_AT_DEPTH, "|  |    ( ) Dessert\n|  |  \n|  |  up/down move - enter confirm\n|  |  \n"];
+    yield 'select nested' => [$select, self::STEP_AT_DEPTH, "|  |    ( ) Dessert\n|  |  \n|  |  up/down move - enter confirm\n|  |  \n"];
     yield 'multiselect' => [$multiselect, [], "|  [ ] Herbs\n|\n|  up/down move - space toggle - enter confirm\n|\n"];
-    yield 'multiselect nested' => [$multiselect, self::CTX_AT_DEPTH, "|  |    [ ] Herbs\n|  |  \n|  |  up/down move - space toggle - enter confirm\n|  |  \n"];
+    yield 'multiselect nested' => [$multiselect, self::STEP_AT_DEPTH, "|  |    [ ] Herbs\n|  |  \n|  |  up/down move - space toggle - enter confirm\n|  |  \n"];
     yield 'suggest' => [$suggest, [], "|  Onion Soup\n|\n|  type to filter - up/down move - enter confirm\n|\n"];
-    yield 'suggest nested' => [$suggest, self::CTX_AT_DEPTH, "|  |    Onion Soup\n|  |  \n|  |  type to filter - up/down move - enter confirm\n|  |  \n"];
+    yield 'suggest nested' => [$suggest, self::STEP_AT_DEPTH, "|  |    Onion Soup\n|  |  \n|  |  type to filter - up/down move - enter confirm\n|  |  \n"];
     yield 'confirm' => [$confirm, [], "|  (*) Yes / ( ) No\n|\n|  left/right toggle - y/n choose - enter confirm\n|\n"];
-    yield 'confirm nested' => [$confirm, self::CTX_AT_DEPTH, "|  |  (*) Yes / ( ) No\n|  |  \n|  |  left/right toggle - y/n choose - enter confirm\n|  |  \n"];
+    yield 'confirm nested' => [$confirm, self::STEP_AT_DEPTH, "|  |  (*) Yes / ( ) No\n|  |  \n|  |  left/right toggle - y/n choose - enter confirm\n|  |  \n"];
     yield 'pause' => [$pause, [], "o  Press any key to start the order...\n|\n|  any key continue\n|\n"];
-    yield 'pause nested' => [$pause, self::CTX_AT_DEPTH, "|  o  Press any key to start the order...\n|  |  \n|  |  any key continue\n|  |  \n"];
+    yield 'pause nested' => [$pause, self::STEP_AT_DEPTH, "|  o  Press any key to start the order...\n|  |  \n|  |  any key continue\n|  |  \n"];
     yield 'pause enter only' => [$pause_enter, [], "o  Press Enter to send the order to the kitchen\n|\n|  enter continue\n|\n"];
   }
 
@@ -128,38 +154,38 @@ final class PromptyLegendTest extends PromptyTestCase {
   #[Group('module:pause')]
   #[Group('module:select')]
   public function testWidgetDrawsNoLegendByDefault(\Closure $widget): void {
-    $r = $this->promptyRun(fn(): mixed => $widget($this->ctx()), self::KEY_ESCAPE);
+    $r = $this->promptyRun(fn(): mixed => $widget(), self::KEY_ESCAPE);
 
     $this->assertStringNotContainsString('enter confirm', $r['output']);
     $this->assertStringNotContainsString('continue', $r['output']);
   }
 
   public static function dataProviderWidgetDrawsNoLegendByDefault(): \Iterator {
-    yield 'text' => [static fn(array $ctx): mixed => Prompty::text('Dish name', ctx: $ctx)];
-    yield 'select' => [static fn(array $ctx): mixed => Prompty::select('Course', options: self::COURSES, ctx: $ctx)];
-    yield 'multiselect' => [static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, ctx: $ctx)];
-    yield 'suggest' => [static fn(array $ctx): mixed => Prompty::suggest('Dish', options: self::DISHES, ctx: $ctx)];
-    yield 'confirm' => [static fn(array $ctx): mixed => Prompty::confirm('Send order?', ctx: $ctx)];
-    yield 'pause' => [static fn(array $ctx): mixed => Prompty::pause('Press any key to start the order...', ctx: $ctx)];
+    yield 'text' => [static fn(): mixed => Prompty::text('Dish name')];
+    yield 'select' => [static fn(): mixed => Prompty::select('Course', options: self::COURSES)];
+    yield 'multiselect' => [static fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS)];
+    yield 'suggest' => [static fn(): mixed => Prompty::suggest('Dish', options: self::DISHES)];
+    yield 'confirm' => [static fn(): mixed => Prompty::confirm('Send order?')];
+    yield 'pause' => [static fn(): mixed => Prompty::pause('Press any key to start the order...')];
   }
 
   #[Group('module:select')]
   public function testLegendSitsAfterHelp(): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::select('Course', options: self::COURSES, help: 'Where the dish sits in the meal.', ctx: $this->ctx()), self::KEY_ESCAPE, ['legend' => TRUE]);
+    $r = $this->promptyRun(fn(): mixed => Prompty::select('Course', options: self::COURSES, help: 'Where the dish sits in the meal.'), self::KEY_ESCAPE, ['legend' => TRUE]);
 
     $this->assertStringContainsString("|  ( ) Dessert\n|\n|  Where the dish sits in the meal.\n|\n|  up/down move - enter confirm\n|\n", $r['output']);
   }
 
   #[Group('module:text')]
   public function testLegendSitsAfterError(): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', required: TRUE, ctx: $this->ctx()), self::KEY_ENTER . self::KEY_ESCAPE, ['legend' => TRUE]);
+    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', required: TRUE), self::KEY_ENTER . self::KEY_ESCAPE, ['legend' => TRUE]);
 
     $this->assertStringContainsString("|  █\n|  ! Required.\n|\n|  enter confirm\n|\n", $r['output']);
   }
 
   #[Group('module:text')]
   public function testCompletedLineDrawsNoLegend(): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', ctx: $this->ctx()), 'pear tart' . self::KEY_ENTER, ['legend' => TRUE]);
+    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name'), 'pear tart' . self::KEY_ENTER, ['legend' => TRUE]);
 
     $this->assertSame('pear tart', $r['result']);
     $completed_at = strrpos($r['output'], "+  Dish name\n");
@@ -169,7 +195,7 @@ final class PromptyLegendTest extends PromptyTestCase {
 
   #[Group('module:text')]
   public function testCancelledLineDrawsNoLegend(): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', ctx: $this->ctx()), 'pear' . self::KEY_ESCAPE, ['legend' => TRUE]);
+    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name'), 'pear' . self::KEY_ESCAPE, ['legend' => TRUE]);
 
     $this->assertNull($r['result']);
     $cancelled_at = strrpos($r['output'], "o  Dish name\n");
@@ -179,7 +205,7 @@ final class PromptyLegendTest extends PromptyTestCase {
 
   #[Group('module:text')]
   public function testDiscoveredAnswerDrawsNoLegend(): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', discovered: 'pear tart', ctx: $this->ctx()), '', ['legend' => TRUE]);
+    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', discovered: 'pear tart'), '', ['legend' => TRUE]);
 
     $this->assertSame('pear tart', $r['result']);
     $this->assertStringNotContainsString('enter confirm', $r['output']);

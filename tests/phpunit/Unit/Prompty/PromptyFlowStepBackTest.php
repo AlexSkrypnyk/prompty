@@ -8,6 +8,7 @@ use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyKeyReader;
 use AlexSkrypnyk\Prompty\PromptyStepInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
@@ -23,6 +24,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyKeyReader::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:base')]
@@ -599,6 +601,83 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     yield 'label blank' => [['labels' => ['legend_back' => '']], NULL];
   }
 
+  /**
+   * Tests that a widget in a callback of a step does not step the flow back.
+   */
+  #[DataProvider('dataProviderWidgetInCallbackIgnoresTheKey')]
+  #[Group('module:text')]
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
+  public function testWidgetInCallbackIgnoresTheKey(\Closure $build): void {
+    Prompty::configure(legend: TRUE);
+    $seen = [];
+    $ask = static function () use (&$seen): string {
+      $answer = Prompty::text('Who sits there?');
+      $seen[] = $answer;
+
+      return (string) $answer;
+    };
+
+    $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $build($flow->text('guest', 'Guest name'), $ask), 'Ann' . self::KEY_ENTER . self::KEY_CTRL_U . 'Bea' . self::KEY_ENTER . self::KEY_ENTER);
+
+    $this->assertSame(['Bea'], $seen);
+    $this->assertIsArray($r['result']);
+    $this->assertSame('Ann', $r['result']['guest']);
+    $this->assertStringContainsString("+  Who sits there?\n|  Bea\n", $r['screen']);
+  }
+
+  public static function dataProviderWidgetInCallbackIgnoresTheKey(): \Iterator {
+    yield 'default of a step' => [static fn(PromptyFlow $flow, \Closure $ask): PromptyFlow => $flow->text('table', 'Table', default: $ask)];
+
+    yield 'action of a task' => [static fn(PromptyFlow $flow, \Closure $ask): PromptyFlow => $flow->task('table', 'Laying the table', static fn(): bool => $ask() === 'Bea')];
+  }
+
+  /**
+   * Tests that a widget in a callback does not make its step one to reopen.
+   */
+  #[Group('module:text')]
+  #[Group('module:flow')]
+  public function testWidgetInCallbackDoesNotAskTheStep(): void {
+    $this->setEnvVars(['guest' => 'Ann']);
+    $ask = static fn(): string => (string) Prompty::text('Who books?');
+
+    $r = $this->runFlow(static fn(PromptyFlow $flow): PromptyFlow => $flow
+      ->text('guest', 'Guest name', default: $ask)
+      ->text('table', 'Table'), 'Bea' . self::KEY_ENTER . self::KEY_CTRL_U . '4' . self::KEY_ENTER);
+
+    // The first step took its answer from the environment, so the back key
+    // has no step to reopen.
+    $this->assertSame(['guest' => 'Ann', 'table' => '4'], $r['result']);
+    $this->assertSame('', $r['unread']);
+  }
+
+  /**
+   * Tests that a widget in a callback does not settle the connector.
+   */
+  #[Group('module:text')]
+  #[Group('module:confirm')]
+  #[Group('module:flow')]
+  public function testWidgetInCallbackDoesNotSettleTheConnector(): void {
+    $seen = [];
+
+    $r = $this->runFlow(static function (PromptyFlow $flow) use (&$seen): PromptyFlow {
+      return $flow
+        ->text('dish', 'Dish name')
+          ->children()
+            ->text('garnish', 'Garnish', default: static fn(): string => Prompty::confirm('Fresh herbs?') === TRUE ? 'mint' : 'none')
+            ->text('note', 'Note')
+              ->when(static function (array $results) use (&$seen): bool {
+                $seen[] = $results['garnish'];
+
+                return $results['garnish'] === 'mint';
+              })
+          ->end();
+    }, 'soup' . str_repeat(self::KEY_ENTER, 4));
+
+    $this->assertSame(['dish' => 'soup', 'garnish' => 'mint', 'note' => ''], $r['result']);
+    $this->assertSame(['mint'], array_values(array_unique($seen, SORT_REGULAR)));
+  }
+
   #[Group('module:text')]
   public function testStandaloneWidgetIgnoresTheKey(): void {
     $stream = $this->installKeystrokes(self::KEY_CTRL_U . 'Ann' . self::KEY_ENTER, FALSE);
@@ -738,7 +817,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     $p = $this->getStaticProperty('instance');
     $this->assertInstanceOf(Prompty::class, $p);
 
-    $this->assertSame($expected, $this->callProtected($p, 'readKey'));
+    $this->assertSame($expected, (new PromptyKeyReader($this->promptyRuntime($p)))->readKey());
 
     fclose($stream);
   }
@@ -767,16 +846,17 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     $p = $this->getStaticProperty('instance');
     $this->assertInstanceOf(Prompty::class, $p);
 
-    $ask = function () use ($p): ?string {
-      $this->callProtected($p, 'recordAsked');
-      $key = $this->callProtected($p, 'readKey');
-      $this->assertIsString($key);
+    $reader = new PromptyKeyReader($this->promptyRuntime($p));
 
-      if ($this->callProtected($p, 'requestBack', $key) === TRUE) {
+    $ask = static function () use ($p, $reader): ?string {
+      $p->recordAsked();
+      $key = $reader->readKey();
+
+      if ($p->requestBack($key)) {
         return NULL;
       }
 
-      $this->callProtected($p, 'recordInput', $key);
+      $p->recordInput($key);
 
       return $key;
     };

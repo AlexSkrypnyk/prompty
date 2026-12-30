@@ -5,32 +5,27 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty;
 
 /**
- * Adds the suggest step to a flow builder.
+ * Adds the text input step to a flow builder.
  *
- * @prompty-module suggest
+ * @prompty-module text
  */
-trait PromptySuggestStepTrait {
+trait PromptyTextStepTrait {
 
   /**
-   * Adds a text input step that suggests matching options.
+   * Adds a text input step.
    *
    * @param string $key
    *   The step key the answer is stored under.
    * @param string|\Closure $label
    *   The widget label.
-   * @param array<int|string, string>|\Closure $options
-   *   The suggestions, or a closure that receives the typed text and returns
-   *   them. This closure does not receive the answers.
    * @param string|\Closure $default
    *   Pre-filled value that the first printable key replaces.
    * @param string|\Closure $placeholder
    *   Placeholder text shown while the input is empty. It is never the answer.
    * @param string|\Closure $description
    *   Optional description rendered below the label.
-   * @param int|\Closure|null $scroll
-   *   Suggestions drawn at once. NULL uses the configured value.
    * @param string|\Closure $help
-   *   Optional help rendered below the suggestions.
+   *   Optional help rendered below the input.
    * @param mixed $discovered
    *   Pre-filled value that bypasses interactive input.
    * @param callable|null $transform
@@ -43,16 +38,14 @@ trait PromptySuggestStepTrait {
    * @return static
    *   The flow.
    *
-   * @see \AlexSkrypnyk\Prompty\Prompty::suggest()
+   * @see \AlexSkrypnyk\Prompty\Prompty::text()
    */
-  public function suggest(
+  public function text(
     string $key,
     string|\Closure $label,
-    array|\Closure $options = [],
     string|\Closure $default = '',
     string|\Closure $placeholder = '',
     string|\Closure $description = '',
-    int|\Closure|null $scroll = NULL,
     string|\Closure $help = '',
     mixed $discovered = NULL,
     ?callable $transform = NULL,
@@ -64,15 +57,14 @@ trait PromptySuggestStepTrait {
       'default' => $default,
       'placeholder' => $placeholder,
       'description' => $description,
-      'scroll' => $scroll,
       'help' => $help,
       'discovered' => $discovered,
       'required' => $required,
     ];
 
-    $fixed = ['options' => $options, 'transform' => $transform, 'validate' => $validate];
+    $fixed = ['transform' => $transform, 'validate' => $validate];
 
-    return $this->addWidget($key, Prompty::suggest(...), $resolved, $fixed);
+    return $this->addWidget($key, PromptyTextControl::class, $resolved, $fixed);
   }
 
 }

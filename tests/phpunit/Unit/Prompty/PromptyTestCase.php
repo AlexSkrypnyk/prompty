@@ -6,6 +6,8 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyBase;
+use AlexSkrypnyk\Prompty\PromptyControl;
+use AlexSkrypnyk\Prompty\PromptyRuntime;
 use AlexSkrypnyk\Prompty\PromptyTestTrait;
 use PHPUnit\Framework\TestCase;
 
@@ -24,29 +26,44 @@ abstract class PromptyTestCase extends TestCase {
   protected array $envKeys = [];
 
   /**
-   * Default widget context array.
+   * Create a control of the singleton, placed at a step of a flow.
    *
-   * @param array<string, mixed> $overrides
-   *   Overrides.
+   * @param array{depth?: int, open?: array<int, bool>, number?: string|null, discovered?: mixed} $step
+   *   What the context of the step returns.
+   * @param string $widget
+   *   The name of the widget method.
+   * @param mixed ...$arguments
+   *   The arguments of the widget method.
    *
-   * @return array<string, mixed>
-   *   Context array.
+   * @return \AlexSkrypnyk\Prompty\PromptyControl<string|bool|list<string>>
+   *   The control.
    */
-  protected function defaultCtx(array $overrides = []): array {
-    return array_merge(['depth' => 0, 'is_last' => FALSE, 'open' => [], 'number' => NULL, 'discovered' => NULL], $overrides);
+  protected static function createControl(array $step, string $widget, mixed ...$arguments): PromptyControl {
+    $p = (new \ReflectionMethod(Prompty::class, 'instance'))->invoke(NULL);
+    self::assertInstanceOf(Prompty::class, $p);
+    $runtime = (new \ReflectionProperty($p, 'runtime'))->getValue($p);
+    self::assertInstanceOf(PromptyRuntime::class, $runtime);
+    /** @var class-string<\AlexSkrypnyk\Prompty\PromptyControl<string|bool|list<string>>> $control */
+    $control = Prompty::class . ucfirst($widget) . 'Control';
+
+    return new $control($runtime, new PromptyStepContextStub($runtime->text, $step), ...$arguments);
   }
 
   /**
-   * Build a context array carrying the confirm truthy and falsy lists.
+   * Ask with a control that createControl() creates from the same arguments.
    *
-   * @param array<string, mixed> $overrides
-   *   Context overrides.
+   * @param array{depth?: int, open?: array<int, bool>, number?: string|null, discovered?: mixed} $step
+   *   What the context of the step returns.
+   * @param string $widget
+   *   The name of the widget method.
+   * @param mixed ...$arguments
+   *   The arguments of the widget method.
    *
-   * @return array<string, mixed>
-   *   Context array.
+   * @return mixed
+   *   The answer.
    */
-  protected function ctx(array $overrides = []): array {
-    return $this->defaultCtx(array_merge(['truthy' => ['1', 'true', 'yes'], 'falsy' => ['0', 'false', 'no']], $overrides));
+  protected static function askStep(array $step, string $widget, mixed ...$arguments): mixed {
+    return self::createControl($step, $widget, ...$arguments)->ask();
   }
 
   /**

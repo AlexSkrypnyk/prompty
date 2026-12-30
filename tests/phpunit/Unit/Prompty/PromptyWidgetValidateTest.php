@@ -41,13 +41,13 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
   /**
    * Context of a nested widget with a following sibling.
    */
-  protected const array CTX_AT_DEPTH = ['depth' => 1, 'is_last' => FALSE, 'open' => [1 => TRUE]];
+  protected const array STEP_AT_DEPTH = ['depth' => 1, 'open' => [1 => TRUE]];
 
   /**
    * Builds a text widget call that takes a validator and a context.
    */
   protected static function textWidget(string $default = ''): \Closure {
-    return static fn(?\Closure $validate, array $ctx, mixed $discovered = NULL): mixed => Prompty::text('Dish name', default: $default, placeholder: 'pear tart', discovered: $discovered, validate: $validate, ctx: $ctx);
+    return static fn(?\Closure $validate, array $step, mixed $discovered = NULL): mixed => self::askStep($step, 'text', 'Dish name', default: $default, placeholder: 'pear tart', discovered: $discovered, validate: $validate);
   }
 
   /**
@@ -57,14 +57,14 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
    *   Map of option key to display label.
    */
   protected static function selectWidget(array $options = self::COURSES): \Closure {
-    return static fn(?\Closure $validate, array $ctx, mixed $discovered = NULL): mixed => Prompty::select('Course', options: $options, discovered: $discovered, validate: $validate, ctx: $ctx);
+    return static fn(?\Closure $validate, array $step, mixed $discovered = NULL): mixed => self::askStep($step, 'select', 'Course', options: $options, discovered: $discovered, validate: $validate);
   }
 
   /**
    * Builds a multiselect widget call that takes a validator and a context.
    */
   protected static function multiselectWidget(): \Closure {
-    return static fn(?\Closure $validate, array $ctx, mixed $discovered = NULL): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, discovered: $discovered, validate: $validate, ctx: $ctx);
+    return static fn(?\Closure $validate, array $step, mixed $discovered = NULL): mixed => self::askStep($step, 'multiselect', 'Extras', options: self::EXTRAS, discovered: $discovered, validate: $validate);
   }
 
   /**
@@ -76,14 +76,14 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
    *   Text seeded into the input buffer.
    */
   protected static function suggestWidget(array|\Closure $options = self::DISHES, string $default = ''): \Closure {
-    return static fn(?\Closure $validate, array $ctx, mixed $discovered = NULL): mixed => Prompty::suggest('Dish', options: $options, default: $default, placeholder: 'pear tart', discovered: $discovered, validate: $validate, ctx: $ctx);
+    return static fn(?\Closure $validate, array $step, mixed $discovered = NULL): mixed => self::askStep($step, 'suggest', 'Dish', options: $options, default: $default, placeholder: 'pear tart', discovered: $discovered, validate: $validate);
   }
 
   /**
    * Builds a confirm widget call that takes a validator and a context.
    */
   protected static function confirmWidget(bool $default = TRUE): \Closure {
-    return static fn(?\Closure $validate, array $ctx, mixed $discovered = NULL): mixed => Prompty::confirm('Send order?', default: $default, discovered: $discovered, validate: $validate, ctx: $ctx);
+    return static fn(?\Closure $validate, array $step, mixed $discovered = NULL): mixed => self::askStep($step, 'confirm', 'Send order?', default: $default, discovered: $discovered, validate: $validate);
   }
 
   /**
@@ -95,7 +95,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
    *   Receives an answer and returns what the validator returns for it.
    * @param string $keystrokes
    *   Raw keystroke bytes to feed.
-   * @param array<string, mixed> $ctx_overrides
+   * @param array{depth?: int, open?: array<int, bool>} $step
    *   Context overrides.
    * @param array<string, mixed> $config
    *   Prompty configuration overrides.
@@ -104,7 +104,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
    *   The widget return value, the captured output, and the answers and flow
    *   results the validator received, 1 entry per call.
    */
-  protected function runValidated(\Closure $widget, \Closure $verdict, string $keystrokes, array $ctx_overrides = [], array $config = []): array {
+  protected function runValidated(\Closure $widget, \Closure $verdict, string $keystrokes, array $step = [], array $config = []): array {
     $answers = [];
     $results = [];
 
@@ -115,7 +115,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
       return $verdict($value);
     };
 
-    $r = $this->promptyRun(fn(): mixed => $widget($validate, $this->defaultCtx($ctx_overrides)), $keystrokes, $config);
+    $r = $this->promptyRun(fn(): mixed => $widget($validate, $step), $keystrokes, $config);
 
     return ['result' => $r['result'], 'output' => $r['output'], 'answers' => $answers, 'results' => $results];
   }
@@ -284,41 +284,41 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
   #[Group('module:suggest')]
   #[Group('module:confirm')]
   #[Group('module:select')]
-  public function testErrorRendering(\Closure $widget, string $keystrokes, array $ctx_overrides, array $config, string $expected): void {
-    $r = $this->runValidated($widget, fn(): string => self::MESSAGE, $keystrokes . self::KEY_ENTER . self::KEY_ESCAPE, $ctx_overrides, $config);
+  public function testErrorRendering(\Closure $widget, string $keystrokes, array $step, array $config, string $expected): void {
+    $r = $this->runValidated($widget, fn(): string => self::MESSAGE, $keystrokes . self::KEY_ENTER . self::KEY_ESCAPE, $step, $config);
 
     $this->assertStringContainsString($expected, $r['output']);
   }
 
   public static function dataProviderErrorRendering(): \Iterator {
     yield 'text' => [self::textWidget(), 'pear', [], [], "|  pear█\n|  ! " . self::MESSAGE . "\n|\n"];
-    yield 'text nested' => [self::textWidget(), 'pear', self::CTX_AT_DEPTH, [], "|  |  pear█\n|  |  ! " . self::MESSAGE . "\n|  |  \n"];
+    yield 'text nested' => [self::textWidget(), 'pear', self::STEP_AT_DEPTH, [], "|  |  pear█\n|  |  ! " . self::MESSAGE . "\n|  |  \n"];
     yield 'text unicode' => [self::textWidget(), 'pear', [], ['unicode' => TRUE], "│  pear█\n│  ▲ " . self::MESSAGE . "\n│\n"];
     yield 'select' => [self::selectWidget(), '', [], [], "|  ( ) Dessert\n|  ! " . self::MESSAGE . "\n|\n"];
-    yield 'select nested' => [self::selectWidget(), '', self::CTX_AT_DEPTH, [], "|  |    ( ) Dessert\n|  |  ! " . self::MESSAGE . "\n|  |  \n"];
+    yield 'select nested' => [self::selectWidget(), '', self::STEP_AT_DEPTH, [], "|  |    ( ) Dessert\n|  |  ! " . self::MESSAGE . "\n|  |  \n"];
     yield 'multiselect' => [self::multiselectWidget(), '', [], [], "|  [ ] Herbs\n|  ! " . self::MESSAGE . "\n|\n"];
-    yield 'multiselect nested' => [self::multiselectWidget(), '', self::CTX_AT_DEPTH, [], "|  |    [ ] Herbs\n|  |  ! " . self::MESSAGE . "\n|  |  \n"];
+    yield 'multiselect nested' => [self::multiselectWidget(), '', self::STEP_AT_DEPTH, [], "|  |    [ ] Herbs\n|  |  ! " . self::MESSAGE . "\n|  |  \n"];
     yield 'suggest' => [self::suggestWidget(), 'pear', [], [], "|  pear█\n|  Pear Tart\n|  ! " . self::MESSAGE . "\n|\n"];
-    yield 'suggest nested' => [self::suggestWidget(), 'pear', self::CTX_AT_DEPTH, [], "|  |  pear█\n|  |    Pear Tart\n|  |  ! " . self::MESSAGE . "\n|  |  \n"];
+    yield 'suggest nested' => [self::suggestWidget(), 'pear', self::STEP_AT_DEPTH, [], "|  |  pear█\n|  |    Pear Tart\n|  |  ! " . self::MESSAGE . "\n|  |  \n"];
     yield 'suggest with no suggestions' => [self::suggestWidget(), 'x', [], [], "|  x█\n|  ! " . self::MESSAGE . "\n|\n"];
     yield 'confirm' => [self::confirmWidget(), '', [], [], "|  (*) Yes / ( ) No\n|  ! " . self::MESSAGE . "\n|\n"];
-    yield 'confirm nested' => [self::confirmWidget(), '', self::CTX_AT_DEPTH, [], "|  |  (*) Yes / ( ) No\n|  |  ! " . self::MESSAGE . "\n|  |  \n"];
+    yield 'confirm nested' => [self::confirmWidget(), '', self::STEP_AT_DEPTH, [], "|  |  (*) Yes / ( ) No\n|  |  ! " . self::MESSAGE . "\n|  |  \n"];
     yield 'text error sits above help' => [
-      static fn(?\Closure $validate, array $ctx): mixed => Prompty::text('Dish name', help: 'Written on the order ticket.', validate: $validate, ctx: $ctx),
+      static fn(?\Closure $validate, array $step): mixed => self::askStep($step, 'text', 'Dish name', help: 'Written on the order ticket.', validate: $validate),
       'pear',
       [],
       [],
       "|  pear█\n|  ! " . self::MESSAGE . "\n|\n|  Written on the order ticket.\n|\n",
     ];
     yield 'select error sits above help nested' => [
-      static fn(?\Closure $validate, array $ctx): mixed => Prompty::select('Course', options: self::COURSES, help: 'Arrows to move, enter to confirm.', validate: $validate, ctx: $ctx),
+      static fn(?\Closure $validate, array $step): mixed => self::askStep($step, 'select', 'Course', options: self::COURSES, help: 'Arrows to move, enter to confirm.', validate: $validate),
       '',
-      self::CTX_AT_DEPTH,
+      self::STEP_AT_DEPTH,
       [],
       "|  |    ( ) Dessert\n|  |  ! " . self::MESSAGE . "\n|  |  \n|  |  Arrows to move, enter to confirm.\n|  |  \n",
     ];
     yield 'suggest error sits above help' => [
-      static fn(?\Closure $validate, array $ctx): mixed => Prompty::suggest('Dish', options: self::DISHES, help: 'Arrows to pick a suggestion.', validate: $validate, ctx: $ctx),
+      static fn(?\Closure $validate, array $step): mixed => self::askStep($step, 'suggest', 'Dish', options: self::DISHES, help: 'Arrows to pick a suggestion.', validate: $validate),
       'pear',
       [],
       [],
@@ -524,7 +524,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
     $this->captureOutputThrows(
       \UnexpectedValueException::class,
       sprintf('Validator for "Dish name" returned %s. A validator returns NULL for a valid answer or an error message string.', $type),
-      fn(): mixed => Prompty::text('Dish name', discovered: $discovered, validate: fn(): mixed => $returned, ctx: $this->defaultCtx()),
+      fn(): mixed => Prompty::text('Dish name', discovered: $discovered, validate: fn(): mixed => $returned),
       FALSE,
     );
 
@@ -549,7 +549,6 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
     $this->captureOutputThrows(\RuntimeException::class, 'The board is offline.', fn(): mixed => Prompty::text('Dish name',
       discovered: $discovered,
       validate: fn(): never => throw new \RuntimeException('The board is offline.'),
-      ctx: $this->defaultCtx(),
     ));
 
     fclose($stream);
@@ -578,7 +577,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
   #[Group('module:suggest')]
   #[Group('module:confirm')]
   #[Group('module:select')]
-  public function testDiscoveredRejected(\Closure $widget, mixed $discovered, ?string $ctx_discovered, string $message, string $output): void {
+  public function testDiscoveredRejected(\Closure $widget, mixed $discovered, ?string $environment, string $message, string $output): void {
     $answers = [];
     $validate = function (mixed $value) use (&$answers): string {
       $answers[] = $value;
@@ -586,7 +585,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
       return self::MESSAGE;
     };
 
-    $this->assertWidgetRejects(fn(): mixed => $widget($validate, $this->ctx(['discovered' => $ctx_discovered]), $discovered), $message, output: $output);
+    $this->assertWidgetRejects(fn(): mixed => $widget($validate, ['discovered' => $environment], $discovered), $message, output: $output);
     $this->assertCount(1, $answers);
   }
 
@@ -628,7 +627,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
       return NULL;
     };
 
-    $r = $this->promptyRun(fn(): mixed => $widget($validate, $this->ctx(), $discovered));
+    $r = $this->promptyRun(fn(): mixed => $widget($validate, [], $discovered));
 
     $this->assertSame($expected, $r['result']);
     $this->assertSame([$expected], $answers);
@@ -654,7 +653,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
       return self::MESSAGE;
     };
 
-    $this->assertWidgetRejects(fn(): mixed => $widget($validate, $this->ctx(), $discovered), $message);
+    $this->assertWidgetRejects(fn(): mixed => $widget($validate, [], $discovered), $message);
     $this->assertSame(0, $calls);
   }
 
@@ -674,7 +673,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
     $stream = $this->installKeystrokes(self::KEY_ENTER);
     Prompty::configure(interactive: FALSE);
 
-    $output = $this->captureOutputThrows(\InvalidArgumentException::class, $message, fn(): mixed => $widget(fn(): string => self::MESSAGE, $this->ctx(), $discovered), TRUE);
+    $output = $this->captureOutputThrows(\InvalidArgumentException::class, $message, fn(): mixed => $widget(fn(): string => self::MESSAGE, [], $discovered), TRUE);
 
     $this->assertSame($expected, $output);
     $this->assertSame(0, ftell($stream));
@@ -717,7 +716,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
 
     $result = NULL;
     $this->captureOutput(function () use ($widget, $validate, &$result): void {
-      $result = $widget($validate, $this->ctx());
+      $result = $widget($validate, []);
     });
 
     $this->assertSame($expected, $result);
@@ -748,18 +747,18 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
       return NULL;
     };
 
-    $r = $this->promptyRun(fn(): mixed => $widget($validate, $this->ctx(), $discovered), $keystrokes);
+    $r = $this->promptyRun(fn(): mixed => $widget($validate, $discovered), $keystrokes);
 
     $this->assertSame($expected, $r['result']);
     $this->assertSame([$expected], $answers);
   }
 
   public static function dataProviderValidatorReceivesTransformedAnswer(): \Iterator {
-    $text = static fn(?\Closure $validate, array $ctx, mixed $discovered): mixed => Prompty::text('Dish name', discovered: $discovered, transform: static fn(string $value): string => ucwords($value), validate: $validate, ctx: $ctx);
-    $select = static fn(?\Closure $validate, array $ctx, mixed $discovered): mixed => Prompty::select('Course', options: self::COURSES, discovered: $discovered, transform: static fn(string $key): string => $key . '-course', validate: $validate, ctx: $ctx);
-    $multiselect = static fn(?\Closure $validate, array $ctx, mixed $discovered): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, discovered: $discovered, transform: static fn(array $keys): array => array_reverse($keys), validate: $validate, ctx: $ctx);
-    $suggest = static fn(?\Closure $validate, array $ctx, mixed $discovered): mixed => Prompty::suggest('Dish', options: self::DISHES, discovered: $discovered, transform: static fn(string $dish): string => ucwords(trim($dish)), validate: $validate, ctx: $ctx);
-    $confirm = static fn(?\Closure $validate, array $ctx, mixed $discovered): mixed => Prompty::confirm('Send order?', discovered: $discovered, transform: static fn(bool $should_send): bool => !$should_send, validate: $validate, ctx: $ctx);
+    $text = static fn(?\Closure $validate, mixed $discovered): mixed => Prompty::text('Dish name', discovered: $discovered, transform: static fn(string $value): string => ucwords($value), validate: $validate);
+    $select = static fn(?\Closure $validate, mixed $discovered): mixed => Prompty::select('Course', options: self::COURSES, discovered: $discovered, transform: static fn(string $key): string => $key . '-course', validate: $validate);
+    $multiselect = static fn(?\Closure $validate, mixed $discovered): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, discovered: $discovered, transform: static fn(array $keys): array => array_reverse($keys), validate: $validate);
+    $suggest = static fn(?\Closure $validate, mixed $discovered): mixed => Prompty::suggest('Dish', options: self::DISHES, discovered: $discovered, transform: static fn(string $dish): string => ucwords(trim($dish)), validate: $validate);
+    $confirm = static fn(?\Closure $validate, mixed $discovered): mixed => Prompty::confirm('Send order?', discovered: $discovered, transform: static fn(bool $should_send): bool => !$should_send, validate: $validate);
 
     yield 'text interactive' => [$text, 'pear tart' . self::KEY_ENTER, NULL, 'Pear Tart'];
     yield 'text discovered' => [$text, '', 'onion soup', 'Onion Soup'];
@@ -779,7 +778,6 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
     $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name',
       transform: fn(string $value): string => trim($value),
       validate: fn(string $dish): ?string => $dish === '' ? self::MESSAGE : NULL,
-      ctx: $this->ctx(),
     ), self::KEY_SPACE . self::KEY_SPACE . self::KEY_ENTER . 'pear' . self::KEY_ENTER);
 
     $this->assertSame('pear', $r['result']);
@@ -792,7 +790,6 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
       discovered: 'pear',
       transform: fn(string $value): string => strtoupper($value),
       validate: fn(string $dish): ?string => $dish === 'PEAR' ? self::MESSAGE : NULL,
-      ctx: $this->ctx(),
     ), sprintf('Discovered value "PEAR" for "Dish name" is not valid. %s', self::MESSAGE), output: self::failedOutput('Dish name', 'PEAR', self::MESSAGE));
   }
 

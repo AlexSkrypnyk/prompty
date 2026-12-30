@@ -8,6 +8,7 @@ namespace AlexSkrypnyk\Prompty;
  * Asks a yes or no question.
  *
  * @prompty-module confirm
+ * @prompty-requires input
  * @prompty-internal
  *
  * @extends \AlexSkrypnyk\Prompty\PromptyControl<bool>
@@ -17,31 +18,57 @@ class PromptyConfirmControl extends PromptyControl {
   /**
    * Whether 'yes' has focus.
    */
-  protected bool $isYes = TRUE;
+  protected bool $isYes;
 
   /**
    * Whether the answer 'no' cancels.
    */
-  protected bool $shouldCancelOnNo = FALSE;
+  protected bool $shouldCancelOnNo;
 
   /**
-   * Asks the question.
+   * Constructs a confirm control.
    *
+   * @param PromptyRuntime $runtime
+   *   The runtime of the instance.
+   * @param PromptyStepContext $context
+   *   The context of the step, or a neutral one outside a flow.
+   * @param string $label
+   *   The label.
    * @param bool $default
    *   The answer to focus, and the answer when no input is read.
+   * @param string $description
+   *   The description, or '' for none.
    * @param bool $cancel_on_no
    *   Whether the answer 'no' cancels.
-   *
-   * @return bool|null
-   *   The answer, or NULL when the user cancels or steps back.
+   * @param string $help
+   *   The help, or '' for none.
+   * @param mixed $discovered
+   *   The value that answers without input. NULL takes the one of the step.
+   * @param callable|null $transform
+   *   Receives the answer and returns the one to use.
+   * @param bool|string $required
+   *   TRUE or a message to reject an empty answer.
+   * @param callable|null $validate
+   *   Receives the answer and the flow results, and returns NULL or an error.
    */
-  public function ask(bool $default, bool $cancel_on_no): ?bool {
-    $this->isYes = (bool) $this->prompty->previousAnswer($this->ctx, $default, is_bool(...));
+  public function __construct(
+    PromptyRuntime $runtime,
+    PromptyStepContext $context,
+    string $label,
+    bool $default = TRUE,
+    string $description = '',
+    bool $cancel_on_no = FALSE,
+    string $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+  ) {
+    parent::__construct($runtime, $context, $label, $description, $help, $discovered, $transform, $required, $validate);
+
+    $this->isYes = (bool) $context->previous($default, is_bool(...));
     $this->shouldCancelOnNo = $cancel_on_no;
-
-    $given = $this->discovered === NULL ? NULL : $this->discoveredBool($this->discovered);
-
-    return $this->answer($given ?? ($this->isInteractive() ? NULL : $this->isYes));
+    $this->given = $this->discovered === NULL ? NULL : $this->discoveredBool($this->discovered);
   }
 
   /**
@@ -129,8 +156,8 @@ class PromptyConfirmControl extends PromptyControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function legendName(): string {
-    return 'confirm';
+  protected function legendKeys(): array {
+    return [$this->legendKey('toggle', 'horizontal'), $this->style->label('legend_yes_no'), ...parent::legendKeys()];
   }
 
   /**
@@ -169,20 +196,19 @@ class PromptyConfirmControl extends PromptyControl {
       return $value;
     }
 
-    /** @var array{truthy: list<string>, falsy: list<string>} $config */
-    $config = array_replace($this->prompty::config(), $this->ctx);
+    $config = $this->runtime->settings->current();
     $display = is_scalar($value) ? trim((string) $value) : get_debug_type($value);
     $normalize = static fn(string $token): string => strtolower(trim($token));
 
-    if (in_array($normalize($display), array_map($normalize, $config['truthy']), TRUE)) {
+    if (in_array($normalize($display), array_map($normalize, $config->truthy), TRUE)) {
       return TRUE;
     }
 
-    if (in_array($normalize($display), array_map($normalize, $config['falsy']), TRUE)) {
+    if (in_array($normalize($display), array_map($normalize, $config->falsy), TRUE)) {
       return FALSE;
     }
 
-    $accepted = implode(', ', [...$config['truthy'], ...$config['falsy']]);
+    $accepted = implode(', ', [...$config->truthy, ...$config->falsy]);
 
     throw new \InvalidArgumentException($this->text->printable(sprintf('Discovered value "%s" for "%s" is not a valid answer. Accepted values: %s.', $display, $this->label, $accepted)));
   }

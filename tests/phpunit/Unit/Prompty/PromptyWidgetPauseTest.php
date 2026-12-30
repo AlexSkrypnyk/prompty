@@ -7,6 +7,8 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyKeyReader;
+use AlexSkrypnyk\Prompty\PromptyRuntime;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,6 +20,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyKeyReader::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:base')]
@@ -30,7 +33,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
 
     $result = NULL;
     $this->captureOutput(function () use (&$result, $enter_only): void {
-      $result = Prompty::pause('Press any key to start the order...', enter_only: $enter_only, ctx: $this->defaultCtx());
+      $result = Prompty::pause('Press any key to start the order...', enter_only: $enter_only);
     });
 
     $this->assertTrue($result);
@@ -55,7 +58,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
   public function testPauseLeavesLaterKeys(): void {
     $stream = $this->installKeystrokes('éx');
 
-    $this->captureOutput(fn(): mixed => Prompty::pause('Press any key to start the order...', ctx: $this->defaultCtx()));
+    $this->captureOutput(fn(): mixed => Prompty::pause('Press any key to start the order...'));
 
     $this->assertSame('x', fread($stream, 1));
 
@@ -65,7 +68,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
   #[DataProvider('dataProviderPauseCancels')]
   #[Group('module:pause')]
   public function testPauseCancels(string $keystrokes, bool $enter_only): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::pause('Press any key to start the order...', enter_only: $enter_only, ctx: $this->defaultCtx()), $keystrokes);
+    $r = $this->promptyRun(fn(): mixed => Prompty::pause('Press any key to start the order...', enter_only: $enter_only), $keystrokes);
 
     $this->assertNull($r['result']);
     $this->assertStringEndsWith("o  Press any key to start the order...\n|  (cancelled)\n|\n", $r['output']);
@@ -82,7 +85,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
   #[DataProvider('dataProviderPauseRenders')]
   #[Group('module:pause')]
   public function testPauseRenders(array $arguments, string $expected): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::pause('Press any key to start the order...', ...$arguments, ctx: $this->defaultCtx()), 'x');
+    $r = $this->promptyRun(fn(): mixed => Prompty::pause('Press any key to start the order...', ...$arguments), 'x');
 
     $this->assertSame($expected, $r['output']);
   }
@@ -119,7 +122,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
     $this->installKeystrokes('x');
 
     ob_start();
-    Prompty::pause('Press any key to start the order...', description: 'The kitchen opens at noon.', erase: TRUE, ctx: $this->defaultCtx());
+    Prompty::pause('Press any key to start the order...', description: 'The kitchen opens at noon.', erase: TRUE);
     $output = (string) ob_get_clean();
 
     $this->assertStringEndsWith("\033[3A\r\033[J", $output);
@@ -235,7 +238,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
     $p = $this->getStaticProperty('instance');
     $this->assertInstanceOf(Prompty::class, $p);
 
-    $this->callProtected($p, 'readCharacterRest', $key);
+    (new PromptyKeyReader($this->promptyRuntime($p)))->readCharacterRest($key);
 
     $this->assertSame($expected, ftell($stream));
 
@@ -279,15 +282,15 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
     // so a regression fails the test instead of holding the suite.
     stream_set_timeout($input, 5);
 
-    $p = $this->createInstance();
-    $this->promptyRuntime($p)->readFrom($input);
+    $runtime = new PromptyRuntime();
+    $runtime->readFrom($input);
 
     if ($sent !== '') {
       fwrite($sender, $sent);
     }
 
     $started = microtime(TRUE);
-    $this->callProtected($p, 'readCharacterRest', $key);
+    (new PromptyKeyReader($runtime))->readCharacterRest($key);
 
     $this->assertLessThan(1, microtime(TRUE) - $started, 'readCharacterRest() waited for bytes that had not been sent.');
 

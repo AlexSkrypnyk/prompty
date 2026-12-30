@@ -8,6 +8,7 @@ namespace AlexSkrypnyk\Prompty;
  * Waits for a key.
  *
  * @prompty-module pause
+ * @prompty-requires input
  * @prompty-internal
  *
  * @extends \AlexSkrypnyk\Prompty\PromptyControl<bool>
@@ -17,29 +18,44 @@ class PromptyPauseControl extends PromptyControl {
   /**
    * Whether only Enter continues.
    */
-  protected bool $isEnterOnly = FALSE;
+  protected bool $isEnterOnly;
 
   /**
    * Whether the control is erased once the user continues.
    */
-  protected bool $shouldErase = FALSE;
+  protected bool $shouldErase;
 
   /**
-   * Waits for the key.
+   * Constructs a pause control.
    *
+   * @param PromptyRuntime $runtime
+   *   The runtime of the instance.
+   * @param PromptyStepContext $context
+   *   The context of the step, or a neutral one outside a flow.
+   * @param string $label
+   *   The label.
+   * @param string $description
+   *   The description, or '' for none.
+   * @param string $help
+   *   The help, or '' for none.
    * @param bool $enter_only
    *   Whether only Enter continues.
    * @param bool $erase
    *   Whether to erase the control once the user continues.
-   *
-   * @return bool|null
-   *   TRUE, or NULL when the user cancels or steps back.
    */
-  public function ask(bool $enter_only, bool $erase): ?bool {
+  public function __construct(
+    PromptyRuntime $runtime,
+    PromptyStepContext $context,
+    string $label,
+    string $description = '',
+    string $help = '',
+    bool $enter_only = FALSE,
+    bool $erase = FALSE,
+  ) {
+    parent::__construct($runtime, $context, $label, $description, $help);
+
     $this->isEnterOnly = $enter_only;
     $this->shouldErase = $erase;
-
-    return $this->answer($this->isInteractive() ? NULL : TRUE);
   }
 
   /**
@@ -87,7 +103,7 @@ class PromptyPauseControl extends PromptyControl {
       return parent::isSubmitted($key);
     }
 
-    $this->prompty->readCharacterRest($key);
+    $this->reader->readCharacterRest($key);
 
     return TRUE;
   }
@@ -106,7 +122,7 @@ class PromptyPauseControl extends PromptyControl {
       return parent::accept($answer, $rows);
     }
 
-    $this->prompty->settleOpen($answer, $this->open);
+    $this->context->settle($answer);
     $this->runtime->output->clearRows($rows);
 
     return $answer;
@@ -159,8 +175,8 @@ class PromptyPauseControl extends PromptyControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function legendName(): string {
-    return $this->isEnterOnly ? 'pause_enter' : 'pause';
+  protected function legendKeys(): array {
+    return [$this->style->label($this->isEnterOnly ? 'legend_continue' : 'legend_any_key')];
   }
 
 }

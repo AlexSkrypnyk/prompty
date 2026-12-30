@@ -48,7 +48,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
     $stream = $this->installKeystrokes($keystrokes);
 
     try {
-      $this->captureOutput(fn(): mixed => $widget($this->ctx()));
+      $this->captureOutput(fn(): mixed => $widget());
       $this->fail('A rejected answer did not throw.');
     }
     catch (PromptyValidationException $exception) {
@@ -67,7 +67,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
 
     [$text_keys, $text_read] = $keystrokes('pear');
     yield 'text' => [
-      static fn(array $ctx): mixed => Prompty::text('Dish name', validate: self::reject(), ctx: $ctx),
+      static fn(): mixed => Prompty::text('Dish name', validate: self::reject()),
       $text_keys,
       $text_read,
       'Dish name',
@@ -77,7 +77,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
 
     [$select_keys, $select_read] = $keystrokes(self::KEY_DOWN);
     yield 'select' => [
-      static fn(array $ctx): mixed => Prompty::select('Course', options: self::COURSES, validate: self::reject(), ctx: $ctx),
+      static fn(): mixed => Prompty::select('Course', options: self::COURSES, validate: self::reject()),
       $select_keys,
       $select_read,
       'Course',
@@ -87,7 +87,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
 
     [$multiselect_keys, $multiselect_read] = $keystrokes(self::KEY_SPACE . self::KEY_DOWN . self::KEY_SPACE);
     yield 'multiselect' => [
-      static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, validate: self::reject(), ctx: $ctx),
+      static fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, validate: self::reject()),
       $multiselect_keys,
       $multiselect_read,
       'Extras',
@@ -97,7 +97,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
 
     [$suggest_keys, $suggest_read] = $keystrokes('soup' . self::KEY_DOWN);
     yield 'suggest' => [
-      static fn(array $ctx): mixed => Prompty::suggest('Dish', options: ['Pear Tart', 'Onion Soup'], validate: self::reject(), ctx: $ctx),
+      static fn(): mixed => Prompty::suggest('Dish', options: ['Pear Tart', 'Onion Soup'], validate: self::reject()),
       $suggest_keys,
       $suggest_read,
       'Dish',
@@ -107,7 +107,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
 
     [$confirm_keys, $confirm_read] = $keystrokes(self::KEY_LEFT);
     yield 'confirm' => [
-      static fn(array $ctx): mixed => Prompty::confirm('Send order?', validate: self::reject(), ctx: $ctx),
+      static fn(): mixed => Prompty::confirm('Send order?', validate: self::reject()),
       $confirm_keys,
       $confirm_read,
       'Send order?',
@@ -121,7 +121,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
     $this->promptyThrowOnInvalid();
     $stream = $this->installKeystrokes('pear' . self::KEY_ENTER);
 
-    $output = $this->captureOutputThrows(PromptyValidationException::class, 'Value "pear" for "Dish name" is not valid. ' . self::MESSAGE, fn(): mixed => Prompty::text('Dish name', validate: self::reject(), ctx: $this->ctx()));
+    $output = $this->captureOutputThrows(PromptyValidationException::class, 'Value "pear" for "Dish name" is not valid. ' . self::MESSAGE, fn(): mixed => Prompty::text('Dish name', validate: self::reject()));
 
     $this->assertStringNotContainsString('! ' . self::MESSAGE, $output);
     fclose($stream);
@@ -134,7 +134,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
     $stream = $this->installKeystrokes(self::KEY_ENTER);
     Prompty::configure(interactive: $interactive);
 
-    $output = $this->captureOutputThrows(PromptyValidationException::class, $message, fn(): mixed => Prompty::text('Dish name', default: 'pear', discovered: $discovered, validate: self::reject(), ctx: $this->ctx()), FALSE);
+    $output = $this->captureOutputThrows(PromptyValidationException::class, $message, fn(): mixed => Prompty::text('Dish name', default: 'pear', discovered: $discovered, validate: self::reject()), FALSE);
 
     $this->assertSame('', $output);
     $this->assertSame(0, ftell($stream));
@@ -151,7 +151,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
     $this->promptyThrowOnInvalid();
     $stream = $this->installKeystrokes(self::KEY_ENTER);
 
-    $this->captureOutputThrows(\InvalidArgumentException::class, 'Value "onion" for "Dish name" is not valid. ' . self::MESSAGE, fn(): mixed => Prompty::text('Dish name', discovered: 'onion', validate: self::reject(), ctx: $this->ctx()));
+    $this->captureOutputThrows(\InvalidArgumentException::class, 'Value "onion" for "Dish name" is not valid. ' . self::MESSAGE, fn(): mixed => Prompty::text('Dish name', discovered: 'onion', validate: self::reject()));
 
     fclose($stream);
   }
@@ -160,7 +160,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
   public function testValidAnswerPasses(): void {
     $this->promptyThrowOnInvalid();
 
-    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', validate: fn(): ?string => NULL, ctx: $this->ctx()), 'pear tart' . self::KEY_ENTER);
+    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', validate: fn(): ?string => NULL), 'pear tart' . self::KEY_ENTER);
 
     $this->assertSame('pear tart', $r['result']);
   }
@@ -170,7 +170,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
   public function testSwitchOffRePrompts(\Closure $configure): void {
     $configure($this);
 
-    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', validate: self::reject(), ctx: $this->ctx()), 'pear' . self::KEY_ENTER);
+    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', validate: self::reject()), 'pear' . self::KEY_ENTER);
 
     $this->assertNull($r['result']);
     $this->assertStringContainsString('! ' . self::MESSAGE, $r['output']);
@@ -196,13 +196,13 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
   public function testSwitchLastsAcrossRuns(): void {
     $this->promptyThrowOnInvalid();
 
-    $first = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', ctx: $this->ctx()), 'pear' . self::KEY_ENTER);
+    $first = $this->promptyRun(fn(): mixed => Prompty::text('Dish name'), 'pear' . self::KEY_ENTER);
     $this->assertSame('pear', $first['result']);
 
     $this->expectException(PromptyValidationException::class);
     $this->expectExceptionMessage(self::MESSAGE);
 
-    $this->promptyRun(fn(): mixed => Prompty::text('Dish name', validate: self::reject(), ctx: $this->ctx()), 'pear' . self::KEY_ENTER);
+    $this->promptyRun(fn(): mixed => Prompty::text('Dish name', validate: self::reject()), 'pear' . self::KEY_ENTER);
   }
 
   #[Group('module:text')]
@@ -211,7 +211,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
     $level = ob_get_level();
 
     try {
-      $this->promptyRun(fn(): mixed => Prompty::text('Dish name', validate: self::reject(), ctx: $this->ctx()), 'pear' . self::KEY_ENTER);
+      $this->promptyRun(fn(): mixed => Prompty::text('Dish name', validate: self::reject()), 'pear' . self::KEY_ENTER);
       $this->fail('A rejected answer did not throw.');
     }
     catch (PromptyValidationException) {

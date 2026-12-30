@@ -236,7 +236,7 @@ trait PromptyFlowTrait {
 
       /** @var string $key */
       $key = $step['__key'];
-      /** @var callable(array<string, mixed>): (string|bool|list<string>|null) $call */
+      /** @var callable(PromptyRuntime, PromptyStepContext): (string|bool|list<string>|null) $call */
       $call = $step['__call'];
       /** @var list<array<string, mixed>> $children */
       $children = $step['__children'];
@@ -270,7 +270,7 @@ trait PromptyFlowTrait {
 
       $ctx = $this->openStep($key, $ctx);
       /** @var string|bool|list<string>|null $value */
-      $value = $ctx['replayed'] ?? $call($ctx);
+      $value = $ctx['replayed'] ?? $call($this->runtime, new PromptyInterimStepContext($this, $this->text, $ctx));
 
       if ($value === NULL) {
         $this->pending = NULL;

@@ -7,7 +7,9 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyKeyReader;
 use AlexSkrypnyk\Prompty\PromptyLayout;
+use AlexSkrypnyk\Prompty\PromptyRuntime;
 use AlexSkrypnyk\Prompty\PromptyText;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
@@ -26,6 +28,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyKeyReader::class)]
 #[CoversClass(PromptyLayout::class)]
 #[CoversClass(PromptyText::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
@@ -100,7 +103,7 @@ final class PromptyInputTest extends PromptyTestCase {
   public function testTextReturnsPrintableText(string $discovered, string $expected): void {
     $result = NULL;
     $this->captureOutput(function () use ($discovered, &$result): void {
-      $result = Prompty::text('Dish name', discovered: $discovered, ctx: $this->ctx());
+      $result = Prompty::text('Dish name', discovered: $discovered);
     });
 
     $this->assertSame($expected, $result);
@@ -126,13 +129,9 @@ final class PromptyInputTest extends PromptyTestCase {
   }
 
   public static function dataProviderNewlineKeepsTheTreeIntact(): \Iterator {
-    $ctx = ['depth' => 0, 'is_last' => FALSE, 'open' => [], 'number' => NULL, 'discovered' => NULL];
-    $ctx['truthy'] = ['1', 'true', 'yes'];
-    $ctx['falsy'] = ['0', 'false', 'no'];
-
-    $value = fn(): mixed => Prompty::text('Dish name', discovered: "first\nsecond", ctx: $ctx);
-    $label = fn(): mixed => Prompty::text("Dish\nname", discovered: 'plum compote', ctx: $ctx);
-    $option_label = fn(): mixed => Prompty::select('Course', options: ['alpha' => "Al\npha", 'main' => 'Main'], discovered: 'alpha', ctx: $ctx);
+    $value = fn(): mixed => Prompty::text('Dish name', discovered: "first\nsecond");
+    $label = fn(): mixed => Prompty::text("Dish\nname", discovered: 'plum compote');
+    $option_label = fn(): mixed => Prompty::select('Course', options: ['alpha' => "Al\npha", 'main' => 'Main'], discovered: 'alpha');
 
     yield 'newline in the value' => [$value, 'first second', "+  Dish name\n|  first second\n|\n"];
     yield 'newline in the label' => [$label, 'plum compote', "+  Dish name\n|  plum compote\n|\n"];
@@ -157,13 +156,9 @@ final class PromptyInputTest extends PromptyTestCase {
   }
 
   public static function dataProviderInteractiveOutputIsPrintable(): \Iterator {
-    $ctx = ['depth' => 0, 'is_last' => FALSE, 'open' => [], 'number' => NULL, 'discovered' => NULL];
-    $ctx['truthy'] = ['1', 'true', 'yes'];
-    $ctx['falsy'] = ['0', 'false', 'no'];
-
-    $select = fn(): mixed => Prompty::select('Course', options: ['alpha' => "Al\npha", 'main' => 'Main'], ctx: $ctx);
-    $text_with_default = fn(): mixed => Prompty::text('Dish name', default: "first\nsecond", ctx: $ctx);
-    $text = fn(): mixed => Prompty::text('Dish name', ctx: $ctx);
+    $select = fn(): mixed => Prompty::select('Course', options: ['alpha' => "Al\npha", 'main' => 'Main']);
+    $text_with_default = fn(): mixed => Prompty::text('Dish name', default: "first\nsecond");
+    $text = fn(): mixed => Prompty::text('Dish name');
 
     yield 'focused option label' => [$select, self::KEY_ENTER, 'alpha', 'Al pha', "Al\npha"];
     yield 'cancelled value' => [$text_with_default, self::KEY_CTRL_C, NULL, 'first second', NULL];
@@ -176,7 +171,7 @@ final class PromptyInputTest extends PromptyTestCase {
   public function testDescriptionKeepsItsOwnLineBreaks(): void {
     // A description renders while the widget is active, so this drives it with
     // keystrokes rather than resolving it from a discovered value.
-    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', description: "Written on the ticket.\nAnd on the board.", ctx: $this->ctx()), 'plum compote' . self::KEY_ENTER);
+    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', description: "Written on the ticket.\nAnd on the board."), 'plum compote' . self::KEY_ENTER);
 
     $this->assertStringContainsString('|  Written on the ticket.', $r['output']);
     $this->assertStringContainsString('|  And on the board.', $r['output']);
@@ -194,7 +189,7 @@ final class PromptyInputTest extends PromptyTestCase {
   public function testConfiguredConfirmLabelsArePrintable(): void {
     $this->createAndSetInstance(['labels' => ['yes' => "A\nye", 'no' => "N\033[2Kay", 'cancelled' => '(cancelled)', 'none' => 'None', 'separator' => '/']]);
 
-    $r = $this->promptyRun(fn(): mixed => Prompty::confirm('Send order?', ctx: $this->ctx()), self::KEY_ENTER, ['labels' => ['yes' => "A\nye", 'no' => "N\033[2Kay", 'cancelled' => '(cancelled)', 'none' => 'None', 'separator' => '/']]);
+    $r = $this->promptyRun(fn(): mixed => Prompty::confirm('Send order?'), self::KEY_ENTER, ['labels' => ['yes' => "A\nye", 'no' => "N\033[2Kay", 'cancelled' => '(cancelled)', 'none' => 'None', 'separator' => '/']]);
 
     $this->assertStringContainsString('A ye', $r['output']);
     $this->assertStringContainsString('Nay', $r['output']);
@@ -224,12 +219,10 @@ final class PromptyInputTest extends PromptyTestCase {
   }
 
   public static function dataProviderWidgetCancelsAtEndOfInput(): \Iterator {
-    $ctx = ['depth' => 0, 'is_last' => FALSE, 'open' => [], 'number' => NULL, 'discovered' => NULL];
-
-    $text = fn(): mixed => Prompty::text('Dish name', placeholder: 'pear tart', ctx: $ctx);
-    $select = fn(): mixed => Prompty::select('Course', options: self::COURSES, ctx: $ctx);
-    $multiselect = fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, ctx: $ctx);
-    $confirm = fn(): mixed => Prompty::confirm('Send order?', ctx: $ctx);
+    $text = fn(): mixed => Prompty::text('Dish name', placeholder: 'pear tart');
+    $select = fn(): mixed => Prompty::select('Course', options: self::COURSES);
+    $multiselect = fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS);
+    $confirm = fn(): mixed => Prompty::confirm('Send order?');
 
     yield 'text, nothing to read' => [$text, ''];
     yield 'text, input runs out' => [$text, 'plum compote'];
@@ -296,17 +289,18 @@ final class PromptyInputTest extends PromptyTestCase {
   #[DataProvider('dataProviderReadKey')]
   #[Group('module:input')]
   public function testReadKey(string $input, array $expected): void {
-    $p = $this->createInstance();
     $stream = fopen('php://memory', 'r+');
     $this->assertIsResource($stream);
     fwrite($stream, $input);
     rewind($stream);
-    $this->promptyRuntime($p)->readFrom($stream);
+    $runtime = new PromptyRuntime();
+    $runtime->readFrom($stream);
+    $reader = new PromptyKeyReader($runtime);
 
     $keys = [];
 
     while (count($keys) < count($expected)) {
-      $keys[] = $this->callProtected($p, 'readKey');
+      $keys[] = $reader->readKey();
     }
 
     $this->assertSame($expected, $keys);
@@ -373,15 +367,16 @@ final class PromptyInputTest extends PromptyTestCase {
     // so a regression fails the test instead of holding the suite.
     stream_set_timeout($input, 5);
 
-    $p = $this->createInstance();
-    $this->promptyRuntime($p)->readFrom($input);
+    $runtime = new PromptyRuntime();
+    $runtime->readFrom($input);
+    $reader = new PromptyKeyReader($runtime);
 
     $keys = [];
 
     foreach ($writes as $write) {
       fwrite($sender, $write);
       $started = microtime(TRUE);
-      $keys[] = $this->callProtected($p, 'readKey');
+      $keys[] = $reader->readKey();
 
       $this->assertLessThan(1, microtime(TRUE) - $started, 'readKey() waited for bytes that had not been sent.');
     }
@@ -402,7 +397,7 @@ final class PromptyInputTest extends PromptyTestCase {
   #[DataProvider('dataProviderCancelKey')]
   #[Group('module:text')]
   public function testCancelKey(string $keystrokes, ?string $expected): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', default: 'tart', ctx: $this->defaultCtx()), $keystrokes);
+    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', default: 'tart'), $keystrokes);
 
     $this->assertSame($expected, $r['result']);
   }

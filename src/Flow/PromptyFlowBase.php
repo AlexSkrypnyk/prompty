@@ -165,8 +165,8 @@ abstract class PromptyFlowBase implements PromptyFlowBuilderInterface {
    *
    * @param string $key
    *   The step key.
-   * @param \Closure $widget
-   *   Receives the named arguments and the flow context, and asks the step.
+   * @param class-string<\AlexSkrypnyk\Prompty\PromptyControl<covariant string|bool|list<string>>>|\Closure $widget
+   *   The control or the closure to start, as callWidget() describes.
    * @param array<string, mixed> $resolved
    *   Arguments that take the return value of a closure given for them.
    * @param array<string, mixed> $fixed
@@ -178,12 +178,11 @@ abstract class PromptyFlowBase implements PromptyFlowBuilderInterface {
    * @return static
    *   The flow.
    */
-  protected function addWidget(string $key, \Closure $widget, array $resolved, array $fixed = [], ?\Closure $outcome = NULL): static {
-    $call = static function (array $ctx) use ($widget, $resolved, $fixed, $outcome): mixed {
-      /** @var array<string, mixed> $results */
-      $results = $ctx['results'];
+  protected function addWidget(string $key, string|\Closure $widget, array $resolved, array $fixed = [], ?\Closure $outcome = NULL): static {
+    $call = static function (PromptyRuntime $runtime, PromptyStepContext $context) use ($widget, $resolved, $fixed, $outcome): mixed {
+      $results = $context->results();
       $arguments = array_map(static fn(mixed $value): mixed => $value instanceof \Closure ? $value($results) : $value, $resolved);
-      $value = static::callWidget($widget, [...$arguments, ...$fixed], $ctx);
+      $value = static::callWidget($widget, [...$arguments, ...$fixed], $runtime, $context);
 
       return $outcome instanceof \Closure ? $outcome($value) : $value;
     };
@@ -192,20 +191,24 @@ abstract class PromptyFlowBase implements PromptyFlowBuilderInterface {
   }
 
   /**
-   * Calls a widget with named arguments built when its step is reached.
+   * Starts the widget or the task of a step that is reached.
    *
-   * @param \Closure $widget
-   *   The widget.
+   * @param class-string<\AlexSkrypnyk\Prompty\PromptyControl<covariant string|bool|list<string>>>|\Closure $widget
+   *   The class of a control, or a closure. The closure receives the runtime,
+   *   the context of the step and the named arguments, in this order, and
+   *   returns the answer or NULL.
    * @param array<string, mixed> $arguments
-   *   The widget's named arguments.
-   * @param array<string, mixed> $ctx
-   *   The flow context.
+   *   The named arguments, resolved against the answers.
+   * @param PromptyRuntime $runtime
+   *   The runtime of the instance that runs the flow.
+   * @param PromptyStepContext $context
+   *   The context of the step.
    *
    * @return mixed
-   *   The widget's return value.
+   *   The answer, or NULL.
    */
-  protected static function callWidget(\Closure $widget, array $arguments, array $ctx): mixed {
-    return $widget(...$arguments, ctx: $ctx);
+  protected static function callWidget(string|\Closure $widget, array $arguments, PromptyRuntime $runtime, PromptyStepContext $context): mixed {
+    return $widget instanceof \Closure ? $widget($runtime, $context, $arguments) : (new $widget($runtime, $context, ...$arguments))->ask();
   }
 
   /**
@@ -214,7 +217,8 @@ abstract class PromptyFlowBase implements PromptyFlowBuilderInterface {
    * @param string $key
    *   The step key.
    * @param \Closure $call
-   *   Receives the flow context and returns the answer, or NULL to cancel.
+   *   Receives the runtime and the context of the step, and returns the
+   *   answer, or NULL to cancel.
    * @param callable|null $condition
    *   The step condition, or NULL for none.
    *

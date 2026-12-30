@@ -46,13 +46,13 @@ trait PromptyFlowTreeStepTrait {
   public function add(PromptyStepInterface $step): static {
     $key = $step->key();
 
-    $call = static function (array $ctx) use ($step, $key): mixed {
+    $call = static function (PromptyRuntime $runtime, PromptyStepContext $context) use ($step, $key): mixed {
       $widgets = [
-        'text' => Prompty::text(...),
-        'select' => Prompty::select(...),
-        'multiselect' => Prompty::multiselect(...),
-        'suggest' => Prompty::suggest(...),
-        'confirm' => Prompty::confirm(...),
+        'text' => PromptyTextControl::class,
+        'select' => PromptySelectControl::class,
+        'multiselect' => PromptyMultiselectControl::class,
+        'suggest' => PromptySuggestControl::class,
+        'confirm' => PromptyConfirmControl::class,
       ];
 
       $widget = $step->widget();
@@ -61,19 +61,27 @@ trait PromptyFlowTreeStepTrait {
         throw new \UnexpectedValueException(sprintf('Step "%s" names the widget "%s". A step provider names 1 of: %s.', $key, $widget, implode(', ', array_keys($widgets))));
       }
 
-      /** @var array<string, mixed> $results */
-      $results = $ctx['results'];
-      $arguments = $step->arguments($results);
+      // A full build has every widget, so only a reduced build runs this.
+      // @codeCoverageIgnoreStart
+      if (!Prompty::has($widget)) {
+        // Names the module that holds the widget.
+        Prompty::__callStatic($widget, []);
+      }
 
-      if (array_key_exists('ctx', $arguments)) {
-        throw new \UnexpectedValueException(sprintf('The arguments of step "%s" include "ctx". The flow passes the context to the widget itself.', $key));
+      // @codeCoverageIgnoreEnd
+      $arguments = $step->arguments($context->results());
+
+      foreach (['runtime', 'context'] as $reserved) {
+        if (array_key_exists($reserved, $arguments)) {
+          throw new \UnexpectedValueException(sprintf('The arguments of step "%s" include "%s". The flow passes it to the widget itself.', $key, $reserved));
+        }
       }
 
       if (!is_string($arguments['label'] ?? NULL)) {
         throw new \UnexpectedValueException(sprintf('The arguments of step "%s" have no string "label". A step provider returns named arguments, such as [\'label\' => \'Dessert\'].', $key));
       }
 
-      return static::callWidget($widgets[$widget], $arguments, $ctx);
+      return static::callWidget($widgets[$widget], $arguments, $runtime, $context);
     };
 
     return $this->addStep($key, $call, $step->condition(...));

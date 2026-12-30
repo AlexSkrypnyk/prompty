@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty;
 
 /**
- * Reads keys.
+ * Reads keys from the input stream of the runtime.
  *
  * @prompty-module input
+ * @prompty-internal
  */
-trait PromptyInputTrait {
+class PromptyKeyReader {
 
   /**
    * Microseconds to wait for each further byte of a key.
@@ -22,26 +23,31 @@ trait PromptyInputTrait {
   protected const ESCAPE_TIMEOUT = 50000;
 
   /**
+   * Holds the input stream, which can be replaced between 2 reads.
+   */
+  protected PromptyRuntime $runtime;
+
+  /**
+   * Constructs a key reader.
+   *
+   * @param PromptyRuntime $runtime
+   *   The runtime whose input stream is read.
+   */
+  public function __construct(PromptyRuntime $runtime) {
+    $this->runtime = $runtime;
+  }
+
+  /**
    * Reads a single keypress from the input stream and returns its name.
    *
    * A stream that is exhausted or cannot be read yields 'eof', which ends the
-   * widget instead of being retried. Any other control byte from 0x01 to
+   * control instead of being retried. Any other control byte from 0x01 to
    * 0x1A reads as 'ctrl-a' to 'ctrl-z'.
-   *
-   * Reading a key marks the flow step being rendered as one that asked,
-   * unless $is_asking is FALSE.
-   *
-   * @param bool $is_asking
-   *   Whether the key answers a question the step can be reopened for.
    *
    * @return string
    *   The key name.
    */
-  public function readKey(bool $is_asking = TRUE): string {
-    if ($is_asking) {
-      $this->recordAsked();
-    }
-
+  public function readKey(): string {
     $stream = $this->runtime->input() ?? STDIN;
     $char = fread($stream, 1);
 
@@ -142,7 +148,7 @@ trait PromptyInputTrait {
    * Reads the remaining bytes of a UTF-8 character whose first byte is a key.
    *
    * A key is read 1 byte at a time by readKey(), so a multibyte character left
-   * unread would reach the next widget as stray bytes. A byte that cannot
+   * unread would reach the next control as stray bytes. A byte that cannot
    * lead a UTF-8 character is read alone.
    *
    * @param string $key

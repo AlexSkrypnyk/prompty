@@ -32,7 +32,7 @@ final class PromptyIndentTest extends PromptyTestCase {
   /**
    * Context of a nested widget with a following sibling.
    */
-  protected const array CTX_NESTED = ['depth' => 1, 'is_last' => FALSE, 'open' => [1 => TRUE]];
+  protected const array STEP_NESTED = ['depth' => 1, 'open' => [1 => TRUE]];
 
   /**
    * Spacing with an indent wider than the default 2 spaces.
@@ -98,7 +98,7 @@ final class PromptyIndentTest extends PromptyTestCase {
       '|    o    Dish name',
       '|    |    pear tart (cancelled)',
       '|    |    ',
-    ], static fn(): mixed => Prompty::text('Dish name', default: 'pear tart', description: 'Written on the ticket.', help: 'Press enter.', validate: static fn(): string => 'Ask the kitchen first.', ctx: self::CTX_NESTED), self::KEY_ENTER . self::KEY_ESCAPE);
+    ], static fn(): mixed => self::askStep(self::STEP_NESTED, 'text', 'Dish name', default: 'pear tart', description: 'Written on the ticket.', help: 'Press enter.', validate: static fn(): string => 'Ask the kitchen first.'), self::KEY_ENTER . self::KEY_ESCAPE);
   }
 
   #[Group('module:select')]
@@ -114,7 +114,7 @@ final class PromptyIndentTest extends PromptyTestCase {
       '|    +    Course',
       '|    |    Starter',
       '|    |    ',
-    ], static fn(): mixed => Prompty::select('Course', options: ['starter' => 'Starter', 'main' => 'Main'], hints: ['starter' => "Comes out first.\nServed warm."], ctx: self::CTX_NESTED), self::KEY_ENTER);
+    ], static fn(): mixed => self::askStep(self::STEP_NESTED, 'select', 'Course', options: ['starter' => 'Starter', 'main' => 'Main'], hints: ['starter' => "Comes out first.\nServed warm."]), self::KEY_ENTER);
   }
 
   #[Group('module:multiselect')]
@@ -130,7 +130,7 @@ final class PromptyIndentTest extends PromptyTestCase {
       '|    +    Extras',
       '|    |    Bread',
       '|    |    ',
-    ], static fn(): mixed => Prompty::multiselect('Extras', options: ['bread' => 'Bread', 'olives' => 'Olives'], default: ['bread'], hints: ['bread' => 'Cut at the table.'], scroll: 1, ctx: self::CTX_NESTED), self::KEY_ENTER);
+    ], static fn(): mixed => self::askStep(self::STEP_NESTED, 'multiselect', 'Extras', options: ['bread' => 'Bread', 'olives' => 'Olives'], default: ['bread'], hints: ['bread' => 'Cut at the table.'], scroll: 1), self::KEY_ENTER);
   }
 
   #[Group('module:suggest')]
@@ -145,7 +145,7 @@ final class PromptyIndentTest extends PromptyTestCase {
       '|    +    Dish name',
       '|    |    p',
       '|    |    ',
-    ], static fn(): mixed => Prompty::suggest('Dish name', options: ['Pear tart', 'Plum compote', 'Bread'], default: 'p', ctx: self::CTX_NESTED), self::KEY_ENTER);
+    ], static fn(): mixed => self::askStep(self::STEP_NESTED, 'suggest', 'Dish name', options: ['Pear tart', 'Plum compote', 'Bread'], default: 'p'), self::KEY_ENTER);
   }
 
   #[Group('module:confirm')]
@@ -158,7 +158,7 @@ final class PromptyIndentTest extends PromptyTestCase {
       '|    +    Send the order?',
       '|    |    Yes',
       '|    |    ',
-    ], static fn(): mixed => Prompty::confirm('Send the order?', ctx: self::CTX_NESTED), self::KEY_ENTER);
+    ], static fn(): mixed => self::askStep(self::STEP_NESTED, 'confirm', 'Send the order?'), self::KEY_ENTER);
   }
 
   #[Group('module:pause')]
@@ -169,7 +169,7 @@ final class PromptyIndentTest extends PromptyTestCase {
       '|    |    ',
       '|    +    Press any key',
       '|    |    ',
-    ], static fn(): mixed => Prompty::pause('Press any key', description: 'The kitchen is closed.', ctx: self::CTX_NESTED), self::KEY_ENTER);
+    ], static fn(): mixed => self::askStep(self::STEP_NESTED, 'pause', 'Press any key', description: 'The kitchen is closed.'), self::KEY_ENTER);
   }
 
   #[Group('module:tasks')]
@@ -178,7 +178,7 @@ final class PromptyIndentTest extends PromptyTestCase {
       '|    +    Ring the bell',
       '|    |    + Rung',
       '|    |    ',
-    ], static fn(): mixed => Prompty::task('Ring the bell', static fn(): bool => TRUE, success: 'Rung', ctx: self::CTX_NESTED));
+    ], static fn(): mixed => Prompty::task('Ring the bell', static fn(): bool => TRUE, success: 'Rung', ctx: self::STEP_NESTED));
   }
 
   /**

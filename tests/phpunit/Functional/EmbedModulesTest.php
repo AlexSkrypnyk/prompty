@@ -124,12 +124,12 @@ final class EmbedModulesTest extends EmbedTestCase {
   #[DataProvider('dataProviderSharedSeam')]
   public function testSharedSeam(string $flag): void {
     $source = $this->buildSource();
-    $content = str_replace("trait PromptyTasksTrait {\n", "trait PromptyTasksTrait {\n\n  protected function renderLegend(string \$widget, int \$depth = 0, array \$open = []): array {\n    return [];\n  }\n", $this->readFile($source), $count);
+    $content = str_replace("trait PromptyTasksTrait {\n", "trait PromptyTasksTrait {\n\n  public function settleOpen(mixed \$value, array \$open): array {\n    return \$open;\n  }\n", $this->readFile($source), $count);
     $this->assertSame(1, $count);
     file_put_contents($source, $content);
     $target = $this->prepareTarget('in/starter.php');
 
-    $this->assertEmbedFails('Error: Modules "input" and "tasks" both override Prompty::renderLegend(). Only 1 module can override a method.', '--source', $source, $flag, $target);
+    $this->assertEmbedFails('Error: Modules "flow" and "tasks" both override Prompty::settleOpen(). Only 1 module can override a method.', '--source', $source, $flag, $target);
 
     $this->assertSame([$target], glob(self::$tmp . '/in/*'));
   }

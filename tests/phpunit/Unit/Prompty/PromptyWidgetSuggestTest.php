@@ -33,7 +33,7 @@ final class PromptyWidgetSuggestTest extends PromptyTestCase {
   /**
    * Context of a nested widget with a following sibling.
    */
-  protected const array CTX_AT_DEPTH = ['depth' => 1, 'is_last' => FALSE, 'open' => [1 => TRUE]];
+  protected const array STEP_AT_DEPTH = ['depth' => 1, 'open' => [1 => TRUE]];
 
   /**
    * Run the suggest widget with injected keystrokes.
@@ -61,7 +61,6 @@ final class PromptyWidgetSuggestTest extends PromptyTestCase {
       description: $text('description'),
       scroll: $scroll,
       help: $text('help'),
-      ctx: $this->defaultCtx(),
     ), $keystrokes, $config);
   }
 
@@ -246,7 +245,7 @@ final class PromptyWidgetSuggestTest extends PromptyTestCase {
   }
 
   public function testWindowAtDepth(): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::suggest('Dish', options: self::DISHES, scroll: 2, ctx: $this->defaultCtx(self::CTX_AT_DEPTH)), 'o' . self::KEY_DOWN . self::KEY_ENTER);
+    $r = $this->promptyRun(fn(): mixed => self::askStep(self::STEP_AT_DEPTH, 'suggest', 'Dish', options: self::DISHES, scroll: 2), 'o' . self::KEY_DOWN . self::KEY_ENTER);
 
     $this->assertSame('Onion Soup', $r['result']);
     $this->assertSame(['|  o  Dish', '|  |  ', '|  |  o█', '|  |  ', '|  |  > Onion Soup', '|  |    Herb Omelette', '|  |    v 2 more', '|  |  '], $this->lastActiveFrame($r['output']));
@@ -267,8 +266,8 @@ final class PromptyWidgetSuggestTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderDiscovered')]
-  public function testDiscovered(mixed $discovered, ?string $ctx_discovered, array $args, string $expected): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::suggest('Dish', ...array_merge(['options' => self::DISHES, 'discovered' => $discovered, 'ctx' => $this->defaultCtx(['discovered' => $ctx_discovered])], $args)), '');
+  public function testDiscovered(mixed $discovered, ?string $environment, array $args, string $expected): void {
+    $r = $this->promptyRun(fn(): mixed => self::askStep(['discovered' => $environment], 'suggest', 'Dish', ...array_merge(['options' => self::DISHES, 'discovered' => $discovered], $args)), '');
 
     $this->assertSame($expected, $r['result']);
     $this->assertSame("+  Dish\n|  " . $expected . "\n|\n", $r['output']);
@@ -293,17 +292,17 @@ final class PromptyWidgetSuggestTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderRejects')]
   public function testRejects(\Closure $widget, string $message): void {
-    $this->assertWidgetRejects(fn(): mixed => $widget($this->defaultCtx()), $message);
+    $this->assertWidgetRejects(fn(): mixed => $widget(), $message);
   }
 
   public static function dataProviderRejects(): \Iterator {
-    yield 'empty options' => [static fn(array $ctx): mixed => Prompty::suggest('Dish', options: [], ctx: $ctx), 'No options declared for "Dish". Provide at least one option.'];
+    yield 'empty options' => [static fn(): mixed => Prompty::suggest('Dish', options: []), 'No options declared for "Dish". Provide at least one option.'];
     yield 'empty options with a discovered value' => [
-      static fn(array $ctx): mixed => Prompty::suggest('Dish', options: [], discovered: 'Pear Tart', ctx: $ctx),
+      static fn(): mixed => Prompty::suggest('Dish', options: [], discovered: 'Pear Tart'),
       'No options declared for "Dish". Provide at least one option.',
     ];
     yield 'negative scroll' => [
-      static fn(array $ctx): mixed => Prompty::suggest('Dish', options: self::DISHES, scroll: -1, ctx: $ctx),
+      static fn(): mixed => Prompty::suggest('Dish', options: self::DISHES, scroll: -1),
       'Scroll size -1 for "Dish" is not valid. Use 0 to show every option, or the number of options to show at once.',
     ];
   }
