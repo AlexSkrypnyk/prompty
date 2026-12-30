@@ -125,6 +125,10 @@ final class PromptyFlowTreeTest extends PromptyTestCase {
     yield 'total' => ['2', 4, 'Dish (2/4)'];
   }
 
+  public function testNumberIsDim(): void {
+    $this->assertSame("Dish \033[2m(1)\033[0m", $this->createTree(TRUE)->numbered('Dish', '1', NULL));
+  }
+
   public function testConnectorsOpenAndSettle(): void {
     $tree = $this->createTree();
     $rest = [$this->step('note', static fn(array $r): bool => $r['dish'] === 'tart')];
@@ -239,10 +243,10 @@ final class PromptyFlowTreeTest extends PromptyTestCase {
   }
 
   /**
-   * Create a tree that draws in ASCII without colors.
+   * Create a tree that draws in ASCII.
    */
-  protected function createTree(): PromptyFlowTree {
-    $runtime = new PromptyRuntime(new PromptyConfig(unicode: FALSE, ansi: FALSE, width: 40));
+  protected function createTree(bool $use_ansi = FALSE): PromptyFlowTree {
+    $runtime = new PromptyRuntime(new PromptyConfig(unicode: FALSE, ansi: $use_ansi, width: 40));
 
     return new PromptyFlowTree($runtime->settings, $runtime->text, $runtime->style, $runtime->layout, $runtime->note);
   }

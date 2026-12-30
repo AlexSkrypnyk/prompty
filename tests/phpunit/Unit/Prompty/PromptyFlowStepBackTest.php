@@ -9,7 +9,9 @@ use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptyKeyReader;
+use AlexSkrypnyk\Prompty\PromptyRuntime;
 use AlexSkrypnyk\Prompty\PromptyStepBack;
+use AlexSkrypnyk\Prompty\PromptyStepContext;
 use AlexSkrypnyk\Prompty\PromptyStepInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
@@ -850,15 +852,15 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
 
     $reader = new PromptyKeyReader($this->promptyRuntime($p));
 
-    $ask = static function () use ($p, $reader): ?string {
-      $p->recordAsked();
+    $ask = static function (PromptyRuntime $runtime, PromptyStepContext $context) use ($reader): ?string {
+      $context->recordAsked();
       $key = $reader->readKey();
 
-      if ($p->requestBack($key)) {
+      if ($context->requestBack($key)) {
         return NULL;
       }
 
-      $p->recordInput($key);
+      $context->recordInput($key);
 
       return $key;
     };

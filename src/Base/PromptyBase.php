@@ -72,18 +72,6 @@ abstract class PromptyBase extends PromptySeams {
   protected PromptyOutput $output;
 
   /**
-   * The step being rendered, and the data needed to settle its connector.
-   *
-   * @var array{
-   *   key: string,
-   *   depth: int,
-   *   step: array<string, mixed>,
-   *   rest: list<array<string, mixed>>,
-   * }|null
-   */
-  protected ?array $pending = NULL;
-
-  /**
    * Constructs a Prompty instance.
    *
    * @param PromptyRuntime|null $runtime
@@ -397,14 +385,6 @@ abstract class PromptyBase extends PromptySeams {
     $width = $p->settings->current()->width;
 
     return $width > 0 ? $width : $p->terminal->detectedColumns();
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  #[\Override]
-  public function numberLabel(string $label, array $ctx): string {
-    return $this->text->printable($label);
   }
 
 }

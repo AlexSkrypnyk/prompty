@@ -45,6 +45,7 @@ final class PromptyStepBackTest extends PromptyTestCase {
     }
 
     $this->assertSame($expected, $step_back->target());
+    $this->assertSame($expected !== NULL, $step_back->canStepBack());
     $this->assertSame($expected !== NULL, $step_back->request('ctrl-u'));
   }
 
@@ -76,6 +77,7 @@ final class PromptyStepBackTest extends PromptyTestCase {
     $step_back->markAsked();
     $step_back->startStep('course', 0);
 
+    $this->assertSame($back_key !== '', $step_back->canStepBack());
     $this->assertSame($expected, $step_back->request($key));
     $this->assertSame($expected, $step_back->reopen(['dish' => 'tart']));
   }
@@ -176,22 +178,19 @@ final class PromptyStepBackTest extends PromptyTestCase {
     $this->assertNull($step_back->keptInput('course'));
   }
 
-  public function testReset(): void {
+  public function testEndReplay(): void {
     $runtime = $this->createRuntime();
     $step_back = $this->createStepBack($runtime);
 
     $this->drawStep($runtime, $step_back, 'dish', ['Dish']);
     $this->drawStep($runtime, $step_back, 'course', ['Course']);
     $this->drawStep($runtime, $step_back, 'table', ['Table']);
-    $step_back->keepInput('dish', 'tart');
     $step_back->request('ctrl-u');
     $step_back->reopen(['dish' => 'tart', 'course' => 'main']);
 
-    $step_back->reset();
+    $step_back->endReplay();
 
     $this->assertFalse($step_back->isReplaying());
-    $this->assertNull($step_back->keptInput('dish'));
-    $this->assertNull($step_back->target());
     $this->assertNull($step_back->startStep('dish', 0));
     $this->assertSame(1, $runtime->output->printLines(['Dish']), 'The output is not muted.');
   }

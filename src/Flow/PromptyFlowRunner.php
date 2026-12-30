@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty;
 
 /**
- * Runs a flow: its checks, its messages, its walks and the terminal session.
+ * Runs a flow: its checks, its messages, its steps and the terminal session.
+ *
+ * A runner runs 1 flow. A flow that a closure of a step runs has a runner of
+ * its own, so it leaves the answers, the tree and the journal alone.
  *
  * @prompty-module flow
  * @prompty-internal
@@ -16,7 +19,7 @@ namespace AlexSkrypnyk\Prompty;
 class PromptyFlowRunner {
 
   /**
-   * What the runner shares with the rest of the library.
+   * What the library shares.
    */
   protected PromptyRuntime $runtime;
 
@@ -31,19 +34,22 @@ class PromptyFlowRunner {
   protected PromptyStepBack $stepBack;
 
   /**
+   * The answers so far, keyed by step key, with NULL for a skipped step.
+   *
+   * @var PromptyAnswers
+   */
+  protected array $results = [];
+
+  /**
    * Constructs a runner.
    *
    * @param PromptyRuntime $runtime
-   *   What the runner shares with the rest of the library.
-   * @param PromptyFlowTree $tree
-   *   The tree the steps are placed in.
-   * @param PromptyStepBack $step_back
-   *   The steps to go back to.
+   *   What the library shares.
    */
-  public function __construct(PromptyRuntime $runtime, PromptyFlowTree $tree, PromptyStepBack $step_back) {
+  public function __construct(PromptyRuntime $runtime) {
     $this->runtime = $runtime;
-    $this->tree = $tree;
-    $this->stepBack = $step_back;
+    $this->tree = new PromptyFlowTree($runtime->settings, $runtime->text, $runtime->style, $runtime->layout, $runtime->note);
+    $this->stepBack = new PromptyStepBack($runtime->settings, $runtime->output);
   }
 
   /**
@@ -58,10 +64,6 @@ class PromptyFlowRunner {
    *   The top-level steps, as PromptyFlow builds them.
    * @param PromptyFlowOptions $options
    *   The options PromptyFlow::run() documents.
-   * @param \Closure(): string $walk
-   *   Walks the steps once, and stores each answer in the runtime. It returns
-   *   'done' when every step completed, 'cancelled' when the user cancelled,
-   *   or 'back' when the user stepped back and the walk has to restart.
    *
    * @return PromptyAnswers|null
    *   The answers keyed by step key, NULL for a skipped step, or NULL when
@@ -70,15 +72,14 @@ class PromptyFlowRunner {
    * @throws \InvalidArgumentException
    *   When an option or a step is not valid.
    */
-  public function runSteps(array $steps, array $options, \Closure $walk): ?array {
+  public function runSteps(array $steps, array $options): ?array {
     if (is_string($options['numbering']) && $options['numbering'] !== 'total') {
       throw new \InvalidArgumentException(sprintf('Numbering "%s" for "numbering" is not valid. Use TRUE to number steps, "total" to number them with the total, or FALSE for no numbers.', $options['numbering']));
     }
 
     $replaced = $this->runtime->settings->override($options['config'], $this->runtime->input());
-    $this->runtime->results = [];
-    $this->runtime->output->resetRows();
-    $this->stepBack->reset();
+    $had_drawn = $this->runtime->hasDrawn;
+    $this->store([]);
     $is_owner = FALSE;
 
     try {
@@ -88,9 +89,7 @@ class PromptyFlowRunner {
 
       $this->drawMessage('intro', $options['intro']);
 
-      $outcome = $this->walkUntilDone($walk, $options);
-
-      if ($outcome === 'cancelled') {
+      if ($this->walkUntilDone($steps, $options) === 'cancelled') {
         $this->drawMessage('cancelled', $options['cancelled']);
 
         return NULL;
@@ -98,16 +97,14 @@ class PromptyFlowRunner {
 
       $this->drawMessage('outro', $options['outro']);
 
-      return $this->runtime->results;
+      return $this->results;
     }
     finally {
       if ($is_owner) {
         $this->runtime->terminal->finish();
       }
 
-      $this->runtime->hasDrawn = FALSE;
-      $this->runtime->output->resetRows();
-      $this->stepBack->reset();
+      $this->runtime->hasDrawn = $had_drawn;
       $this->runtime->settings->restore($replaced);
     }
   }
@@ -118,35 +115,209 @@ class PromptyFlowRunner {
    * Each walk after the first replays the steps before the reopened one from
    * their answers without drawing them.
    *
-   * @param \Closure(): string $walk
-   *   Walks the steps once.
+   * @param list<array<string, mixed>> $steps
+   *   The top-level steps.
    * @param PromptyFlowOptions $options
    *   The options of the flow.
    *
    * @return string
    *   'done' or 'cancelled'.
    */
-  protected function walkUntilDone(\Closure $walk, array $options): string {
+  protected function walkUntilDone(array $steps, array $options): string {
+    $rows = $this->runtime->output->rows();
+
     try {
       do {
-        $this->runtime->results = [];
+        $this->store([]);
         $this->tree->reset();
         $this->runtime->hasDrawn = $options['intro'] !== NULL;
-        $outcome = $walk();
+        $outcome = $this->walk($steps, 0, $options['numbering'], '');
       } while ($outcome === 'back');
+
+      // The reopened step can be skipped, which leaves the replay running.
+      $this->stepBack->endReplay();
 
       return $outcome;
     }
     catch (\Throwable $throwable) {
+      // The output drops the message during a replay.
+      $this->stepBack->endReplay();
+
       // The walk marks a step drawn only once it returns, so the rows a
       // throwing step printed count too.
-      if ($this->runtime->hasDrawn || $this->runtime->output->rows() > 0) {
+      if ($this->runtime->hasDrawn || $this->runtime->output->rows() > $rows) {
         $this->runtime->hasDrawn = TRUE;
         $this->drawMessage('failed', $options['failed'] ?? $this->runtime->style->label('failed'));
       }
 
       throw $throwable;
     }
+  }
+
+  /**
+   * Walks the steps of 1 depth, running each widget and storing its answer.
+   *
+   * @param list<array<string, mixed>> $steps
+   *   The steps, sections and notes, as PromptyFlow builds them.
+   * @param int $depth
+   *   The nesting depth of the steps.
+   * @param bool|string $numbering
+   *   The 'numbering' option, or FALSE under a step without a number.
+   * @param string $prefix
+   *   The number of the parent, or '' at the top level.
+   *
+   * @return string
+   *   'done' when every step completed, 'cancelled' when the user cancelled,
+   *   or 'back' when the user stepped back and the walk has to restart.
+   */
+  protected function walk(array $steps, int $depth, bool|string $numbering, string $prefix): string {
+    $numbered = 0;
+
+    foreach ($steps as $index => $step) {
+      $rest = array_slice($steps, $index + 1);
+
+      if (!isset($step['__key'])) {
+        $this->drawEntry($step, $rest, $depth);
+
+        continue;
+      }
+
+      if (!$this->tree->isDue($step, $this->results)) {
+        $this->store($this->tree->withSkipped($this->results, [$step]));
+
+        continue;
+      }
+
+      $place = $this->tree->place($step, $rest, $depth, $numbering, $prefix, $numbered, $this->results);
+      $numbered += $place['number'] === NULL ? 0 : 1;
+      $answer = $this->answer($step, $rest, $depth, $place);
+
+      if ($answer === NULL) {
+        if ($this->stepBack->reopen($this->results)) {
+          return 'back';
+        }
+
+        // The widget has drawn its cancelled state.
+        $this->runtime->hasDrawn = TRUE;
+
+        return 'cancelled';
+      }
+
+      /** @var string $key */
+      $key = $step['__key'];
+      $results = $this->results;
+      $results[$key] = $answer;
+
+      $this->store($results);
+      $this->runtime->hasDrawn = TRUE;
+
+      // The widget settled the connector before it drew. The stored answer can
+      // differ from the drawn one, and a replayed step has no widget, so the
+      // children get the exact state.
+      $this->tree->settle($step, $rest, $depth, $answer, $this->results);
+
+      /** @var list<array<string, mixed>> $children */
+      $children = $step['__children'];
+      $outcome = $this->walkChildren($children, $depth, $place['number'] === NULL ? FALSE : $numbering, (string) $place['number']);
+
+      if ($outcome !== 'done') {
+        return $outcome;
+      }
+    }
+
+    return 'done';
+  }
+
+  /**
+   * Walks the children of an answered step, 1 level deeper.
+   *
+   * @param list<array<string, mixed>> $children
+   *   The children.
+   * @param int $depth
+   *   The nesting depth of the step.
+   * @param bool|string $numbering
+   *   The 'numbering' option, or FALSE when the step has no number.
+   * @param string $number
+   *   The number of the step, or '' for none.
+   *
+   * @return string
+   *   What walk() returns for the children, or 'done' when none is due.
+   */
+  protected function walkChildren(array $children, int $depth, bool|string $numbering, string $number): string {
+    if (!$this->tree->isAnyDue($children, $this->results)) {
+      $this->store($this->tree->withSkipped($this->results, $children));
+
+      return 'done';
+    }
+
+    $this->runtime->output->printLines([$this->tree->branch($depth)]);
+
+    return $this->walk($children, $depth + 1, $numbering, $number);
+  }
+
+  /**
+   * Runs the widget of a step, or replays its answer.
+   *
+   * @param array<string, mixed> $step
+   *   The step array.
+   * @param list<array<string, mixed>> $rest
+   *   The steps after it at the same depth.
+   * @param int $depth
+   *   The nesting depth of the step.
+   * @param array{number: string|null, total: int|null} $place
+   *   The number of the step and the total, from PromptyFlowTree::place().
+   *
+   * @return string|bool|list<string>|null
+   *   The answer, or NULL when the widget was cancelled or stepped back.
+   */
+  protected function answer(array $step, array $rest, int $depth, array $place): string|bool|array|null {
+    /** @var string $key */
+    $key = $step['__key'];
+    $replayed = $this->stepBack->startStep($key, $depth);
+
+    if ($replayed !== NULL) {
+      return $replayed;
+    }
+
+    /** @var callable(PromptyRuntime, PromptyStepContext): (string|bool|list<string>|null) $call */
+    $call = $step['__call'];
+
+    return $call($this->runtime, new PromptyFlowStep($this->runtime, $this->tree, $this->stepBack, $step, $rest, $depth, $place, $this->results));
+  }
+
+  /**
+   * Draws a section or a note.
+   *
+   * @param array<string, mixed> $entry
+   *   A section or note step array.
+   * @param list<array<string, mixed>> $rest
+   *   The steps after it at the same depth.
+   * @param int $depth
+   *   The nesting depth of the entry.
+   */
+  protected function drawEntry(array $entry, array $rest, int $depth): void {
+    $lines = $this->tree->entryLines($entry, $rest, $depth, $this->results, !$this->runtime->hasDrawn, $this->stepBack->isReplaying());
+
+    if ($lines === NULL) {
+      return;
+    }
+
+    if ($lines !== []) {
+      $this->runtime->output->printLines($lines);
+    }
+
+    $this->runtime->hasDrawn = TRUE;
+  }
+
+  /**
+   * Stores the answers so far, and makes them those of Prompty::results().
+   *
+   * @param PromptyAnswers $results
+   *   The answers.
+   */
+  protected function store(array $results): void {
+    $this->results = $results;
+    $this->runtime->results = $results;
   }
 
   /**
@@ -166,7 +337,7 @@ class PromptyFlowRunner {
   protected function drawMessage(string $parameter, string|callable|null $message): void {
     // A string that names a function is callable, so it is checked first.
     if ($message !== NULL && !is_string($message)) {
-      $resolved = $message($this->runtime->results);
+      $resolved = $message($this->results);
 
       if ($resolved !== NULL && !is_string($resolved)) {
         throw new \UnexpectedValueException(sprintf('The %s callable of a flow returned %s. It must return the text to draw, or NULL when it draws its own.', $parameter, get_debug_type($resolved)));

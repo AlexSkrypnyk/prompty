@@ -128,13 +128,12 @@ abstract class PromptyTestCase extends TestCase {
   }
 
   /**
-   * Get the tree an instance places the steps of a flow in.
+   * Create a tree that draws as an instance does.
    */
   protected function flowTree(Prompty $p): PromptyFlowTree {
-    $tree = $this->callProtected($p, 'flowTree');
-    $this->assertInstanceOf(PromptyFlowTree::class, $tree);
+    $runtime = $this->promptyRuntime($p);
 
-    return $tree;
+    return new PromptyFlowTree($runtime->settings, $runtime->text, $runtime->style, $runtime->layout, $runtime->note);
   }
 
   /**

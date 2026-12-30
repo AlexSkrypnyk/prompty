@@ -731,7 +731,7 @@ final class PromptyFlowTest extends PromptyTestCase {
       fn(): mixed => Prompty::flow()->text('dish', 'Dish name')->run(outro: fn(): never => throw new \RuntimeException('boom'), unicode: FALSE),
     ];
 
-    // Throws from the recursive walkFlow() call, 1 level below the parent.
+    // Throws from the recursive walk() call, 1 level below the parent.
     yield 'nested child argument closure' => [
       fn(): mixed => Prompty::flow()
         ->text('dish', 'Dish name')

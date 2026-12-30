@@ -6,7 +6,7 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyFlow;
-use AlexSkrypnyk\Prompty\PromptyInterimStepContext;
+use AlexSkrypnyk\Prompty\PromptyFlowStep;
 use AlexSkrypnyk\Prompty\PromptyRuntime;
 use AlexSkrypnyk\Prompty\PromptyStepContext;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -19,10 +19,10 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyFlow::class)]
-#[CoversClass(PromptyInterimStepContext::class)]
+#[CoversClass(PromptyFlowStep::class)]
 #[Group('unit')]
 #[Group('module:flow')]
-final class PromptyInterimStepContextTest extends PromptyTestCase {
+final class PromptyFlowStepTest extends PromptyTestCase {
 
   protected function setUp(): void {
     parent::setUp();

@@ -8,8 +8,9 @@ use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyBanner;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
+use AlexSkrypnyk\Prompty\PromptyFlowRunner;
+use AlexSkrypnyk\Prompty\PromptyFlowStep;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
-use AlexSkrypnyk\Prompty\PromptyInterimStepContext;
 use AlexSkrypnyk\Prompty\PromptyLayout;
 use AlexSkrypnyk\Prompty\PromptyRuntime;
 use AlexSkrypnyk\Prompty\PromptyStepContext;
@@ -23,14 +24,15 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests for walking a flow's steps.
  *
  * Covers the keys a step may use, the results a step condition receives and
- * when it runs, and how walkFlow() traverses the step tree and settles its
+ * when it runs, and how the walk traverses the step tree and settles its
  * connectors.
  */
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyBanner::class)]
 #[CoversClass(PromptyControl::class)]
+#[CoversClass(PromptyFlowRunner::class)]
+#[CoversClass(PromptyFlowStep::class)]
 #[CoversClass(PromptyInputBuffer::class)]
-#[CoversClass(PromptyInterimStepContext::class)]
 #[CoversClass(PromptyLayout::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
@@ -337,10 +339,8 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
       ],
     ];
 
-    $options = ['numbering' => FALSE];
-
-    $output = $this->captureOutput(function () use ($p, $steps, $options): void {
-      $this->callProtected($p, 'walkFlow', $steps, 1, $options, '');
+    $output = $this->captureOutput(function () use ($p, $steps): void {
+      $this->walk($p, $steps, 1);
     });
 
     /** @var array<string, mixed> $results */
@@ -559,13 +559,29 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
   // Tree walking and connectors.
 
   /**
-   * Default flow options.
+   * Walk the steps of 1 depth.
    *
-   * @return array<string, mixed>
-   *   Options array.
+   * @param \AlexSkrypnyk\Prompty\Prompty $p
+   *   The instance to draw with.
+   * @param array<mixed> $steps
+   *   The step arrays.
+   * @param int $depth
+   *   The nesting depth of the steps.
+   * @param bool $numbering
+   *   Whether the steps are numbered.
+   * @param string $prefix
+   *   The number of the parent.
+   * @param array<mixed> $results
+   *   The answers before the steps.
+   *
+   * @return mixed
+   *   How the walk ended.
    */
-  protected function defaultOptions(array $overrides = []): array {
-    return array_merge(['numbering' => FALSE], $overrides);
+  protected function walk(Prompty $p, array $steps, int $depth, bool $numbering = FALSE, string $prefix = '', array $results = []): mixed {
+    $runner = new PromptyFlowRunner($this->promptyRuntime($p));
+    $this->setProperty($runner, 'results', $results);
+
+    return $this->callProtected($runner, 'walk', $steps, $depth, $numbering, $prefix);
   }
 
   /**
@@ -589,7 +605,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
   }
 
   /**
-   * Expand a declarative spec into the steps walkFlow() consumes.
+   * Expand a declarative spec into the steps the walk consumes.
    *
    * Each spec key becomes the step's '__key'. A string leaf becomes a
    * resolved step and a NULL leaf a cancelled step, both with no children or
@@ -631,13 +647,12 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     ?string $expected_output,
   ): void {
     $p = $this->createAndSetInstance();
-    $this->promptyRuntime($p)->results = $initial_results;
 
     $steps = $this->buildSteps($spec);
 
     $result = NULL;
-    $output = $this->captureOutput(function () use ($p, $steps, $depth, &$result): void {
-      $result = $this->callProtected($p, 'walkFlow', $steps, $depth, $this->defaultOptions(), '');
+    $output = $this->captureOutput(function () use ($p, $steps, $depth, $initial_results, &$result): void {
+      $result = $this->walk($p, $steps, $depth, results: $initial_results);
     });
 
     $this->assertSame($expected_result, $result);
@@ -781,7 +796,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     }
 
     $this->captureOutput(function () use ($p, $steps, $number_prefix): void {
-      $this->callProtected($p, 'walkFlow', $steps, 0, $this->defaultOptions(['numbering' => TRUE]), $number_prefix);
+      $this->walk($p, $steps, 0, TRUE, $number_prefix);
     });
 
     $this->assertSame('Dish (' . $expected_number . ')', $numbers[$step_index - 1]);

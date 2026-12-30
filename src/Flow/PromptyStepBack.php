@@ -148,15 +148,23 @@ class PromptyStepBack {
    *   TRUE when the key is the back key and there is a step to reopen.
    */
   public function request(string $key): bool {
-    $back_key = $this->settings->current()->backKey;
-
-    if ($back_key === '' || $key !== $back_key) {
+    if ($key !== $this->settings->current()->backKey || !$this->canStepBack()) {
       return FALSE;
     }
 
     $this->requested = $this->target();
 
-    return $this->requested !== NULL;
+    return TRUE;
+  }
+
+  /**
+   * Checks whether the back key reopens an earlier step.
+   *
+   * @return bool
+   *   TRUE when a back key is configured and there is a step to reopen.
+   */
+  public function canStepBack(): bool {
+    return $this->settings->current()->backKey !== '' && $this->target() !== NULL;
   }
 
   /**
@@ -233,14 +241,10 @@ class PromptyStepBack {
   }
 
   /**
-   * Forgets every step, and ends a replay.
+   * Ends a replay, so the output prints again.
    */
-  public function reset(): void {
-    $this->journal = [];
-    $this->previous = [];
-    $this->inputs = [];
+  public function endReplay(): void {
     $this->replayTo(NULL);
-    $this->requested = NULL;
   }
 
   /**

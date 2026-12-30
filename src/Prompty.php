@@ -37,12 +37,7 @@ namespace AlexSkrypnyk\Prompty;
  */
 class Prompty extends PromptyBase implements
   PromptyInterface,
-  PromptyManifestInterface,
-  PromptyFlowInterface {
-
-  use PromptyFlowTrait;
-  use PromptyFlowTreeTrait;
-  use PromptyStepBackTrait;
+  PromptyManifestInterface {
 
   /**
    * The modules this build holds.
@@ -490,6 +485,18 @@ class Prompty extends PromptyBase implements
     $r = static::instance()->runtime;
 
     return (new PromptyTask($r, new PromptyStepContext($r->text), $label, $action, $hint, $success, $failure, $stream))->run();
+  }
+
+  /**
+   * Starts a flow, returning the builder that declares and runs its steps.
+   *
+   * @return \AlexSkrypnyk\Prompty\PromptyFlow
+   *   An empty flow.
+   *
+   * @prompty-module flow
+   */
+  public static function flow(): PromptyFlow {
+    return new PromptyFlow(static fn(array $steps, array $options): ?array => (new PromptyFlowRunner(static::instance()->runtime))->runSteps($steps, $options));
   }
 
   /**

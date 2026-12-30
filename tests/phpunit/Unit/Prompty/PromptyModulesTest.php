@@ -10,11 +10,9 @@ use AlexSkrypnyk\Prompty\PromptyConfig;
 use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyFlowBase;
 use AlexSkrypnyk\Prompty\PromptyFlowTreeStepTrait;
-use AlexSkrypnyk\Prompty\PromptyFlowTreeTrait;
 use AlexSkrypnyk\Prompty\PromptyOutput;
 use AlexSkrypnyk\Prompty\PromptyRuntime;
 use AlexSkrypnyk\Prompty\PromptySeams;
-use AlexSkrypnyk\Prompty\PromptyStepBackTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -32,21 +30,6 @@ final class PromptyModulesTest extends PromptyTestCase {
    * The methods a module overrides, with the trait that overrides each.
    */
   protected const array SEAMS = [
-    'previousAnswer' => PromptyStepBackTrait::class,
-    'requestBack' => PromptyStepBackTrait::class,
-    'recordAsked' => PromptyStepBackTrait::class,
-    'recordInput' => PromptyStepBackTrait::class,
-    'backTarget' => PromptyStepBackTrait::class,
-    'openStep' => PromptyStepBackTrait::class,
-    'reopenStep' => PromptyStepBackTrait::class,
-    'resetStepBack' => PromptyStepBackTrait::class,
-    'numberLabel' => PromptyFlowTreeTrait::class,
-    'settleOpen' => PromptyFlowTreeTrait::class,
-    'assertEntry' => PromptyFlowTreeTrait::class,
-    'drawEntry' => PromptyFlowTreeTrait::class,
-    'placeStep' => PromptyFlowTreeTrait::class,
-    'skipSteps' => PromptyFlowTreeTrait::class,
-    'walkChildren' => PromptyFlowTreeTrait::class,
   ];
 
   /**
@@ -215,35 +198,6 @@ final class PromptyModulesTest extends PromptyTestCase {
   }
 
   public static function dataProviderSeamIsNeutralInBase(): \Iterator {
-    yield 'previousAnswer' => ['previousAnswer', [['previous' => 'soup'], 'salad', is_string(...)], 'salad'];
-
-    yield 'requestBack' => ['requestBack', ['ctrl-u'], FALSE];
-
-    yield 'recordAsked' => ['recordAsked', [], NULL];
-
-    yield 'recordInput' => ['recordInput', ['soup'], NULL];
-
-    yield 'backTarget' => ['backTarget', [], NULL];
-
-    yield 'openStep' => ['openStep', ['dish', ['depth' => 1]], ['depth' => 1]];
-
-    yield 'reopenStep' => ['reopenStep', [], FALSE];
-
-    yield 'resetStepBack' => ['resetStepBack', [], NULL];
-
-    yield 'numberLabel' => ['numberLabel', ["Di\x07sh", ['number' => '2']], 'Dish'];
-
-    yield 'settleOpen' => ['settleOpen', ['soup', [1 => TRUE]], [1 => TRUE]];
-
-    yield 'assertEntry' => ['assertEntry', [['__note' => 'Soup is off', '__type' => 'soup']], NULL];
-
-    yield 'drawEntry' => ['drawEntry', [['__section' => 'Soup'], [], 0], NULL];
-
-    yield 'placeStep' => ['placeStep', [['__key' => 'dish'], [], 0, ['numbering' => 'total'], '1', 2], ['number' => NULL, 'total' => NULL]];
-
-    yield 'skipSteps' => ['skipSteps', [[['__key' => 'dish']]], NULL];
-
-    yield 'walkChildren' => ['walkChildren', [[['__key' => 'dish']], ['depth' => 0, 'number' => '1'], []], 'done'];
   }
 
   public function testEverySeamIsTestedInBase(): void {

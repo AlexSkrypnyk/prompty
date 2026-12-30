@@ -546,9 +546,6 @@ final class PromptyOutputTest extends PromptyTestCase {
     $output->printLines(['Bread']);
     $this->assertSame(3, $output->rows());
     $this->assertSame('Bread' . PHP_EOL, $written);
-
-    $output->resetRows();
-    $this->assertSame(0, $output->rows());
   }
 
   /**
