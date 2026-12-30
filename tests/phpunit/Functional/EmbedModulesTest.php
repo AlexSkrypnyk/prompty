@@ -124,7 +124,8 @@ final class EmbedModulesTest extends EmbedTestCase {
   #[DataProvider('dataProviderSharedSeam')]
   public function testSharedSeam(string $flag): void {
     $source = $this->buildSource();
-    $content = str_replace("trait PromptyTasksTrait {\n", "trait PromptyTasksTrait {\n\n  public function settleOpen(mixed \$value, array \$open): array {\n    return \$open;\n  }\n", $this->readFile($source), $count);
+    $trait = "\n/**\n * Rings the bell.\n *\n * @prompty-module tasks\n */\ntrait PromptyBellTrait {\n\n  public function settleOpen(mixed \$value, array \$open): array {\n    return \$open;\n  }\n\n}\n";
+    $content = str_replace("  use PromptyStepBackTrait;\n", "  use PromptyStepBackTrait;\n  use PromptyBellTrait;\n", $this->readFile($source) . $trait, $count);
     $this->assertSame(1, $count);
     file_put_contents($source, $content);
     $target = $this->prepareTarget('in/starter.php');

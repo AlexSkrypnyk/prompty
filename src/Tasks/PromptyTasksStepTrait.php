@@ -23,15 +23,15 @@ trait PromptyTasksStepTrait {
     string|callable $failure = '',
     bool|\Closure $stream = FALSE,
   ): static {
-    // Prompty::task() calls the action with no arguments, so the action is
+    // PromptyTask calls the action with no arguments, so the action is
     // resolved to a closure bound to the answers.
     $bind = static fn(array $results): \Closure => static fn(): mixed => $action($results);
     $resolved = ['label' => $label, 'action' => $bind, 'stream' => $stream];
     $fixed = ['hint' => $hint, 'success' => $success, 'failure' => $failure];
 
-    $start = static function (PromptyRuntime $runtime, PromptyInterimStepContext $context, array $arguments): mixed {
-      /** @var array{label: string, action: \Closure} $arguments */
-      return Prompty::task(...$arguments, ctx: $context->ctx());
+    $start = static function (PromptyRuntime $runtime, PromptyStepContext $context, array $arguments): mixed {
+      /** @var array{label: string, action: \Closure, hint: string|callable, success: string|callable, failure: string|callable, stream: bool} $arguments */
+      return (new PromptyTask($runtime, $context, ...$arguments))->run();
     };
 
     // A flow stores the outcome rather than the return value, which can be

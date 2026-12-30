@@ -36,9 +36,8 @@ final class PromptyInterimStepContextTest extends PromptyTestCase {
     $flow = Prompty::flow();
     $this->addStep($flow, 'dish', static fn(PromptyStepContext $context): string => 'soup');
     $flow->children();
-    $this->addStep($flow, 'garnish', function (PromptyInterimStepContext $context) use (&$seen): string {
+    $this->addStep($flow, 'garnish', function (PromptyStepContext $context) use (&$seen): string {
       $seen = [
-        'ctx' => $context->ctx()['depth'],
         'standalone' => $context->isStandalone(),
         'depth' => $context->depth(),
         'open' => $context->open(),
@@ -54,7 +53,6 @@ final class PromptyInterimStepContextTest extends PromptyTestCase {
     $this->runFlow($flow);
 
     $this->assertSame([
-      'ctx' => 1,
       'standalone' => FALSE,
       'depth' => 1,
       'open' => [1 => TRUE],

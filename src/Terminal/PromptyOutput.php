@@ -27,9 +27,9 @@ class PromptyOutput {
   protected PromptyText $text;
 
   /**
-   * Holds the seams that capture output, or NULL when nothing can.
+   * Takes output before it reaches the target, or NULL when nothing does.
    */
-  protected ?PromptySeams $seams = NULL;
+  protected ?PromptyCapture $capture = NULL;
 
   /**
    * Output targets pinned by drawTo(), innermost last.
@@ -65,13 +65,15 @@ class PromptyOutput {
   }
 
   /**
-   * Sets the object whose seams can capture output.
+   * Attaches the object that takes output before it reaches the target.
    *
-   * @param PromptySeams $seams
-   *   The object.
+   * @param PromptyCapture|null $capture
+   *   The object, or NULL to detach it.
+   *
+   * @prompty-module tasks
    */
-  public function captureWith(PromptySeams $seams): void {
-    $this->seams = $seams;
+  public function captureWith(?PromptyCapture $capture): void {
+    $this->capture = $capture;
   }
 
   /**
@@ -83,12 +85,12 @@ class PromptyOutput {
   public function write(string $chunk): void {
     $target = $this->pinned === [] ? $this->settings->current()->output : $this->pinned[count($this->pinned) - 1];
 
-    if ($this->seams instanceof PromptySeams) {
-      $target = $this->seams->outputTarget($target);
-
-      if ($this->seams->captureWrite($chunk, $target)) {
+    if ($this->capture instanceof PromptyCapture) {
+      if ($this->capture->capture($chunk)) {
         return;
       }
+
+      $target = $this->capture->target();
     }
 
     if ($target instanceof \Closure) {
@@ -227,7 +229,7 @@ class PromptyOutput {
    *   The rows printed, or the rows erased as a negative number.
    */
   protected function countRows(int $rows): void {
-    if (!$this->seams?->isCapturedByStream()) {
+    if (!$this->capture?->isCapturing()) {
       $this->rows += $rows;
     }
   }

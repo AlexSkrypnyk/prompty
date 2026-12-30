@@ -18,44 +18,6 @@ namespace AlexSkrypnyk\Prompty;
 abstract class PromptySeams {
 
   /**
-   * Seam: returns where output is drawn now. The tasks module overrides it.
-   *
-   * @param resource|\Closure|null $target
-   *   The target pinned or configured (NULL = echo).
-   *
-   * @return resource|\Closure|null
-   *   The target as given.
-   */
-  public function outputTarget($target) {
-    return $target;
-  }
-
-  /**
-   * Seam: takes a chunk instead of its target. The tasks module overrides it.
-   *
-   * @param string $chunk
-   *   The bytes to write, escape sequences included.
-   * @param resource|\Closure|null $target
-   *   The target the chunk is drawn on (NULL = echo).
-   *
-   * @return bool
-   *   FALSE, since nothing takes the chunk.
-   */
-  public function captureWrite(string $chunk, $target): bool {
-    return FALSE;
-  }
-
-  /**
-   * Seam: checks whether output is captured. The tasks module overrides it.
-   *
-   * @return bool
-   *   FALSE, since nothing captures output.
-   */
-  public function isCapturedByStream(): bool {
-    return FALSE;
-  }
-
-  /**
    * Seam: returns a reopened step's input. The flow module overrides it.
    *
    * @param array<string, mixed> $ctx

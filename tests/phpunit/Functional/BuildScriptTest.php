@@ -136,7 +136,7 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     yield 'missing parent' => ['Flow/PromptyFlowBase.php', NULL, 'has no PromptyFlowBase.php'];
 
-    yield 'missing trait' => ['Tasks/PromptyTasksTrait.php', NULL, 'has no PromptyTasksTrait.php'];
+    yield 'missing trait' => ['Flow/PromptyFlowTreeTrait.php', NULL, 'has no PromptyFlowTreeTrait.php'];
 
     yield 'class that uses an unknown trait' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase {\n\n  use PromptyExtraTrait;\n\n}\n", 'has no PromptyExtraTrait.php'];
 
@@ -243,7 +243,7 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     yield 'module listed under another name' => ['Prompty.php', "    'tasks',\n", "    'soup',\n", 'soup, tasks'];
 
-    yield 'tag with another name' => ['Tasks/PromptyTasksTrait.php', '@prompty-module tasks', '@prompty-module soup', 'soup'];
+    yield 'tag with another name' => ['Task/PromptySpinner.php', '@prompty-module tasks', '@prompty-module soup', 'soup'];
 
     yield 'method tag with another name' => ['Prompty.php', "  public const array MODULES = [", "  public const array KITCHEN = [];\n\n  /**\n   * Serve a dish.\n   *\n   * @prompty-module soup\n   */\n  protected function serve(): void {}\n\n  public const array MODULES = [", 'soup'];
   }
@@ -285,12 +285,13 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   public static function dataProviderBuildModules(): \Iterator {
-    $core = ['Prompty', 'PromptySeams', 'PromptyBase', 'PromptyConfig', 'PromptySettings', 'PromptyRuntime', 'PromptyTerminal', 'PromptyOutput', 'PromptyText', 'PromptyStyle', 'PromptyLayout', 'PromptyBanner', 'PromptyNote', 'PromptyStepContext'];
+    $core = ['Prompty', 'PromptySeams', 'PromptyBase', 'PromptyConfig', 'PromptySettings', 'PromptyRuntime', 'PromptyTerminal', 'PromptyOutput', 'PromptyCapture', 'PromptyText', 'PromptyStyle', 'PromptyLayout', 'PromptyBanner', 'PromptyNote', 'PromptyStepContext'];
     $flow = [...$core, 'PromptyFlowBase', 'PromptyFlow', 'PromptyInterimStepContext', 'PromptyStepInterface'];
     $flow_contracts = ['PromptyFlowInterface', 'PromptyFlowBuilderInterface', 'PromptyFlowTreeStepInterface'];
     $base = ['PromptyInterface', 'PromptyManifestInterface'];
     $input = ['PromptyControl', 'PromptyInputBuffer', 'PromptyKeyReader'];
     $frames = ['PromptyFrame', 'PromptyTable', 'PromptyBox'];
+    $tasks = ['PromptyRunningTasks', 'PromptySpinner', 'PromptyTask', 'PromptyTaskStreams'];
     $select = ['PromptyOptionsControl', 'PromptySelectControl', 'PromptyMultiselectControl'];
     $all = [
       ...$flow,
@@ -301,8 +302,9 @@ final class BuildScriptTest extends FunctionalTestCase {
       'PromptyConfirmControl',
       'PromptyPauseControl',
       ...$frames,
+      ...$tasks,
       ...$base,
-      ...self::interfaces('Flow', 'Tasks'),
+      ...self::interfaces('Flow'),
       'PromptyFlowBuilderInterface',
       ...self::interfaces('TasksStep', 'FlowTreeStep'),
     ];
@@ -314,7 +316,7 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     yield 'slim' => [['--edition=slim'], 'base,input,text,select,multiselect,confirm,flow', $slim];
 
-    yield 'output' => [['--edition=output'], 'base,tasks,table-box', [...$core, ...$frames, ...$base, ...self::interfaces('Tasks')]];
+    yield 'output' => [['--edition=output'], 'base,tasks,table-box', [...$core, ...$frames, ...$tasks, ...$base]];
 
     yield 'base alone' => [['--modules=base'], 'base', [...$core, ...$base]];
 
@@ -352,7 +354,8 @@ final class BuildScriptTest extends FunctionalTestCase {
 
   #[DataProvider('dataProviderBuildRejectsSharedSeam')]
   public function testBuildRejectsSharedSeam(string $flag): void {
-    $this->changeSource('Tasks/PromptyTasksTrait.php', "trait PromptyTasksTrait {\n", "trait PromptyTasksTrait {\n\n  public function settleOpen(mixed \$value, array \$open): array {\n    return \$open;\n  }\n");
+    file_put_contents($this->sourceDir . '/Task/PromptyBellTrait.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n/**\n * Rings the bell.\n *\n * @prompty-module tasks\n */\ntrait PromptyBellTrait {\n\n  public function settleOpen(mixed \$value, array \$open): array {\n    return \$open;\n  }\n\n}\n");
+    $this->changeSource('Prompty.php', "  use PromptyStepBackTrait;\n", "  use PromptyStepBackTrait;\n  use PromptyBellTrait;\n");
 
     $this->runBuild($flag, $this->sourceDir, $this->output);
 
