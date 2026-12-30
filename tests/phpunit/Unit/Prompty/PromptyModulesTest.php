@@ -11,7 +11,6 @@ use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyFlowBase;
 use AlexSkrypnyk\Prompty\PromptyFlowTreeStepTrait;
 use AlexSkrypnyk\Prompty\PromptyFlowTreeTrait;
-use AlexSkrypnyk\Prompty\PromptyLegendTrait;
 use AlexSkrypnyk\Prompty\PromptyOutput;
 use AlexSkrypnyk\Prompty\PromptyRuntime;
 use AlexSkrypnyk\Prompty\PromptySeams;
@@ -45,7 +44,6 @@ final class PromptyModulesTest extends PromptyTestCase {
     'openStep' => PromptyStepBackTrait::class,
     'reopenStep' => PromptyStepBackTrait::class,
     'resetStepBack' => PromptyStepBackTrait::class,
-    'renderLegend' => PromptyLegendTrait::class,
     'numberLabel' => PromptyFlowTreeTrait::class,
     'settleOpen' => PromptyFlowTreeTrait::class,
     'assertEntry' => PromptyFlowTreeTrait::class,
@@ -73,7 +71,7 @@ final class PromptyModulesTest extends PromptyTestCase {
   }
 
   /**
-   * Tests that a script cannot obtain the instance the controls draw through.
+   * Tests that a script cannot obtain the instance.
    */
   public function testInstanceIsNotPublic(): void {
     $this->assertFalse((new \ReflectionMethod(Prompty::class, 'instance'))->isPublic());
@@ -104,7 +102,7 @@ final class PromptyModulesTest extends PromptyTestCase {
   /**
    * Assert that each public method of a class is documented in 1 place.
    *
-   * Exactly 1 interface declares the method, except that of a control, which
+   * Exactly 1 interface declares the method, except a step of a control, which
    * the trait documents, and one with a module tag, which documents itself.
    *
    * PHP does not compare parameter names, and callers pass arguments by name,
@@ -137,7 +135,7 @@ final class PromptyModulesTest extends PromptyTestCase {
 
       if (isset($tagged[$name])) {
         $this->assertSame([], $contracts, sprintf('An interface declares %s::%s().', $class, $name));
-        preg_match_all('/@param \S+ \$(\w+)\n/', (string) $method->getDocComment(), $documented);
+        preg_match_all('/@param [^$\n]+ \$(\w+)\n/', (string) $method->getDocComment(), $documented);
         $this->assertSame($names($method), $documented[1], sprintf('%s::%s() does not document its parameters.', $class, $name));
 
         continue;
@@ -155,7 +153,7 @@ final class PromptyModulesTest extends PromptyTestCase {
   /**
    * List the public methods an application calls.
    *
-   * Those of Prompty are static. The controls call its other public methods.
+   * Those of Prompty are static. The context of a step calls the others.
    *
    * @param \ReflectionClass<object> $class
    *   The class or the trait.
@@ -243,8 +241,6 @@ final class PromptyModulesTest extends PromptyTestCase {
 
     yield 'resetStepBack' => ['resetStepBack', [], NULL];
 
-    yield 'renderLegend' => ['renderLegend', ['text', 1, [1 => TRUE]], []];
-
     yield 'numberLabel' => ['numberLabel', ["Di\x07sh", ['number' => '2']], 'Dish'];
 
     yield 'settleOpen' => ['settleOpen', ['soup', [1 => TRUE]], [1 => TRUE]];
@@ -302,7 +298,8 @@ final class PromptyModulesTest extends PromptyTestCase {
 
     array_push($modules, ...array_values($this->taggedMethods(Prompty::class)));
 
-    $this->assertSame(Prompty::MODULES, array_values(array_unique($modules)));
+    // The input module holds only classes.
+    $this->assertEqualsCanonicalizing(array_values(array_diff(Prompty::MODULES, ['input'])), array_values(array_unique($modules)));
   }
 
   /**

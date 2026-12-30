@@ -52,23 +52,30 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
   }
 
   /**
-   * Tests that a widget and its step belong to the same module.
+   * Tests that a widget, its control and its step belong to the same module.
    *
-   * A step calls its widget, so no build has a step without its widget.
+   * A step creates the control of its widget, so no build has a step without
+   * its widget.
    */
   #[DataProvider('dataProviderStepIsInModuleOfWidget')]
   #[Group('source')]
-  public function testStepIsInModuleOfWidget(string $name): void {
+  public function testStepIsInModuleOfWidget(string $name, string $control): void {
     // A method composed from a trait reports the trait's file.
-    $widget_file = basename((string) (new \ReflectionMethod(Prompty::class, $name))->getFileName());
-    $step_file = basename((string) (new \ReflectionMethod(PromptyFlow::class, $name))->getFileName());
+    $step_file = (string) (new \ReflectionMethod(PromptyFlow::class, $name))->getFileName();
+    /** @var class-string $control */
+    $comments = [
+      (string) (new \ReflectionMethod(Prompty::class, $name))->getDocComment(),
+      (string) (new \ReflectionClass($control))->getDocComment(),
+      (string) file_get_contents($step_file),
+    ];
 
-    $this->assertStringEndsWith('Trait.php', $widget_file);
-    $this->assertSame(str_replace('Trait.php', 'StepTrait.php', $widget_file), $step_file);
+    foreach ($comments as $comment) {
+      $this->assertStringContainsString('* @prompty-module ' . $name . "\n", $comment);
+    }
   }
 
   public static function dataProviderStepIsInModuleOfWidget(): \Iterator {
-    yield from self::dataProviderStepMatchesWidget();
+    yield from self::dataProviderControlMatchesWidget();
   }
 
   #[Group('module:text')]
@@ -83,7 +90,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
     foreach ((new \ReflectionClass(Prompty::class))->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
       $names = array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), $method->getParameters());
 
-      if ($method->isStatic() && in_array('ctx', $names, TRUE)) {
+      if ($method->isStatic() && ($names[0] ?? NULL) === 'label') {
         $widgets[] = $method->getName();
       }
     }
@@ -109,7 +116,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
     $describe = fn(\ReflectionParameter $parameter): array => [$parameter->getName(), $this->typeNames($parameter), $this->defaultValue($parameter)];
     $parameters = (new \ReflectionMethod($control, '__construct'))->getParameters();
 
-    $this->assertSame(['prompty', 'runtime'], array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), array_splice($parameters, 0, 2)));
+    $this->assertSame(['runtime', 'context'], array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), array_splice($parameters, 0, 2)));
     $this->assertSame(array_map($describe, (new \ReflectionMethod(Prompty::class, $name))->getParameters()), array_map($describe, $parameters));
   }
 

@@ -8,6 +8,7 @@ namespace AlexSkrypnyk\Prompty;
  * Asks for a line of text.
  *
  * @prompty-module text
+ * @prompty-requires input
  * @prompty-internal
  *
  * @extends \AlexSkrypnyk\Prompty\PromptyControl<string>
@@ -22,10 +23,10 @@ class PromptyTextControl extends PromptyControl {
   /**
    * Constructs a text control.
    *
-   * @param \AlexSkrypnyk\Prompty\Prompty $prompty
-   *   The instance to read and render through.
    * @param PromptyRuntime $runtime
    *   The runtime of the instance.
+   * @param PromptyStepContext $context
+   *   The context of the step, or a neutral one outside a flow.
    * @param string $label
    *   The label.
    * @param string $default
@@ -37,19 +38,17 @@ class PromptyTextControl extends PromptyControl {
    * @param string $help
    *   The help, or '' for none.
    * @param mixed $discovered
-   *   The value that answers without input. NULL takes the one in $ctx.
+   *   The value that answers without input. NULL takes the one of the step.
    * @param callable|null $transform
    *   Receives the answer and returns the one to use.
    * @param bool|string $required
    *   TRUE or a message to reject an empty answer.
    * @param callable|null $validate
    *   Receives the answer and the flow results, and returns NULL or an error.
-   * @param array<string, mixed>|null $ctx
-   *   The flow context, or NULL outside a flow.
    */
   public function __construct(
-    Prompty $prompty,
     PromptyRuntime $runtime,
+    PromptyStepContext $context,
     string $label,
     string $default = '',
     string $placeholder = '',
@@ -59,15 +58,14 @@ class PromptyTextControl extends PromptyControl {
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
-    ?array $ctx = NULL,
   ) {
-    parent::__construct($prompty, $runtime, $label, $description, $help, $discovered, $transform, $required, $validate, $ctx);
+    parent::__construct($runtime, $context, $label, $description, $help, $discovered, $transform, $required, $validate);
 
     /** @var string $default */
-    $default = $prompty->previousAnswer($this->ctx, $default, is_string(...));
+    $default = $context->previous($default, is_string(...));
     $default = $this->text->printable($default);
     // An answer replayed by stepping back is edited, not replaced.
-    $this->buffer = new PromptyInputBuffer($this->text, $this->style, $default, $this->text->printable($placeholder), !is_string($this->ctx['previous'] ?? NULL));
+    $this->buffer = new PromptyInputBuffer($this->text, $this->style, $default, $this->text->printable($placeholder), !$context->hasPrevious(is_string(...)));
     $this->given = $this->givenText($default);
   }
 
@@ -111,14 +109,6 @@ class PromptyTextControl extends PromptyControl {
   #[\Override]
   protected function inputLines(): array {
     return $this->text->wrap($this->gutter(), $this->buffer->rendered(), $this->gutter());
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  #[\Override]
-  protected function legendName(): string {
-    return 'text';
   }
 
 }

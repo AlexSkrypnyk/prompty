@@ -36,38 +36,38 @@ final class PromptyDefaultTest extends PromptyTestCase {
   #[Group('module:confirm')]
   #[Group('module:select')]
   public function testDefaultIsTheSameAnswerInBothModes(\Closure $widget, mixed $expected): void {
-    $interactive = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), self::KEY_ENTER);
-    $non_interactive = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), '', ['interactive' => FALSE]);
+    $interactive = $this->promptyRun(fn(): mixed => $widget(), self::KEY_ENTER);
+    $non_interactive = $this->promptyRun(fn(): mixed => $widget(), '', ['interactive' => FALSE]);
 
     $this->assertSame($expected, $interactive['result']);
     $this->assertSame($expected, $non_interactive['result']);
   }
 
   public static function dataProviderDefaultIsTheSameAnswerInBothModes(): \Iterator {
-    yield 'text' => [static fn(array $ctx): mixed => Prompty::text('Dish name', default: 'pear tart', placeholder: 'e.g. onion soup', ctx: $ctx), 'pear tart'];
-    yield 'text without a default' => [static fn(array $ctx): mixed => Prompty::text('Dish name', placeholder: 'e.g. onion soup', ctx: $ctx), ''];
-    yield 'suggest' => [static fn(array $ctx): mixed => Prompty::suggest('Dish', options: self::DISHES, default: 'Plum Compote', placeholder: 'e.g. Onion Soup', ctx: $ctx), 'Plum Compote'];
-    yield 'suggest without a default' => [static fn(array $ctx): mixed => Prompty::suggest('Dish', options: self::DISHES, placeholder: 'e.g. Onion Soup', ctx: $ctx), ''];
-    yield 'select' => [static fn(array $ctx): mixed => Prompty::select('Course', options: self::COURSES, default: 'dessert', ctx: $ctx), 'dessert'];
-    yield 'select without a default' => [static fn(array $ctx): mixed => Prompty::select('Course', options: self::COURSES, ctx: $ctx), 'starter'];
-    yield 'multiselect' => [static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: ['bread', 'herbs'], ctx: $ctx), ['bread', 'herbs']];
-    yield 'multiselect without a default' => [static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, ctx: $ctx), []];
-    yield 'confirm' => [static fn(array $ctx): mixed => Prompty::confirm('Send order?', default: FALSE, ctx: $ctx), FALSE];
-    yield 'confirm without a default' => [static fn(array $ctx): mixed => Prompty::confirm('Send order?', ctx: $ctx), TRUE];
+    yield 'text' => [static fn(): mixed => Prompty::text('Dish name', default: 'pear tart', placeholder: 'e.g. onion soup'), 'pear tart'];
+    yield 'text without a default' => [static fn(): mixed => Prompty::text('Dish name', placeholder: 'e.g. onion soup'), ''];
+    yield 'suggest' => [static fn(): mixed => Prompty::suggest('Dish', options: self::DISHES, default: 'Plum Compote', placeholder: 'e.g. Onion Soup'), 'Plum Compote'];
+    yield 'suggest without a default' => [static fn(): mixed => Prompty::suggest('Dish', options: self::DISHES, placeholder: 'e.g. Onion Soup'), ''];
+    yield 'select' => [static fn(): mixed => Prompty::select('Course', options: self::COURSES, default: 'dessert'), 'dessert'];
+    yield 'select without a default' => [static fn(): mixed => Prompty::select('Course', options: self::COURSES), 'starter'];
+    yield 'multiselect' => [static fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: ['bread', 'herbs']), ['bread', 'herbs']];
+    yield 'multiselect without a default' => [static fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS), []];
+    yield 'confirm' => [static fn(): mixed => Prompty::confirm('Send order?', default: FALSE), FALSE];
+    yield 'confirm without a default' => [static fn(): mixed => Prompty::confirm('Send order?'), TRUE];
   }
 
   #[DataProvider('dataProviderBlankDiscoveredTakesTheDefault')]
   #[Group('module:text')]
   #[Group('module:suggest')]
   public function testBlankDiscoveredTakesTheDefault(\Closure $widget, bool $is_interactive, string $expected): void {
-    $r = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), '', ['interactive' => $is_interactive]);
+    $r = $this->promptyRun(fn(): mixed => $widget(), '', ['interactive' => $is_interactive]);
 
     $this->assertSame($expected, $r['result']);
   }
 
   public static function dataProviderBlankDiscoveredTakesTheDefault(): \Iterator {
-    $text = static fn(string $default): \Closure => static fn(array $ctx): mixed => Prompty::text('Dish name', default: $default, placeholder: 'e.g. onion soup', discovered: '  ', ctx: $ctx);
-    $suggest = static fn(string $default): \Closure => static fn(array $ctx): mixed => Prompty::suggest('Dish', options: self::DISHES, default: $default, placeholder: 'e.g. Onion Soup', discovered: '', ctx: $ctx);
+    $text = static fn(string $default): \Closure => static fn(): mixed => Prompty::text('Dish name', default: $default, placeholder: 'e.g. onion soup', discovered: '  ');
+    $suggest = static fn(string $default): \Closure => static fn(): mixed => Prompty::suggest('Dish', options: self::DISHES, default: $default, placeholder: 'e.g. Onion Soup', discovered: '');
 
     yield 'text, interactive' => [$text('pear tart'), TRUE, 'pear tart'];
     yield 'text, non-interactive' => [$text('pear tart'), FALSE, 'pear tart'];
@@ -81,15 +81,15 @@ final class PromptyDefaultTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:suggest')]
   public function testPlaceholderIsDrawnAndNeverAnswers(\Closure $widget, string $keystrokes, string $expected): void {
-    $r = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), $keystrokes . self::KEY_ENTER);
+    $r = $this->promptyRun(fn(): mixed => $widget(), $keystrokes . self::KEY_ENTER);
 
     $this->assertSame($expected, $r['result']);
     $this->assertStringContainsString('|  e.g. onion soup█', $r['output']);
   }
 
   public static function dataProviderPlaceholderIsDrawnAndNeverAnswers(): \Iterator {
-    $text = static fn(string $default = ''): \Closure => static fn(array $ctx): mixed => Prompty::text('Dish name', default: $default, placeholder: 'e.g. onion soup', ctx: $ctx);
-    $suggest = static fn(string $default = ''): \Closure => static fn(array $ctx): mixed => Prompty::suggest('Dish', options: self::DISHES, default: $default, placeholder: 'e.g. onion soup', ctx: $ctx);
+    $text = static fn(string $default = ''): \Closure => static fn(): mixed => Prompty::text('Dish name', default: $default, placeholder: 'e.g. onion soup');
+    $suggest = static fn(string $default = ''): \Closure => static fn(): mixed => Prompty::suggest('Dish', options: self::DISHES, default: $default, placeholder: 'e.g. onion soup');
 
     yield 'text empty submit' => [$text(), '', ''];
     yield 'text cleared default' => [$text('tart'), str_repeat(self::KEY_BACKSPACE, 4), ''];
@@ -101,8 +101,8 @@ final class PromptyDefaultTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:suggest')]
   public function testFirstKeyOnTheDefault(string $keystrokes, string $expected): void {
-    $text = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', default: 'pear tart', ctx: $this->defaultCtx()), $keystrokes . self::KEY_ENTER);
-    $suggest = $this->promptyRun(fn(): mixed => Prompty::suggest('Dish', options: self::DISHES, default: 'pear tart', ctx: $this->defaultCtx()), $keystrokes . self::KEY_ENTER);
+    $text = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', default: 'pear tart'), $keystrokes . self::KEY_ENTER);
+    $suggest = $this->promptyRun(fn(): mixed => Prompty::suggest('Dish', options: self::DISHES, default: 'pear tart'), $keystrokes . self::KEY_ENTER);
 
     $this->assertSame($expected, $text['result']);
     $this->assertSame($expected, $suggest['result']);
@@ -125,21 +125,21 @@ final class PromptyDefaultTest extends PromptyTestCase {
 
   #[Group('module:text')]
   public function testTextUpLeavesTheDefaultUntouched(): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', default: 'pear tart', ctx: $this->defaultCtx()), self::KEY_UP . 'plum' . self::KEY_ENTER);
+    $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', default: 'pear tart'), self::KEY_UP . 'plum' . self::KEY_ENTER);
 
     $this->assertSame('plum', $r['result']);
   }
 
   #[Group('module:suggest')]
   public function testSuggestBrowsingLeavesTheDefaultUntouched(): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::suggest('Dish', options: self::DISHES, default: 'Pear Tart', ctx: $this->defaultCtx()), self::KEY_DOWN . self::KEY_UP . 'Plum' . self::KEY_ENTER);
+    $r = $this->promptyRun(fn(): mixed => Prompty::suggest('Dish', options: self::DISHES, default: 'Pear Tart'), self::KEY_DOWN . self::KEY_UP . 'Plum' . self::KEY_ENTER);
 
     $this->assertSame('Plum', $r['result']);
   }
 
   #[Group('module:suggest')]
   public function testSuggestTypingTheDefaultClearsTheFocus(): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::suggest('Dish', options: self::DISHES, default: 'p', ctx: $this->defaultCtx()), self::KEY_DOWN . 'p' . self::KEY_ENTER);
+    $r = $this->promptyRun(fn(): mixed => Prompty::suggest('Dish', options: self::DISHES, default: 'p'), self::KEY_DOWN . 'p' . self::KEY_ENTER);
 
     $this->assertSame('p', $r['result']);
   }

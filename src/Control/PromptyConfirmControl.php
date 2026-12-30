@@ -8,6 +8,7 @@ namespace AlexSkrypnyk\Prompty;
  * Asks a yes or no question.
  *
  * @prompty-module confirm
+ * @prompty-requires input
  * @prompty-internal
  *
  * @extends \AlexSkrypnyk\Prompty\PromptyControl<bool>
@@ -27,10 +28,10 @@ class PromptyConfirmControl extends PromptyControl {
   /**
    * Constructs a confirm control.
    *
-   * @param \AlexSkrypnyk\Prompty\Prompty $prompty
-   *   The instance to read and render through.
    * @param PromptyRuntime $runtime
    *   The runtime of the instance.
+   * @param PromptyStepContext $context
+   *   The context of the step, or a neutral one outside a flow.
    * @param string $label
    *   The label.
    * @param bool $default
@@ -42,19 +43,17 @@ class PromptyConfirmControl extends PromptyControl {
    * @param string $help
    *   The help, or '' for none.
    * @param mixed $discovered
-   *   The value that answers without input. NULL takes the one in $ctx.
+   *   The value that answers without input. NULL takes the one of the step.
    * @param callable|null $transform
    *   Receives the answer and returns the one to use.
    * @param bool|string $required
    *   TRUE or a message to reject an empty answer.
    * @param callable|null $validate
    *   Receives the answer and the flow results, and returns NULL or an error.
-   * @param array<string, mixed>|null $ctx
-   *   The flow context, or NULL outside a flow.
    */
   public function __construct(
-    Prompty $prompty,
     PromptyRuntime $runtime,
+    PromptyStepContext $context,
     string $label,
     bool $default = TRUE,
     string $description = '',
@@ -64,11 +63,10 @@ class PromptyConfirmControl extends PromptyControl {
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
-    ?array $ctx = NULL,
   ) {
-    parent::__construct($prompty, $runtime, $label, $description, $help, $discovered, $transform, $required, $validate, $ctx);
+    parent::__construct($runtime, $context, $label, $description, $help, $discovered, $transform, $required, $validate);
 
-    $this->isYes = (bool) $prompty->previousAnswer($this->ctx, $default, is_bool(...));
+    $this->isYes = (bool) $context->previous($default, is_bool(...));
     $this->shouldCancelOnNo = $cancel_on_no;
     $this->given = $this->discovered === NULL ? NULL : $this->discoveredBool($this->discovered);
   }
@@ -158,8 +156,8 @@ class PromptyConfirmControl extends PromptyControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function legendName(): string {
-    return 'confirm';
+  protected function legendKeys(): array {
+    return [$this->legendKey('toggle', 'horizontal'), $this->style->label('legend_yes_no'), ...parent::legendKeys()];
   }
 
   /**
@@ -199,22 +197,18 @@ class PromptyConfirmControl extends PromptyControl {
     }
 
     $config = $this->runtime->settings->current();
-    /** @var list<string> $truthy */
-    $truthy = $this->ctx['truthy'] ?? $config->truthy;
-    /** @var list<string> $falsy */
-    $falsy = $this->ctx['falsy'] ?? $config->falsy;
     $display = is_scalar($value) ? trim((string) $value) : get_debug_type($value);
     $normalize = static fn(string $token): string => strtolower(trim($token));
 
-    if (in_array($normalize($display), array_map($normalize, $truthy), TRUE)) {
+    if (in_array($normalize($display), array_map($normalize, $config->truthy), TRUE)) {
       return TRUE;
     }
 
-    if (in_array($normalize($display), array_map($normalize, $falsy), TRUE)) {
+    if (in_array($normalize($display), array_map($normalize, $config->falsy), TRUE)) {
       return FALSE;
     }
 
-    $accepted = implode(', ', [...$truthy, ...$falsy]);
+    $accepted = implode(', ', [...$config->truthy, ...$config->falsy]);
 
     throw new \InvalidArgumentException($this->text->printable(sprintf('Discovered value "%s" for "%s" is not a valid answer. Accepted values: %s.', $display, $this->label, $accepted)));
   }

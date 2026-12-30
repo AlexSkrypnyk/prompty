@@ -33,7 +33,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
 
     $result = NULL;
     $this->captureOutput(function () use (&$result, $enter_only): void {
-      $result = Prompty::pause('Press any key to start the order...', enter_only: $enter_only, ctx: $this->defaultCtx());
+      $result = Prompty::pause('Press any key to start the order...', enter_only: $enter_only);
     });
 
     $this->assertTrue($result);
@@ -58,7 +58,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
   public function testPauseLeavesLaterKeys(): void {
     $stream = $this->installKeystrokes('éx');
 
-    $this->captureOutput(fn(): mixed => Prompty::pause('Press any key to start the order...', ctx: $this->defaultCtx()));
+    $this->captureOutput(fn(): mixed => Prompty::pause('Press any key to start the order...'));
 
     $this->assertSame('x', fread($stream, 1));
 
@@ -68,7 +68,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
   #[DataProvider('dataProviderPauseCancels')]
   #[Group('module:pause')]
   public function testPauseCancels(string $keystrokes, bool $enter_only): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::pause('Press any key to start the order...', enter_only: $enter_only, ctx: $this->defaultCtx()), $keystrokes);
+    $r = $this->promptyRun(fn(): mixed => Prompty::pause('Press any key to start the order...', enter_only: $enter_only), $keystrokes);
 
     $this->assertNull($r['result']);
     $this->assertStringEndsWith("o  Press any key to start the order...\n|  (cancelled)\n|\n", $r['output']);
@@ -85,7 +85,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
   #[DataProvider('dataProviderPauseRenders')]
   #[Group('module:pause')]
   public function testPauseRenders(array $arguments, string $expected): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::pause('Press any key to start the order...', ...$arguments, ctx: $this->defaultCtx()), 'x');
+    $r = $this->promptyRun(fn(): mixed => Prompty::pause('Press any key to start the order...', ...$arguments), 'x');
 
     $this->assertSame($expected, $r['output']);
   }
@@ -122,7 +122,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
     $this->installKeystrokes('x');
 
     ob_start();
-    Prompty::pause('Press any key to start the order...', description: 'The kitchen opens at noon.', erase: TRUE, ctx: $this->defaultCtx());
+    Prompty::pause('Press any key to start the order...', description: 'The kitchen opens at noon.', erase: TRUE);
     $output = (string) ob_get_clean();
 
     $this->assertStringEndsWith("\033[3A\r\033[J", $output);

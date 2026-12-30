@@ -8,6 +8,7 @@ namespace AlexSkrypnyk\Prompty;
  * Asks for any number of options, and orders the answer.
  *
  * @prompty-module multiselect
+ * @prompty-requires input select
  * @prompty-internal
  *
  * @extends \AlexSkrypnyk\Prompty\PromptyOptionsControl<list<string>>
@@ -43,10 +44,10 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
   /**
    * Constructs a multiselect control.
    *
-   * @param \AlexSkrypnyk\Prompty\Prompty $prompty
-   *   The instance to read and render through.
    * @param PromptyRuntime $runtime
    *   The runtime of the instance.
+   * @param PromptyStepContext $context
+   *   The context of the step, or a neutral one outside a flow.
    * @param string $label
    *   The label.
    * @param array<int|string, string> $options
@@ -64,19 +65,17 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    * @param string $help
    *   The help, or '' for none.
    * @param mixed $discovered
-   *   The value that answers without input. NULL takes the one in $ctx.
+   *   The value that answers without input. NULL takes the one of the step.
    * @param callable|null $transform
    *   Receives the answer and returns the one to use.
    * @param bool|string $required
    *   TRUE or a message to reject an empty answer.
    * @param callable|null $validate
    *   Receives the answer and the flow results, and returns NULL or an error.
-   * @param array<string, mixed>|null $ctx
-   *   The flow context, or NULL outside a flow.
    */
   public function __construct(
-    Prompty $prompty,
     PromptyRuntime $runtime,
+    PromptyStepContext $context,
     string $label,
     array $options = [],
     array $default = [],
@@ -89,9 +88,8 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
-    ?array $ctx = NULL,
   ) {
-    parent::__construct($prompty, $runtime, $label, $description, $help, $discovered, $transform, $required, $validate, $ctx);
+    parent::__construct($runtime, $context, $label, $description, $help, $discovered, $transform, $required, $validate);
 
     $given = $this->discovered;
 
@@ -104,7 +102,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
 
     $this->assertDeclaredOptions($options);
     $this->options = $options;
-    $default = $prompty->previousAnswer($this->ctx, $default, static fn(mixed $answer): bool => is_array($answer) && array_is_list($answer) && $answer === array_values(array_filter($answer, static fn(mixed $key): bool => is_string($key) && array_key_exists($key, $options))));
+    $default = $context->previous($default, static fn(mixed $answer): bool => is_array($answer) && array_is_list($answer) && $answer === array_values(array_filter($answer, static fn(mixed $key): bool => is_string($key) && array_key_exists($key, $options))));
     $this->defaultKeys = $this->assertOptionKeys('Default', $default);
     $this->selection = $this->defaultKeys;
     $given_keys = $given === NULL ? NULL : $this->assertOptionKeys('Discovered', $given);
@@ -235,8 +233,10 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function legendName(): string {
-    return 'multiselect';
+  protected function legendKeys(): array {
+    [$move, $enter] = parent::legendKeys();
+
+    return [$move, $this->style->label('legend_space'), $enter];
   }
 
   /**

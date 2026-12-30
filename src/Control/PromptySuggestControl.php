@@ -8,6 +8,7 @@ namespace AlexSkrypnyk\Prompty;
  * Asks for text, and suggests the options that match it.
  *
  * @prompty-module suggest
+ * @prompty-requires input select
  * @prompty-internal
  *
  * @extends \AlexSkrypnyk\Prompty\PromptyOptionsControl<string>
@@ -29,10 +30,10 @@ class PromptySuggestControl extends PromptyOptionsControl {
   /**
    * Constructs a suggest control.
    *
-   * @param \AlexSkrypnyk\Prompty\Prompty $prompty
-   *   The instance to read and render through.
    * @param PromptyRuntime $runtime
    *   The runtime of the instance.
+   * @param PromptyStepContext $context
+   *   The context of the step, or a neutral one outside a flow.
    * @param string $label
    *   The label.
    * @param array<int|string, string>|\Closure $options
@@ -48,19 +49,17 @@ class PromptySuggestControl extends PromptyOptionsControl {
    * @param string $help
    *   The help, or '' for none.
    * @param mixed $discovered
-   *   The value that answers without input. NULL takes the one in $ctx.
+   *   The value that answers without input. NULL takes the one of the step.
    * @param callable|null $transform
    *   Receives the answer and returns the one to use.
    * @param bool|string $required
    *   TRUE or a message to reject an empty answer.
    * @param callable|null $validate
    *   Receives the answer and the flow results, and returns NULL or an error.
-   * @param array<string, mixed>|null $ctx
-   *   The flow context, or NULL outside a flow.
    */
   public function __construct(
-    Prompty $prompty,
     PromptyRuntime $runtime,
+    PromptyStepContext $context,
     string $label,
     array|\Closure $options = [],
     string $default = '',
@@ -72,9 +71,8 @@ class PromptySuggestControl extends PromptyOptionsControl {
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
-    ?array $ctx = NULL,
   ) {
-    parent::__construct($prompty, $runtime, $label, $description, $help, $discovered, $transform, $required, $validate, $ctx);
+    parent::__construct($runtime, $context, $label, $description, $help, $discovered, $transform, $required, $validate);
 
     if (is_array($options)) {
       $this->assertDeclaredOptions($options);
@@ -83,10 +81,10 @@ class PromptySuggestControl extends PromptyOptionsControl {
     $this->source = $options;
     $this->scroll = $this->resolveScroll($scroll);
     /** @var string $default */
-    $default = $prompty->previousAnswer($this->ctx, $default, is_string(...));
+    $default = $context->previous($default, is_string(...));
     $default = $this->text->printable($default);
     // An answer replayed by stepping back is edited, not replaced.
-    $this->buffer = new PromptyInputBuffer($this->text, $this->style, $default, $this->text->printable($placeholder), !is_string($this->ctx['previous'] ?? NULL));
+    $this->buffer = new PromptyInputBuffer($this->text, $this->style, $default, $this->text->printable($placeholder), !$context->hasPrevious(is_string(...)));
     $this->given = $this->givenText($default);
   }
 
@@ -175,8 +173,8 @@ class PromptySuggestControl extends PromptyOptionsControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function legendName(): string {
-    return 'suggest';
+  protected function legendKeys(): array {
+    return [$this->style->label('legend_type'), ...parent::legendKeys()];
   }
 
   /**

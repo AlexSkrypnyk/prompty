@@ -97,6 +97,14 @@ abstract class PromptyOptionsControl extends PromptyControl {
   }
 
   /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function legendKeys(): array {
+    return [$this->legendKey('move', 'vertical'), ...parent::legendKeys()];
+  }
+
+  /**
    * Returns the mark drawn before an option, with the space after it.
    *
    * @param int $index

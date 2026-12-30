@@ -67,7 +67,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
     $domain = fn(string $value): string => strtolower(trim((string) preg_replace('#^https?://(www\.)?#', '', $value), '/'));
 
     yield 'text normalised' => [
-      fn(mixed $discovered): mixed => Prompty::text('Order', discovered: $discovered, transform: $domain, ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::text('Order', discovered: $discovered, transform: $domain),
       'https://www.Kitchen.Example/' . self::KEY_ENTER,
       'https://www.Kitchen.Example/',
       'kitchen.example',
@@ -75,7 +75,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
     ];
 
     yield 'text default transformed' => [
-      fn(mixed $discovered): mixed => Prompty::text('Order', default: 'pear tart', discovered: $discovered, transform: strtoupper(...), ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::text('Order', default: 'pear tart', discovered: $discovered, transform: strtoupper(...)),
       self::KEY_ENTER,
       '',
       'PEAR TART',
@@ -83,7 +83,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
     ];
 
     yield 'select mapped to another option' => [
-      fn(mixed $discovered): mixed => Prompty::select('Order', options: self::COURSES, discovered: $discovered, transform: fn(string $key): string => $key === 'starter' ? 'main' : $key, ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::select('Order', options: self::COURSES, discovered: $discovered, transform: fn(string $key): string => $key === 'starter' ? 'main' : $key),
       self::KEY_ENTER,
       'starter',
       'main',
@@ -91,7 +91,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
     ];
 
     yield 'select mapped to a value outside the options' => [
-      fn(mixed $discovered): mixed => Prompty::select('Order', options: self::COURSES, discovered: $discovered, transform: fn(string $key): string => 'course-' . $key, ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::select('Order', options: self::COURSES, discovered: $discovered, transform: fn(string $key): string => 'course-' . $key),
       self::KEY_DOWN . self::KEY_ENTER,
       'main',
       'course-main',
@@ -99,7 +99,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
     ];
 
     yield 'multiselect adds an option' => [
-      fn(mixed $discovered): mixed => Prompty::multiselect('Order', options: self::EXTRAS, discovered: $discovered, transform: fn(array $keys): array => array_values(array_unique(['bread', ...$keys])), ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::multiselect('Order', options: self::EXTRAS, discovered: $discovered, transform: fn(array $keys): array => array_values(array_unique(['bread', ...$keys]))),
       self::KEY_DOWN . self::KEY_SPACE . self::KEY_ENTER,
       'olives',
       ['bread', 'olives'],
@@ -107,7 +107,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
     ];
 
     yield 'multiselect mixes option and non-option entries' => [
-      fn(mixed $discovered): mixed => Prompty::multiselect('Order', options: self::EXTRAS, discovered: $discovered, transform: fn(array $keys): array => [...$keys, 'lemon'], ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::multiselect('Order', options: self::EXTRAS, discovered: $discovered, transform: fn(array $keys): array => [...$keys, 'lemon']),
       self::KEY_SPACE . self::KEY_ENTER,
       'bread',
       ['bread', 'lemon'],
@@ -115,7 +115,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
     ];
 
     yield 'multiselect emptied' => [
-      fn(mixed $discovered): mixed => Prompty::multiselect('Order', options: self::EXTRAS, discovered: $discovered, transform: fn(array $keys): array => [], ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::multiselect('Order', options: self::EXTRAS, discovered: $discovered, transform: fn(array $keys): array => []),
       self::KEY_SPACE . self::KEY_ENTER,
       'bread',
       [],
@@ -123,7 +123,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
     ];
 
     yield 'suggest typed text normalised' => [
-      fn(mixed $discovered): mixed => Prompty::suggest('Order', options: self::DISHES, discovered: $discovered, transform: fn(string $dish): string => ucwords(trim($dish)), ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::suggest('Order', options: self::DISHES, discovered: $discovered, transform: fn(string $dish): string => ucwords(trim($dish))),
       ' lentil stew ' . self::KEY_ENTER,
       ' lentil stew ',
       'Lentil Stew',
@@ -131,7 +131,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
     ];
 
     yield 'suggest focused suggestion transformed' => [
-      fn(mixed $discovered): mixed => Prompty::suggest('Order', options: self::DISHES, discovered: $discovered, transform: strtolower(...), ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::suggest('Order', options: self::DISHES, discovered: $discovered, transform: strtolower(...)),
       'tart' . self::KEY_DOWN . self::KEY_ENTER,
       'Pear Tart',
       'pear tart',
@@ -139,7 +139,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
     ];
 
     yield 'suggest default transformed' => [
-      fn(mixed $discovered): mixed => Prompty::suggest('Order', options: self::DISHES, default: 'pear tart', discovered: $discovered, transform: strtoupper(...), ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::suggest('Order', options: self::DISHES, default: 'pear tart', discovered: $discovered, transform: strtoupper(...)),
       self::KEY_ENTER,
       '',
       'PEAR TART',
@@ -147,7 +147,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
     ];
 
     yield 'confirm inverted' => [
-      fn(mixed $discovered): mixed => Prompty::confirm('Order', discovered: $discovered, transform: fn(bool $is_yes): bool => !$is_yes, ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::confirm('Order', discovered: $discovered, transform: fn(bool $is_yes): bool => !$is_yes),
       self::KEY_ENTER,
       'yes',
       FALSE,
@@ -165,8 +165,8 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
   }
 
   public static function dataProviderTransformOutputIsMadePrintable(): \Iterator {
-    $text = fn(\Closure $transform, mixed $discovered): mixed => Prompty::text('Order', discovered: $discovered, transform: $transform, ctx: self::context());
-    $suggest = fn(\Closure $transform, mixed $discovered): mixed => Prompty::suggest('Order', options: self::DISHES, discovered: $discovered, transform: $transform, ctx: self::context());
+    $text = fn(\Closure $transform, mixed $discovered): mixed => Prompty::text('Order', discovered: $discovered, transform: $transform);
+    $suggest = fn(\Closure $transform, mixed $discovered): mixed => Prompty::suggest('Order', options: self::DISHES, discovered: $discovered, transform: $transform);
 
     yield 'text interactive' => [$text, NULL];
     yield 'text discovered' => [$text, 'pear'];
@@ -208,20 +208,20 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
   }
 
   public static function dataProviderTransformReceivesAnswerOnly(): \Iterator {
-    yield 'text' => [fn(\Closure $transform): mixed => Prompty::text('Order', transform: $transform, ctx: self::context()), 'window' . self::KEY_ENTER, 'window'];
+    yield 'text' => [fn(\Closure $transform): mixed => Prompty::text('Order', transform: $transform), 'window' . self::KEY_ENTER, 'window'];
 
-    yield 'select' => [fn(\Closure $transform): mixed => Prompty::select('Order', options: self::COURSES, transform: $transform, ctx: self::context()), self::KEY_DOWN . self::KEY_ENTER, 'main'];
+    yield 'select' => [fn(\Closure $transform): mixed => Prompty::select('Order', options: self::COURSES, transform: $transform), self::KEY_DOWN . self::KEY_ENTER, 'main'];
 
-    yield 'multiselect' => [fn(\Closure $transform): mixed => Prompty::multiselect('Order', options: self::EXTRAS, transform: $transform, ctx: self::context()), self::KEY_SPACE . self::KEY_ENTER, ['bread']];
+    yield 'multiselect' => [fn(\Closure $transform): mixed => Prompty::multiselect('Order', options: self::EXTRAS, transform: $transform), self::KEY_SPACE . self::KEY_ENTER, ['bread']];
 
-    yield 'suggest' => [fn(\Closure $transform): mixed => Prompty::suggest('Order', options: self::DISHES, transform: $transform, ctx: self::context()), 'soup' . self::KEY_DOWN . self::KEY_ENTER, 'Onion Soup'];
+    yield 'suggest' => [fn(\Closure $transform): mixed => Prompty::suggest('Order', options: self::DISHES, transform: $transform), 'soup' . self::KEY_DOWN . self::KEY_ENTER, 'Onion Soup'];
 
-    yield 'confirm' => [fn(\Closure $transform): mixed => Prompty::confirm('Order', transform: $transform, ctx: self::context()), self::KEY_ENTER, TRUE];
+    yield 'confirm' => [fn(\Closure $transform): mixed => Prompty::confirm('Order', transform: $transform), self::KEY_ENTER, TRUE];
   }
 
   #[Group('module:text')]
   public function testBuiltInFunctionAsTransform(): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::text('Order', transform: trim(...), ctx: self::context()), '  pear  ' . self::KEY_ENTER);
+    $r = $this->promptyRun(fn(): mixed => Prompty::text('Order', transform: trim(...)), '  pear  ' . self::KEY_ENTER);
 
     $this->assertSame('pear', $r['result']);
   }
@@ -330,15 +330,15 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
   }
 
   public static function dataProviderCancelSkipsTransform(): \Iterator {
-    yield 'text' => [fn(\Closure $transform): mixed => Prompty::text('Order', transform: $transform, ctx: self::context())];
+    yield 'text' => [fn(\Closure $transform): mixed => Prompty::text('Order', transform: $transform)];
 
-    yield 'select' => [fn(\Closure $transform): mixed => Prompty::select('Order', options: self::COURSES, transform: $transform, ctx: self::context())];
+    yield 'select' => [fn(\Closure $transform): mixed => Prompty::select('Order', options: self::COURSES, transform: $transform)];
 
-    yield 'multiselect' => [fn(\Closure $transform): mixed => Prompty::multiselect('Order', options: self::EXTRAS, transform: $transform, ctx: self::context())];
+    yield 'multiselect' => [fn(\Closure $transform): mixed => Prompty::multiselect('Order', options: self::EXTRAS, transform: $transform)];
 
-    yield 'suggest' => [fn(\Closure $transform): mixed => Prompty::suggest('Order', options: self::DISHES, transform: $transform, ctx: self::context())];
+    yield 'suggest' => [fn(\Closure $transform): mixed => Prompty::suggest('Order', options: self::DISHES, transform: $transform)];
 
-    yield 'confirm' => [fn(\Closure $transform): mixed => Prompty::confirm('Order', transform: $transform, ctx: self::context())];
+    yield 'confirm' => [fn(\Closure $transform): mixed => Prompty::confirm('Order', transform: $transform)];
   }
 
   /**
@@ -375,56 +375,56 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
     $message = 'Transform for "Order" returned %s. A transform returns %s, the type the widget answers with.';
 
     yield 'text returning null' => [
-      fn(mixed $discovered): mixed => Prompty::text('Order', discovered: $discovered, transform: fn(string $value): mixed => NULL, ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::text('Order', discovered: $discovered, transform: fn(string $value): mixed => NULL),
       'pear' . self::KEY_ENTER,
       'pear',
       sprintf($message, 'null', 'a string'),
     ];
 
     yield 'text returning an int' => [
-      fn(mixed $discovered): mixed => Prompty::text('Order', discovered: $discovered, transform: fn(string $value): mixed => 4, ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::text('Order', discovered: $discovered, transform: fn(string $value): mixed => 4),
       'pear' . self::KEY_ENTER,
       'pear',
       sprintf($message, 'int', 'a string'),
     ];
 
     yield 'select returning an array' => [
-      fn(mixed $discovered): mixed => Prompty::select('Order', options: self::COURSES, discovered: $discovered, transform: fn(string $key): mixed => [$key], ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::select('Order', options: self::COURSES, discovered: $discovered, transform: fn(string $key): mixed => [$key]),
       self::KEY_ENTER,
       'main',
       sprintf($message, 'array', 'a string'),
     ];
 
     yield 'multiselect returning a string' => [
-      fn(mixed $discovered): mixed => Prompty::multiselect('Order', options: self::EXTRAS, discovered: $discovered, transform: fn(array $keys): mixed => implode(',', $keys), ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::multiselect('Order', options: self::EXTRAS, discovered: $discovered, transform: fn(array $keys): mixed => implode(',', $keys)),
       self::KEY_ENTER,
       'bread',
       sprintf($message, 'string', 'a list of strings'),
     ];
 
     yield 'multiselect returning a keyed array' => [
-      fn(mixed $discovered): mixed => Prompty::multiselect('Order', options: self::EXTRAS, discovered: $discovered, transform: fn(array $keys): mixed => ['first' => 'bread'], ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::multiselect('Order', options: self::EXTRAS, discovered: $discovered, transform: fn(array $keys): mixed => ['first' => 'bread']),
       self::KEY_ENTER,
       'bread',
       sprintf($message, 'array', 'a list of strings'),
     ];
 
     yield 'multiselect returning a list holding an int' => [
-      fn(mixed $discovered): mixed => Prompty::multiselect('Order', options: self::EXTRAS, discovered: $discovered, transform: fn(array $keys): mixed => ['bread', 4], ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::multiselect('Order', options: self::EXTRAS, discovered: $discovered, transform: fn(array $keys): mixed => ['bread', 4]),
       self::KEY_ENTER,
       'bread',
       sprintf($message, 'a list holding int', 'a list of strings'),
     ];
 
     yield 'suggest returning null' => [
-      fn(mixed $discovered): mixed => Prompty::suggest('Order', options: self::DISHES, discovered: $discovered, transform: fn(string $dish): mixed => NULL, ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::suggest('Order', options: self::DISHES, discovered: $discovered, transform: fn(string $dish): mixed => NULL),
       self::KEY_DOWN . self::KEY_ENTER,
       'Pear Tart',
       sprintf($message, 'null', 'a string'),
     ];
 
     yield 'confirm returning a string' => [
-      fn(mixed $discovered): mixed => Prompty::confirm('Order', discovered: $discovered, transform: fn(bool $is_yes): mixed => $is_yes ? 'yes' : 'no', ctx: self::context()),
+      fn(mixed $discovered): mixed => Prompty::confirm('Order', discovered: $discovered, transform: fn(bool $is_yes): mixed => $is_yes ? 'yes' : 'no'),
       self::KEY_ENTER,
       'yes',
       sprintf($message, 'string', 'a boolean'),
@@ -437,7 +437,7 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
 
     $this->captureOutputThrows(\RuntimeException::class, 'Kitchen closed.', fn(): mixed => Prompty::text('Order', transform: function (): never {
       throw new \RuntimeException('Kitchen closed.');
-    }, ctx: self::context()));
+    }));
 
     fclose($stream);
   }
@@ -451,16 +451,6 @@ final class PromptyWidgetTransformTest extends PromptyTestCase {
     $this->captureOutputThrows(\UnexpectedValueException::class, 'Transform for "Dish name" returned null. A transform returns a string, the type the widget answers with.', function (): void {
       Prompty::flow()->text('dish', 'Dish name', transform: fn(): mixed => NULL)->run(numbering: TRUE);
     });
-  }
-
-  /**
-   * Builds the context of a top-level widget.
-   *
-   * @return array<string, mixed>
-   *   The widget context.
-   */
-  protected static function context(): array {
-    return ['depth' => 0, 'is_last' => FALSE, 'open' => [], 'number' => NULL, 'discovered' => NULL, 'truthy' => ['1', 'true', 'yes'], 'falsy' => ['0', 'false', 'no']];
   }
 
 }

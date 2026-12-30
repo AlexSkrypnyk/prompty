@@ -37,6 +37,18 @@ class PromptyInterimStepContext extends PromptyStepContext {
   protected array $open;
 
   /**
+   * The nesting depth of the step.
+   */
+  protected int $depth;
+
+  /**
+   * The answers collected so far.
+   *
+   * @var PromptyAnswers
+   */
+  protected array $results;
+
+  /**
    * Constructs the context of a step.
    *
    * @param \AlexSkrypnyk\Prompty\Prompty $prompty
@@ -54,6 +66,12 @@ class PromptyInterimStepContext extends PromptyStepContext {
     /** @var array<int, bool> $open */
     $open = $ctx['open'];
     $this->open = $open;
+    /** @var int $depth */
+    $depth = $ctx['depth'];
+    $this->depth = $depth;
+    /** @var PromptyAnswers $results */
+    $results = $ctx['results'];
+    $this->results = $results;
   }
 
   /**
@@ -79,10 +97,7 @@ class PromptyInterimStepContext extends PromptyStepContext {
    */
   #[\Override]
   public function depth(): int {
-    /** @var int $depth */
-    $depth = $this->ctx['depth'];
-
-    return $depth;
+    return $this->depth;
   }
 
   /**
@@ -98,10 +113,7 @@ class PromptyInterimStepContext extends PromptyStepContext {
    */
   #[\Override]
   public function results(): array {
-    /** @var PromptyAnswers $results */
-    $results = $this->ctx['results'];
-
-    return $results;
+    return $this->results;
   }
 
   /**

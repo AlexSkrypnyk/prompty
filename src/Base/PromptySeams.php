@@ -18,23 +18,6 @@ namespace AlexSkrypnyk\Prompty;
 abstract class PromptySeams {
 
   /**
-   * Seam: renders the keys a widget accepts. The input module overrides it.
-   *
-   * @param string $widget
-   *   The widget type.
-   * @param int $depth
-   *   The current nesting depth.
-   * @param array<int, bool> $open
-   *   Tracks which depth levels have continuing siblings.
-   *
-   * @return array<int, string>
-   *   No lines.
-   */
-  public function renderLegend(string $widget, int $depth = 0, array $open = []): array {
-    return [];
-  }
-
-  /**
    * Seam: returns where output is drawn now. The tasks module overrides it.
    *
    * @param resource|\Closure|null $target

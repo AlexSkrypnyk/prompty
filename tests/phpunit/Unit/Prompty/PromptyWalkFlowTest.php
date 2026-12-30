@@ -12,6 +12,8 @@ use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptyInterimStepContext;
 use AlexSkrypnyk\Prompty\PromptyLayout;
 use AlexSkrypnyk\Prompty\PromptyRuntime;
+use AlexSkrypnyk\Prompty\PromptyStepContext;
+use AlexSkrypnyk\Prompty\PromptyTextControl;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -308,16 +310,16 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     $steps = [
       [
         '__key' => 'childa',
-        '__call' => function (PromptyRuntime $runtime, PromptyInterimStepContext $context): string {
-          $value = Prompty::text('Dish name', ctx: $context->ctx());
+        '__call' => function (PromptyRuntime $runtime, PromptyStepContext $context): string {
+          $value = (new PromptyTextControl($runtime, $context, 'Dish name'))->ask();
 
           return strtoupper(is_string($value) ? $value : '');
         },
         '__children' => [
           [
             '__key' => 'grandchild',
-            '__call' => function (PromptyRuntime $runtime, PromptyInterimStepContext $context): string {
-              $value = Prompty::text('Garnish', ctx: $context->ctx());
+            '__call' => function (PromptyRuntime $runtime, PromptyStepContext $context): string {
+              $value = (new PromptyTextControl($runtime, $context, 'Garnish'))->ask();
 
               return is_string($value) ? $value : '';
             },
@@ -391,7 +393,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
    * Simulates what a widget closure does when the flow walker calls it.
    */
   protected function resolvedStep(string $value): \Closure {
-    return function (PromptyRuntime $runtime, PromptyInterimStepContext $context) use ($value): string {
+    return function (PromptyRuntime $runtime, PromptyStepContext $context) use ($value): string {
       $p = $this->createInstance();
       $this->captureOutput(function () use ($p, $value, $context): void {
         $this->promptyRuntime($p)->output->printLines($this->promptyRuntime($p)->layout->completed('label', $value, $context->depth(), $context->open()));
@@ -588,7 +590,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
 
     for ($i = 1; $i <= max($step_index, 3); $i++) {
       $resolved = $this->resolvedStep('val' . $i);
-      $call = function (PromptyRuntime $runtime, PromptyInterimStepContext $context) use (&$numbers, $resolved): string {
+      $call = function (PromptyRuntime $runtime, PromptyStepContext $context) use (&$numbers, $resolved): string {
         $numbers[] = $this->stripAnsi($context->label('Dish'));
 
         return $resolved($runtime, $context);

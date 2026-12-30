@@ -35,12 +35,12 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   /**
    * Context of a nested widget with a following sibling.
    */
-  protected const array CTX_AT_DEPTH = ['depth' => 1, 'is_last' => FALSE, 'open' => [1 => TRUE]];
+  protected const array STEP_AT_DEPTH = ['depth' => 1, 'open' => [1 => TRUE]];
 
   /**
    * Context of a nested widget that is the last child.
    */
-  protected const array CTX_AT_DEPTH_LAST = ['depth' => 1, 'is_last' => TRUE, 'open' => []];
+  protected const array STEP_AT_DEPTH_LAST = ['depth' => 1, 'open' => []];
 
   /**
    * Help line for each widget, keyed by widget.
@@ -59,7 +59,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
    *
    * @param string $keystrokes
    *   Raw keystroke bytes to feed.
-   * @param array<string, mixed> $ctx_overrides
+   * @param array{depth?: int, open?: array<int, bool>} $step
    *   Optional context overrides.
    * @param string $default
    *   Pre-filled, editable initial value.
@@ -67,12 +67,11 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
    * @return array{result: mixed, output: string}
    *   The widget return value and captured output.
    */
-  protected function runTextWidget(string $keystrokes, array $ctx_overrides = [], string $default = ''): array {
-    return $this->promptyRun(fn(): mixed => Prompty::text('Project name',
+  protected function runTextWidget(string $keystrokes, array $step = [], string $default = ''): array {
+    return $this->promptyRun(fn(): mixed => self::askStep($step, 'text', 'Project name',
       default: $default,
       placeholder: 'my-app',
       description: 'Enter a name.',
-      ctx: $this->defaultCtx($ctx_overrides),
     ), $keystrokes);
   }
 
@@ -125,7 +124,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
    *   Map of option key to display label.
    * @param array<string, string> $hints
    *   Map of option key to hint text.
-   * @param array<string, mixed> $ctx_overrides
+   * @param array{depth?: int, open?: array<int, bool>} $step
    *   Optional context overrides.
    * @param string $default
    *   Option key to pre-focus.
@@ -133,12 +132,11 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
    * @return array{result: mixed, output: string}
    *   The widget return value and captured output.
    */
-  protected function runSelectWidget(string $keystrokes, array $options = self::FRAMEWORKS, array $hints = [], array $ctx_overrides = [], string $default = ''): array {
-    return $this->promptyRun(fn(): mixed => Prompty::select('Framework',
+  protected function runSelectWidget(string $keystrokes, array $options = self::FRAMEWORKS, array $hints = [], array $step = [], string $default = ''): array {
+    return $this->promptyRun(fn(): mixed => self::askStep($step, 'select', 'Framework',
       options: $options,
       default: $default,
       hints: $hints,
-      ctx: $this->defaultCtx($ctx_overrides),
     ), $keystrokes);
   }
 
@@ -171,7 +169,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
    *   Map of option key to display label.
    * @param array<string, string> $hints
    *   Map of option key to hint text.
-   * @param array<string, mixed> $ctx_overrides
+   * @param array{depth?: int, open?: array<int, bool>} $step
    *   Optional context overrides.
    * @param list<string> $default
    *   Option keys to pre-check.
@@ -179,12 +177,11 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
    * @return array{result: mixed, output: string}
    *   The widget return value and captured output.
    */
-  protected function runMultiselectWidget(string $keystrokes, array $options = self::FEATURES, array $hints = [], array $ctx_overrides = [], array $default = []): array {
-    return $this->promptyRun(fn(): mixed => Prompty::multiselect('Features',
+  protected function runMultiselectWidget(string $keystrokes, array $options = self::FEATURES, array $hints = [], array $step = [], array $default = []): array {
+    return $this->promptyRun(fn(): mixed => self::askStep($step, 'multiselect', 'Features',
       options: $options,
       default: $default,
       hints: $hints,
-      ctx: $this->defaultCtx($ctx_overrides),
     ), $keystrokes);
   }
 
@@ -226,7 +223,7 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
    *
    * @param string $keystrokes
    *   Raw keystroke bytes to feed.
-   * @param array<string, mixed> $ctx_overrides
+   * @param array{depth?: int, open?: array<int, bool>} $step
    *   Optional context overrides.
    * @param bool $default
    *   The default selection (TRUE for yes, FALSE for no).
@@ -234,11 +231,10 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
    * @return array{result: mixed, output: string}
    *   The widget return value and captured output.
    */
-  protected function runConfirmWidget(string $keystrokes, array $ctx_overrides = [], bool $default = TRUE): array {
-    return $this->promptyRun(fn(): mixed => Prompty::confirm('Install?',
+  protected function runConfirmWidget(string $keystrokes, array $step = [], bool $default = TRUE): array {
+    return $this->promptyRun(fn(): mixed => self::askStep($step, 'confirm', 'Install?',
       default: $default,
       description: 'Install dependencies.',
-      ctx: $this->ctx($ctx_overrides),
     ), $keystrokes);
   }
 
@@ -358,17 +354,17 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
     yield 'text escape' => [static fn(self $test): array => $test->runTextWidget('hel' . self::KEY_ESCAPE), []];
     yield 'text empty' => [static fn(self $test): array => $test->runTextWidget(self::KEY_CTRL_C), []];
     yield 'text shows typed value' => [static fn(self $test): array => $test->runTextWidget('partial' . self::KEY_CTRL_C), ['partial']];
-    yield 'text at depth' => [static fn(self $test): array => $test->runTextWidget('x' . self::KEY_CTRL_C, self::CTX_AT_DEPTH_LAST), []];
+    yield 'text at depth' => [static fn(self $test): array => $test->runTextWidget('x' . self::KEY_CTRL_C, self::STEP_AT_DEPTH_LAST), []];
     yield 'select ctrl-c shows focused option' => [static fn(self $test): array => $test->runSelectWidget(self::KEY_DOWN . self::KEY_CTRL_C), ['Vue']];
     yield 'select escape' => [static fn(self $test): array => $test->runSelectWidget(self::KEY_ESCAPE), []];
-    yield 'select at depth' => [static fn(self $test): array => $test->runSelectWidget(self::KEY_CTRL_C, ctx_overrides: self::CTX_AT_DEPTH_LAST), []];
+    yield 'select at depth' => [static fn(self $test): array => $test->runSelectWidget(self::KEY_CTRL_C, step: self::STEP_AT_DEPTH_LAST), []];
     yield 'multiselect ctrl-c' => [static fn(self $test): array => $test->runMultiselectWidget(self::KEY_SPACE . self::KEY_CTRL_C), []];
     yield 'multiselect escape' => [static fn(self $test): array => $test->runMultiselectWidget(self::KEY_ESCAPE), []];
-    yield 'multiselect at depth' => [static fn(self $test): array => $test->runMultiselectWidget(self::KEY_CTRL_C, ctx_overrides: self::CTX_AT_DEPTH_LAST), []];
+    yield 'multiselect at depth' => [static fn(self $test): array => $test->runMultiselectWidget(self::KEY_CTRL_C, step: self::STEP_AT_DEPTH_LAST), []];
     yield 'confirm ctrl-c' => [static fn(self $test): array => $test->runConfirmWidget(self::KEY_CTRL_C), []];
     yield 'confirm escape' => [static fn(self $test): array => $test->runConfirmWidget(self::KEY_ESCAPE), []];
     yield 'confirm shows focused value' => [static fn(self $test): array => $test->runConfirmWidget(self::KEY_LEFT . self::KEY_CTRL_C), ['No']];
-    yield 'confirm at depth' => [static fn(self $test): array => $test->runConfirmWidget(self::KEY_CTRL_C, self::CTX_AT_DEPTH_LAST), []];
+    yield 'confirm at depth' => [static fn(self $test): array => $test->runConfirmWidget(self::KEY_CTRL_C, self::STEP_AT_DEPTH_LAST), []];
   }
 
   #[DataProvider('dataProviderActiveState')]
@@ -390,7 +386,6 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
       static fn(self $test): array => $test->promptyRun(static fn(): mixed => Prompty::select('Framework',
         options: ['react' => 'React', 'vue' => 'Vue'],
         description: 'Pick one.',
-        ctx: $test->defaultCtx(),
       ), self::KEY_ENTER),
       ['Pick one.'],
     ];
@@ -454,31 +449,31 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
   }
 
   public static function dataProviderInteractiveAtDepth(): \Iterator {
-    yield 'text' => [static fn(self $test): array => $test->runTextWidget('val' . self::KEY_ENTER, self::CTX_AT_DEPTH), 'val', ['Project name']];
+    yield 'text' => [static fn(self $test): array => $test->runTextWidget('val' . self::KEY_ENTER, self::STEP_AT_DEPTH), 'val', ['Project name']];
     yield 'select' => [
-      static fn(self $test): array => $test->runSelectWidget(self::KEY_DOWN . self::KEY_ENTER, ctx_overrides: self::CTX_AT_DEPTH),
+      static fn(self $test): array => $test->runSelectWidget(self::KEY_DOWN . self::KEY_ENTER, step: self::STEP_AT_DEPTH),
       'vue',
       ['Framework'],
     ];
     yield 'select hint' => [
-      static fn(self $test): array => $test->runSelectWidget(self::KEY_ENTER, hints: ['react' => 'Meta library'], ctx_overrides: self::CTX_AT_DEPTH),
+      static fn(self $test): array => $test->runSelectWidget(self::KEY_ENTER, hints: ['react' => 'Meta library'], step: self::STEP_AT_DEPTH),
       'react',
       ['Meta library'],
     ];
     yield 'multiselect' => [
-      static fn(self $test): array => $test->runMultiselectWidget(self::KEY_SPACE . self::KEY_ENTER, ctx_overrides: self::CTX_AT_DEPTH),
+      static fn(self $test): array => $test->runMultiselectWidget(self::KEY_SPACE . self::KEY_ENTER, step: self::STEP_AT_DEPTH),
       ['ts'],
       ['Features'],
     ];
     yield 'multiselect hint' => [
       static fn(self $test): array => $test->runMultiselectWidget(self::KEY_SPACE . self::KEY_ENTER,
         hints: ['ts' => 'Typed JS'],
-        ctx_overrides: self::CTX_AT_DEPTH,
+        step: self::STEP_AT_DEPTH,
       ),
       ['ts'],
       ['Typed JS'],
     ];
-    yield 'confirm' => [static fn(self $test): array => $test->runConfirmWidget(self::KEY_ENTER, self::CTX_AT_DEPTH), TRUE, ['Install?']];
+    yield 'confirm' => [static fn(self $test): array => $test->runConfirmWidget(self::KEY_ENTER, self::STEP_AT_DEPTH), TRUE, ['Install?']];
   }
 
   #[DataProvider('dataProviderDefault')]
@@ -584,14 +579,13 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
     yield 'select marks focused option' => [static fn(self $test): array => $test->runSelectWidget(self::KEY_ENTER), ['> (*) React'], []];
     yield 'select moves with navigation' => [static fn(self $test): array => $test->runSelectWidget(self::KEY_DOWN . self::KEY_ENTER), ['> (*) Vue'], []];
     yield 'select renders at depth' => [
-      static fn(self $test): array => $test->runSelectWidget(self::KEY_ENTER, ctx_overrides: self::CTX_AT_DEPTH),
+      static fn(self $test): array => $test->runSelectWidget(self::KEY_ENTER, step: self::STEP_AT_DEPTH),
       ['> (*) React'],
       [],
     ];
     yield 'select renders unicode glyph' => [
       static fn(self $test): array => $test->promptyRun(static fn(): mixed => Prompty::select('Framework',
         options: ['react' => 'React', 'vue' => 'Vue'],
-        ctx: $test->defaultCtx(),
       ), self::KEY_ENTER, ['unicode' => TRUE]),
       ['❯'],
       [],
@@ -608,14 +602,13 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
       [],
     ];
     yield 'multiselect renders at depth' => [
-      static fn(self $test): array => $test->runMultiselectWidget(self::KEY_ENTER, ctx_overrides: self::CTX_AT_DEPTH),
+      static fn(self $test): array => $test->runMultiselectWidget(self::KEY_ENTER, step: self::STEP_AT_DEPTH),
       ['> [ ] TypeScript'],
       [],
     ];
     yield 'multiselect renders unicode glyph' => [
       static fn(self $test): array => $test->promptyRun(static fn(): mixed => Prompty::multiselect('Features',
         options: ['ts' => 'TypeScript', 'eslint' => 'ESLint'],
-        ctx: $test->defaultCtx(),
       ), self::KEY_ENTER, ['unicode' => TRUE]),
       ['❯'],
       [],
@@ -633,27 +626,23 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
    */
   protected static function helpWidgets(): array {
     return [
-      'text' => static fn(array $ctx): mixed => Prompty::text('Dish name',
+      'text' => static fn(array $step): mixed => self::askStep($step, 'text', 'Dish name',
         placeholder: 'pear tart',
         description: 'Written on the order ticket.',
         help: self::HELP['text'],
-        ctx: $ctx,
       ),
-      'select' => static fn(array $ctx): mixed => Prompty::select('Course',
+      'select' => static fn(array $step): mixed => self::askStep($step, 'select', 'Course',
         options: ['starter' => 'Starter', 'main' => 'Main'],
         hints: ['starter' => 'Served first, in a small portion.'],
         help: self::HELP['select'],
-        ctx: $ctx,
       ),
-      'multiselect' => static fn(array $ctx): mixed => Prompty::multiselect('Extras',
+      'multiselect' => static fn(array $step): mixed => self::askStep($step, 'multiselect', 'Extras',
         options: ['bread' => 'Bread', 'olives' => 'Olives'],
         hints: ['bread' => 'Warm, cut at the table.'],
         help: self::HELP['multiselect'],
-        ctx: $ctx,
       ),
-      'confirm' => static fn(array $ctx): mixed => Prompty::confirm('Send order?',
+      'confirm' => static fn(array $step): mixed => self::askStep($step, 'confirm', 'Send order?',
         help: self::HELP['confirm'],
-        ctx: $ctx,
       ),
     ];
   }
@@ -665,16 +654,16 @@ final class PromptyWidgetInteractiveTest extends PromptyTestCase {
    *   A key of helpWidgets().
    * @param string $keystrokes
    *   Raw keystroke bytes to feed.
-   * @param array<string, mixed> $ctx_overrides
+   * @param array{depth?: int, open?: array<int, bool>} $step
    *   Optional context overrides.
    *
    * @return non-empty-list<string>
    *   The frames in drawing order. A redraw leaves a carriage return once the
    *   ANSI sequences are stripped, so each frame starts after one.
    */
-  protected function runHelpWidget(string $widget, string $keystrokes, array $ctx_overrides = []): array {
+  protected function runHelpWidget(string $widget, string $keystrokes, array $step = []): array {
     $call = self::helpWidgets()[$widget];
-    $r = $this->promptyRun(fn(): mixed => $call($this->ctx($ctx_overrides)), $keystrokes);
+    $r = $this->promptyRun(fn(): mixed => $call($step), $keystrokes);
 
     return explode("\r", $r['output']);
   }
@@ -750,7 +739,7 @@ EXPECTED,
   #[Group('module:multiselect')]
   #[Group('module:confirm')]
   public function testHelpDrawnAtDepth(string $widget): void {
-    $frames = $this->runHelpWidget($widget, self::KEY_ENTER, self::CTX_AT_DEPTH);
+    $frames = $this->runHelpWidget($widget, self::KEY_ENTER, self::STEP_AT_DEPTH);
 
     // gutter(1, [1=>TRUE]) = '|  |  ', so the blank lines end in spaces.
     $this->assertStringContainsString("\n|  |  \n|  |  " . self::HELP[$widget] . "\n|  |  \n", $frames[0]);

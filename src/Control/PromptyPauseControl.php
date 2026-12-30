@@ -8,6 +8,7 @@ namespace AlexSkrypnyk\Prompty;
  * Waits for a key.
  *
  * @prompty-module pause
+ * @prompty-requires input
  * @prompty-internal
  *
  * @extends \AlexSkrypnyk\Prompty\PromptyControl<bool>
@@ -27,10 +28,10 @@ class PromptyPauseControl extends PromptyControl {
   /**
    * Constructs a pause control.
    *
-   * @param \AlexSkrypnyk\Prompty\Prompty $prompty
-   *   The instance to read and render through.
    * @param PromptyRuntime $runtime
    *   The runtime of the instance.
+   * @param PromptyStepContext $context
+   *   The context of the step, or a neutral one outside a flow.
    * @param string $label
    *   The label.
    * @param string $description
@@ -41,20 +42,17 @@ class PromptyPauseControl extends PromptyControl {
    *   Whether only Enter continues.
    * @param bool $erase
    *   Whether to erase the control once the user continues.
-   * @param array<string, mixed>|null $ctx
-   *   The flow context, or NULL outside a flow.
    */
   public function __construct(
-    Prompty $prompty,
     PromptyRuntime $runtime,
+    PromptyStepContext $context,
     string $label,
     string $description = '',
     string $help = '',
     bool $enter_only = FALSE,
     bool $erase = FALSE,
-    ?array $ctx = NULL,
   ) {
-    parent::__construct($prompty, $runtime, $label, $description, $help, ctx: $ctx);
+    parent::__construct($runtime, $context, $label, $description, $help);
 
     $this->isEnterOnly = $enter_only;
     $this->shouldErase = $erase;
@@ -124,7 +122,7 @@ class PromptyPauseControl extends PromptyControl {
       return parent::accept($answer, $rows);
     }
 
-    $this->prompty->settleOpen($answer, $this->open);
+    $this->context->settle($answer);
     $this->runtime->output->clearRows($rows);
 
     return $answer;
@@ -177,8 +175,8 @@ class PromptyPauseControl extends PromptyControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function legendName(): string {
-    return $this->isEnterOnly ? 'pause_enter' : 'pause';
+  protected function legendKeys(): array {
+    return [$this->style->label($this->isEnterOnly ? 'legend_continue' : 'legend_any_key')];
   }
 
 }

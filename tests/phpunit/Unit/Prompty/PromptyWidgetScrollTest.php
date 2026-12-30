@@ -9,6 +9,7 @@ use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptySelectControl;
+use AlexSkrypnyk\Prompty\PromptyStepContext;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -43,7 +44,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
   /**
    * Context of a nested widget with a following sibling.
    */
-  protected const array CTX_AT_DEPTH = ['depth' => 1, 'is_last' => FALSE, 'open' => [1 => TRUE]];
+  protected const array STEP_AT_DEPTH = ['depth' => 1, 'open' => [1 => TRUE]];
 
   /**
    * Run the select widget over the menu with injected keystrokes.
@@ -58,19 +59,18 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
    *   Map of option key to hint text.
    * @param array<string, mixed> $config
    *   Prompty configuration overrides.
-   * @param array<string, mixed> $ctx_overrides
+   * @param array{depth?: int, open?: array<int, bool>} $step
    *   Optional context overrides.
    *
    * @return array{result: mixed, output: string}
    *   The widget return value and captured output.
    */
-  protected function runSelect(string $keystrokes, ?int $scroll = 3, string $default = '', array $hints = [], array $config = [], array $ctx_overrides = []): array {
-    return $this->promptyRun(fn(): mixed => Prompty::select('Menu',
+  protected function runSelect(string $keystrokes, ?int $scroll = 3, string $default = '', array $hints = [], array $config = [], array $step = []): array {
+    return $this->promptyRun(fn(): mixed => self::askStep($step, 'select', 'Menu',
       options: self::MENU,
       default: $default,
       hints: $hints,
       scroll: $scroll,
-      ctx: $this->defaultCtx($ctx_overrides),
     ), $keystrokes, $config);
   }
 
@@ -85,18 +85,17 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
    *   Option keys to pre-check.
    * @param array<string, mixed> $config
    *   Prompty configuration overrides.
-   * @param array<string, mixed> $ctx_overrides
+   * @param array{depth?: int, open?: array<int, bool>} $step
    *   Optional context overrides.
    *
    * @return array{result: mixed, output: string}
    *   The widget return value and captured output.
    */
-  protected function runMultiselect(string $keystrokes, ?int $scroll = 3, array $default = [], array $config = [], array $ctx_overrides = []): array {
-    return $this->promptyRun(fn(): mixed => Prompty::multiselect('Pantry',
+  protected function runMultiselect(string $keystrokes, ?int $scroll = 3, array $default = [], array $config = [], array $step = []): array {
+    return $this->promptyRun(fn(): mixed => self::askStep($step, 'multiselect', 'Pantry',
       options: self::MENU,
       default: $default,
       scroll: $scroll,
-      ctx: $this->defaultCtx($ctx_overrides),
     ), $keystrokes, $config);
   }
 
@@ -377,15 +376,15 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
     $keys = str_repeat(self::KEY_DOWN, 3) . self::KEY_ENTER;
 
     yield 'select' => [
-      static fn(self $test): array => $test->runSelect($keys, ctx_overrides: self::CTX_AT_DEPTH),
+      static fn(self $test): array => $test->runSelect($keys, step: self::STEP_AT_DEPTH),
       ['|  o  Menu', '|  |  ', '|  |    ^ 1 more', '|  |    ( ) Apple Crumble', '|  |    ( ) Onion Soup', '|  |  > (*) Lentil Stew', '|  |    v 4 more', '|  |  '],
     ];
     yield 'select with nothing hidden above' => [
-      static fn(self $test): array => $test->runSelect(self::KEY_ENTER, ctx_overrides: self::CTX_AT_DEPTH),
+      static fn(self $test): array => $test->runSelect(self::KEY_ENTER, step: self::STEP_AT_DEPTH),
       ['|  o  Menu', '|  |  ', '|  |  ', '|  |  > (*) Pear Tart', '|  |    ( ) Apple Crumble', '|  |    ( ) Onion Soup', '|  |    v 5 more', '|  |  '],
     ];
     yield 'multiselect' => [
-      static fn(self $test): array => $test->runMultiselect($keys, ctx_overrides: self::CTX_AT_DEPTH),
+      static fn(self $test): array => $test->runMultiselect($keys, step: self::STEP_AT_DEPTH),
       ['|  o  Pantry', '|  |  ', '|  |    ^ 1 more', '|  |    [ ] Apple Crumble', '|  |    [ ] Onion Soup', '|  |  > [ ] Lentil Stew', '|  |    v 4 more', '|  |  '],
     ];
   }
@@ -453,8 +452,8 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
   #[DataProvider('dataProviderScrollToFocus')]
   #[Group('module:select')]
   public function testScrollToFocus(int $first, int $focused, int $visible, int $expected): void {
-    $p = $this->createInstance();
-    $control = new PromptySelectControl($p, $this->promptyRuntime($p), 'Menu', array_fill(0, 8, 'Tart'), scroll: $visible);
+    $runtime = $this->promptyRuntime($this->createInstance());
+    $control = new PromptySelectControl($runtime, new PromptyStepContext($runtime->text), 'Menu', array_fill(0, 8, 'Tart'), scroll: $visible);
     $this->setProperty($control, 'first', $first);
     $this->setProperty($control, 'focused', $focused);
 

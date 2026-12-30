@@ -63,19 +63,19 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:select')]
   public function testInteractiveRejectsEmptyOptions(\Closure $widget, string $keystrokes, string $message): void {
-    $this->assertWidgetRejects(fn(): mixed => $widget($this->defaultCtx()), $message, $keystrokes);
+    $this->assertWidgetRejects(fn(): mixed => $widget(), $message, $keystrokes);
   }
 
   public static function dataProviderInteractiveRejectsEmptyOptions(): \Iterator {
     foreach (self::keystrokeCases() as $key_name => $case) {
       yield 'select ' . $key_name => [
-        static fn(array $ctx): mixed => Prompty::select('Course', options: [], ctx: $ctx),
+        static fn(): mixed => Prompty::select('Course', options: []),
         $case[0],
         self::MESSAGE_SELECT,
       ];
 
       yield 'multiselect ' . $key_name => [
-        static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: [], ctx: $ctx),
+        static fn(): mixed => Prompty::multiselect('Extras', options: []),
         $case[0],
         self::MESSAGE_MULTISELECT,
       ];
@@ -85,38 +85,38 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   #[DataProvider('dataProviderDiscoveredRejectsEmptyOptions')]
   #[Group('module:multiselect')]
   #[Group('module:select')]
-  public function testDiscoveredRejectsEmptyOptions(\Closure $widget, ?string $ctx_discovered, string $message): void {
-    $this->assertWidgetRejects(fn(): mixed => $widget($this->defaultCtx(['discovered' => $ctx_discovered])), $message);
+  public function testDiscoveredRejectsEmptyOptions(\Closure $widget, ?string $environment, string $message): void {
+    $this->assertWidgetRejects(fn(): mixed => $widget(['discovered' => $environment]), $message);
   }
 
   public static function dataProviderDiscoveredRejectsEmptyOptions(): \Iterator {
     yield 'select discovered argument' => [
-      static fn(array $ctx): mixed => Prompty::select('Course', options: [], discovered: 'starter', ctx: $ctx),
+      static fn(array $step): mixed => self::askStep($step, 'select', 'Course', options: [], discovered: 'starter'),
       NULL,
       self::MESSAGE_SELECT,
     ];
     yield 'select env value' => [
-      static fn(array $ctx): mixed => Prompty::select('Course', options: [], ctx: $ctx),
+      static fn(array $step): mixed => self::askStep($step, 'select', 'Course', options: []),
       'starter',
       self::MESSAGE_SELECT,
     ];
     yield 'multiselect discovered argument' => [
-      static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: [], discovered: ['bread'], ctx: $ctx),
+      static fn(array $step): mixed => self::askStep($step, 'multiselect', 'Extras', options: [], discovered: ['bread']),
       NULL,
       self::MESSAGE_MULTISELECT,
     ];
     yield 'multiselect empty discovered list' => [
-      static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: [], discovered: [], ctx: $ctx),
+      static fn(array $step): mixed => self::askStep($step, 'multiselect', 'Extras', options: [], discovered: []),
       NULL,
       self::MESSAGE_MULTISELECT,
     ];
     yield 'multiselect env value' => [
-      static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: [], ctx: $ctx),
+      static fn(array $step): mixed => self::askStep($step, 'multiselect', 'Extras', options: []),
       'bread',
       self::MESSAGE_MULTISELECT,
     ];
     yield 'multiselect empty env value' => [
-      static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: [], ctx: $ctx),
+      static fn(array $step): mixed => self::askStep($step, 'multiselect', 'Extras', options: []),
       '',
       self::MESSAGE_MULTISELECT,
     ];
@@ -174,19 +174,19 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:select')]
   public function testAcceptsSingleOption(\Closure $widget, string $keystrokes, mixed $expected): void {
-    $r = $this->promptyRun(fn(): mixed => $widget($this->defaultCtx()), $keystrokes);
+    $r = $this->promptyRun(fn(): mixed => $widget(), $keystrokes);
 
     $this->assertSame($expected, $r['result']);
   }
 
   public static function dataProviderAcceptsSingleOption(): \Iterator {
     yield 'select' => [
-      static fn(array $ctx): mixed => Prompty::select('Course', options: ['starter' => 'Starter'], ctx: $ctx),
+      static fn(): mixed => Prompty::select('Course', options: ['starter' => 'Starter']),
       self::KEY_ENTER,
       'starter',
     ];
     yield 'multiselect' => [
-      static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: ['bread' => 'Bread'], ctx: $ctx),
+      static fn(): mixed => Prompty::multiselect('Extras', options: ['bread' => 'Bread']),
       self::KEY_SPACE . self::KEY_ENTER,
       ['bread'],
     ];
@@ -196,48 +196,48 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:select')]
   public function testRejectsDefaultOutsideOptions(\Closure $widget, string $message): void {
-    $this->assertWidgetRejects(fn(): mixed => $widget($this->defaultCtx()), $message);
+    $this->assertWidgetRejects(fn(): mixed => $widget(), $message);
   }
 
   public static function dataProviderRejectsDefaultOutsideOptions(): \Iterator {
     yield 'select unknown key' => [
-      static fn(array $ctx): mixed => Prompty::select('Course', options: self::COURSES, default: 'pudding', ctx: $ctx),
+      static fn(): mixed => Prompty::select('Course', options: self::COURSES, default: 'pudding'),
       'Default value "pudding" for "Course" is not a valid option. Available options: starter, main, dessert.',
     ];
     yield 'select option label is not a key' => [
-      static fn(array $ctx): mixed => Prompty::select('Course', options: self::COURSES, default: 'Dessert', ctx: $ctx),
+      static fn(): mixed => Prompty::select('Course', options: self::COURSES, default: 'Dessert'),
       'Default value "Dessert" for "Course" is not a valid option. Available options: starter, main, dessert.',
     ];
     yield 'select whitespace around a miss' => [
-      static fn(array $ctx): mixed => Prompty::select('Course', options: self::COURSES, default: '  pudding  ', ctx: $ctx),
+      static fn(): mixed => Prompty::select('Course', options: self::COURSES, default: '  pudding  '),
       'Default value "pudding" for "Course" is not a valid option. Available options: starter, main, dessert.',
     ];
     yield 'select numeric options' => [
-      static fn(array $ctx): mixed => Prompty::select('Table', options: self::TABLES, default: '99', ctx: $ctx),
+      static fn(): mixed => Prompty::select('Table', options: self::TABLES, default: '99'),
       'Default value "99" for "Table" is not a valid option. Available options: 4, 7, 12.',
     ];
     yield 'select discovered does not excuse the default' => [
-      static fn(array $ctx): mixed => Prompty::select('Course', options: self::COURSES, default: 'pudding', discovered: 'main', ctx: $ctx),
+      static fn(): mixed => Prompty::select('Course', options: self::COURSES, default: 'pudding', discovered: 'main'),
       'Default value "pudding" for "Course" is not a valid option. Available options: starter, main, dessert.',
     ];
     yield 'multiselect sole entry unknown' => [
-      static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: ['pickles'], ctx: $ctx),
+      static fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: ['pickles']),
       'Default value "pickles" for "Extras" is not a valid option. Available options: bread, olives, herbs.',
     ];
     yield 'multiselect one entry of several unknown' => [
-      static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: ['bread', 'pickles'], ctx: $ctx),
+      static fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: ['bread', 'pickles']),
       'Default value "pickles" for "Extras" is not a valid option. Available options: bread, olives, herbs.',
     ];
     yield 'multiselect option label is not a key' => [
-      static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: ['Bread'], ctx: $ctx),
+      static fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: ['Bread']),
       'Default value "Bread" for "Extras" is not a valid option. Available options: bread, olives, herbs.',
     ];
     yield 'multiselect numeric options' => [
-      static fn(array $ctx): mixed => Prompty::multiselect('Seats', options: ['1' => 'Seat 1', '2' => 'Seat 2'], default: [9], ctx: $ctx),
+      static fn(): mixed => Prompty::multiselect('Seats', options: ['1' => 'Seat 1', '2' => 'Seat 2'], default: [9]),
       'Default value "9" for "Seats" is not a valid option. Available options: 1, 2.',
     ];
     yield 'multiselect discovered does not excuse the default' => [
-      static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: ['pickles'], discovered: ['bread'], ctx: $ctx),
+      static fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: ['pickles'], discovered: ['bread']),
       'Default value "pickles" for "Extras" is not a valid option. Available options: bread, olives, herbs.',
     ];
   }
@@ -245,28 +245,28 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   #[DataProvider('dataProviderRejectsNegativeScroll')]
   #[Group('module:multiselect')]
   #[Group('module:select')]
-  public function testRejectsNegativeScroll(\Closure $widget, ?string $ctx_discovered, string $message): void {
-    $this->assertWidgetRejects(fn(): mixed => $widget($this->defaultCtx(['discovered' => $ctx_discovered])), $message);
+  public function testRejectsNegativeScroll(\Closure $widget, ?string $environment, string $message): void {
+    $this->assertWidgetRejects(fn(): mixed => $widget(['discovered' => $environment]), $message);
   }
 
   public static function dataProviderRejectsNegativeScroll(): \Iterator {
     $select_message = 'Scroll size -1 for "Course" is not valid. Use 0 to show every option, or the number of options to show at once.';
     $multiselect_message = 'Scroll size -2 for "Extras" is not valid. Use 0 to show every option, or the number of options to show at once.';
 
-    yield 'select' => [static fn(array $ctx): mixed => Prompty::select('Course', options: self::COURSES, scroll: -1, ctx: $ctx), NULL, $select_message];
+    yield 'select' => [static fn(array $step): mixed => self::askStep($step, 'select', 'Course', options: self::COURSES, scroll: -1), NULL, $select_message];
     yield 'select discovered argument' => [
-      static fn(array $ctx): mixed => Prompty::select('Course', options: self::COURSES, scroll: -1, discovered: 'main', ctx: $ctx),
+      static fn(array $step): mixed => self::askStep($step, 'select', 'Course', options: self::COURSES, scroll: -1, discovered: 'main'),
       NULL,
       $select_message,
     ];
-    yield 'select env value' => [static fn(array $ctx): mixed => Prompty::select('Course', options: self::COURSES, scroll: -1, ctx: $ctx), 'main', $select_message];
-    yield 'multiselect' => [static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, scroll: -2, ctx: $ctx), NULL, $multiselect_message];
+    yield 'select env value' => [static fn(array $step): mixed => self::askStep($step, 'select', 'Course', options: self::COURSES, scroll: -1), 'main', $select_message];
+    yield 'multiselect' => [static fn(array $step): mixed => self::askStep($step, 'multiselect', 'Extras', options: self::EXTRAS, scroll: -2), NULL, $multiselect_message];
     yield 'multiselect discovered argument' => [
-      static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, scroll: -2, discovered: ['bread'], ctx: $ctx),
+      static fn(array $step): mixed => self::askStep($step, 'multiselect', 'Extras', options: self::EXTRAS, scroll: -2, discovered: ['bread']),
       NULL,
       $multiselect_message,
     ];
-    yield 'multiselect env value' => [static fn(array $ctx): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, scroll: -2, ctx: $ctx), 'bread', $multiselect_message];
+    yield 'multiselect env value' => [static fn(array $step): mixed => self::askStep($step, 'multiselect', 'Extras', options: self::EXTRAS, scroll: -2), 'bread', $multiselect_message];
   }
 
   #[Group('module:select')]
@@ -305,7 +305,6 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
     $r = $this->promptyRun(fn(): mixed => Prompty::select('Course',
       options: self::COURSES,
       default: $default,
-      ctx: $this->defaultCtx(),
     ), self::KEY_ENTER);
 
     $this->assertSame($expected, $r['result']);
@@ -328,7 +327,6 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
     $r = $this->promptyRun(fn(): mixed => Prompty::multiselect($label,
       options: $options,
       default: $default,
-      ctx: $this->defaultCtx(),
     ), self::KEY_ENTER);
 
     $this->assertSame($expected, $r['result']);
@@ -362,7 +360,6 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
       options: $options,
       default: $default,
       hints: $hints,
-      ctx: $this->defaultCtx(),
     ), $keystrokes);
   }
 
@@ -386,7 +383,6 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
       options: $options,
       default: $default,
       hints: $hints,
-      ctx: $this->defaultCtx(),
     ), $keystrokes);
   }
 
@@ -426,7 +422,6 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
     $discovered = $this->promptyRun(fn(): mixed => Prompty::select('Table',
       options: self::TABLES,
       discovered: '7',
-      ctx: $this->defaultCtx(),
     ));
 
     $this->assertSame('7', $interactive['result']);
@@ -457,11 +452,10 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderMultiselectDiscoveredReturnsStrings')]
   #[Group('module:multiselect')]
-  public function testMultiselectDiscoveredReturnsStrings(?array $discovered, ?string $ctx_discovered, array $expected): void {
-    $r = $this->promptyRun(fn(): mixed => Prompty::multiselect('Tables',
+  public function testMultiselectDiscoveredReturnsStrings(?array $discovered, ?string $environment, array $expected): void {
+    $r = $this->promptyRun(fn(): mixed => self::askStep(['discovered' => $environment], 'multiselect', 'Tables',
       options: self::TABLES,
       discovered: $discovered,
-      ctx: $this->defaultCtx(['discovered' => $ctx_discovered]),
     ));
 
     $this->assertSame($expected, $r['result']);
@@ -526,16 +520,16 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:select')]
   public function testRejectsDiscoveredOutsideNumericOptions(\Closure $widget, string $message): void {
-    $this->assertWidgetRejects(fn(): mixed => $widget($this->defaultCtx()), $message);
+    $this->assertWidgetRejects(fn(): mixed => $widget(), $message);
   }
 
   public static function dataProviderRejectsDiscoveredOutsideNumericOptions(): \Iterator {
     yield 'select' => [
-      static fn(array $ctx): mixed => Prompty::select('Table', options: self::TABLES, discovered: '99', ctx: $ctx),
+      static fn(): mixed => Prompty::select('Table', options: self::TABLES, discovered: '99'),
       'Discovered value "99" for "Table" is not a valid option. Available options: 4, 7, 12.',
     ];
     yield 'multiselect' => [
-      static fn(array $ctx): mixed => Prompty::multiselect('Tables', options: self::TABLES, discovered: ['4', '99'], ctx: $ctx),
+      static fn(): mixed => Prompty::multiselect('Tables', options: self::TABLES, discovered: ['4', '99']),
       'Discovered value "99" for "Tables" is not a valid option. Available options: 4, 7, 12.',
     ];
   }

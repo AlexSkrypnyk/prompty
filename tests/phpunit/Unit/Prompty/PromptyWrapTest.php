@@ -36,14 +36,9 @@ use PHPUnit\Framework\Attributes\Group;
 final class PromptyWrapTest extends PromptyTestCase {
 
   /**
-   * Context of a widget run outside a flow.
-   */
-  protected const array CTX = ['depth' => 0, 'is_last' => FALSE, 'open' => []];
-
-  /**
    * Context of a nested widget with a following sibling.
    */
-  protected const array CTX_NESTED = ['depth' => 1, 'is_last' => FALSE, 'open' => [1 => TRUE]];
+  protected const array STEP_NESTED = ['depth' => 1, 'open' => [1 => TRUE]];
 
   /**
    * Values setRawEnv() replaced, FALSE for a variable that was not set.
@@ -459,7 +454,7 @@ final class PromptyWrapTest extends PromptyTestCase {
       Prompty::configure(output: function (string $chunk) use (&$raw): void {
         $raw .= $chunk;
       });
-      Prompty::select('Course', options: ['starter' => 'Starter', 'main' => 'Main'], description: $description, ctx: self::CTX);
+      Prompty::select('Course', options: ['starter' => 'Starter', 'main' => 'Main'], description: $description);
     }, self::KEY_DOWN . self::KEY_ENTER, ['width' => 40]);
 
     preg_match_all('/\033\[(\d+)A\r\033\[J/', $raw, $matches);
@@ -496,7 +491,7 @@ final class PromptyWrapTest extends PromptyTestCase {
 
   public static function dataProviderWidgetsWrap(): \Iterator {
     yield 'text' => [
-      static fn(): mixed => Prompty::text('Note for the kitchen about table 12', default: 'Bring the bread first, then the olives', description: 'Written on the ticket and read out at the pass.', help: 'Type the note, then press enter.', ctx: self::CTX),
+      static fn(): mixed => Prompty::text('Note for the kitchen about table 12', default: 'Bring the bread first, then the olives', description: 'Written on the ticket and read out at the pass.', help: 'Type the note, then press enter.'),
       self::KEY_ENTER,
       <<<'EXPECTED'
 o  Note for the kitchen about
@@ -520,7 +515,7 @@ EXPECTED,
     ];
 
     yield 'select' => [
-      static fn(): mixed => Prompty::select('Course', options: ['starter' => 'Starter served with warm sourdough bread', 'main' => 'Main'], hints: ['starter' => 'Comes out first, before the mains reach the pass.'], ctx: self::CTX),
+      static fn(): mixed => Prompty::select('Course', options: ['starter' => 'Starter served with warm sourdough bread', 'main' => 'Main'], hints: ['starter' => 'Comes out first, before the mains reach the pass.']),
       self::KEY_ENTER,
       <<<'EXPECTED'
 o  Course
@@ -541,7 +536,7 @@ EXPECTED,
     ];
 
     yield 'multiselect' => [
-      static fn(): mixed => Prompty::multiselect('Extras', options: ['bread' => 'Sourdough bread, warm, cut at the table', 'olives' => 'Marinated olives, served in oil', 'herbs' => 'Herbs picked the same morning'], default: ['bread', 'olives', 'herbs'], ctx: self::CTX),
+      static fn(): mixed => Prompty::multiselect('Extras', options: ['bread' => 'Sourdough bread, warm, cut at the table', 'olives' => 'Marinated olives, served in oil', 'herbs' => 'Herbs picked the same morning'], default: ['bread', 'olives', 'herbs']),
       self::KEY_ENTER,
       <<<'EXPECTED'
 o  Extras
@@ -565,7 +560,7 @@ EXPECTED,
     ];
 
     yield 'suggest' => [
-      static fn(): mixed => Prompty::suggest('Dish', options: ['Plum compote with vanilla cream and toasted almonds', 'Pear tart'], default: 'P', ctx: self::CTX),
+      static fn(): mixed => Prompty::suggest('Dish', options: ['Plum compote with vanilla cream and toasted almonds', 'Pear tart'], default: 'P'),
       self::KEY_DOWN . self::KEY_ENTER,
       <<<'EXPECTED'
 o  Dish
@@ -591,7 +586,7 @@ EXPECTED,
     ];
 
     yield 'confirm' => [
-      static fn(): mixed => Prompty::confirm('Send the order to the kitchen now?', validate: fn(bool $value): ?string => $value ? NULL : 'The kitchen needs the order before the first course can start.', ctx: self::CTX),
+      static fn(): mixed => Prompty::confirm('Send the order to the kitchen now?', validate: fn(bool $value): ?string => $value ? NULL : 'The kitchen needs the order before the first course can start.'),
       self::KEY_RIGHT . self::KEY_ENTER . self::KEY_LEFT . self::KEY_ENTER,
       <<<'EXPECTED'
 o  Send the order to the
@@ -626,7 +621,7 @@ EXPECTED,
     ];
 
     yield 'cancelled' => [
-      static fn(): mixed => Prompty::text('Dish', default: 'Plum compote with vanilla cream and toasted almonds', ctx: self::CTX),
+      static fn(): mixed => Prompty::text('Dish', default: 'Plum compote with vanilla cream and toasted almonds'),
       self::KEY_ESCAPE,
       <<<'EXPECTED'
 o  Dish
@@ -644,7 +639,7 @@ EXPECTED,
     ];
 
     yield 'nested' => [
-      static fn(): mixed => Prompty::select('Course for the second table', options: ['starter' => 'Starter served with warm sourdough bread', 'main' => 'Main'], description: 'Where the dish sits in the meal.', hints: ['starter' => 'Comes out first, before the mains.'], ctx: self::CTX_NESTED),
+      static fn(): mixed => self::askStep(self::STEP_NESTED, 'select', 'Course for the second table', options: ['starter' => 'Starter served with warm sourdough bread', 'main' => 'Main'], description: 'Where the dish sits in the meal.', hints: ['starter' => 'Comes out first, before the mains.']),
       self::KEY_ENTER,
       <<<'EXPECTED'
 |  o  Course for the second

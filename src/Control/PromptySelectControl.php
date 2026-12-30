@@ -8,6 +8,7 @@ namespace AlexSkrypnyk\Prompty;
  * Asks for 1 option.
  *
  * @prompty-module select
+ * @prompty-requires input
  * @prompty-internal
  *
  * @extends \AlexSkrypnyk\Prompty\PromptyOptionsControl<string>
@@ -17,10 +18,10 @@ class PromptySelectControl extends PromptyOptionsControl {
   /**
    * Constructs a select control.
    *
-   * @param \AlexSkrypnyk\Prompty\Prompty $prompty
-   *   The instance to read and render through.
    * @param PromptyRuntime $runtime
    *   The runtime of the instance.
+   * @param PromptyStepContext $context
+   *   The context of the step, or a neutral one outside a flow.
    * @param string $label
    *   The label.
    * @param array<int|string, string> $options
@@ -36,19 +37,17 @@ class PromptySelectControl extends PromptyOptionsControl {
    * @param string $help
    *   The help, or '' for none.
    * @param mixed $discovered
-   *   The value that answers without input. NULL takes the one in $ctx.
+   *   The value that answers without input. NULL takes the one of the step.
    * @param callable|null $transform
    *   Receives the answer and returns the one to use.
    * @param bool|string $required
    *   TRUE or a message to reject an empty answer.
    * @param callable|null $validate
    *   Receives the answer and the flow results, and returns NULL or an error.
-   * @param array<string, mixed>|null $ctx
-   *   The flow context, or NULL outside a flow.
    */
   public function __construct(
-    Prompty $prompty,
     PromptyRuntime $runtime,
+    PromptyStepContext $context,
     string $label,
     array $options = [],
     string $default = '',
@@ -60,14 +59,13 @@ class PromptySelectControl extends PromptyOptionsControl {
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
-    ?array $ctx = NULL,
   ) {
-    parent::__construct($prompty, $runtime, $label, $description, $help, $discovered, $transform, $required, $validate, $ctx);
+    parent::__construct($runtime, $context, $label, $description, $help, $discovered, $transform, $required, $validate);
 
     $this->assertDeclaredOptions($options);
     $this->options = $options;
     /** @var string $default */
-    $default = $prompty->previousAnswer($this->ctx, $default, static fn(mixed $answer): bool => is_string($answer) && array_key_exists($answer, $options));
+    $default = $context->previous($default, static fn(mixed $answer): bool => is_string($answer) && array_key_exists($answer, $options));
     $default_key = $default === '' ? $this->optionKeys()[0] : $this->assertOptionKey('Default', $default);
     $this->given = $this->discovered === NULL ? NULL : $this->assertOptionKey('Discovered', $this->discovered);
     $this->setOptions($options, $hints, $scroll);
@@ -127,14 +125,6 @@ class PromptySelectControl extends PromptyOptionsControl {
     $is_focused = $index === $this->focused;
 
     return $this->style->mark($is_focused ? 'radio_on' : 'radio_off', $is_focused ? 'green' : 'dim') . ' ';
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  #[\Override]
-  protected function legendName(): string {
-    return 'select';
   }
 
 }

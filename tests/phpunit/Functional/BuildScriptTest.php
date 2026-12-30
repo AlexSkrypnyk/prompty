@@ -146,7 +146,7 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     yield 'file with 2 declarations' => ['Base/PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyExtra {}\n\nclass PromptyOther {}\n", 'Base/PromptyExtra.php holds 2 declarations, and a source file has to hold 1.'];
 
-    yield 'name in 2 folders' => ['Control/Text/PromptyBase.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nabstract class PromptyBase {}\n", 'holds more than 1 PromptyBase.php'];
+    yield 'name in 2 folders' => ['Control/PromptyBase.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nabstract class PromptyBase {}\n", 'holds more than 1 PromptyBase.php'];
 
     yield 'no strict types' => ['Flow/PromptyFlow.php', "<?php\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyFlow {}\n", 'does not open with the preamble'];
 
@@ -352,12 +352,12 @@ final class BuildScriptTest extends FunctionalTestCase {
 
   #[DataProvider('dataProviderBuildRejectsSharedSeam')]
   public function testBuildRejectsSharedSeam(string $flag): void {
-    $this->changeSource('Tasks/PromptyTasksTrait.php', "trait PromptyTasksTrait {\n", "trait PromptyTasksTrait {\n\n  protected function renderLegend(string \$widget, int \$depth = 0, array \$open = []): array {\n    return [];\n  }\n");
+    $this->changeSource('Tasks/PromptyTasksTrait.php', "trait PromptyTasksTrait {\n", "trait PromptyTasksTrait {\n\n  public function settleOpen(mixed \$value, array \$open): array {\n    return \$open;\n  }\n");
 
     $this->runBuild($flag, $this->sourceDir, $this->output);
 
     $this->assertProcessFailed();
-    $this->assertProcessErrorOutputContains('Modules "input" and "tasks" both override Prompty::renderLegend(). Only 1 module can override a method.');
+    $this->assertProcessErrorOutputContains('Modules "flow" and "tasks" both override Prompty::settleOpen(). Only 1 module can override a method.');
     $this->assertFileDoesNotExist($this->output);
 
     $this->runBuild('--modules=tasks', $this->sourceDir, $this->output);
@@ -367,7 +367,7 @@ final class BuildScriptTest extends FunctionalTestCase {
   public static function dataProviderBuildRejectsSharedSeam(): \Iterator {
     yield 'every module' => ['--edition=full'];
 
-    yield 'the 2 modules' => ['--modules=input,tasks'];
+    yield 'the 2 modules' => ['--modules=input,flow,tasks'];
   }
 
   /**

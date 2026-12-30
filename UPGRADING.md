@@ -1,6 +1,6 @@
 # Upgrade from 1.x to 2.x
 
-Follow this guide to move a PHP script from Prompty 1.x to 2.x. The public methods, their named arguments and the configuration keys stay the same, so most scripts only need the new files.
+Follow this guide to move a PHP script from Prompty 1.x to 2.x. The public methods, their documented arguments and the configuration keys stay the same, so most scripts only need the new files.
 
 Prompty 1.x gets security fixes until 28 February 2027, and no new features.
 
@@ -37,6 +37,16 @@ A script embedded with 1.x keeps every feature when you embed 2.x into it. To up
    ```
 
 Optional: to make the script smaller, embed only the [modules](README.md#modules) it calls.
+
+## Check widgets that a step calls
+
+A flow step can call a widget from one of its closures, such as a `default` closure or the action of a task. In 2.x, that widget works as it does outside a flow:
+
+- <kbd>Ctrl-U</kbd>, or the key you set with `back_key`, does nothing in it. In 1.x, the key could reopen the previous step of the flow.
+- A step that asks only through such a widget isn't one that <kbd>Ctrl-U</kbd> reopens.
+- Answering it doesn't run the conditions of later steps.
+
+The 6 widgets that ask or wait for a key no longer have the internal `ctx` argument. If your script passes `ctx:` to `text()`, `select()`, `multiselect()`, `suggest()`, `confirm()` or `pause()`, remove it.
 
 ## Check nested flows with a custom indent
 

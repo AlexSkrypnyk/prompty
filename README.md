@@ -1310,7 +1310,7 @@ $results = Prompty::flow()
   ->run();
 ```
 
-The flow calls `key()` when you add the step, and the other 3 methods when it reaches the step. A `->when()` after `->add()` replaces the provider's `condition()`. A `widget()` outside the 5 names, or `arguments()` holding a `ctx` key or no string `label`, throws an `UnexpectedValueException` when the flow reaches the step.
+The flow calls `key()` when you add the step, and the other 3 methods when it reaches the step. A `->when()` after `->add()` replaces the provider's `condition()`. A `widget()` outside the 5 names, or `arguments()` holding a `runtime` or `context` key or no string `label`, throws an `UnexpectedValueException` when the flow reaches the step.
 
 </details>
 
@@ -2195,8 +2195,8 @@ Prompty is made of modules, and a first embed takes all of them. To make the emb
 
 | Edition  | Modules                                                                 | Size    | With `--compact` |
 |----------|-------------------------------------------------------------------------|---------|------------------|
-| `full`   | Every module                                                            | 125 KB  | 86 KB            |
-| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 96 KB   | 68 KB            |
+| `full`   | Every module                                                            | 128 KB  | 89 KB            |
+| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 99 KB   | 70 KB            |
 | `output` | `base`, `tasks`, `table-box`                                            | 61 KB   | 42 KB            |
 
 For example, [`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) runs on `slim`:

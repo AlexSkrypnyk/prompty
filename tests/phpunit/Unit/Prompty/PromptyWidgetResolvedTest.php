@@ -15,8 +15,8 @@ use PHPUnit\Framework\Attributes\Group;
 /**
  * Tests widgets that resolve without touching the TTY.
  *
- * A value arrives through the `discovered` argument, the `discovered` ctx
- * key, or an environment variable read by a flow. The widget then skips its
+ * A value arrives through the `discovered` argument, the context of a step,
+ * or an environment variable read by a flow. The widget then skips its
  * interactive loop and returns immediately.
  *
  * Covers where the value comes from, how it is normalised, what a blank one
@@ -72,18 +72,17 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
    *   Value seeded into the input buffer.
    * @param string $placeholder
    *   Placeholder shown while the buffer is empty.
-   * @param string|null $ctx_discovered
+   * @param string|null $environment
    *   The environment value carried by the context, or NULL for none.
    *
    * @return array{result: mixed, output: string}
    *   The widget return value and captured output.
    */
-  protected function runTextWidget(mixed $discovered = NULL, string $default = '', string $placeholder = '', ?string $ctx_discovered = NULL): array {
-    return $this->promptyRun(fn(): mixed => Prompty::text('Dish name',
+  protected function runTextWidget(mixed $discovered = NULL, string $default = '', string $placeholder = '', ?string $environment = NULL): array {
+    return $this->promptyRun(fn(): mixed => self::askStep(['discovered' => $environment], 'text', 'Dish name',
       default: $default,
       placeholder: $placeholder,
       discovered: $discovered,
-      ctx: $this->defaultCtx(['discovered' => $ctx_discovered]),
     ));
   }
 
@@ -92,7 +91,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
    *
    * @param mixed $discovered
    *   The discovered argument, or NULL to leave it unset.
-   * @param string|null $ctx_discovered
+   * @param string|null $environment
    *   The environment value carried by the context, or NULL for none.
    * @param array<int|string, string> $options
    *   Map of option key to display label.
@@ -100,18 +99,17 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
    * @return array{result: mixed, output: string}
    *   The widget return value and captured output.
    */
-  protected function runMultiselectWidget(mixed $discovered = NULL, ?string $ctx_discovered = NULL, array $options = self::EXTRAS_TRIO): array {
-    return $this->promptyRun(fn(): mixed => Prompty::multiselect('Extras',
+  protected function runMultiselectWidget(mixed $discovered = NULL, ?string $environment = NULL, array $options = self::EXTRAS_TRIO): array {
+    return $this->promptyRun(fn(): mixed => self::askStep(['discovered' => $environment], 'multiselect', 'Extras',
       options: $options,
       discovered: $discovered,
-      ctx: $this->defaultCtx(['discovered' => $ctx_discovered]),
     ));
   }
 
   #[DataProvider('dataProviderTextResolved')]
   #[Group('module:text')]
-  public function testTextResolved(?string $discovered, ?string $ctx_discovered, string $expected): void {
-    $r = $this->runWidget(fn(): mixed => Prompty::text('Project name', discovered: $discovered, ctx: $this->ctx(['discovered' => $ctx_discovered])));
+  public function testTextResolved(?string $discovered, ?string $environment, string $expected): void {
+    $r = $this->runWidget(fn(): mixed => self::askStep(['discovered' => $environment], 'text', 'Project name', discovered: $discovered));
 
     $this->assertSame($expected, $r['result']);
   }
@@ -126,8 +124,8 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderTextDefaultPrecedence')]
   #[Group('module:text')]
-  public function testTextDefaultPrecedence(?string $discovered, ?string $ctx_discovered, string $expected): void {
-    $r = $this->runWidget(fn(): mixed => Prompty::text('Name', default: 'seed', discovered: $discovered, ctx: $this->ctx(['discovered' => $ctx_discovered])));
+  public function testTextDefaultPrecedence(?string $discovered, ?string $environment, string $expected): void {
+    $r = $this->runWidget(fn(): mixed => self::askStep(['discovered' => $environment], 'text', 'Name', default: 'seed', discovered: $discovered));
 
     $this->assertSame($expected, $r['result']);
   }
@@ -139,11 +137,10 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderSelectResolved')]
   #[Group('module:select')]
-  public function testSelectResolved(?string $discovered, ?string $ctx_discovered, array $options, string $expected): void {
-    $r = $this->runWidget(fn(): mixed => Prompty::select('Framework',
+  public function testSelectResolved(?string $discovered, ?string $environment, array $options, string $expected): void {
+    $r = $this->runWidget(fn(): mixed => self::askStep(['discovered' => $environment], 'select', 'Framework',
       options: $options,
       discovered: $discovered,
-      ctx: $this->ctx(['discovered' => $ctx_discovered]),
     ));
 
     $this->assertSame($expected, $r['result']);
@@ -161,7 +158,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   #[DataProvider('dataProviderSelectRendersResolvedValue')]
   #[Group('module:select')]
   public function testSelectRendersResolvedValue(string $label, array $options, string $discovered, string $expected, array $expected_output): void {
-    $r = $this->runWidget(fn(): mixed => Prompty::select($label, options: $options, discovered: $discovered, ctx: $this->ctx()));
+    $r = $this->runWidget(fn(): mixed => Prompty::select($label, options: $options, discovered: $discovered));
 
     $this->assertSame($expected, $r['result']);
 
@@ -178,12 +175,11 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderSelectDefaultPrecedence')]
   #[Group('module:select')]
-  public function testSelectDefaultPrecedence(?string $discovered, ?string $ctx_discovered, string $expected): void {
-    $r = $this->runWidget(fn(): mixed => Prompty::select('Framework',
+  public function testSelectDefaultPrecedence(?string $discovered, ?string $environment, string $expected): void {
+    $r = $this->runWidget(fn(): mixed => self::askStep(['discovered' => $environment], 'select', 'Framework',
       options: ['react' => 'React', 'vue' => 'Vue'],
       default: 'vue',
       discovered: $discovered,
-      ctx: $this->ctx(['discovered' => $ctx_discovered]),
     ));
 
     $this->assertSame($expected, $r['result']);
@@ -196,18 +192,17 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[Group('module:select')]
   public function testSelectTrimsDiscoveredValue(): void {
-    $r = $this->runWidget(fn(): mixed => Prompty::select('Pick', options: ['a' => 'Alpha'], ctx: $this->ctx(['discovered' => '  a  '])));
+    $r = $this->runWidget(fn(): mixed => self::askStep(['discovered' => '  a  '], 'select', 'Pick', options: ['a' => 'Alpha']));
 
     $this->assertSame('a', $r['result']);
   }
 
   #[DataProvider('dataProviderSelectOutOfDomainThrows')]
   #[Group('module:select')]
-  public function testSelectOutOfDomainThrows(?string $discovered, ?string $ctx_discovered, array $options, string $message): void {
-    $this->assertWidgetRejects(fn(): mixed => Prompty::select('Pick',
+  public function testSelectOutOfDomainThrows(?string $discovered, ?string $environment, array $options, string $message): void {
+    $this->assertWidgetRejects(fn(): mixed => self::askStep(['discovered' => $environment], 'select', 'Pick',
       options: $options,
       discovered: $discovered,
-      ctx: $this->ctx(['discovered' => $ctx_discovered]),
     ), $message);
   }
 
@@ -223,10 +218,9 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderMultiselectResolved')]
   #[Group('module:multiselect')]
-  public function testMultiselectResolved(string $ctx_discovered, array $expected): void {
-    $r = $this->runWidget(fn(): mixed => Prompty::multiselect('Features',
+  public function testMultiselectResolved(string $environment, array $expected): void {
+    $r = $this->runWidget(fn(): mixed => self::askStep(['discovered' => $environment], 'multiselect', 'Features',
       options: ['ts' => 'TypeScript', 'eslint' => 'ESLint', 'prettier' => 'Prettier'],
-      ctx: $this->ctx(['discovered' => $ctx_discovered]),
     ));
 
     $this->assertSame($expected, $r['result']);
@@ -241,12 +235,11 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderMultiselectDefaultPrecedence')]
   #[Group('module:multiselect')]
-  public function testMultiselectDefaultPrecedence(?array $discovered, ?string $ctx_discovered, array $expected): void {
-    $r = $this->runWidget(fn(): mixed => Prompty::multiselect('Features',
+  public function testMultiselectDefaultPrecedence(?array $discovered, ?string $environment, array $expected): void {
+    $r = $this->runWidget(fn(): mixed => self::askStep(['discovered' => $environment], 'multiselect', 'Features',
       options: ['ts' => 'TypeScript', 'eslint' => 'ESLint'],
       default: ['ts'],
       discovered: $discovered,
-      ctx: $this->ctx(['discovered' => $ctx_discovered]),
     ));
 
     $this->assertSame($expected, $r['result']);
@@ -259,11 +252,10 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderMultiselectNormalizesDiscovered')]
   #[Group('module:multiselect')]
-  public function testMultiselectNormalizesDiscovered(mixed $discovered, ?string $ctx_discovered, array $expected): void {
-    $r = $this->runWidget(fn(): mixed => Prompty::multiselect('Pick',
+  public function testMultiselectNormalizesDiscovered(mixed $discovered, ?string $environment, array $expected): void {
+    $r = $this->runWidget(fn(): mixed => self::askStep(['discovered' => $environment], 'multiselect', 'Pick',
       options: ['a' => 'Alpha', 'b' => 'Beta', 'c' => 'Gamma'],
       discovered: $discovered,
-      ctx: $this->ctx(['discovered' => $ctx_discovered]),
     ));
 
     $this->assertSame($expected, $r['result']);
@@ -284,7 +276,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[Group('module:multiselect')]
   public function testMultiselectEmptyRendersNone(): void {
-    $r = $this->runWidget(fn(): mixed => Prompty::multiselect('Features', options: ['ts' => 'TypeScript'], discovered: [], ctx: $this->ctx()));
+    $r = $this->runWidget(fn(): mixed => Prompty::multiselect('Features', options: ['ts' => 'TypeScript'], discovered: []));
 
     $this->assertSame([], $r['result']);
     $this->assertStringContainsString('None', $r['output']);
@@ -292,11 +284,10 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderMultiselectOutOfDomainThrows')]
   #[Group('module:multiselect')]
-  public function testMultiselectOutOfDomainThrows(?array $discovered, ?string $ctx_discovered, string $message): void {
-    $this->assertWidgetRejects(fn(): mixed => Prompty::multiselect('Pick',
+  public function testMultiselectOutOfDomainThrows(?array $discovered, ?string $environment, string $message): void {
+    $this->assertWidgetRejects(fn(): mixed => self::askStep(['discovered' => $environment], 'multiselect', 'Pick',
       options: ['a' => 'Alpha', 'b' => 'Beta'],
       discovered: $discovered,
-      ctx: $this->ctx(['discovered' => $ctx_discovered]),
     ), $message);
   }
 
@@ -310,8 +301,8 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderConfirmResolved')]
   #[Group('module:confirm')]
-  public function testConfirmResolved(string $ctx_discovered, bool $expected): void {
-    $r = $this->runWidget(fn(): mixed => Prompty::confirm('Install?', ctx: $this->ctx(['discovered' => $ctx_discovered])));
+  public function testConfirmResolved(string $environment, bool $expected): void {
+    $r = $this->runWidget(fn(): mixed => self::askStep(['discovered' => $environment], 'confirm', 'Install?'));
 
     $this->assertSame($expected, $r['result']);
   }
@@ -330,7 +321,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   #[DataProvider('dataProviderConfirmCoercesDiscoveredArgument')]
   #[Group('module:confirm')]
   public function testConfirmCoercesDiscoveredArgument(mixed $discovered, bool $expected): void {
-    $r = $this->runWidget(fn(): mixed => Prompty::confirm('Install?', discovered: $discovered, ctx: $this->ctx()));
+    $r = $this->runWidget(fn(): mixed => Prompty::confirm('Install?', discovered: $discovered));
 
     $this->assertSame($expected, $r['result']);
   }
@@ -350,8 +341,8 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[Group('module:confirm')]
   public function testConfirmRendersYesNo(): void {
-    $yes = $this->runWidget(fn(): mixed => Prompty::confirm('Install?', discovered: TRUE, ctx: $this->ctx()));
-    $no = $this->runWidget(fn(): mixed => Prompty::confirm('Install?', discovered: FALSE, ctx: $this->ctx()));
+    $yes = $this->runWidget(fn(): mixed => Prompty::confirm('Install?', discovered: TRUE));
+    $no = $this->runWidget(fn(): mixed => Prompty::confirm('Install?', discovered: FALSE));
 
     $this->assertStringContainsString('Yes', $yes['output']);
     $this->assertStringContainsString('No', $no['output']);
@@ -359,8 +350,8 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderConfirmOutOfDomainThrows')]
   #[Group('module:confirm')]
-  public function testConfirmOutOfDomainThrows(mixed $discovered, ?string $ctx_discovered, string $message): void {
-    $this->assertWidgetRejects(fn(): mixed => Prompty::confirm('Install?', discovered: $discovered, ctx: $this->ctx(['discovered' => $ctx_discovered])), $message);
+  public function testConfirmOutOfDomainThrows(mixed $discovered, ?string $environment, string $message): void {
+    $this->assertWidgetRejects(fn(): mixed => self::askStep(['discovered' => $environment], 'confirm', 'Install?', discovered: $discovered), $message);
   }
 
   public static function dataProviderConfirmOutOfDomainThrows(): \Iterator {
@@ -375,10 +366,10 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderConfirmHonorsCustomTruthyFalsy')]
   #[Group('module:confirm')]
-  public function testConfirmHonorsCustomTruthyFalsy(?string $discovered, ?string $ctx_discovered, bool $expected): void {
-    $ctx = $this->ctx(['truthy' => ['on'], 'falsy' => ['off'], 'discovered' => $ctx_discovered]);
+  public function testConfirmHonorsCustomTruthyFalsy(?string $discovered, ?string $environment, bool $expected): void {
+    $this->createAndSetInstance(['truthy' => ['on'], 'falsy' => ['off']]);
 
-    $r = $this->runWidget(fn(): mixed => Prompty::confirm('Install?', discovered: $discovered, ctx: $ctx));
+    $r = $this->runWidget(fn(): mixed => self::askStep(['discovered' => $environment], 'confirm', 'Install?', discovered: $discovered));
 
     $this->assertSame($expected, $r['result']);
   }
@@ -393,9 +384,9 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   #[DataProvider('dataProviderConfirmMatchesListsCaseInsensitively')]
   #[Group('module:confirm')]
   public function testConfirmMatchesListsCaseInsensitively(string $discovered, bool $expected): void {
-    $ctx = $this->ctx(['truthy' => ['YES', ' On '], 'falsy' => ['NO', ' Off ']]);
+    $this->createAndSetInstance(['truthy' => ['YES', ' On '], 'falsy' => ['NO', ' Off ']]);
 
-    $r = $this->runWidget(fn(): mixed => Prompty::confirm('Install?', discovered: $discovered, ctx: $ctx));
+    $r = $this->runWidget(fn(): mixed => Prompty::confirm('Install?', discovered: $discovered));
 
     $this->assertSame($expected, $r['result']);
   }
@@ -410,9 +401,13 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[Group('module:confirm')]
   public function testConfirmRejectsDefaultListValueWhenListsAreCustom(): void {
-    $ctx = $this->ctx(['truthy' => ['on'], 'falsy' => ['off']]);
+    $confirm = static function (): mixed {
+      Prompty::configure(truthy: ['on'], falsy: ['off']);
 
-    $this->assertWidgetRejects(fn(): mixed => Prompty::confirm('Install?', discovered: 'yes', ctx: $ctx), 'Discovered value "yes" for "Install?" is not a valid answer. Accepted values: on, off.');
+      return Prompty::confirm('Install?', discovered: 'yes');
+    };
+
+    $this->assertWidgetRejects($confirm, 'Discovered value "yes" for "Install?" is not a valid answer. Accepted values: on, off.');
   }
 
   #[Group('module:confirm')]
@@ -465,32 +460,29 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   public static function dataProviderWidgetResolvedAtDepth(): \Iterator {
     yield 'text' => [
-      static fn(self $test): mixed => Prompty::text('Child name',
+      static fn(self $test): mixed => self::askStep(['depth' => 1, 'open' => [1 => TRUE]], 'text', 'Child name',
         discovered: 'child-val',
-        ctx: $test->ctx(['depth' => 1, 'is_last' => FALSE, 'open' => [1 => TRUE]]),
       ),
       'child-val',
       ['+  Child name', 'child-val'],
     ];
     yield 'select' => [
-      static fn(self $test): mixed => Prompty::select('Framework',
+      static fn(self $test): mixed => self::askStep(['depth' => 1, 'open' => []], 'select', 'Framework',
         options: ['react' => 'React', 'vue' => 'Vue'],
         discovered: 'react',
-        ctx: $test->ctx(['depth' => 1, 'is_last' => TRUE, 'open' => []]),
       ),
       'react',
       ['React'],
     ];
     yield 'multiselect' => [
-      static fn(self $test): mixed => Prompty::multiselect('Features',
+      static fn(self $test): mixed => self::askStep(['depth' => 2, 'open' => [1 => TRUE, 2 => TRUE], 'discovered' => 'ts,eslint'], 'multiselect', 'Features',
         options: ['ts' => 'TypeScript', 'eslint' => 'ESLint'],
-        ctx: $test->ctx(['depth' => 2, 'is_last' => FALSE, 'open' => [1 => TRUE, 2 => TRUE], 'discovered' => 'ts,eslint']),
       ),
       ['ts', 'eslint'],
       ['TypeScript, ESLint'],
     ];
     yield 'confirm' => [
-      static fn(self $test): mixed => Prompty::confirm('Enable?', discovered: TRUE, ctx: $test->ctx(['depth' => 1, 'is_last' => TRUE, 'open' => []])),
+      static fn(self $test): mixed => self::askStep(['depth' => 1, 'open' => []], 'confirm', 'Enable?', discovered: TRUE),
       TRUE,
       ['Yes'],
     ];
@@ -535,7 +527,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   public static function dataProviderWidgetWithDescription(): \Iterator {
     yield 'text' => [
-      static fn(self $test): mixed => Prompty::text('Project name', description: 'Used as the directory name.', discovered: 'my-app', ctx: $test->ctx()),
+      static fn(self $test): mixed => Prompty::text('Project name', description: 'Used as the directory name.', discovered: 'my-app'),
       'my-app',
       'my-app',
     ];
@@ -544,7 +536,6 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
         options: ['react' => 'React'],
         description: 'Pick your framework.',
         discovered: 'react',
-        ctx: $test->ctx(),
       ),
       'react',
       'React',
@@ -554,13 +545,12 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
         options: ['ts' => 'TypeScript'],
         description: "Select features.\nSpace to toggle.",
         discovered: ['ts'],
-        ctx: $test->ctx(),
       ),
       ['ts'],
       'TypeScript',
     ];
     yield 'confirm' => [
-      static fn(self $test): mixed => Prompty::confirm('Install?', description: 'Runs npm install.', discovered: TRUE, ctx: $test->ctx()),
+      static fn(self $test): mixed => Prompty::confirm('Install?', description: 'Runs npm install.', discovered: TRUE),
       TRUE,
       'Yes',
     ];
@@ -581,22 +571,22 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   public static function dataProviderWidgetWithHelpDrawsNoHelp(): \Iterator {
     yield 'text' => [
-      static fn(self $test): mixed => Prompty::text('Dish name', help: 'Ask the kitchen first.', discovered: 'pear tart', ctx: $test->ctx()),
+      static fn(self $test): mixed => Prompty::text('Dish name', help: 'Ask the kitchen first.', discovered: 'pear tart'),
       'pear tart',
       'pear tart',
     ];
     yield 'select' => [
-      static fn(self $test): mixed => Prompty::select('Course', options: self::COURSES, help: 'Ask the kitchen first.', discovered: 'main', ctx: $test->ctx()),
+      static fn(self $test): mixed => Prompty::select('Course', options: self::COURSES, help: 'Ask the kitchen first.', discovered: 'main'),
       'main',
       'Main',
     ];
     yield 'multiselect' => [
-      static fn(self $test): mixed => Prompty::multiselect('Extras', options: self::EXTRAS_PAIR, help: 'Ask the kitchen first.', discovered: ['bread'], ctx: $test->ctx()),
+      static fn(self $test): mixed => Prompty::multiselect('Extras', options: self::EXTRAS_PAIR, help: 'Ask the kitchen first.', discovered: ['bread']),
       ['bread'],
       'Bread',
     ];
     yield 'confirm' => [
-      static fn(self $test): mixed => Prompty::confirm('Send order?', help: 'Ask the kitchen first.', discovered: TRUE, ctx: $test->ctx()),
+      static fn(self $test): mixed => Prompty::confirm('Send order?', help: 'Ask the kitchen first.', discovered: TRUE),
       TRUE,
       'Yes',
     ];
@@ -605,7 +595,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:flow')]
   public function testWidgetsWithNumbering(): void {
-    $r = $this->runWidget(fn(): mixed => Prompty::text('Name', discovered: 'val', ctx: $this->ctx(['number' => '2.1'])));
+    $r = $this->runWidget(fn(): mixed => self::askStep(['number' => '2.1'], 'text', 'Name', discovered: 'val'));
 
     $this->assertStringContainsString('(2.1)', $r['output']);
   }
@@ -666,7 +656,6 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     $interactive = $this->promptyRun(fn(): mixed => Prompty::text('Dish name',
       default: $default,
       placeholder: $placeholder,
-      ctx: $this->defaultCtx(),
     ), self::KEY_ENTER);
 
     $discovered = $this->runTextWidget('', $default, $placeholder);
@@ -724,7 +713,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
       \InvalidArgumentException::class,
       'Discovered value "" for "Course" is not a valid option. Available options: starter, main.',
       function () use ($discovered): void {
-        Prompty::select('Course', options: self::COURSES, discovered: $discovered, ctx: $this->ctx());
+        Prompty::select('Course', options: self::COURSES, discovered: $discovered);
       },
     );
   }
@@ -741,7 +730,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
       \InvalidArgumentException::class,
       'Discovered value "" for "Send order?" is not a valid answer. Accepted values: 1, true, yes, 0, false, no.',
       function () use ($discovered): void {
-        Prompty::confirm('Send order?', discovered: $discovered, ctx: $this->ctx());
+        Prompty::confirm('Send order?', discovered: $discovered);
       },
     );
   }
@@ -758,7 +747,7 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
       \InvalidArgumentException::class,
       'Discovered value "maybe" for "Send order?" is not a valid answer. Accepted values: 1, true, yes, 0, false, no.',
       function (): void {
-        Prompty::confirm('Send order?', discovered: '  maybe  ', ctx: $this->ctx());
+        Prompty::confirm('Send order?', discovered: '  maybe  ');
       },
     );
   }
@@ -848,7 +837,6 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     $this->assertWidgetRejects(fn(): mixed => Prompty::multiselect('Extras',
       options: self::EXTRAS_TRIO,
       discovered: 'bread,pickles',
-      ctx: $this->defaultCtx(),
     ), 'Discovered value "pickles" for "Extras" is not a valid option. Available options: bread, olives, herbs.');
   }
 
@@ -871,7 +859,6 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     $this->assertWidgetRejects(fn(): mixed => Prompty::multiselect('Extras',
       options: ['salt,pepper' => 'Salt and pepper', 'herbs' => 'Herbs'],
       discovered: 'salt,pepper',
-      ctx: $this->defaultCtx(),
     ), 'Discovered value "salt" for "Extras" is not a valid option. Available options: salt,pepper, herbs.');
   }
 

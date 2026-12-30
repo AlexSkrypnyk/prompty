@@ -48,11 +48,11 @@ trait PromptyFlowTreeStepTrait {
 
     $call = static function (PromptyRuntime $runtime, PromptyStepContext $context) use ($step, $key): mixed {
       $widgets = [
-        'text' => static fn(PromptyRuntime $runtime, PromptyInterimStepContext $context, array $arguments): mixed => Prompty::text(...$arguments, ctx: $context->ctx()),
-        'select' => static fn(PromptyRuntime $runtime, PromptyInterimStepContext $context, array $arguments): mixed => Prompty::select(...$arguments, ctx: $context->ctx()),
-        'multiselect' => static fn(PromptyRuntime $runtime, PromptyInterimStepContext $context, array $arguments): mixed => Prompty::multiselect(...$arguments, ctx: $context->ctx()),
-        'suggest' => static fn(PromptyRuntime $runtime, PromptyInterimStepContext $context, array $arguments): mixed => Prompty::suggest(...$arguments, ctx: $context->ctx()),
-        'confirm' => static fn(PromptyRuntime $runtime, PromptyInterimStepContext $context, array $arguments): mixed => Prompty::confirm(...$arguments, ctx: $context->ctx()),
+        'text' => PromptyTextControl::class,
+        'select' => PromptySelectControl::class,
+        'multiselect' => PromptyMultiselectControl::class,
+        'suggest' => PromptySuggestControl::class,
+        'confirm' => PromptyConfirmControl::class,
       ];
 
       $widget = $step->widget();
@@ -61,10 +61,17 @@ trait PromptyFlowTreeStepTrait {
         throw new \UnexpectedValueException(sprintf('Step "%s" names the widget "%s". A step provider names 1 of: %s.', $key, $widget, implode(', ', array_keys($widgets))));
       }
 
+      if (!Prompty::has($widget)) {
+        // Names the module that holds the widget.
+        Prompty::__callStatic($widget, []);
+      }
+
       $arguments = $step->arguments($context->results());
 
-      if (array_key_exists('ctx', $arguments)) {
-        throw new \UnexpectedValueException(sprintf('The arguments of step "%s" include "ctx". The flow passes the context to the widget itself.', $key));
+      foreach (['runtime', 'context'] as $reserved) {
+        if (array_key_exists($reserved, $arguments)) {
+          throw new \UnexpectedValueException(sprintf('The arguments of step "%s" include "%s". The flow passes it to the widget itself.', $key, $reserved));
+        }
       }
 
       if (!is_string($arguments['label'] ?? NULL)) {

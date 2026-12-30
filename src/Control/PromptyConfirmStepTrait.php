@@ -5,47 +5,47 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty;
 
 /**
- * Adds the text input step to a flow builder.
+ * Adds the yes/no step to a flow builder.
  *
- * @prompty-module text
+ * @prompty-module confirm
  */
-trait PromptyTextStepTrait {
+trait PromptyConfirmStepTrait {
 
   /**
-   * Adds a text input step.
+   * Adds a yes/no step.
    *
    * @param string $key
    *   The step key the answer is stored under.
    * @param string|\Closure $label
    *   The widget label.
-   * @param string|\Closure $default
-   *   Pre-filled value that the first printable key replaces.
-   * @param string|\Closure $placeholder
-   *   Placeholder text shown while the input is empty. It is never the answer.
+   * @param bool|\Closure $default
+   *   The answer focused initially.
    * @param string|\Closure $description
    *   Optional description rendered below the label.
+   * @param bool|\Closure $cancel_on_no
+   *   Cancel the flow when the answer is no.
    * @param string|\Closure $help
-   *   Optional help rendered below the input.
+   *   Optional help rendered below the answers.
    * @param mixed $discovered
    *   Pre-filled value that bypasses interactive input.
    * @param callable|null $transform
    *   Optional transform of the answer.
    * @param bool|string|\Closure $required
-   *   TRUE or a message to reject a blank answer.
+   *   Accepted so every widget shares 1 signature.
    * @param callable|null $validate
    *   Optional validator of the answer.
    *
    * @return static
    *   The flow.
    *
-   * @see \AlexSkrypnyk\Prompty\Prompty::text()
+   * @see \AlexSkrypnyk\Prompty\Prompty::confirm()
    */
-  public function text(
+  public function confirm(
     string $key,
     string|\Closure $label,
-    string|\Closure $default = '',
-    string|\Closure $placeholder = '',
+    bool|\Closure $default = TRUE,
     string|\Closure $description = '',
+    bool|\Closure $cancel_on_no = FALSE,
     string|\Closure $help = '',
     mixed $discovered = NULL,
     ?callable $transform = NULL,
@@ -55,8 +55,8 @@ trait PromptyTextStepTrait {
     $resolved = [
       'label' => $label,
       'default' => $default,
-      'placeholder' => $placeholder,
       'description' => $description,
+      'cancel_on_no' => $cancel_on_no,
       'help' => $help,
       'discovered' => $discovered,
       'required' => $required,
@@ -64,7 +64,7 @@ trait PromptyTextStepTrait {
 
     $fixed = ['transform' => $transform, 'validate' => $validate];
 
-    return $this->addWidget($key, static fn(PromptyRuntime $runtime, PromptyInterimStepContext $context, array $arguments): mixed => Prompty::text(...$arguments, ctx: $context->ctx()), $resolved, $fixed);
+    return $this->addWidget($key, PromptyConfirmControl::class, $resolved, $fixed);
   }
 
 }
