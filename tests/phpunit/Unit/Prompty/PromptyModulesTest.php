@@ -105,7 +105,7 @@ final class PromptyModulesTest extends PromptyTestCase {
    * Assert that each public method of a class is documented in 1 place.
    *
    * Exactly 1 interface declares the method, except that of a control, which
-   * the trait documents.
+   * the trait documents, and one with a module tag, which documents itself.
    *
    * PHP does not compare parameter names, and callers pass arguments by name,
    * so the names are compared here.
@@ -116,6 +116,7 @@ final class PromptyModulesTest extends PromptyTestCase {
   protected function assertMethodsHaveContracts(string $class): void {
     $reflection = new \ReflectionClass($class);
     $modules = $this->moduleMethods($class);
+    $tagged = $this->taggedMethods($class);
     $names = static fn(\ReflectionMethod $method): array => array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), $method->getParameters());
 
     foreach ($this->publicApi($reflection) as $method) {
@@ -130,6 +131,14 @@ final class PromptyModulesTest extends PromptyTestCase {
       if (in_array($modules[$name] ?? NULL, self::CONTROLS, TRUE)) {
         $this->assertSame([], $contracts, sprintf('An interface declares %s::%s().', $class, $name));
         $this->assertMatchesRegularExpression('/@param \S+ \$label\n/', (string) $method->getDocComment(), sprintf('%s::%s() is not documented.', $class, $name));
+
+        continue;
+      }
+
+      if (isset($tagged[$name])) {
+        $this->assertSame([], $contracts, sprintf('An interface declares %s::%s().', $class, $name));
+        preg_match_all('/@param \S+ \$(\w+)\n/', (string) $method->getDocComment(), $documented);
+        $this->assertSame($names($method), $documented[1], sprintf('%s::%s() does not document its parameters.', $class, $name));
 
         continue;
       }
@@ -284,12 +293,14 @@ final class PromptyModulesTest extends PromptyTestCase {
     yield 'other case' => ['Base', FALSE];
   }
 
-  public function testModulesNameTheTraits(): void {
+  public function testModulesNameTheTraitsAndMethods(): void {
     $modules = ['base'];
 
     foreach (class_uses(Prompty::class) as $trait) {
       $modules[] = $this->moduleOf($trait);
     }
+
+    array_push($modules, ...array_values($this->taggedMethods(Prompty::class)));
 
     $this->assertSame(Prompty::MODULES, array_values(array_unique($modules)));
   }
@@ -456,6 +467,27 @@ final class PromptyModulesTest extends PromptyTestCase {
     }
 
     return $match[1];
+  }
+
+  /**
+   * List the public methods of a class whose docblock names a module.
+   *
+   * @param class-string $class
+   *   The composed class.
+   *
+   * @return array<string, string>
+   *   The module of each method, keyed by the method name.
+   */
+  protected function taggedMethods(string $class): array {
+    $methods = [];
+
+    foreach ($this->publicApi(new \ReflectionClass($class)) as $method) {
+      if (preg_match('/@prompty-module (\S+)/', (string) $method->getDocComment(), $match) === 1) {
+        $methods[$method->getName()] = $match[1];
+      }
+    }
+
+    return $methods;
   }
 
   /**

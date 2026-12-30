@@ -752,7 +752,7 @@ EXPECTED,
   public function testHelpDrawnAtDepth(string $widget): void {
     $frames = $this->runHelpWidget($widget, self::KEY_ENTER, self::CTX_AT_DEPTH);
 
-    // bodyPrefix(1, [1=>TRUE]) = '  |  ', so the blank lines end in spaces.
+    // gutter(1, [1=>TRUE]) = '|  |  ', so the blank lines end in spaces.
     $this->assertStringContainsString("\n|  |  \n|  |  " . self::HELP[$widget] . "\n|  |  \n", $frames[0]);
   }
 

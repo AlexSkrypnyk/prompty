@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyFrame;
+use AlexSkrypnyk\Prompty\PromptyTable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -13,6 +15,8 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests for rendering tables.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyFrame::class)]
+#[CoversClass(PromptyTable::class)]
 #[Group('unit')]
 #[Group('module:table-box')]
 final class PromptyTableTest extends PromptyTestCase {
@@ -33,7 +37,7 @@ final class PromptyTableTest extends PromptyTestCase {
   public function testRenderTable(array $config, array $rows, array $headers, array $expected): void {
     $p = $this->createInstance($config + ['unicode' => TRUE, 'ansi' => FALSE, 'width' => 80]);
 
-    $this->assertSame($expected, $this->callProtectedLines($p, 'renderTable', $rows, $headers));
+    $this->assertSame($expected, $this->tableLines($p, $rows, $headers));
   }
 
   public static function dataProviderRenderTable(): \Iterator {
@@ -249,13 +253,13 @@ final class PromptyTableTest extends PromptyTestCase {
       $gutter . $border . ' Dish ' . $border . ' ' . $bold . 'Pear' . $reset . ' ' . $border,
       $gutter . $gray . '└──────┴──────┘' . $reset,
       $gray . '│' . $reset,
-    ], $this->callProtectedLines($p, 'renderTable', ['Order', ['Dish', $bold . 'Pear']], ['A', 'B']));
+    ], $this->tableLines($p, ['Order', ['Dish', $bold . 'Pear']], ['A', 'B']));
   }
 
   public function testRenderTableKeepsClosedStyle(): void {
     $p = $this->createInstance(['unicode' => TRUE, 'ansi' => TRUE, 'width' => 80]);
 
-    $lines = $this->callProtectedLines($p, 'renderTable', [["\033[32mPear\033[0m tart"]], []);
+    $lines = $this->tableLines($p, [["\033[32mPear\033[0m tart"]], []);
 
     $this->assertSame("\033[90m│\033[0m  \033[90m│\033[0m \033[32mPear\033[0m tart \033[90m│\033[0m", $lines[1]);
   }
@@ -263,7 +267,7 @@ final class PromptyTableTest extends PromptyTestCase {
   public function testRenderTableDropsStylesWithoutAnsi(): void {
     $p = $this->createInstance(['unicode' => TRUE, 'ansi' => FALSE, 'width' => 80]);
 
-    $lines = $this->callProtectedLines($p, 'renderTable', [["\033[1mPear\033[0m"]], []);
+    $lines = $this->tableLines($p, [["\033[1mPear\033[0m"]], []);
 
     $this->assertSame('│  │ Pear │', $lines[1]);
   }
@@ -271,7 +275,7 @@ final class PromptyTableTest extends PromptyTestCase {
   public function testRenderTableEmpty(): void {
     $p = $this->createInstance(['ansi' => FALSE]);
 
-    $this->assertSame([], $this->callProtectedLines($p, 'renderTable', [], []));
+    $this->assertSame([], $this->tableLines($p, [], []));
   }
 
   public function testTablePrints(): void {
@@ -337,6 +341,18 @@ final class PromptyTableTest extends PromptyTestCase {
     yield 'cell is an array' => [[['Extras', ['bread']]], [], 'Table row 0 holds a cell of type "array". A cell must be a string, an integer or a float.'];
 
     yield 'header cell is null' => [[], ['Field', NULL], 'Table headers holds a cell of type "null". A cell must be a string, an integer or a float.'];
+  }
+
+  /**
+   * Render a table without printing it.
+   *
+   * @return list<string>
+   *   The lines.
+   */
+  protected function tableLines(Prompty $p, array $rows, array $headers): array {
+    $runtime = $this->promptyRuntime($p);
+
+    return (new PromptyTable($runtime->settings, $runtime->terminal, $runtime->text, $runtime->style, $runtime->layout))->lines($rows, $headers);
   }
 
 }

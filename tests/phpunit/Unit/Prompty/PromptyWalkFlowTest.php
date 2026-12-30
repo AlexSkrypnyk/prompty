@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyBanner;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyLayout;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -21,8 +23,10 @@ use PHPUnit\Framework\Attributes\Group;
  * connectors.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyBanner::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyLayout::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:flow')]
@@ -387,7 +391,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     return function (array $ctx) use ($value): string {
       $p = $this->createInstance();
       $this->captureOutput(function () use ($p, $value, $ctx): void {
-        $this->promptyRuntime($p)->output->printLines($this->callProtectedLines($p, 'renderCompleted', 'label', $value, $ctx['depth'] ?? 0, $ctx['open'] ?? []));
+        $this->promptyRuntime($p)->output->printLines($this->promptyRuntime($p)->layout->completed('label', $value, $ctx['depth'] ?? 0, $ctx['open'] ?? []));
       });
 
       return $value;

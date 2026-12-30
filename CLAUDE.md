@@ -14,8 +14,8 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 ## Architecture
 
 - **Source layout** - `src/Prompty.php` is the composed class. Every other file
-  is in the folder of its module: `src/TableBox/` for `table-box`, and
-  `src/Base/` or `src/Core/` for a file with no module tag. The build reads
+  is in the folder of its module, such as `src/Tasks/` for `tasks`, or in a
+  folder named after what it does, such as `src/Display/`. The build reads
   every folder and takes a module from the tag alone. Folders are not
   namespaces: every file stays in
   `AlexSkrypnyk\Prompty`, because `embed.php` handles 1 namespace.
@@ -28,9 +28,13 @@ git-ignored), `PromptyTestTrait.php` (test helper).
                                PromptyRuntime.
   src/Terminal/                PromptyTerminal and PromptyOutput.
   src/Text/                    PromptyText and PromptyStyle.
+  src/Display/                 PromptyLayout, PromptyBanner and PromptyNote, and
+                               PromptyFrame, PromptyTable and PromptyBox of the
+                               `table-box` module.
   src/Flow/                    PromptyFlowTrait, PromptyFlow, PromptyFlowBase, the
                                tree traits, PromptyStepBackTrait, their
-                               interfaces and PromptyStepInterface.
+                               interfaces, PromptyStepInterface and
+                               PromptyStepContext, which has no module tag.
   src/Control/                 PromptyControl, PromptyInputBuffer,
                                PromptyInputTrait and PromptyLegendTrait, all of
                                the `input` module.
@@ -39,7 +43,6 @@ git-ignored), `PromptyTestTrait.php` (test helper).
                                PromptyOptionsControl.
   src/Tasks/                   PromptyTasksTrait, PromptyTasksStepTrait and an
                                interface for each.
-  src/TableBox/                PromptyTableBoxTrait and its interface.
   ```
 
 - **Controls** - `text`, `select`, `multiselect`, `suggest`, `confirm` and
@@ -51,8 +54,8 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   `PromptyOptionsControl` adds the scrolling list for the 3 list controls. The
   trait creates the control and calls `ask()`. A task reads no input, so it is
   not a control.
-- **Instance methods** - a control writes, wraps and styles through the runtime,
-  and renders through the `Prompty` instance, so the methods it calls there are
+- **Instance methods** - a control writes, wraps, styles and renders through the
+  runtime. It calls the seams of `Prompty` on the instance, so those are
   public. The API of an application is static, and
   `instance()` stays protected. `embed.php --compact` keeps the public names of
   a class with no `@prompty-internal` tag, so make a method of `Prompty` public
@@ -75,14 +78,16 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   and `PromptyManifestInterface` declare the methods of `PromptyBase`, but
   `Prompty` implements them and `PromptyBase` keeps its full docblocks: PHP
   must be able to declare `PromptyBase` before it runs the file, which rules
-  out an interface or a trait on it. `PromptyStepInterface` is the only
+  out an interface or a trait on it. A method of `Prompty` with a module tag of
+  its own has no interface, and holds its documentation. `PromptyStepInterface` is the only
   interface an application implements.
 - **Interfaces in payloads** - `embed_payload()` drops an interface that only
   the library's own classes name (`embed_source_without_contracts()`), because
   a payload runs the same without them. An interface used as a type stays.
 - **Modules** - `Prompty` is `PromptyBase` plus the traits of each module:
   `input`, `text`, `select`, `multiselect`, `suggest`, `confirm`, `pause`,
-  `flow`, `tasks` and `table-box`, in `Prompty<Module>Trait`. `input` also has
+  `flow` and `tasks`, in `Prompty<Module>Trait`. The `table-box` module is
+  `table()` and `box()`, 2 tagged methods of `Prompty`. `input` also has
   `PromptyLegendTrait`, and `flow` has `PromptyFlowTreeTrait` and
   `PromptyStepBackTrait`. `PromptyFlow` is `PromptyFlowBase` plus
   `PromptyFlowTreeStepTrait` and 1 `Prompty<Module>StepTrait` for each widget
@@ -138,12 +143,24 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   `PromptySettingsTest` checks. Never keep a `PromptyConfig` across a call that
   can change it: read `$this->settings->current()` again.
 - **Runtime** - `PromptyRuntime` creates the settings, the terminal, the text,
-  the style and the output, and holds the input stream and the handler for
-  rejected answers. `Prompty` takes one in its constructor, and
+  the style, the output, the layout, the banner and the notes. It holds the
+  input stream, the handler for rejected answers and the exceptions
+  `throwDrawn()` threw. `Prompty` takes one in its constructor, and
   `PromptyTestTrait` builds one per test instance.
 - **Text and style** - every caller text goes through `PromptyText::printable()`
   or `PromptyStyle::styled()` before it is drawn. `PromptyText` also measures
   and wraps. `PromptyStyle` reads the configured colors, symbols and labels.
+- **Display** - the classes in `src/Display/` turn values into rows, and print
+  nothing. They take the depth and `$open` as arguments and keep no state of a
+  flow. `PromptyLayout` draws the gutter and every row that controls and tasks
+  share, `PromptyBanner` the intro and outro, and `PromptyNote` a note. All 3
+  are on the runtime. `PromptyFrame` holds what `PromptyTable` and `PromptyBox`
+  share, and `table()` and `box()` create those. A section and a legend render
+  in their traits.
+- **Step context** - `PromptyStepContext` tells a control or a task about the
+  step it runs in, and answers neutrally outside a flow. Its docblocks also say
+  what a step of a flow answers. `label()` makes the label printable, so an
+  override has to call it.
 - **Output** - `PromptyOutput::write()` is the only way to the output target.
   `printLines()` and `clearRows()` count the rows on screen, except captured
   ones. `drawTo()` pins a target for 1 draw, and `mute()` drops printed lines
@@ -172,8 +189,7 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   `PromptyFlowTrait` calls them only through seams: `placeStep()`,
   `drawEntry()`, `assertEntry()`, `skipSteps()` and `walkChildren()` in
   `PromptyBase`, `assertClosed()` and `emptyScopeMessage()` in
-  `PromptyFlowBase`. `bodyPrefix()` stays in the base, because notes and tasks
-  draw at a depth without a flow.
+  `PromptyFlowBase`.
 - **Unnumbered steps** - `PromptyFlow::unnumbered()` sets `__numbered` to
   `FALSE`. The step takes no number, `dueStepCount()` leaves it out of the
   total, and its children walk with numbering off.
@@ -183,9 +199,10 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 - **Failed flows** - `runFlow()` catches an exception from the walk, draws the
   `failed` banner when the flow has printed rows, and rethrows.
 - **Drawn failures** - a discovered or default answer that fails `required` or
-  `validate` draws `renderFailed()` in `assertAnswer()`, then throws.
-  That exception and a task's rethrown one go through `throwDrawn()`, which
-  records them in the `drawnFailures` WeakMap that `isDrawn()` reads.
+  `validate` draws `PromptyLayout::failed()` in `assertAnswer()`, then throws.
+  That exception and a task's rethrown one go through
+  `PromptyRuntime::throwDrawn()`, which records them in the WeakMap that
+  `isDrawn()` reads. The record belongs to 1 runtime, so to 1 instance.
 - **Defaults** - a widget's `default` is what it shows pre-filled, what
   <kbd>Enter</kbd> accepts and its non-interactive answer. In `text` and
   `suggest`, the first printable key replaces an untouched default
@@ -314,14 +331,17 @@ which accept `--no-unicode` / `--no-ansi`.
 ### Method order
 
 `PromptyBase` groups its methods by concern: lifecycle, then the public API
-(configuration, output, text helpers), then protected helpers (validation,
-chrome, renderers), then the seams it implements. A trait holds its public methods first, then its helpers.
+(configuration, output, text helpers), then the seams it implements. A trait holds its public methods first, then its helpers.
 Add a method to its group. A boolean method about state is named `is*`.
 
 ### Where new code goes
 
 - **A public method** - in the trait of its module, declared and documented in
-  the module's interface (a control documents it in the trait).
+  the module's interface (a control documents it in the trait). A module that
+  keeps no state needs no trait: put the method in `Prompty` with a module tag
+  and its documentation.
+- **A renderer** - in the class of `src/Display/` that draws the same thing. It
+  returns rows, and passes caller text through `printable()` or `styled()`.
 - **A control** - a module in `src/Control/<Name>/` with a class that extends
   `PromptyControl` and has the `@prompty-internal` tag.
 - **A module** - a folder named after it, its traits and interfaces tagged, each

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyBox;
+use AlexSkrypnyk\Prompty\PromptyFrame;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -13,6 +15,8 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests for rendering boxes.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyBox::class)]
+#[CoversClass(PromptyFrame::class)]
 #[Group('unit')]
 #[Group('module:table-box')]
 final class PromptyBoxTest extends PromptyTestCase {
@@ -33,7 +37,7 @@ final class PromptyBoxTest extends PromptyTestCase {
   public function testRenderBox(array $config, string $content, string $title, array $expected): void {
     $p = $this->createInstance($config + ['unicode' => TRUE, 'ansi' => FALSE, 'width' => 80]);
 
-    $this->assertSame($expected, $this->callProtectedLines($p, 'renderBox', $content, $title));
+    $this->assertSame($expected, $this->boxLines($p, $content, $title));
   }
 
   public static function dataProviderRenderBox(): \Iterator {
@@ -144,7 +148,7 @@ final class PromptyBoxTest extends PromptyTestCase {
       $gutter . $border . ' ' . $green . 'Ring' . $reset . '  ' . $border,
       $gutter . $gray . '└───────┘' . $reset,
       $gray . '│' . $reset,
-    ], $this->callProtectedLines($p, 'renderBox', $green . 'Ring', 'Ready'));
+    ], $this->boxLines($p, $green . 'Ring', 'Ready'));
   }
 
   public function testBoxPrints(): void {
@@ -160,6 +164,18 @@ final class PromptyBoxTest extends PromptyTestCase {
       '│  └───────────────┘',
       '│',
     ]) . "\n", $output);
+  }
+
+  /**
+   * Render a box without printing it.
+   *
+   * @return list<string>
+   *   The lines.
+   */
+  protected function boxLines(Prompty $p, string $content, string $title): array {
+    $runtime = $this->promptyRuntime($p);
+
+    return (new PromptyBox($runtime->settings, $runtime->terminal, $runtime->text, $runtime->style, $runtime->layout))->lines($content, $title);
   }
 
 }

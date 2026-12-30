@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyBanner;
+use AlexSkrypnyk\Prompty\PromptyLayout;
 use AlexSkrypnyk\Prompty\PromptyOutput;
 use AlexSkrypnyk\Prompty\PromptyStyle;
 use AlexSkrypnyk\Prompty\PromptyText;
@@ -16,6 +18,8 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests for Prompty rendering, styling and output.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyBanner::class)]
+#[CoversClass(PromptyLayout::class)]
 #[CoversClass(PromptyOutput::class)]
 #[CoversClass(PromptyStyle::class)]
 #[CoversClass(PromptyText::class)]
@@ -27,7 +31,7 @@ final class PromptyRenderTest extends PromptyTestCase {
   public function testRenderIntro(string $message, string $expected): void {
     $p = $this->createInstance();
 
-    $lines = $this->callProtectedLines($p, 'renderIntro', $message);
+    $lines = $this->promptyRuntime($p)->banner->opening($message);
 
     $actual = $this->stripAnsi(implode("\n", $lines));
 
@@ -58,7 +62,7 @@ EXPECTED,
   public function testRenderOutro(string $message, bool $is_first, string $expected): void {
     $p = $this->createInstance();
 
-    $lines = $this->callProtectedLines($p, 'renderOutro', $message, $is_first);
+    $lines = $this->promptyRuntime($p)->banner->closing($message, $is_first);
 
     $actual = $this->stripAnsi(implode("\n", $lines));
 
@@ -100,7 +104,7 @@ EXPECTED,
   public function testRenderDescription(string $description, int $depth, array $open, string $expected): void {
     $p = $this->createInstance();
 
-    $lines = $this->callProtectedLines($p, 'renderDescription', $description, $depth, $open);
+    $lines = $this->promptyRuntime($p)->layout->description($description, $depth, $open);
 
     $actual = $this->stripAnsi(implode("\n", $lines));
 
@@ -133,7 +137,7 @@ EXPECTED,
       'Server-side rendering framework.',
       1,
       [1 => TRUE],
-      // bodyPrefix(1, [1=>TRUE]) = '  |  ', so the last line ends in spaces.
+      // gutter(1, [1=>TRUE]) = '|  |  ', so the last line ends in spaces.
       "|  |  Server-side rendering framework.\n|  |  ",
     ];
 
@@ -141,7 +145,7 @@ EXPECTED,
       'Static site generator.',
       1,
       [],
-      // bodyPrefix(1, []) = '     ', so the last line ends in spaces.
+      // gutter(1, []) = '|     ', so the last line ends in spaces.
       "|     Static site generator.\n|     ",
     ];
 
@@ -149,7 +153,7 @@ EXPECTED,
       "How pages are rendered.\nChoose carefully.",
       2,
       [1 => TRUE, 2 => TRUE],
-      // bodyPrefix(2, [1=>TRUE, 2=>TRUE]) = '  |  |  '.
+      // gutter(2, [1=>TRUE, 2=>TRUE]) = '|  |  |  '.
       "|  |  |  How pages are rendered.\n|  |  |  Choose carefully.\n|  |  |  ",
     ];
 
@@ -176,7 +180,7 @@ EXPECTED,
   public function testRenderDescriptionStyled(string $description, bool $ansi, array $expected): void {
     $p = $this->createInstance(['ansi' => $ansi]);
 
-    $lines = $this->callProtectedLines($p, 'renderDescription', $description);
+    $lines = $this->promptyRuntime($p)->layout->description($description);
 
     $this->assertSame($expected, $lines);
   }
@@ -328,7 +332,7 @@ EXPECTED,
   public function testRenderHint(string $hint, int $depth, array $open, string $expected): void {
     $p = $this->createInstance();
 
-    $lines = $this->callProtectedLines($p, 'renderHint', $hint, $depth, $open);
+    $lines = $this->promptyRuntime($p)->layout->hint($hint, $depth, $open);
 
     $actual = $this->stripAnsi(implode("\n", $lines));
 
@@ -369,7 +373,7 @@ EXPECTED,
   public function testRenderHelp(string $help, int $depth, array $open, string $expected): void {
     $p = $this->createInstance();
 
-    $lines = $this->callProtectedLines($p, 'renderHelp', $help, $depth, $open);
+    $lines = $this->promptyRuntime($p)->layout->help($help, $depth, $open);
 
     $actual = $this->stripAnsi(implode("\n", $lines));
 
@@ -414,7 +418,7 @@ EXPECTED,
       'Make sure the table is ready.',
       1,
       [1 => TRUE],
-      // bodyPrefix(1, [1=>TRUE]) = '  |  ', so the first line ends in spaces.
+      // gutter(1, [1=>TRUE]) = '|  |  ', so the first line ends in spaces.
       "|  |  \n|  |  Make sure the table is ready.",
     ];
 
@@ -422,7 +426,7 @@ EXPECTED,
       'Make sure the table is ready.',
       1,
       [],
-      // bodyPrefix(1, []) = '     ', so the first line ends in spaces.
+      // gutter(1, []) = '|     ', so the first line ends in spaces.
       "|     \n|     Make sure the table is ready.",
     ];
   }
@@ -430,7 +434,7 @@ EXPECTED,
   public function testRenderHelpIsDim(): void {
     $p = $this->createInstance(['ansi' => TRUE]);
 
-    $lines = $this->callProtectedLines($p, 'renderHelp', 'Leave blank for takeaway.');
+    $lines = $this->promptyRuntime($p)->layout->help('Leave blank for takeaway.');
 
     $this->assertStringContainsString("\033[2mLeave blank for takeaway.\033[0m", $lines[1]);
   }
@@ -439,7 +443,7 @@ EXPECTED,
   public function testRenderCompleted(string $label, string $value, int $depth, array $open, string $expected): void {
     $p = $this->createInstance();
 
-    $lines = $this->callProtectedLines($p, 'renderCompleted', $label, $value, $depth, $open);
+    $lines = $this->promptyRuntime($p)->layout->completed($label, $value, $depth, $open);
 
     $actual = $this->stripAnsi(implode("\n", $lines));
 
@@ -476,7 +480,7 @@ EXPECTED,
       'Next.js',
       1,
       [1 => TRUE],
-      // labelPrefix(1, ...) = '  ', bodyPrefix(1, [1=>TRUE]) = '  |  '.
+      // gutter(1, [1=>TRUE]) = '|  |  '.
       "|  +  App framework\n|  |  Next.js\n|  |  ",
     ];
 
@@ -485,7 +489,7 @@ EXPECTED,
       'Yes',
       1,
       [],
-      // labelPrefix(1, ...) = '  ', bodyPrefix(1, []) = '     '.
+      // gutter(1, []) = '|     '.
       "|  +  API routes\n|     Yes\n|     ",
     ];
 
@@ -494,7 +498,7 @@ EXPECTED,
       'Hybrid',
       2,
       [1 => TRUE, 2 => TRUE],
-      // labelPrefix(2) = '  |  ', bodyPrefix(2, [1,2=>TRUE]) = '  |  |  '.
+      // gutter(2, [1,2=>TRUE]) = '|  |  |  '.
       "|  |  +  SSR mode\n|  |  |  Hybrid\n|  |  |  ",
     ];
   }
@@ -503,7 +507,7 @@ EXPECTED,
   public function testRenderCancelled(string $label, string $value, int $depth, array $open, string $expected): void {
     $p = $this->createInstance();
 
-    $lines = $this->callProtectedLines($p, 'renderCancelled', $label, $value, $depth, $open);
+    $lines = $this->promptyRuntime($p)->layout->cancelled($label, $value, $depth, $open);
 
     $actual = $this->stripAnsi(implode("\n", $lines));
 
@@ -540,7 +544,7 @@ EXPECTED,
       'React',
       1,
       [1 => TRUE],
-      // labelPrefix(1, ...) = '  ', bodyPrefix(1, [1=>TRUE]) = '  |  '.
+      // gutter(1, [1=>TRUE]) = '|  |  '.
       "|  o  Framework\n|  |  React (cancelled)\n|  |  ",
     ];
 
@@ -549,57 +553,62 @@ EXPECTED,
       '',
       1,
       [],
-      // labelPrefix(1, ...) = '  ', bodyPrefix(1, []) = '     '.
+      // gutter(1, []) = '|     '.
       "|  o  Framework\n|     (cancelled)\n|     ",
     ];
   }
 
-  #[DataProvider('dataProviderLabelPrefix')]
-  public function testLabelPrefix(int $depth, array $open, string $expected): void {
-    $p = $this->createInstance();
+  #[DataProvider('dataProviderLabel')]
+  public function testLabel(int $depth, array $open, string $expected): void {
+    $lines = $this->promptyRuntime($this->createInstance())->layout->label('Dish', 'active', 'cyan', $depth, $open);
 
-    $result = $this->callProtected($p, 'labelPrefix', $depth, $open);
-
-    $this->assertIsString($result);
-    $this->assertSame($expected, $this->stripAnsi($result));
+    $this->assertSame($expected, $this->stripAnsi(implode("\n", $lines)));
   }
 
-  public static function dataProviderLabelPrefix(): \Iterator {
-    // labelPrefix loops from level=1 to level<depth, so at depth=1 the loop
-    // does not run and only the initial '  ' remains.
-    yield 'depth 1, no open' => [1, [], '  '];
-    yield 'depth 1, open at 1' => [1, [1 => TRUE], '  '];
+  public static function dataProviderLabel(): \Iterator {
+    yield 'depth 0' => [0, [], 'o  Dish'];
 
-    yield 'depth 2, open at 1' => [2, [1 => TRUE], '  |  '];
-    yield 'depth 2, nothing open' => [2, [], '     '];
+    // A label stands in the gutter of its parent, so its own level draws no
+    // bar before it.
+    yield 'depth 1, no open' => [1, [], '|  o  Dish'];
+    yield 'depth 1, open at 1' => [1, [1 => TRUE], '|  o  Dish'];
 
-    yield 'depth 3, open at 1 and 2' => [3, [1 => TRUE, 2 => TRUE], '  |  |  '];
-    yield 'depth 3, open at 1 only' => [3, [1 => TRUE], '  |     '];
-    yield 'depth 3, open at 2 only' => [3, [2 => TRUE], '     |  '];
-    yield 'depth 3, nothing open' => [3, [], '        '];
+    yield 'depth 2, open at 1' => [2, [1 => TRUE], '|  |  o  Dish'];
+    yield 'depth 2, nothing open' => [2, [], '|     o  Dish'];
+
+    yield 'depth 3, open at 1 and 2' => [3, [1 => TRUE, 2 => TRUE], '|  |  |  o  Dish'];
+    yield 'depth 3, open at 1 only' => [3, [1 => TRUE], '|  |     o  Dish'];
+    yield 'depth 3, open at 2 only' => [3, [2 => TRUE], '|     |  o  Dish'];
+    yield 'depth 3, nothing open' => [3, [], '|        o  Dish'];
   }
 
-  #[DataProvider('dataProviderBodyPrefix')]
-  public function testBodyPrefix(int $depth, array $open, string $expected): void {
-    $p = $this->createInstance();
+  public function testMarkedLabel(): void {
+    $lines = $this->promptyRuntime($this->createInstance())->layout->markedLabel('Dish', "\033[31m*\033[0m", 1, []);
 
-    $result = $this->callProtected($p, 'bodyPrefix', $depth, $open);
-
-    $this->assertIsString($result);
-    $this->assertSame($expected, $this->stripAnsi($result));
+    $this->assertSame(["\033[90m|\033[0m  \033[31m*\033[0m  Dish"], $lines);
   }
 
-  public static function dataProviderBodyPrefix(): \Iterator {
-    yield 'depth 1, open at 1' => [1, [1 => TRUE], '  |  '];
-    yield 'depth 1, nothing open' => [1, [], '     '];
+  #[DataProvider('dataProviderGutter')]
+  public function testGutter(int $depth, array $open, string $expected, string $expected_blank): void {
+    $layout = $this->promptyRuntime($this->createInstance())->layout;
 
-    yield 'depth 2, open at 1 and 2' => [2, [1 => TRUE, 2 => TRUE], '  |  |  '];
-    yield 'depth 2, open at 1 only' => [2, [1 => TRUE], '  |     '];
-    yield 'depth 2, nothing open' => [2, [], '        '];
+    $this->assertSame($expected, $this->stripAnsi($layout->gutter($depth, $open)));
+    $this->assertSame($expected_blank, $this->stripAnsi($layout->blank($depth, $open)));
+  }
 
-    yield 'depth 3, all open' => [3, [1 => TRUE, 2 => TRUE, 3 => TRUE], '  |  |  |  '];
-    yield 'depth 3, open at 1 and 3' => [3, [1 => TRUE, 3 => TRUE], '  |     |  '];
-    yield 'depth 3, nothing open' => [3, [], '           '];
+  public static function dataProviderGutter(): \Iterator {
+    yield 'depth 0' => [0, [], '|  ', '|'];
+
+    yield 'depth 1, open at 1' => [1, [1 => TRUE], '|  |  ', '|  |  '];
+    yield 'depth 1, nothing open' => [1, [], '|     ', '|     '];
+
+    yield 'depth 2, open at 1 and 2' => [2, [1 => TRUE, 2 => TRUE], '|  |  |  ', '|  |  |  '];
+    yield 'depth 2, open at 1 only' => [2, [1 => TRUE], '|  |     ', '|  |     '];
+    yield 'depth 2, nothing open' => [2, [], '|        ', '|        '];
+
+    yield 'depth 3, all open' => [3, [1 => TRUE, 2 => TRUE, 3 => TRUE], '|  |  |  |  ', '|  |  |  |  '];
+    yield 'depth 3, open at 1 and 3' => [3, [1 => TRUE, 3 => TRUE], '|  |     |  ', '|  |     |  '];
+    yield 'depth 3, nothing open' => [3, [], '|           ', '|           '];
   }
 
   #[DataProvider('dataProviderColor')]
@@ -629,9 +638,8 @@ EXPECTED,
   public function testBar(bool $unicode, string $expected): void {
     $p = $this->createInstance(['unicode' => $unicode]);
 
-    $result = $this->callProtected($p, 'bar');
+    $result = $this->promptyRuntime($p)->layout->bar();
 
-    $this->assertIsString($result);
     $this->assertSame($expected, $this->stripAnsi($result));
   }
 
@@ -643,9 +651,8 @@ EXPECTED,
   public function testBarHasGrayColor(): void {
     $p = $this->createInstance();
 
-    $result = $this->callProtected($p, 'bar');
+    $result = $this->promptyRuntime($p)->layout->bar();
 
-    $this->assertIsString($result);
     $this->assertStringStartsWith("\033[90m", $result);
     $this->assertStringEndsWith("\033[0m", $result);
   }

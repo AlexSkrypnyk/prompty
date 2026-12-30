@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyBanner;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyLayout;
+use AlexSkrypnyk\Prompty\PromptyNote;
 use AlexSkrypnyk\Prompty\PromptyOutput;
 use AlexSkrypnyk\Prompty\PromptyTerminal;
 use AlexSkrypnyk\Prompty\PromptyText;
@@ -19,8 +22,11 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests for wrapping rendered lines to the terminal width.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyBanner::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyLayout::class)]
+#[CoversClass(PromptyNote::class)]
 #[CoversClass(PromptyOutput::class)]
 #[CoversClass(PromptyTerminal::class)]
 #[CoversClass(PromptyText::class)]
@@ -185,44 +191,42 @@ final class PromptyWrapTest extends PromptyTestCase {
   /**
    * Tests each text body keeps a wrapped line's leading spaces.
    *
-   * @param string $method
-   *   The renderer to call.
-   * @param list<mixed> $arguments
-   *   The renderer's arguments.
+   * @param \Closure $render
+   *   Receives the test and the instance, and returns the rows.
    * @param list<string> $expected
    *   The expected rows.
    */
   #[DataProvider('dataProviderTextBodiesKeepLeadingSpaces')]
   #[Group('module:flow')]
   #[Group('module:tasks')]
-  public function testTextBodiesKeepLeadingSpaces(string $method, array $arguments, array $expected): void {
+  public function testTextBodiesKeepLeadingSpaces(\Closure $render, array $expected): void {
     $p = $this->createInstance(['ansi' => FALSE, 'width' => 24]);
 
-    $this->assertSame($expected, $this->callProtectedLines($p, $method, ...$arguments));
+    $this->assertSame($expected, $render($this, $p));
   }
 
   public static function dataProviderTextBodiesKeepLeadingSpaces(): \Iterator {
     $text = "Dishes:\n  1. Plum compote with cream";
 
-    yield 'single-line note' => ['renderNote', ['  Plum compote with cream', 'info'], ['*    Plum compote with', '|    cream', '|']];
+    yield 'single-line note' => [static fn(self $test, Prompty $p): array => $test->promptyRuntime($p)->note->lines('  Plum compote with cream', 'info'), ['*    Plum compote with', '|    cream', '|']];
 
-    yield 'label' => ['renderLabel', ['  Plum compote with cream', 'active', 'cyan'], ['o    Plum compote with', '|    cream']];
+    yield 'label' => [static fn(self $test, Prompty $p): array => $test->promptyRuntime($p)->layout->label('  Plum compote with cream', 'active', 'cyan'), ['o    Plum compote with', '|    cream']];
 
-    yield 'note' => ['renderNote', [$text, 'info'], ['*  Dishes:', '|    1. Plum compote', '|    with cream', '|']];
+    yield 'note' => [static fn(self $test, Prompty $p): array => $test->promptyRuntime($p)->note->lines($text, 'info'), ['*  Dishes:', '|    1. Plum compote', '|    with cream', '|']];
 
-    yield 'nested note' => ['renderNote', [$text, 'info', 1, [1 => TRUE]], ['|  *  Dishes:', '|  |    1. Plum compote', '|  |    with cream', '|  |  ']];
+    yield 'nested note' => [static fn(self $test, Prompty $p): array => $test->promptyRuntime($p)->note->lines($text, 'info', 1, [1 => TRUE]), ['|  *  Dishes:', '|  |    1. Plum compote', '|  |    with cream', '|  |  ']];
 
-    yield 'description' => ['renderDescription', [$text], ['|  Dishes:', '|    1. Plum compote', '|    with cream', '|']];
+    yield 'description' => [static fn(self $test, Prompty $p): array => $test->promptyRuntime($p)->layout->description($text), ['|  Dishes:', '|    1. Plum compote', '|    with cream', '|']];
 
-    yield 'help' => ['renderHelp', [$text], ['|', '|  Dishes:', '|    1. Plum compote', '|    with cream']];
+    yield 'help' => [static fn(self $test, Prompty $p): array => $test->promptyRuntime($p)->layout->help($text), ['|', '|  Dishes:', '|    1. Plum compote', '|    with cream']];
 
-    yield 'hint' => ['renderHint', [$text], ['|    --> Dishes:', '|        1. Plum compote', '|        with cream']];
+    yield 'hint' => [static fn(self $test, Prompty $p): array => $test->promptyRuntime($p)->layout->hint($text), ['|    --> Dishes:', '|        1. Plum compote', '|        with cream']];
 
-    yield 'section description' => ['renderSection', ['Order', $text, FALSE], ['#  Order', '|  Dishes:', '|    1. Plum compote', '|    with cream', '|']];
+    yield 'section description' => [static fn(self $test, Prompty $p): array => $test->callProtectedLines($p, 'renderSection', 'Order', $text, FALSE), ['#  Order', '|  Dishes:', '|    1. Plum compote', '|    with cream', '|']];
 
-    yield 'task line' => ['renderTaskLine', ['  1. Plum compote with cream'], ['|      1. Plum compote', '|      with cream']];
+    yield 'task line' => [static fn(self $test, Prompty $p): array => $test->callProtectedLines($p, 'renderTaskLine', '  1. Plum compote with cream'), ['|      1. Plum compote', '|      with cream']];
 
-    yield 'task hint' => ['renderTaskResult', [TRUE, $text, [], 'Done'], ['|  Dishes:', '|    1. Plum compote', '|    with cream', '|  + Done', '|']];
+    yield 'task hint' => [static fn(self $test, Prompty $p): array => $test->callProtectedLines($p, 'renderTaskResult', TRUE, $text, [], 'Done'), ['|  Dishes:', '|    1. Plum compote', '|    with cream', '|  + Done', '|']];
   }
 
   public function testWrapReopensStyleAfterTheContinuation(): void {
@@ -245,7 +249,7 @@ final class PromptyWrapTest extends PromptyTestCase {
     $p = $this->createInstance(['ansi' => TRUE, 'width' => 20]);
     $gutter = "\033[90m|\033[0m  ";
 
-    $lines = $this->callProtectedLines($p, 'renderDescription', "Pear \033[1mtart\033[22m with cream and almonds");
+    $lines = $this->promptyRuntime($p)->layout->description("Pear \033[1mtart\033[22m with cream and almonds");
 
     $this->assertSame([
       $gutter . "\033[2;3mPear \033[1mtart\033[22m\033[2;3m with\033[0m",

@@ -392,14 +392,14 @@ abstract class PromptyControl {
    * Returns the tree prefix of a line with no content.
    */
   protected function prefix(): string {
-    return $this->prompty->bar() . ($this->depth > 0 ? $this->prompty->bodyPrefix($this->depth, $this->open) : '');
+    return $this->runtime->layout->blank($this->depth, $this->open);
   }
 
   /**
    * Returns the tree prefix of a line with content.
    */
   protected function gutter(): string {
-    return $this->prompty->bar() . $this->prompty->bodyPrefix($this->depth, $this->open);
+    return $this->runtime->layout->gutter($this->depth, $this->open);
   }
 
   /**
@@ -410,11 +410,11 @@ abstract class PromptyControl {
    */
   protected function activeLines(): array {
     return [
-      ...$this->prompty->renderLabel($this->drawnLabel, 'active', 'cyan', $this->depth, $this->open),
+      ...$this->runtime->layout->label($this->drawnLabel, 'active', 'cyan', $this->depth, $this->open),
       ...$this->descriptionLines(),
       ...$this->inputLines(),
-      ...$this->prompty->renderError($this->error, $this->depth, $this->open),
-      ...$this->prompty->renderHelp($this->help, $this->depth, $this->open),
+      ...$this->runtime->layout->error($this->error, $this->depth, $this->open),
+      ...$this->runtime->layout->help($this->help, $this->depth, $this->open),
       ...$this->prompty->renderLegend($this->legendName(), $this->depth, $this->open),
       $this->prefix(),
     ];
@@ -427,7 +427,7 @@ abstract class PromptyControl {
    *   The lines.
    */
   protected function descriptionLines(): array {
-    return $this->description === '' ? [$this->prefix()] : $this->prompty->renderDescription($this->description, $this->depth, $this->open);
+    return $this->description === '' ? [$this->prefix()] : $this->runtime->layout->description($this->description, $this->depth, $this->open);
   }
 
   /**
@@ -440,7 +440,7 @@ abstract class PromptyControl {
    *   The lines.
    */
   protected function completedLines(mixed $answer): array {
-    return $this->prompty->renderCompleted($this->drawnLabel, $this->display($answer), $this->depth, $this->open);
+    return $this->runtime->layout->completed($this->drawnLabel, $this->display($answer), $this->depth, $this->open);
   }
 
   /**
@@ -450,7 +450,7 @@ abstract class PromptyControl {
    *   The lines.
    */
   protected function cancelledLines(): array {
-    return $this->prompty->renderCancelled($this->drawnLabel, $this->displayInput(), $this->depth, $this->open);
+    return $this->runtime->layout->cancelled($this->drawnLabel, $this->displayInput(), $this->depth, $this->open);
   }
 
   /**
@@ -597,9 +597,9 @@ abstract class PromptyControl {
       default => $answer,
     };
 
-    $this->runtime->output->printLines($this->prompty->renderFailed($this->drawnLabel, $this->display($answer), $error, $this->depth, $this->open));
+    $this->runtime->output->printLines($this->runtime->layout->failed($this->drawnLabel, $this->display($answer), $error, $this->depth, $this->open));
 
-    $this->prompty->throwDrawn(new \InvalidArgumentException($this->text->printable(sprintf('%s value "%s" for "%s" is not valid. %s', $this->discovered !== NULL ? 'Discovered' : 'Default', $value, $this->label, $error))));
+    $this->runtime->throwDrawn(new \InvalidArgumentException($this->text->printable(sprintf('%s value "%s" for "%s" is not valid. %s', $this->discovered !== NULL ? 'Discovered' : 'Default', $value, $this->label, $error))));
   }
 
 }

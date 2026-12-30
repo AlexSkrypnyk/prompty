@@ -57,10 +57,10 @@ trait PromptyFlowTreeTrait {
     $symbol = $this->style->mark($is_first ? 'intro' : 'section', 'gray');
 
     $indent = $this->settings->current()->spacing['indent'];
-    $gutter = $this->bar() . $indent;
+    $gutter = $this->runtime->layout->gutter(0, []);
 
     foreach (explode("\n", $title) as $index => $text_line) {
-      $lines = array_merge($lines, $this->text->wrap(($index === 0 ? $symbol : $this->bar()) . $indent, $this->style->color($this->text->printable($text_line), 'bold'), $gutter));
+      $lines = array_merge($lines, $this->text->wrap(($index === 0 ? $symbol : $this->runtime->layout->bar()) . $indent, $this->style->color($this->text->printable($text_line), 'bold'), $gutter));
     }
 
     if ($description !== '') {
@@ -69,13 +69,13 @@ trait PromptyFlowTreeTrait {
       }
     }
 
-    $lines[] = $this->bar();
+    $lines[] = $this->runtime->layout->bar();
 
     return $lines;
   }
 
   /**
-   * Rejects a note whose type is not one of NOTE_TYPES.
+   * Rejects a note whose type is not one of PromptyNote::TYPES.
    *
    * @param array<string, mixed> $entry
    *   A section or note step array.
@@ -89,7 +89,7 @@ trait PromptyFlowTreeTrait {
 
     // A closure type is checked when the note is drawn.
     if (is_string($type)) {
-      $this->assertNoteType($type);
+      PromptyNote::assertType($type);
     }
   }
 
@@ -384,7 +384,7 @@ trait PromptyFlowTreeTrait {
    * @throws \UnexpectedValueException
    *   When a closure message or type returns anything other than a string.
    * @throws \InvalidArgumentException
-   *   When a closure type returns a type that is not one of NOTE_TYPES.
+   *   When a closure type returns a type that is not one of PromptyNote::TYPES.
    */
   protected function drawNote(array $note, array $rest, int $depth): void {
     $condition = $this->stepCondition($note);
@@ -404,10 +404,10 @@ trait PromptyFlowTreeTrait {
     }
 
     $message = $this->noteText('message', $note['__note'], 'the text to draw');
-    $type = $this->noteText('type', $note['__type'], sprintf('1 of: %s', implode(', ', static::NOTE_TYPES)));
-    $this->assertNoteType($type);
+    $type = $this->noteText('type', $note['__type'], sprintf('1 of: %s', implode(', ', PromptyNote::TYPES)));
+    PromptyNote::assertType($type);
 
-    $this->output->printLines($this->renderNote($message, $type, $depth, $this->open));
+    $this->output->printLines($this->runtime->note->lines($message, $type, $depth, $this->open));
     $this->hasDrawn = TRUE;
   }
 
@@ -492,7 +492,7 @@ trait PromptyFlowTreeTrait {
     $number = $ctx['number'];
     $child_depth = $depth + 1;
 
-    $this->output->printLines([$this->bar() . $this->labelPrefix($child_depth, $this->open) . $this->bar()]);
+    $this->output->printLines([$this->runtime->layout->gutter($depth, $this->open) . $this->runtime->layout->bar()]);
 
     return $this->walkFlow($children, $child_depth, $number === NULL ? [...$options, 'numbering' => FALSE] : $options, (string) $number);
   }

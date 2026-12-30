@@ -136,7 +136,7 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     yield 'missing parent' => ['Flow/PromptyFlowBase.php', NULL, 'has no PromptyFlowBase.php'];
 
-    yield 'missing trait' => ['TableBox/PromptyTableBoxTrait.php', NULL, 'has no PromptyTableBoxTrait.php'];
+    yield 'missing trait' => ['Tasks/PromptyTasksTrait.php', NULL, 'has no PromptyTasksTrait.php'];
 
     yield 'class that uses an unknown trait' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase {\n\n  use PromptyExtraTrait;\n\n}\n", 'has no PromptyExtraTrait.php'];
 
@@ -285,11 +285,12 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   public static function dataProviderBuildModules(): \Iterator {
-    $core = ['Prompty', 'PromptySeams', 'PromptyBase', 'PromptyConfig', 'PromptySettings', 'PromptyRuntime', 'PromptyTerminal', 'PromptyOutput', 'PromptyText', 'PromptyStyle'];
+    $core = ['Prompty', 'PromptySeams', 'PromptyBase', 'PromptyConfig', 'PromptySettings', 'PromptyRuntime', 'PromptyTerminal', 'PromptyOutput', 'PromptyText', 'PromptyStyle', 'PromptyLayout', 'PromptyBanner', 'PromptyNote', 'PromptyStepContext'];
     $flow = [...$core, 'PromptyFlowBase', 'PromptyFlow', 'PromptyStepInterface'];
     $flow_contracts = ['PromptyFlowInterface', 'PromptyFlowBuilderInterface', 'PromptyFlowTreeStepInterface'];
     $base = ['PromptyInterface', 'PromptyManifestInterface'];
     $input = ['PromptyControl', 'PromptyInputBuffer'];
+    $frames = ['PromptyFrame', 'PromptyTable', 'PromptyBox'];
     $select = ['PromptyOptionsControl', 'PromptySelectControl', 'PromptyMultiselectControl'];
     $all = [
       ...$flow,
@@ -299,8 +300,9 @@ final class BuildScriptTest extends FunctionalTestCase {
       'PromptySuggestControl',
       'PromptyConfirmControl',
       'PromptyPauseControl',
+      ...$frames,
       ...$base,
-      ...self::interfaces('Flow', 'Tasks', 'TableBox'),
+      ...self::interfaces('Flow', 'Tasks'),
       'PromptyFlowBuilderInterface',
       ...self::interfaces('TasksStep', 'FlowTreeStep'),
     ];
@@ -312,7 +314,7 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     yield 'slim' => [['--edition=slim'], 'base,input,text,select,multiselect,confirm,flow', $slim];
 
-    yield 'output' => [['--edition=output'], 'base,tasks,table-box', [...$core, ...$base, ...self::interfaces('Tasks', 'TableBox')]];
+    yield 'output' => [['--edition=output'], 'base,tasks,table-box', [...$core, ...$frames, ...$base, ...self::interfaces('Tasks')]];
 
     yield 'base alone' => [['--modules=base'], 'base', [...$core, ...$base]];
 

@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyBanner;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyLayout;
+use AlexSkrypnyk\Prompty\PromptyNote;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,8 +19,11 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests for the configured 'indent' spacing at every nesting depth.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyBanner::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyLayout::class)]
+#[CoversClass(PromptyNote::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:base')]
@@ -37,8 +43,10 @@ final class PromptyIndentTest extends PromptyTestCase {
   public function testPrefixes(string $indent, int $depth, array $open, string $label, string $body): void {
     $p = $this->createInstance(['ansi' => FALSE, 'spacing' => ['indent' => $indent] + self::SPACING]);
 
-    $this->assertSame($label, $this->callProtected($p, 'labelPrefix', $depth, $open));
-    $this->assertSame($body, $this->callProtected($p, 'bodyPrefix', $depth, $open));
+    $layout = $this->promptyRuntime($p)->layout;
+
+    $this->assertSame(['|' . $label . 'o' . $indent . 'Dish'], $layout->label('Dish', 'active', 'cyan', $depth, $open));
+    $this->assertSame('|' . $body, $layout->gutter($depth, $open));
   }
 
   public static function dataProviderPrefixes(): \Iterator {
@@ -58,7 +66,7 @@ final class PromptyIndentTest extends PromptyTestCase {
   public function testLabelAlignsWithBody(string $indent, int $depth, array $expected): void {
     $p = $this->createInstance(['ansi' => FALSE, 'width' => 29, 'spacing' => ['indent' => $indent] + self::SPACING]);
 
-    $this->assertSame($expected, $this->callProtectedLines($p, 'renderCompleted', 'Dish for the second table', 'Pear tart', $depth, []));
+    $this->assertSame($expected, $this->promptyRuntime($p)->layout->completed('Dish for the second table', 'Pear tart', $depth, []));
   }
 
   public static function dataProviderLabelAlignsWithBody(): \Iterator {
