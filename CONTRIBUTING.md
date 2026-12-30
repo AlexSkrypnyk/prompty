@@ -61,6 +61,8 @@ Consumers get the library as 1 file with no dependencies, by design. A change th
 
 The source lives in `src/`, with 1 class or interface per file. `src/Prompty.php` is the main class, and every other file is in the folder of its module. 4 more folders hold what the modules share. `src/Core/` has the configuration and the objects that hold it. `src/Terminal/` has raw mode and output, `src/Text/` has wrapping and styling, and `src/Display/` has the classes that render rows. The build reads every folder, so it accepts a file in any of them. All the files share 1 namespace. `composer build` assembles it into the root `Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from `src/` at the tag.
 
+The files in `src/` hold no license notice, because the Composer package includes `LICENSE`. `scripts/build.php` adds the notice to the docblock of `Prompty`, and `embed.php` keeps that docblock. Every class file, payload and embedded copy then holds the notice once. To change the text, edit `LICENSE_NOTICE` in `scripts/build.php`.
+
 Scripts call 2 classes. `Prompty` holds the static methods, and `PromptyFlow` the methods that build a flow. Both are final and extend nothing, so a script can call Prompty above the code that `embed.php` adds. Each method of a module names that module in its docblock:
 
 | Module        | Folder         | In `Prompty`          | In `PromptyFlow`                 |

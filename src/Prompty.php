@@ -7,23 +7,6 @@ namespace AlexSkrypnyk\Prompty;
 /**
  * 🧙Prompty - Zero-dependency interactive CLI prompt library.
  *
- * Copy the contents of this file directly into your script, preserving
- * this header.
- *
- * @license MIT
- * @see LICENSE file for full license text.
- *
- * Copyright (c) 2026 Alex Skrypnyk
- * https://github.com/AlexSkrypnyk/prompty
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software to deal in it without restriction, including the rights to
- * use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies, subject to the following condition:
- *
- * This notice must be included in all copies of this file, including when
- * used as a part of other files.
- *
  * @phpstan-type PromptyAnswers array<string, string|bool|list<string>|null>
  *
  * @phpstan-type PromptyFlowOptions array{

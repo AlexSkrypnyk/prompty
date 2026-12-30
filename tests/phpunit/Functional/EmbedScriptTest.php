@@ -316,6 +316,22 @@ final class EmbedScriptTest extends EmbedTestCase {
     yield '--stdout' => ['--stdout', 'Prompty standalone'];
   }
 
+  /**
+   * Tests that an embed and a re-embed hold the license notice once.
+   */
+  #[DataProvider('dataProviderEmbedHoldsLicenseNotice')]
+  public function testEmbedHoldsLicenseNotice(bool $is_compact): void {
+    $target = $this->embedAndReturnTarget($is_compact);
+    $this->assertHoldsLicenseNoticeOnce($this->readFile($target));
+
+    $this->runEmbed(...$this->withMode($is_compact, ['--no-verify', '--edition=slim', $target]));
+    $this->assertHoldsLicenseNoticeOnce($this->readFile($target));
+  }
+
+  public static function dataProviderEmbedHoldsLicenseNotice(): \Iterator {
+    yield from self::modes();
+  }
+
   #[DataProvider('dataProviderNoToolTags')]
   public function testNoToolTags(bool $is_compact, string $kind): void {
     $path = self::$tmp . '/Prompty.out';

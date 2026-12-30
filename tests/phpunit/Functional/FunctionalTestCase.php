@@ -24,6 +24,30 @@ abstract class FunctionalTestCase extends TestCase {
   use TuiTrait;
 
   /**
+   * The notice that every copy of the class file holds.
+   */
+  protected const string LICENSE_NOTICE = <<<'NOTICE'
+ *
+ * Copy the contents of this file directly into your script, preserving
+ * this header.
+ *
+ * @license MIT
+ * @see LICENSE file for full license text.
+ *
+ * Copyright (c) 2026 Alex Skrypnyk
+ * https://github.com/AlexSkrypnyk/prompty
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software to deal in it without restriction, including the rights to
+ * use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies, subject to the following condition:
+ *
+ * This notice must be included in all copies of this file, including when
+ * used as a part of other files.
+
+NOTICE;
+
+  /**
    * Whether this process has built the root Prompty.php.
    */
   protected static bool $isBuilt = FALSE;
@@ -98,6 +122,15 @@ abstract class FunctionalTestCase extends TestCase {
     sort($paths);
 
     return $paths;
+  }
+
+  /**
+   * Assert that a content holds the license notice exactly once.
+   */
+  protected function assertHoldsLicenseNoticeOnce(string $content, string $message = ''): void {
+    $this->assertSame(1, substr_count($content, self::LICENSE_NOTICE), $message);
+    $this->assertSame(1, substr_count($content, 'Copyright (c)'), $message);
+    $this->assertSame(1, substr_count($content, '@license'), $message);
   }
 
   /**
