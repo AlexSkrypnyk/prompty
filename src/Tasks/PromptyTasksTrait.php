@@ -109,13 +109,15 @@ trait PromptyTasksTrait {
     // A flow holds the terminal in raw mode, where Ctrl+C is a key rather than
     // SIGINT. Outside raw mode, Ctrl+C stops the action and its child processes
     // read a normal terminal.
-    $p->terminal->suspend();
+    $is_suspended = $p->terminal->suspend();
 
     try {
       return $stream ? $p->runStreamed($label, $action, $outcome, $depth, $open, $is_live) : $p->runSpinner($label, $action, $outcome, $depth, $open, $is_live);
     }
     finally {
-      $p->terminal->resume();
+      if ($is_suspended) {
+        $p->terminal->resume();
+      }
 
       if ($is_live && $is_standalone) {
         $p->output->drawTo($output, $p->terminal->showCursor(...));

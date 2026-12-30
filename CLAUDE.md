@@ -153,8 +153,9 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   caller that owns the session, and only that caller calls `finish()`. A flow
   and a standalone control begin one, so a widget called inside a callback
   leaves raw mode as it is. It still draws at the top level, because only `ctx`
-  gives a depth. A task never begins one: it calls `suspend()` and `resume()`
-  around its action. Every `stty` call goes through `stty()`, which
+  gives a depth. A task never begins one: it calls `suspend()` before its
+  action, and `resume()` after it when `suspend()` returned `TRUE`. A flow or a
+  control inside that action begins a session of its own. Every `stty` call goes through `stty()`, which
   `PromptyTerminalTest` overrides.
 - **Flow builder** - `Prompty::flow()` returns a `PromptyFlow`. Its widget
   methods take the step key first, then the static widget's arguments; a
