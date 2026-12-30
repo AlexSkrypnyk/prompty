@@ -806,7 +806,7 @@ function embed_compact_constants(array $tokens, array $constants): array {
 
     // A type, the 'const' keyword or a comma comes before the name in a
     // declaration.
-    if (($tokens[$previous] === ',' || in_array($previous_type, [T_CONST, T_ARRAY, T_STRING], TRUE)) && $next !== NULL && $tokens[$next] === '=') {
+    if ((($previous !== NULL && $tokens[$previous] === ',') || in_array($previous_type, [T_CONST, T_ARRAY, T_STRING], TRUE)) && $next !== NULL && $tokens[$next] === '=') {
       $uses[$index] = $token[1];
       continue;
     }
