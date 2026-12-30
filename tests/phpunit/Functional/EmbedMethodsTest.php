@@ -303,8 +303,8 @@ final class EmbedMethodsTest extends EmbedTestCase {
     $args = ['--source', $source, '--edition=' . $edition, '--payload'];
     $this->runEmbed(...$this->withMode($is_compact, [...$args, $before]));
 
-    $content = preg_replace('/^class (Prompty|PromptyFlow) /m', 'final class $1 ', $this->readFile($source), -1, $count);
-    $this->assertSame(2, $count);
+    $content = preg_replace('/^class Prompty /m', 'final class Prompty ', $this->readFile($source), -1, $count);
+    $this->assertSame(1, $count);
     file_put_contents($source, $content);
     $this->runEmbed(...$this->withMode($is_compact, [...$args, $after]));
 
@@ -313,7 +313,7 @@ final class EmbedMethodsTest extends EmbedTestCase {
     $this->assertStringContainsString("\n * @license MIT\n", $payload);
     $this->assertStringContainsString("\n * This notice must be included in all copies of this file, including when\n", $payload);
     $this->assertStringContainsString("\n// @phpstan-ignore-next-line\nfinal class Prompty extends PromptyBase", $payload);
-    $this->assertSame($this->readFile($before), preg_replace('/\bfinal (?=class Prompty(?:Flow)?\b)/', '', $payload));
+    $this->assertSame($this->readFile($before), preg_replace('/\bfinal (?=class Prompty\b)/', '', $payload));
 
     // An embedded copy still verifies against its release.
     $target = $this->prepareTarget('install.php');

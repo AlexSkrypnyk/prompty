@@ -7,6 +7,7 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyBase;
 use AlexSkrypnyk\Prompty\PromptyControl;
+use AlexSkrypnyk\Prompty\PromptyFlowTree;
 use AlexSkrypnyk\Prompty\PromptyRunningTasks;
 use AlexSkrypnyk\Prompty\PromptyRuntime;
 use AlexSkrypnyk\Prompty\PromptyStepContext;
@@ -124,6 +125,15 @@ abstract class PromptyTestCase extends TestCase {
     $context->method('label')->willReturnArgument(0);
 
     return new PromptyTask($runtime, $context, 'Ring the bell', static fn(): bool => TRUE, success: $success);
+  }
+
+  /**
+   * Create a tree that draws as an instance does.
+   */
+  protected function flowTree(Prompty $p): PromptyFlowTree {
+    $runtime = $this->promptyRuntime($p);
+
+    return new PromptyFlowTree($runtime->settings, $runtime->text, $runtime->style, $runtime->layout, $runtime->note);
   }
 
   /**

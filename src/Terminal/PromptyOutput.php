@@ -39,7 +39,7 @@ class PromptyOutput {
   protected array $pinned = [];
 
   /**
-   * Terminal rows printed since resetRows() was called.
+   * Terminal rows printed so far.
    */
   protected int $rows = 0;
 
@@ -206,20 +206,15 @@ class PromptyOutput {
   }
 
   /**
-   * Returns the terminal rows printed since resetRows() was called.
+   * Returns the terminal rows printed so far.
+   *
+   * The difference between 2 calls is what was drawn between them.
    *
    * @return int
-   *   The rows on screen. Captured output is not counted.
+   *   The rows, without the erased ones. Captured output is not counted.
    */
   public function rows(): int {
     return $this->rows;
-  }
-
-  /**
-   * Starts counting the printed rows from 0.
-   */
-  public function resetRows(): void {
-    $this->rows = 0;
   }
 
   /**

@@ -48,6 +48,18 @@ A flow step can call a widget from one of its closures, such as a `default` clos
 
 The 6 widgets that ask or wait for a key no longer have the internal `ctx` argument. If your script passes `ctx:` to `text()`, `select()`, `multiselect()`, `suggest()`, `confirm()` or `pause()`, remove it.
 
+## Check flows that a step runs
+
+A closure of a step can run a flow of its own, such as in the action of a task. In 2.x, the 2 flows don't affect each other. In 1.x, the inner flow cleared the answers of the outer one, so the outer flow returned the inner answers in place of its earlier ones. If your script stores the earlier answers elsewhere to work around that, you can remove the workaround.
+
+## Check conditions that read a skipped step
+
+A condition or a closure can read the answer of an earlier step that its own condition skipped. In 2.x, it reads `NULL`. In 1.x, the key could be missing, which gave an `Undefined array key` warning. A check such as `$results['sauce'] ?? NULL` works in both versions.
+
+## Check classes that extend a flow
+
+`PromptyFlow` is final in 2.x, so a class can't extend it. To reuse steps in several flows, implement [`PromptyStepInterface`](README.md#step-providers) and add the step with `add()`.
+
 ## Check nested flows with a custom indent
 
 In 2.x, the `indent` that you set with `spacing` applies to every level of a flow. In 1.x, it moved the top level only. If your script sets `indent` to anything other than 2 spaces, its nested steps move, so update any test that compares their output.

@@ -7,6 +7,8 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
+use AlexSkrypnyk\Prompty\PromptyFlowRunner;
+use AlexSkrypnyk\Prompty\PromptyFlowTree;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
@@ -17,6 +19,9 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests for PromptyFlow::section(), a heading over a group of flow steps.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyFlow::class)]
+#[CoversClass(PromptyFlowRunner::class)]
+#[CoversClass(PromptyFlowTree::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
@@ -206,7 +211,7 @@ final class PromptyFlowSectionTest extends PromptyTestCase {
   public function testSectionColors(): void {
     $p = $this->createInstance(['unicode' => FALSE, 'ansi' => TRUE]);
 
-    $lines = $this->callProtectedLines($p, 'renderSection', "Service\nTable and extras", 'Where the order is going.', FALSE);
+    $lines = $this->callProtectedLines($this->flowTree($p), 'sectionLines', "Service\nTable and extras", 'Where the order is going.', FALSE);
 
     $this->assertSame([
       "\033[90m#\033[0m  \033[1mService\033[0m",

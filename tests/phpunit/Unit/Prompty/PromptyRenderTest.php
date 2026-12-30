@@ -657,39 +657,6 @@ EXPECTED,
     $this->assertStringEndsWith("\033[0m", $result);
   }
 
-  #[DataProvider('dataProviderNumberLabel')]
-  #[Group('module:flow')]
-  public function testNumberLabel(string $label, array $ctx, string $expected): void {
-    $p = $this->createInstance();
-
-    $result = $this->callProtected($p, 'numberLabel', $label, $ctx);
-
-    $this->assertIsString($result);
-    $this->assertSame($expected, $this->stripAnsi($result));
-  }
-
-  public static function dataProviderNumberLabel(): \Iterator {
-    yield 'simple number' => ['Project name', ['number' => '1'], 'Project name (1)'];
-
-    yield 'nested number' => ['Framework', ['number' => '1.2'], 'Framework (1.2)'];
-
-    yield 'deeply nested number' => ['SSR mode', ['number' => '1.1.3'], 'SSR mode (1.1.3)'];
-
-    yield 'no number in ctx' => ['Project name', [], 'Project name'];
-
-    yield 'null number in ctx' => ['Project name', ['number' => NULL], 'Project name'];
-  }
-
-  #[Group('module:flow')]
-  public function testNumberLabelHasDimColor(): void {
-    $p = $this->createInstance();
-
-    $result = $this->callProtected($p, 'numberLabel', 'Label', ['number' => '1']);
-
-    $this->assertIsString($result);
-    $this->assertStringContainsString("\033[2m(1)\033[0m", $result);
-  }
-
   #[DataProvider('dataProviderStripAnsi')]
   public function testStripAnsi(string $text, string $expected): void {
     $this->assertSame($expected, $this->stripAnsi($text));

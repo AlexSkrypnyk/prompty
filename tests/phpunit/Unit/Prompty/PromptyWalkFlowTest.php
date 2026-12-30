@@ -8,8 +8,9 @@ use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyBanner;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
+use AlexSkrypnyk\Prompty\PromptyFlowRunner;
+use AlexSkrypnyk\Prompty\PromptyFlowStep;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
-use AlexSkrypnyk\Prompty\PromptyInterimStepContext;
 use AlexSkrypnyk\Prompty\PromptyLayout;
 use AlexSkrypnyk\Prompty\PromptyRuntime;
 use AlexSkrypnyk\Prompty\PromptyStepContext;
@@ -23,14 +24,15 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests for walking a flow's steps.
  *
  * Covers the keys a step may use, the results a step condition receives and
- * when it runs, and how walkFlow() traverses the step tree and settles its
+ * when it runs, and how the walk traverses the step tree and settles its
  * connectors.
  */
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyBanner::class)]
 #[CoversClass(PromptyControl::class)]
+#[CoversClass(PromptyFlowRunner::class)]
+#[CoversClass(PromptyFlowStep::class)]
 #[CoversClass(PromptyInputBuffer::class)]
-#[CoversClass(PromptyInterimStepContext::class)]
 #[CoversClass(PromptyLayout::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
@@ -337,14 +339,12 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
       ],
     ];
 
-    $options = ['numbering' => FALSE];
-
-    $output = $this->captureOutput(function () use ($p, $steps, $options): void {
-      $this->callProtected($p, 'walkFlow', $steps, 1, $options, '');
+    $output = $this->captureOutput(function () use ($p, $steps): void {
+      $this->walk($p, $steps, 1);
     });
 
     /** @var array<string, mixed> $results */
-    $results = $this->getProperty($p, 'results');
+    $results = $this->promptyRuntime($p)->results;
     $this->assertSame('X', $results['childa']);
     $this->assertSame('y', $results['childb']);
 
@@ -353,38 +353,235 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     $this->assertStringContainsString('|  |  +  Garnish', $output);
   }
 
+  /**
+   * Tests that a condition can read the key of a step that was skipped.
+   *
+   * A warning becomes an exception here, so a condition that reads a missing
+   * key fails the test.
+   *
+   * @param \Closure $build
+   *   Receives an empty flow and returns it with the steps added.
+   * @param array<string, mixed> $expected
+   *   The answers.
+   * @param list<string> $contains
+   *   Text that the output holds.
+   */
+  #[DataProvider('dataProviderConditionReadsSkippedStep')]
   #[Group('module:text')]
-  #[Group('module:confirm')]
-  public function testChildConditionReadingHiddenStepIsTheCallersToGuard(): void {
-    $this->setEnvVars(['course' => 'yes', 'childa' => 'z', 'childc' => 'c']);
-
+  public function testConditionReadsSkippedStep(\Closure $build, array $expected, array $contains): void {
+    $flow = $build(Prompty::flow());
+    $this->assertInstanceOf(PromptyFlow::class, $flow);
     $result = NULL;
-    $this->captureOutput(function () use (&$result): void {
-      $result = Prompty::flow()
-        ->confirm('course', 'Send order?')
-          ->children()
-            ->text('childa', 'Dish name')
-            ->text('childb', 'Garnish')
-              ->when(fn(array $results): bool => $results['childa'] === 'x')
-            ->text('childc', 'Note')
-              ->when(fn(array $results): bool => ($results['childb'] ?? '') === '')
-          ->end()
-        ->run(unicode: FALSE);
+
+    set_error_handler(static function (int $severity, string $message, string $file, int $line): never {
+      throw new \ErrorException($message, 0, $severity, $file, $line);
     });
 
-    $this->assertSame(['course' => TRUE, 'childa' => 'z', 'childb' => NULL, 'childc' => 'c'], $result);
+    try {
+      $output = $this->captureOutput(static function () use ($flow, &$result): void {
+        $result = $flow->run(unicode: FALSE, interactive: FALSE);
+      });
+    }
+    finally {
+      restore_error_handler();
+    }
+
+    $this->assertSame($expected, $result);
+
+    foreach ($contains as $contain) {
+      $this->assertStringContainsString($contain, $output);
+    }
+  }
+
+  public static function dataProviderConditionReadsSkippedStep(): \Iterator {
+    $never = static fn(array $r): bool => $r['dish'] === 'soup';
+    $is_skipped = static fn(array $r): bool => $r['sauce'] === NULL;
+    $is_answered = static fn(array $r): bool => $r['sauce'] !== NULL;
+
+    yield 'sibling' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->text('dish', 'Dish name', default: 'tart')
+        ->text('sauce', 'Sauce')->when($never)
+        ->text('note', 'Note', default: 'hot')->when($is_skipped),
+      ['dish' => 'tart', 'sauce' => NULL, 'note' => 'hot'],
+      [],
+    ];
+
+    yield 'sibling skipped by the answer' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->text('dish', 'Dish name', default: 'tart')
+        ->text('sauce', 'Sauce')->when($never)
+        ->text('note', 'Note')->when($is_answered),
+      ['dish' => 'tart', 'sauce' => NULL, 'note' => NULL],
+      [],
+    ];
+
+    yield 'child of the parent answered last' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->text('dish', 'Dish name', default: 'tart')
+          ->children()
+            ->text('sauce', 'Sauce')->when($never)
+            ->text('note', 'Note', default: 'hot')->when($is_skipped)
+          ->end(),
+      ['dish' => 'tart', 'sauce' => NULL, 'note' => 'hot'],
+      ['|     hot'],
+    ];
+
+    yield 'nested siblings keep the connector open' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->text('table', 'Table', default: '4')
+          ->children()
+            ->text('dish', 'Dish name', default: 'tart')
+            ->text('sauce', 'Sauce')->when($never)
+            ->text('note', 'Note', default: 'hot')->when($is_skipped)
+          ->end(),
+      ['table' => '4', 'dish' => 'tart', 'sauce' => NULL, 'note' => 'hot'],
+      ['|  |  tart', '|     hot'],
+    ];
+
+    yield 'nested siblings close the connector' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->text('table', 'Table', default: '4')
+          ->children()
+            ->text('dish', 'Dish name', default: 'tart')
+            ->text('sauce', 'Sauce')->when($never)
+            ->text('note', 'Note')->when($is_answered)
+          ->end(),
+      ['table' => '4', 'dish' => 'tart', 'sauce' => NULL, 'note' => NULL],
+      ['|     tart'],
+    ];
+
+    yield 'child of a skipped sibling' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->text('dish', 'Dish name', default: 'tart')
+        ->text('side', 'Side')->when($never)
+          ->children()
+            ->text('sauce', 'Sauce')
+          ->end()
+        ->text('note', 'Note', default: 'hot')->when($is_skipped),
+      ['dish' => 'tart', 'side' => NULL, 'sauce' => NULL, 'note' => 'hot'],
+      [],
+    ];
+
+    yield 'skipped child of the answered step' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->text('dish', 'Dish name', default: 'tart')
+          ->children()
+            ->text('sauce', 'Sauce')->when($never)
+          ->end()
+        ->text('note', 'Note', default: 'hot')->when($is_skipped),
+      ['dish' => 'tart', 'sauce' => NULL, 'note' => 'hot'],
+      [],
+    ];
+
+    yield 'after a section' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->text('dish', 'Dish name', default: 'tart')
+        ->section('Extras')
+        ->text('sauce', 'Sauce')->when($never)
+        ->text('note', 'Note', default: 'hot')->when($is_skipped),
+      ['dish' => 'tart', 'sauce' => NULL, 'note' => 'hot'],
+      ['Extras'],
+    ];
+
+    yield 'after a note' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->text('dish', 'Dish name', default: 'tart')
+        ->note('Oven is hot')
+        ->text('sauce', 'Sauce')->when($never)
+        ->text('note', 'Note', default: 'hot')->when($is_skipped),
+      ['dish' => 'tart', 'sauce' => NULL, 'note' => 'hot'],
+      ['Oven is hot'],
+    ];
+
+    // PHP turns this key into an integer in the array of answers.
+    yield 'numeric key' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->text('7', 'Table', default: '4')
+        ->text('sauce', 'Sauce')->when(static fn(array $r): bool => $r['7'] !== '4')
+        ->text('note', 'Note', default: 'hot')->when($is_skipped),
+      ['7' => '4', 'sauce' => NULL, 'note' => 'hot'],
+      [],
+    ];
+
+    yield 'guarded' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->text('dish', 'Dish name', default: 'tart')
+          ->children()
+            ->text('sauce', 'Sauce')->when($never)
+            ->text('note', 'Note', default: 'hot')->when(static fn(array $r): bool => ($r['sauce'] ?? '') === '')
+          ->end(),
+      ['dish' => 'tart', 'sauce' => NULL, 'note' => 'hot'],
+      [],
+    ];
+  }
+
+  /**
+   * Tests when each condition runs, and the answers it is given.
+   *
+   * A condition is tested ahead of its step to settle the connector, once for
+   * the lines of the widget and once for the stored answer.
+   */
+  #[Group('module:text')]
+  public function testConditionCalls(): void {
+    $calls = [];
+    $spy = static function (string $name, bool $is_due) use (&$calls): \Closure {
+      return static function (array $r) use ($name, $is_due, &$calls): bool {
+        $calls[] = $name . ': ' . implode(',', array_keys($r));
+
+        return $is_due;
+      };
+    };
+
+    $flow = Prompty::flow()
+      ->text('dish', 'Dish name', default: 'tart')
+        ->children()
+          ->text('sauce', 'Sauce')->when($spy('sauce', FALSE))
+        ->end()
+      ->text('side', 'Side')->when($spy('side', FALSE))
+      ->text('note', 'Note', default: 'hot')->when($spy('note', TRUE));
+
+    $this->captureOutput(static function () use ($flow): void {
+      $flow->run(interactive: FALSE);
+    });
+
+    $this->assertSame([
+      'side: dish,sauce',
+      'note: dish,sauce,side',
+      'side: dish,sauce',
+      'note: dish,sauce,side',
+      'sauce: dish',
+      'side: dish,sauce',
+      'note: dish,sauce,side',
+    ], $calls);
   }
 
   // Tree walking and connectors.
 
   /**
-   * Default flow options.
+   * Walk the steps of 1 depth.
    *
-   * @return array<string, mixed>
-   *   Options array.
+   * @param \AlexSkrypnyk\Prompty\Prompty $p
+   *   The instance to draw with.
+   * @param array<mixed> $steps
+   *   The step arrays.
+   * @param int $depth
+   *   The nesting depth of the steps.
+   * @param bool $numbering
+   *   Whether the steps are numbered.
+   * @param string $prefix
+   *   The number of the parent.
+   * @param array<mixed> $results
+   *   The answers before the steps.
+   *
+   * @return mixed
+   *   How the walk ended.
    */
-  protected function defaultOptions(array $overrides = []): array {
-    return array_merge(['numbering' => FALSE], $overrides);
+  protected function walk(Prompty $p, array $steps, int $depth, bool $numbering = FALSE, string $prefix = '', array $results = []): mixed {
+    $runner = new PromptyFlowRunner($this->promptyRuntime($p));
+    $this->setProperty($runner, 'results', $results);
+
+    return $this->callProtected($runner, 'walk', $steps, $depth, $numbering, $prefix);
   }
 
   /**
@@ -408,7 +605,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
   }
 
   /**
-   * Expand a declarative spec into the steps walkFlow() consumes.
+   * Expand a declarative spec into the steps the walk consumes.
    *
    * Each spec key becomes the step's '__key'. A string leaf becomes a
    * resolved step and a NULL leaf a cancelled step, both with no children or
@@ -450,13 +647,12 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     ?string $expected_output,
   ): void {
     $p = $this->createAndSetInstance();
-    $this->setProperty($p, 'results', $initial_results);
 
     $steps = $this->buildSteps($spec);
 
     $result = NULL;
-    $output = $this->captureOutput(function () use ($p, $steps, $depth, &$result): void {
-      $result = $this->callProtected($p, 'walkFlow', $steps, $depth, $this->defaultOptions(), '');
+    $output = $this->captureOutput(function () use ($p, $steps, $depth, $initial_results, &$result): void {
+      $result = $this->walk($p, $steps, $depth, results: $initial_results);
     });
 
     $this->assertSame($expected_result, $result);
@@ -466,7 +662,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     }
 
     /** @var array<string, mixed> $results */
-    $results = $this->getProperty($p, 'results');
+    $results = $this->promptyRuntime($p)->results;
 
     foreach ($expected_values as $key => $value) {
       $this->assertArrayHasKey($key, $results);
@@ -600,13 +796,13 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     }
 
     $this->captureOutput(function () use ($p, $steps, $number_prefix): void {
-      $this->callProtected($p, 'walkFlow', $steps, 0, $this->defaultOptions(['numbering' => TRUE]), $number_prefix);
+      $this->walk($p, $steps, 0, TRUE, $number_prefix);
     });
 
     $this->assertSame('Dish (' . $expected_number . ')', $numbers[$step_index - 1]);
 
     /** @var array<string, mixed> $results */
-    $results = $this->getProperty($p, 'results');
+    $results = $this->promptyRuntime($p)->results;
     $this->assertCount(count($steps), $results);
   }
 

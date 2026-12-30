@@ -7,9 +7,15 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
+use AlexSkrypnyk\Prompty\PromptyFlowRunner;
+use AlexSkrypnyk\Prompty\PromptyFlowStep;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptyKeyReader;
+use AlexSkrypnyk\Prompty\PromptyRuntime;
+use AlexSkrypnyk\Prompty\PromptyStepBack;
+use AlexSkrypnyk\Prompty\PromptyStepContext;
 use AlexSkrypnyk\Prompty\PromptyStepInterface;
+use AlexSkrypnyk\Prompty\PromptyTask;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -22,9 +28,14 @@ use PHPUnit\Framework\Attributes\Group;
  * what the screen shows afterwards, and the 'back_key' setting.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyFlow::class)]
+#[CoversClass(PromptyFlowRunner::class)]
+#[CoversClass(PromptyFlowStep::class)]
+#[CoversClass(PromptyTask::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
 #[CoversClass(PromptyKeyReader::class)]
+#[CoversClass(PromptyStepBack::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:base')]
@@ -678,6 +689,60 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     $this->assertSame(['mint'], array_values(array_unique($seen, SORT_REGULAR)));
   }
 
+  /**
+   * Tests that a widget in a 'failed' callable is outside the failed step.
+   */
+  #[Group('module:text')]
+  #[Group('module:flow')]
+  public function testWidgetInFailedMessage(): void {
+    $this->setEnvVars(['sauce' => 'plum']);
+    $stream = $this->installKeystrokes('tart' . self::KEY_ENTER . self::KEY_CTRL_U . 'Ann' . self::KEY_ENTER, FALSE);
+    Prompty::configure(legend: TRUE);
+
+    $output = $this->captureOutputThrows(\RuntimeException::class, 'The gas supply is off.', static fn(): mixed => Prompty::flow()
+      ->text('dish', 'Dish name')
+        ->children()
+          ->text('sauce', 'Sauce', default: static fn(): never => throw new \RuntimeException('The gas supply is off.'))
+        ->end()
+      ->run(failed: static fn(array $results): string => sprintf('No %s for %s', $results['dish'], Prompty::text('Who waits?')), unicode: FALSE));
+    fclose($stream);
+
+    [, $failed] = explode('Who waits?', $output, 2);
+    $this->assertStringEndsWith("\r+  Who waits?\n|  Ann\n|\n#  No tart for Ann\n\n", $output);
+    $this->assertStringNotContainsString(' back', $failed);
+    $this->assertSame(['dish' => 'tart'], Prompty::results());
+  }
+
+  /**
+   * Tests that a flow in the action of a task leaves the outer flow alone.
+   */
+  #[Group('module:text')]
+  #[Group('module:flow')]
+  #[Group('module:tasks')]
+  public function testFlowInTaskAction(): void {
+    $seen = [];
+
+    $r = $this->runFlow(static function (PromptyFlow $flow) use (&$seen): PromptyFlow {
+      return $flow
+        ->text('guest', 'Guest name')
+        ->task('order', 'Taking the order', static function () use (&$seen): bool {
+          $seen[] = Prompty::flow()->text('dish', 'Dish name')->text('sauce', 'Sauce')->run(unicode: FALSE);
+
+          return TRUE;
+        })
+        ->text('table', 'Table', default: static fn(array $results): string => 'Table of ' . $results['guest']);
+      // The first back key reopens the dish, and the second the guest.
+    }, 'Ann' . self::KEY_ENTER . 'tart' . self::KEY_ENTER . self::KEY_CTRL_U . 's' . self::KEY_ENTER . 'plum' . self::KEY_ENTER
+      . self::KEY_CTRL_U . 'e' . self::KEY_ENTER . 'soup' . self::KEY_ENTER . 'mint' . self::KEY_ENTER . self::KEY_ENTER);
+
+    $this->assertSame(['guest' => 'Anne', 'order' => TRUE, 'table' => 'Table of Anne'], $r['result']);
+    $this->assertSame([['dish' => 'tarts', 'sauce' => 'plum'], ['dish' => 'soup', 'sauce' => 'mint']], $seen);
+    $this->assertSame($r['result'], Prompty::results());
+    $this->assertSame(1, substr_count($r['screen'], 'Guest name'));
+    $this->assertStringNotContainsString('tarts', $r['screen']);
+    $this->assertSame('', $r['unread']);
+  }
+
   #[Group('module:text')]
   public function testStandaloneWidgetIgnoresTheKey(): void {
     $stream = $this->installKeystrokes(self::KEY_CTRL_U . 'Ann' . self::KEY_ENTER, FALSE);
@@ -848,15 +913,15 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
 
     $reader = new PromptyKeyReader($this->promptyRuntime($p));
 
-    $ask = static function () use ($p, $reader): ?string {
-      $p->recordAsked();
+    $ask = static function (PromptyRuntime $runtime, PromptyStepContext $context) use ($reader): ?string {
+      $context->recordAsked();
       $key = $reader->readKey();
 
-      if ($p->requestBack($key)) {
+      if ($context->requestBack($key)) {
         return NULL;
       }
 
-      $p->recordInput($key);
+      $context->recordInput($key);
 
       return $key;
     };

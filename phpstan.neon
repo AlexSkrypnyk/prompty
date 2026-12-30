@@ -21,6 +21,10 @@ parameters:
     # when the embedding was exercised. The (?) marks it as optional.
     - playground/05-flows-embed.dist.php (?)
 
+  # embed.php writes the methods a reduced build leaves out into it.
+  dynamicConstantNames:
+    - AlexSkrypnyk\Prompty\PromptyFlow::MISSING
+
   ignoreErrors:
     -
       # Since tests and data providers do not have to have parameter docblocks,

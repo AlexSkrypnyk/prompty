@@ -8,19 +8,14 @@ use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyBase;
 use AlexSkrypnyk\Prompty\PromptyConfig;
 use AlexSkrypnyk\Prompty\PromptyFlow;
-use AlexSkrypnyk\Prompty\PromptyFlowBase;
-use AlexSkrypnyk\Prompty\PromptyFlowTreeStepTrait;
-use AlexSkrypnyk\Prompty\PromptyFlowTreeTrait;
 use AlexSkrypnyk\Prompty\PromptyOutput;
 use AlexSkrypnyk\Prompty\PromptyRuntime;
-use AlexSkrypnyk\Prompty\PromptySeams;
-use AlexSkrypnyk\Prompty\PromptyStepBackTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests how the base class and the module traits fit together.
+ * Tests how the base class and the methods of the modules fit together.
  */
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyFlow::class)]
@@ -29,41 +24,12 @@ use PHPUnit\Framework\Attributes\Group;
 final class PromptyModulesTest extends PromptyTestCase {
 
   /**
-   * The methods a module overrides, with the trait that overrides each.
+   * Tests that a build without a module keeps every method of the base.
    */
-  protected const array SEAMS = [
-    'previousAnswer' => PromptyStepBackTrait::class,
-    'requestBack' => PromptyStepBackTrait::class,
-    'recordAsked' => PromptyStepBackTrait::class,
-    'recordInput' => PromptyStepBackTrait::class,
-    'backTarget' => PromptyStepBackTrait::class,
-    'openStep' => PromptyStepBackTrait::class,
-    'reopenStep' => PromptyStepBackTrait::class,
-    'resetStepBack' => PromptyStepBackTrait::class,
-    'numberLabel' => PromptyFlowTreeTrait::class,
-    'settleOpen' => PromptyFlowTreeTrait::class,
-    'assertEntry' => PromptyFlowTreeTrait::class,
-    'drawEntry' => PromptyFlowTreeTrait::class,
-    'placeStep' => PromptyFlowTreeTrait::class,
-    'skipSteps' => PromptyFlowTreeTrait::class,
-    'walkChildren' => PromptyFlowTreeTrait::class,
-  ];
-
-  /**
-   * The builder methods a module overrides, with the trait that overrides each.
-   */
-  protected const array FLOW_SEAMS = [
-    'assertClosed' => PromptyFlowTreeStepTrait::class,
-    'emptyScopeMessage' => PromptyFlowTreeStepTrait::class,
-  ];
-
-  public function testOnlySeamsAreOverridden(): void {
-    $this->assertOnlySeamsAreOverridden(PromptyBase::class, Prompty::class, self::SEAMS);
-  }
-
-  #[Group('module:flow')]
-  public function testOnlyFlowSeamsAreOverridden(): void {
-    $this->assertOnlySeamsAreOverridden(PromptyFlowBase::class, PromptyFlow::class, self::FLOW_SEAMS);
+  public function testModulesOverrideNothing(): void {
+    foreach ($this->declaredMethods(PromptyBase::class) as $method) {
+      $this->assertSame(PromptyBase::class, (new \ReflectionMethod(Prompty::class, $method))->getDeclaringClass()->getName(), sprintf('Prompty overrides %s().', $method));
+    }
   }
 
   /**
@@ -74,17 +40,8 @@ final class PromptyModulesTest extends PromptyTestCase {
     $this->assertFalse((new \ReflectionMethod(Prompty::class, '__construct'))->isPublic());
   }
 
-  public function testEverySeamIsDeclaredInOneClass(): void {
-    $this->assertEqualsCanonicalizing(array_keys(self::SEAMS), $this->declaredMethods(PromptySeams::class));
-  }
-
   /**
-   * The modules of the controls, which have no interface.
-   */
-  protected const array CONTROLS = ['text', 'select', 'multiselect', 'suggest', 'confirm', 'pause'];
-
-  /**
-   * Tests that the contract of a module declares what the module adds.
+   * Tests that each public method is documented where it is declared.
    */
   public function testEveryPublicMethodHasContract(): void {
     $this->assertMethodsHaveContracts(Prompty::class);
@@ -98,8 +55,8 @@ final class PromptyModulesTest extends PromptyTestCase {
   /**
    * Assert that each public method of a class is documented in 1 place.
    *
-   * Exactly 1 interface declares the method, except a step of a control, which
-   * the trait documents, and one with a module tag, which documents itself.
+   * An interface declares the method, or the method documents itself. A method
+   * with a module tag always documents itself.
    *
    * PHP does not compare parameter names, and callers pass arguments by name,
    * so the names are compared here.
@@ -109,7 +66,6 @@ final class PromptyModulesTest extends PromptyTestCase {
    */
   protected function assertMethodsHaveContracts(string $class): void {
     $reflection = new \ReflectionClass($class);
-    $modules = $this->moduleMethods($class);
     $tagged = $this->taggedMethods($class);
     $names = static fn(\ReflectionMethod $method): array => array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), $method->getParameters());
 
@@ -122,132 +78,37 @@ final class PromptyModulesTest extends PromptyTestCase {
 
       $contracts = array_values(array_filter($reflection->getInterfaces(), static fn(\ReflectionClass $interface): bool => $interface->hasMethod($name)));
 
-      if (in_array($modules[$name] ?? NULL, self::CONTROLS, TRUE)) {
-        $this->assertSame([], $contracts, sprintf('An interface declares %s::%s().', $class, $name));
-        $this->assertMatchesRegularExpression('/@param \S+ \$label\n/', (string) $method->getDocComment(), sprintf('%s::%s() is not documented.', $class, $name));
-
-        continue;
-      }
-
       if (isset($tagged[$name])) {
         $this->assertSame([], $contracts, sprintf('An interface declares %s::%s().', $class, $name));
+      }
+
+      if ($contracts === []) {
         preg_match_all('/@param [^$\n]+ \$(\w+)\n/', (string) $method->getDocComment(), $documented);
         $this->assertSame($names($method), $documented[1], sprintf('%s::%s() does not document its parameters.', $class, $name));
 
         continue;
       }
 
-      $this->assertCount(1, $contracts, sprintf('%s::%s() is not declared by exactly 1 interface.', $class, $name));
+      $this->assertCount(1, $contracts, sprintf('More than 1 interface declares %s::%s().', $class, $name));
       $this->assertSame($names($method), $names($contracts[0]->getMethod($name)), sprintf('%s::%s() and its interface name the parameters differently.', $class, $name));
-
-      if (isset($modules[$name])) {
-        $this->assertSame($modules[$name], $this->moduleOf($contracts[0]->getName()));
-      }
     }
   }
 
   /**
    * List the public methods an application calls.
    *
-   * Those of Prompty are static. The context of a step calls the others.
+   * Those of Prompty are static.
    *
    * @param \ReflectionClass<object> $class
-   *   The class or the trait.
+   *   The class.
    *
    * @return list<\ReflectionMethod>
    *   The methods.
    */
   protected function publicApi(\ReflectionClass $class): array {
-    $is_flow = $class->getName() === PromptyFlow::class || str_ends_with($class->getName(), 'StepTrait');
+    $is_flow = $class->getName() === PromptyFlow::class;
 
     return array_values(array_filter($class->getMethods(\ReflectionMethod::IS_PUBLIC), static fn(\ReflectionMethod $method): bool => $is_flow || $method->isStatic()));
-  }
-
-  /**
-   * Assert that each seam has 1 module that overrides it, and nothing else has.
-   *
-   * @param class-string $base
-   *   The base class.
-   * @param class-string $class
-   *   The composed class.
-   * @param array<string, class-string> $seams
-   *   The seams, with the trait that overrides each.
-   */
-  protected function assertOnlySeamsAreOverridden(string $base, string $class, array $seams): void {
-    $base_methods = $this->declaredMethods($base);
-    $traits = class_uses($class) ?: [];
-    $overrides = [];
-
-    foreach ($traits as $trait) {
-      foreach (array_intersect($this->declaredMethods($trait), $base_methods) as $method) {
-        $this->assertArrayNotHasKey($method, $overrides, sprintf('More than 1 module overrides %s().', $method));
-        $overrides[$method] = $trait;
-      }
-    }
-
-    ksort($overrides);
-    $expected = array_intersect($seams, $traits);
-    ksort($expected);
-
-    $this->assertSame($expected, $overrides);
-  }
-
-  /**
-   * Tests what a seam does in a build without the module that overrides it.
-   *
-   * @param string $method
-   *   The seam.
-   * @param list<mixed> $arguments
-   *   The arguments to call it with.
-   * @param mixed $expected
-   *   The value it returns.
-   */
-  #[DataProvider('dataProviderSeamIsNeutralInBase')]
-  public function testSeamIsNeutralInBase(string $method, array $arguments, mixed $expected): void {
-    $base = $this->createBase();
-
-    $output = $this->captureOutput(function () use ($base, $method, $arguments, &$actual): void {
-      $actual = $this->callProtected($base, $method, ...$arguments);
-    });
-
-    $this->assertSame($expected, $actual);
-    $this->assertSame('', $output);
-  }
-
-  public static function dataProviderSeamIsNeutralInBase(): \Iterator {
-    yield 'previousAnswer' => ['previousAnswer', [['previous' => 'soup'], 'salad', is_string(...)], 'salad'];
-
-    yield 'requestBack' => ['requestBack', ['ctrl-u'], FALSE];
-
-    yield 'recordAsked' => ['recordAsked', [], NULL];
-
-    yield 'recordInput' => ['recordInput', ['soup'], NULL];
-
-    yield 'backTarget' => ['backTarget', [], NULL];
-
-    yield 'openStep' => ['openStep', ['dish', ['depth' => 1]], ['depth' => 1]];
-
-    yield 'reopenStep' => ['reopenStep', [], FALSE];
-
-    yield 'resetStepBack' => ['resetStepBack', [], NULL];
-
-    yield 'numberLabel' => ['numberLabel', ["Di\x07sh", ['number' => '2']], 'Dish'];
-
-    yield 'settleOpen' => ['settleOpen', ['soup', [1 => TRUE]], [1 => TRUE]];
-
-    yield 'assertEntry' => ['assertEntry', [['__note' => 'Soup is off', '__type' => 'soup']], NULL];
-
-    yield 'drawEntry' => ['drawEntry', [['__section' => 'Soup'], [], 0], NULL];
-
-    yield 'placeStep' => ['placeStep', [['__key' => 'dish'], [], 0, ['numbering' => 'total'], '1', 2], ['number' => NULL, 'total' => NULL]];
-
-    yield 'skipSteps' => ['skipSteps', [[['__key' => 'dish']]], NULL];
-
-    yield 'walkChildren' => ['walkChildren', [[['__key' => 'dish']], ['depth' => 0, 'number' => '1'], []], 'done'];
-  }
-
-  public function testEverySeamIsTestedInBase(): void {
-    $this->assertEqualsCanonicalizing(array_keys(self::SEAMS), array_column(iterator_to_array(self::dataProviderSeamIsNeutralInBase()), 0));
   }
 
   public function testBaseDrawsWithoutModules(): void {
@@ -279,14 +140,8 @@ final class PromptyModulesTest extends PromptyTestCase {
     yield 'other case' => ['Base', FALSE];
   }
 
-  public function testModulesNameTheTraitsAndMethods(): void {
-    $modules = ['base'];
-
-    foreach (class_uses(Prompty::class) as $trait) {
-      $modules[] = $this->moduleOf($trait);
-    }
-
-    array_push($modules, ...array_values($this->taggedMethods(Prompty::class)));
+  public function testModulesNameTheMethods(): void {
+    $modules = ['base', ...array_values($this->taggedMethods(Prompty::class))];
 
     // The input module holds only classes.
     $this->assertEqualsCanonicalizing(array_values(array_diff(Prompty::MODULES, ['input'])), array_values(array_unique($modules)));
@@ -329,29 +184,30 @@ final class PromptyModulesTest extends PromptyTestCase {
     yield from self::leftOut([...self::WIDGETS, 'flow' => 'flow', 'table' => 'table-box', 'box' => 'table-box', 'TASK' => 'tasks']);
   }
 
-  #[DataProvider('dataProviderMissingStep')]
+  /**
+   * Tests that a step of a module left out names the module.
+   *
+   * A full build leaves out no step, so this checks only that it lists none.
+   */
   #[Group('module:flow')]
-  public function testMissingStep(string $method, string $module): void {
-    $runner = static fn(array $steps, array $options): ?array => NULL;
-    // No build leaves out the module 'kitchen', so a class stands in for one.
-    $flow = $module === 'kitchen' ? new class($runner) extends PromptyFlowBase {
+  public function testMissingStep(): void {
+    $missing = (new \ReflectionClassConstant(PromptyFlow::class, 'MISSING'))->getValue();
+    $left_out = iterator_to_array(self::leftOut(self::WIDGETS));
+    $this->assertIsArray($missing);
+    $this->assertEqualsCanonicalizing(array_keys($left_out), array_keys($missing));
 
-      protected const array MISSING = ['soup' => 'kitchen'];
-
-    } : new PromptyFlow($runner);
-
-    $this->expectException(\BadMethodCallException::class);
-    $this->expectExceptionMessage(sprintf('PromptyFlow::%s() is in the "%s" module, which this build leaves out. To add it, embed again with --with=%2$s and any module it needs, or use the full Prompty.php.', $method, $module));
-
-    $this->callInstance($flow, $method, 'dish', label: 'Dish name');
-  }
-
-  public static function dataProviderMissingStep(): \Iterator {
-    yield 'stand-in' => ['soup', 'kitchen'];
-
-    yield 'stand-in, other case' => ['SOUP', 'kitchen'];
-
-    yield from self::leftOut([...self::WIDGETS, 'TASK' => 'tasks']);
+    foreach ($left_out as [$method, $module]) {
+      // PHP matches method names without case.
+      foreach ([$method, strtoupper($method)] as $name) {
+        try {
+          $this->callInstance(Prompty::flow(), $name, 'dish', label: 'Dish name');
+          $this->fail(sprintf('PromptyFlow::%s() was called.', $name));
+        }
+        catch (\BadMethodCallException $bad_method_call_exception) {
+          $this->assertSame(sprintf('PromptyFlow::%s() is in the "%s" module, which this build leaves out. To add it, embed again with --with=%2$s and any module it needs, or use the full Prompty.php.', $name, $module), $bad_method_call_exception->getMessage());
+        }
+      }
+    }
   }
 
   public function testUndefinedMethod(): void {
@@ -410,6 +266,9 @@ final class PromptyModulesTest extends PromptyTestCase {
    *
    * @param array<string, string> $methods
    *   The module of each method, keyed by the method name.
+   *
+   * @return \Iterator<string, array{string, string}>
+   *   The method and its module, keyed by the method name.
    */
   protected static function leftOut(array $methods): \Iterator {
     foreach ($methods as $method => $module) {
@@ -440,23 +299,6 @@ final class PromptyModulesTest extends PromptyTestCase {
   }
 
   /**
-   * Read the module a trait or an interface names in its docblock.
-   *
-   * @param class-string $trait
-   *   The trait or the interface.
-   *
-   * @return string
-   *   The module name.
-   */
-  protected function moduleOf(string $trait): string {
-    if (preg_match('/@prompty-module (\S+)/', (string) (new \ReflectionClass($trait))->getDocComment(), $match) !== 1) {
-      $this->fail(sprintf('%s names no module.', $trait));
-    }
-
-    return $match[1];
-  }
-
-  /**
    * List the public methods of a class whose docblock names a module.
    *
    * @param class-string $class
@@ -471,27 +313,6 @@ final class PromptyModulesTest extends PromptyTestCase {
     foreach ($this->publicApi(new \ReflectionClass($class)) as $method) {
       if (preg_match('/@prompty-module (\S+)/', (string) $method->getDocComment(), $match) === 1) {
         $methods[$method->getName()] = $match[1];
-      }
-    }
-
-    return $methods;
-  }
-
-  /**
-   * List the public methods that the modules of the build add to a class.
-   *
-   * @param class-string $class
-   *   The composed class.
-   *
-   * @return array<string, string>
-   *   The module of each method, keyed by the method name.
-   */
-  protected function moduleMethods(string $class): array {
-    $methods = [];
-
-    foreach (class_uses($class) ?: [] as $trait) {
-      foreach ($this->publicApi(new \ReflectionClass($trait)) as $method) {
-        $methods[$method->getName()] = $this->moduleOf($trait);
       }
     }
 
@@ -529,10 +350,10 @@ final class PromptyModulesTest extends PromptyTestCase {
   }
 
   /**
-   * List the methods a class or a trait declares itself.
+   * List the methods of a class.
    *
    * @param class-string $name
-   *   The class or the trait.
+   *   The class.
    *
    * @return list<string>
    *   The method names.

@@ -22,7 +22,7 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 
   ```text
   src/Prompty.php              The composed class.
-  src/Base/                    PromptySeams, PromptyBase, PromptyInterface,
+  src/Base/                    PromptyBase, PromptyInterface and
                                PromptyManifestInterface.
   src/Core/                    PromptyConfig, PromptySettings and
                                PromptyRuntime.
@@ -32,20 +32,17 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   src/Display/                 PromptyLayout, PromptyBanner and PromptyNote, and
                                PromptyFrame, PromptyTable and PromptyBox of the
                                `table-box` module.
-  src/Flow/                    PromptyFlowTrait, PromptyFlow, PromptyFlowBase, the
-                               tree traits, PromptyStepBackTrait, their
-                               interfaces, PromptyStepInterface,
-                               PromptyInterimStepContext and
-                               PromptyStepContext, which has no module tag.
+  src/Flow/                    PromptyFlow, PromptyFlowRunner, PromptyFlowTree,
+                               PromptyFlowStep, PromptyStepBack,
+                               PromptyStepInterface and PromptyStepContext,
+                               which has no module tag.
   src/Control/                 PromptyControl, PromptyInputBuffer and
                                PromptyKeyReader of the `input` module, and
-                               Prompty<Name>Control and Prompty<Name>StepTrait
-                               of each widget. PromptyOptionsControl is in the
-                               `select` module.
+                               Prompty<Name>Control of each widget.
+                               PromptyOptionsControl is in the `select` module.
   src/Task/                    PromptyTask, PromptyRunningTasks,
                                PromptyTaskStreams and PromptySpinner, of the
                                `tasks` module.
-  src/Tasks/                   PromptyTasksStepTrait and its interface.
   ```
 
 - **Controls** - `text`, `select`, `multiselect`, `suggest`, `confirm` and
@@ -58,18 +55,16 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   hooks (`input()`, `press()`, `transformed()`, `display()`, `inputLines()`, ...).
   `PromptyOptionsControl` adds the scrolling list for the 3 list controls. The
   widget method in `Prompty` creates the control with a neutral context and
-  calls `ask()`, and a flow step creates it with the context of the step. A task
-  reads no input, so it is not a control.
+  calls `ask()`, and a flow step creates it with the context of the step when the
+  step is reached, because the constructor reads the answers and can run a closure
+  of the application. A task reads no input, so it is not a control.
 - **Legend** - `legendKeys()` of a control lists its keys, and
   `PromptyControl::legendLines()` draws them. It adds the back key when
   `canStepBack()` of the context is true.
 - **Instance methods** - a control writes, wraps, styles and renders through the
-  runtime, and never gets the `Prompty` instance. `PromptyInterimStepContext`
-  calls the seams of `Prompty` on the instance, so those are
-  public. The API of an application is static, and
-  `instance()` stays protected. `embed.php --compact` keeps the public names of
-  a class with no `@prompty-internal` tag, so make a method of `Prompty` public
-  only when the context or `PromptyOutput` calls it.
+  runtime, and never gets the `Prompty` instance. The API of an application is
+  static, and `instance()` stays protected, so `Prompty` has no public instance
+  method.
 - **Internal classes** - `@prompty-internal` in a class docblock says that no
   script calls the class, and `--compact` then shortens its public methods and
   properties too. Without the tag, a class is public API, which costs bytes but
@@ -78,59 +73,45 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   parameters keep their names. Never give a renamed method the name of a method
   of a PHP class that `src/` names, such as `getMessage()`: `EmbedCompactTest`
   fails when one does.
-- **Interfaces** - controls have none. The widget methods in `Prompty` and the
-  step traits hold the documentation.
-  Each other public static method of `Prompty` and public method of
-  `PromptyFlow` is declared by exactly 1 interface, which `PromptyModulesTest`
-  checks along with the parameter names. `Prompty<Module>Interface` declares
-  what a module adds to `Prompty`, `Prompty<Module>StepInterface` what it adds
-  to `PromptyFlow`. The interface holds the documentation, and the trait has `{@inheritdoc}`.
-  `PromptyFlowBase` implements `PromptyFlowBuilderInterface`. `PromptyInterface`
-  and `PromptyManifestInterface` declare the methods of `PromptyBase`, but
-  `Prompty` implements them and `PromptyBase` keeps its full docblocks: PHP
+- **Interfaces** - a method that `Prompty` or `PromptyFlow` declares itself has
+  none, and holds its documentation. A method of `PromptyBase` is declared by
+  exactly 1 interface, `PromptyInterface` or `PromptyManifestInterface`.
+  `PromptyModulesTest` checks both, along with the parameter names. `Prompty`
+  implements the 2 interfaces and `PromptyBase` keeps its full docblocks: PHP
   must be able to declare `PromptyBase` before it runs the file, which rules
-  out an interface or a trait on it. A method of `Prompty` with a module tag of
-  its own has no interface, and holds its documentation. `PromptyStepInterface` is the only
+  out an interface or a trait on it. `PromptyStepInterface` is the only
   interface an application implements.
 - **Interfaces in payloads** - `embed_payload()` drops an interface that only
   the library's own classes name (`embed_source_without_contracts()`), because
   a payload runs the same without them. An interface used as a type stays.
-- **Modules** - `Prompty` is `PromptyBase` plus the 3 traits of `flow`:
-  `PromptyFlowTrait`, `PromptyFlowTreeTrait` and `PromptyStepBackTrait`. Each
-  widget module is a tagged method of `Prompty` and its control class. `tasks` is
-  the tagged method `task()` and the classes in `src/Task/`. `table-box` is the
-  tagged methods `table()` and `box()`. `input` holds only classes.
-  `PromptyFlow` is `PromptyFlowBase` plus
-  `PromptyFlowTreeStepTrait` and 1 `Prompty<Module>StepTrait` for each widget
-  module. State that more than 1 module reads, such as `$pending` and
-  `$open`, stays in `PromptyBase`.
-- **Module manifest** - the docblock of each trait and each module interface
-  names its module with `@prompty-module`, and a trait or a control names the
-  modules it calls with `@prompty-requires`, which a method can't have.
-  `PromptyFlow`, `PromptyFlowBase` and `PromptyStepInterface` belong to `flow`;
-  a declaration with no tag is in every build. `Prompty::MODULES` lists the
-  modules of the build in order, `base` first. Minifying strips the tags.
+- **Modules** - `Prompty` is `PromptyBase` plus the tagged methods of the
+  modules. Each widget module is a method of `Prompty`, a method of `PromptyFlow`
+  and its control class. `tasks` is `task()` in both classes and the classes in
+  `src/Task/`. `table-box` is `table()` and `box()`, and `flow` is `flow()` and the
+  classes in `src/Flow/`. `input` holds only classes.
+- **Module manifest** - the docblock of each class and each interface of a
+  module names the module with `@prompty-module`, and a class names the modules it
+  calls with `@prompty-requires`, which a method can't have. A declaration with no
+  tag is in every build. `Prompty::MODULES` lists the modules of the build in
+  order, `base` first. Minifying strips the tags.
 - **Tagged methods** - a method with `@prompty-module` in its docblock is in
   that module, whatever the module of its class. A build without the module
   loses the method with its docblock and attributes. `embed.php` and the build
   reject a tag with a name that `MODULES` doesn't list.
 - **Left-out modules** - `Prompty::has()` reads `MODULES`.
-  `PromptyBase::__callStatic()` and `PromptyFlowBase::__call()` throw a
+  `PromptyBase::__callStatic()` and `PromptyFlow::__call()` throw a
   `BadMethodCallException` that names the module of a missing method, from the
   `MISSING` constant of their class. It's empty in `src/` and in a full build.
   `embed.php` writes the methods a reduced build lost into it, and keeps the
   ones it already lists, so never fill it by hand. A class that has `MISSING`
   or inherits it is a public API class. `configure()` accepts the options of
   every module in every build.
-- **Seams** - `PromptyBase` never calls a module method; PHPStan fails when it
-  does. It calls a seam instead: a method of `PromptySeams`, the
-  parent of `PromptyBase`, that exactly 1 module overrides. `PromptySeams`
-  returns a neutral result, or declares the seam abstract when the result needs
-  the state of `PromptyBase`. A seam that `PromptyInterimStepContext` calls is
-  public. Every override has `#[\Override]`. The flow tree overrides `numberLabel()`, `settleOpen()`
-  and the seams under "Flow tree"; step back `previousAnswer()`, `requestBack()`, `recordAsked()`,
-  `recordInput()`, `backTarget()`, `openStep()`,
-  `reopenStep()` and `resetStepBack()`. `PromptyModulesTest` lists them.
+- **Base** - `PromptyBase` never calls a method of a module; PHPStan fails when it
+  does. A module overrides no method of it.
+- **Step back** - `PromptyStepBack` holds the journal, the previous answers and
+  inputs, the replay and the requested step, and mutes the output while it
+  replays. `PromptyFlowRunner` starts each step on it and reopens the requested
+  one, and `PromptyFlowStep` passes it the keys and inputs of a control.
 - **Singleton** - `static::$instance`, never `new Prompty()`.
 - **Widgets** - `text`, `select`, `multiselect`, `suggest`, `confirm`,
   `pause` and `task` always run and return their answer.
@@ -167,8 +148,8 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   can change it: read `$this->settings->current()` again.
 - **Runtime** - `PromptyRuntime` creates the settings, the terminal, the text,
   the style, the output, the layout, the banner and the notes. It holds the
-  input stream, the handler for rejected answers and the exceptions
-  `throwDrawn()` threw. `Prompty` takes one in its constructor, and
+  answers of the flow, `$hasDrawn`, the input stream, the handler for rejected
+  answers and the exceptions `throwDrawn()` threw. `Prompty` takes one in its constructor, and
   `PromptyTestTrait` builds one per test instance.
 - **Text and style** - every caller text goes through `PromptyText::printable()`
   or `PromptyStyle::styled()` before it is drawn. `PromptyText` also measures
@@ -178,13 +159,14 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   flow. `PromptyLayout` draws the gutter and every row that controls and tasks
   share, `PromptyBanner` the intro and outro, and `PromptyNote` a note. All 3
   are on the runtime. `PromptyFrame` holds what `PromptyTable` and `PromptyBox`
-  share, and `table()` and `box()` create those. A section renders in its trait
-  and a legend in `PromptyControl`.
+  share, and `table()` and `box()` create those. `PromptyFlowTree` renders a
+  section, and `PromptyControl` the legend.
 - **Step context** - `PromptyStepContext` tells a control or a task about the
   step it runs in, and answers neutrally outside a flow. Its docblocks also say
   what a step of a flow answers. `label()` makes the label printable, so an
-  override has to call it. `walkFlow()` passes `PromptyInterimStepContext`, which
-  reads the context array and calls the instance.
+  override has to call it. `PromptyFlowRunner` passes `PromptyFlowStep`, which
+  knows the step, its place in the tree and the answers so far, and asks
+  `PromptyFlowTree` and `PromptyStepBack` for the rest.
 - **Widgets in callbacks** - a widget that a callback of a step calls gets the
   neutral context. It draws at the top level, ignores the back key, and doesn't
   mark the step as asked or settle its connector.
@@ -206,25 +188,31 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   methods take the step key first, then the static widget's arguments; a
   `\Closure` given for a value argument runs with the answers when the step
   is reached. `when()` sets a condition, and `run()` takes the per-flow
-  options. The builder can't reach `Prompty`'s protected members, so `flow()`
-  hands it a closure that calls `runFlow()`.
+  options. Every method is in `PromptyFlow`, and the step of a widget has the
+  module tag of that widget. `flow()` hands it a closure that creates a
+  `PromptyFlowRunner` with the runtime of the instance in place when the flow
+  runs.
 - **Step arrays** - the builder compiles to lists of step arrays:
   `__key`/`__call`/`__children`/`__condition`/`__numbered` for a step,
-  `__section` and `__note` for the keyless kinds. `walkFlow()` walks them.
-- **Flow tree** - `PromptyFlowTrait` walks 1 level of steps. The tree traits
-  add `children()`, `end()`, `unnumbered()`, `section()`, `note()` and
-  `add()` to the builder, and nesting, connectors and numbering to the walk.
-  `PromptyFlowTrait` calls them only through seams: `placeStep()`,
-  `drawEntry()`, `assertEntry()`, `skipSteps()` and `walkChildren()` in
-  `PromptyBase`, `assertClosed()` and `emptyScopeMessage()` in
-  `PromptyFlowBase`.
+  `__section` and `__note` for the keyless kinds. `PromptyFlowRunner` walks them.
+- **Flow runner** - `PromptyFlowRunner` runs 1 flow: it checks the steps,
+  overrides the configuration, owns the terminal session, draws the messages,
+  walks the steps and walks them again after a step back. It has its own answers,
+  tree and step back, so a flow that a step runs leaves the flow around it alone.
+  `store()` also copies the answers to the runtime, for `Prompty::results()`.
+- **Flow tree** - `PromptyFlowTree` decides which steps are due, numbers them,
+  renders sections and notes and holds the open connectors. It takes the answers
+  as an argument, prints nothing and never calls the walk.
 - **Unnumbered steps** - `PromptyFlow::unnumbered()` sets `__numbered` to
-  `FALSE`. The step takes no number, `dueStepCount()` leaves it out of the
+  `FALSE`. The step takes no number, `PromptyFlowTree::dueCount()` leaves it out of the
   total, and its children walk with numbering off.
 - **Skipped steps** - a step skipped by its condition answers `NULL`, and so
-  does every step under it (`skipSteps()`). Step back keeps `NULL`s out of
-  `$previous`, so a replay never mistakes one for a cancellation.
-- **Failed flows** - `runFlow()` catches an exception from the walk, draws the
+  does every step under it (`PromptyFlowTree::withSkipped()`). A condition tested ahead of its step
+  gets the same `NULL`s in a copy of the answers, and `settle()` gives one to
+  each child of the answered step, so no condition reads a missing key. Step
+  back keeps `NULL`s out of its previous answers, so a replay never mistakes one
+  for a cancellation.
+- **Failed flows** - `PromptyFlowRunner` catches an exception from the walk, draws the
   `failed` banner when the flow has printed rows, and rethrows.
 - **Drawn failures** - a discovered or default answer that fails `required` or
   `validate` draws `PromptyLayout::failed()` in `assertAnswer()`, then throws.
@@ -238,12 +226,12 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   edited, not replaced. `placeholder` is a hint and never an answer.
 - **Step providers** - `PromptyFlow::add()` takes a `PromptyStepInterface`;
   its `widget()` and `arguments()` are asked when the step is reached.
-- **Sections** - `walkFlow()` draws a section only when a step in its group
+- **Sections** - `drawEntry()` draws a section only when a step in its group
   (the steps up to the next section) renders, and stores no result. Top
   level only.
 - **Notes** - the static `note()` prints. A flow note is a `PromptyFlow::note()`
-  entry that `drawNote()` draws at its depth; it stores no result. A closure
-  message or type resolves against the answers in `drawNote()`, so `run()`
+  entry that `drawEntry()` draws at its depth; it stores no result. A closure
+  message or type resolves against the answers in `entryLines()`, so `run()`
   checks only a string type up front.
 - **Tree rendering** - nested children use bar connectors; `open` array
   tracks continuing siblings.
@@ -359,29 +347,24 @@ which accept `--no-unicode` / `--no-ansi`.
 ### Method order
 
 `PromptyBase` groups its methods by concern: lifecycle, then the public API
-(configuration, output, text helpers), then the seams it implements. A trait holds its public methods first, then its helpers.
-Add a method to its group. A boolean method about state is named `is*`.
+(configuration, output, text helpers). A class holds its public methods first,
+then its helpers. Add a method to its group. A boolean method about state is named `is*`.
 
 ### Where new code goes
 
-- **A public method** - in the trait of its module, declared and documented in
-  the module's interface. A module that
-  keeps no state needs no trait: put the method in `Prompty` with a module tag
-  and its documentation, as the widgets do.
+- **A public method** - in `Prompty`, or in `PromptyFlow` for the builder, with a
+  module tag and its documentation. State and helpers go in a class of the module.
 - **A renderer** - in the class of `src/Display/` that draws the same thing. It
   returns rows, and passes caller text through `printable()` or `styled()`.
 - **A control** - a class in `src/Control/` that extends `PromptyControl`, with
   the tags `@prompty-internal`, `@prompty-module` and `@prompty-requires`. Its
-  widget is a tagged method of `Prompty`.
-- **A module** - a folder named after it, its traits and interfaces tagged, each
-  added to the `use` and `implements` lists of the composed class, and its name
-  in `Prompty::MODULES`.
+  widget is a tagged method of `Prompty`, and its step one of `PromptyFlow`.
+- **A module** - a folder named after it, its classes and methods tagged, and its
+  name in `Prompty::MODULES`.
 - **A configuration option** - a property, a constructor parameter, a `with()`
   parameter and a `toArray()` entry in `PromptyConfig`, then a parameter in the
   same place in `configure()` and `run()` and in the interfaces that declare
   them.
-- **A seam** - in `PromptySeams`, or in `PromptyFlowBase` for the builder, with
-  a row in `PromptyModulesTest`.
 
 ## Demo content
 

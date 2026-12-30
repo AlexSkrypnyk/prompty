@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyFlowRunner;
 use AlexSkrypnyk\Prompty\PromptyRuntime;
+use AlexSkrypnyk\Prompty\PromptyTask;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -14,6 +16,8 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests for the record of the exceptions whose failure is on screen.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyFlowRunner::class)]
+#[CoversClass(PromptyTask::class)]
 #[CoversClass(PromptyRuntime::class)]
 #[Group('unit')]
 #[Group('module:base')]

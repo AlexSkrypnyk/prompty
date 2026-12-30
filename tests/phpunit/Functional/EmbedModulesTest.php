@@ -124,13 +124,18 @@ final class EmbedModulesTest extends EmbedTestCase {
   #[DataProvider('dataProviderSharedSeam')]
   public function testSharedSeam(string $flag): void {
     $source = $this->buildSource();
-    $trait = "\n/**\n * Rings the bell.\n *\n * @prompty-module tasks\n */\ntrait PromptyBellTrait {\n\n  public function settleOpen(mixed \$value, array \$open): array {\n    return \$open;\n  }\n\n}\n";
-    $content = str_replace("  use PromptyStepBackTrait;\n", "  use PromptyStepBackTrait;\n  use PromptyBellTrait;\n", $this->readFile($source) . $trait, $count);
+    $modules = "  /**\n   * The modules this build holds.\n";
+    $content = str_replace($modules, "  use PromptyGongTrait;\n  use PromptyBellTrait;\n\n" . $modules, $this->readFile($source), $count);
+
+    foreach (['flow' => 'Gong', 'tasks' => 'Bell'] as $module => $name) {
+      $content .= "\n/**\n * Rings.\n *\n * @prompty-module " . $module . "\n */\ntrait Prompty" . $name . "Trait {\n\n  public function ring(): void {\n  }\n\n}\n";
+    }
+
     $this->assertSame(1, $count);
     file_put_contents($source, $content);
     $target = $this->prepareTarget('in/starter.php');
 
-    $this->assertEmbedFails('Error: Modules "flow" and "tasks" both override Prompty::settleOpen(). Only 1 module can override a method.', '--source', $source, $flag, $target);
+    $this->assertEmbedFails('Error: Modules "flow" and "tasks" both override Prompty::ring(). Only 1 module can override a method.', '--source', $source, $flag, $target);
 
     $this->assertSame([$target], glob(self::$tmp . '/in/*'));
   }
@@ -222,7 +227,7 @@ final class EmbedModulesTest extends EmbedTestCase {
   #[DataProvider('dataProviderPayloadInterfaces')]
   public function testPayloadInterfaces(string $edition, bool $is_compact, string $code, array $expected): void {
     $source = $this->buildSource();
-    $content = str_replace("  use PromptyTextStepTrait;\n", "  use PromptyTextStepTrait;\n" . $code, $this->readFile($source), $count);
+    $content = str_replace("  protected array \$scopes = [[]];\n", "  protected array \$scopes = [[]];\n" . $code, $this->readFile($source), $count);
     $this->assertSame(1, $count);
     file_put_contents($source, $content);
     $path = self::$tmp . '/Prompty.payload';
@@ -238,9 +243,9 @@ final class EmbedModulesTest extends EmbedTestCase {
   public static function dataProviderPayloadInterfaces(): \Iterator {
     // A type that names an interface needs the interface.
     $types = [
-      'short name' => 'PromptyFlowInterface',
-      'other case' => 'promptyflowinterface',
-      'relative name' => 'namespace\PromptyFlowInterface',
+      'short name' => 'PromptyInterface',
+      'other case' => 'promptyinterface',
+      'relative name' => 'namespace\PromptyInterface',
     ];
 
     foreach (['min' => FALSE, 'compact' => TRUE] as $mode => $is_compact) {
@@ -251,7 +256,7 @@ final class EmbedModulesTest extends EmbedTestCase {
       yield 'output, ' . $mode => ['output', $is_compact, '', []];
 
       foreach ($types as $form => $type) {
-        yield 'interface used as a type, ' . $form . ', ' . $mode => ['slim', $is_compact, sprintf("\n  public function soup(%s \$soup): void {\n  }\n\n", $type), ['PromptyFlowInterface', 'PromptyStepInterface']];
+        yield 'interface used as a type, ' . $form . ', ' . $mode => ['slim', $is_compact, sprintf("\n  public function soup(%s \$soup): void {\n  }\n\n", $type), ['PromptyInterface', 'PromptyStepInterface']];
       }
     }
   }

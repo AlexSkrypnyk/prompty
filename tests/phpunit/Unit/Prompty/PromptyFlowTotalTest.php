@@ -7,7 +7,11 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
+use AlexSkrypnyk\Prompty\PromptyFlowRunner;
+use AlexSkrypnyk\Prompty\PromptyFlowStep;
+use AlexSkrypnyk\Prompty\PromptyFlowTree;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyTask;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -17,6 +21,11 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests for flow numbering that shows the total of steps due.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyFlow::class)]
+#[CoversClass(PromptyFlowRunner::class)]
+#[CoversClass(PromptyFlowStep::class)]
+#[CoversClass(PromptyFlowTree::class)]
+#[CoversClass(PromptyTask::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
