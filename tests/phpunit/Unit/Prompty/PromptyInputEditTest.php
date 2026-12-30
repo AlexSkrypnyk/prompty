@@ -7,6 +7,8 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyStyle;
+use AlexSkrypnyk\Prompty\PromptyText;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,6 +20,8 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyStyle::class)]
+#[CoversClass(PromptyText::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:base')]
@@ -158,7 +162,8 @@ final class PromptyInputEditTest extends PromptyTestCase {
     $this->createAndSetInstance(['ansi' => TRUE]);
     $subclass = $this->createSubclassInstance();
     $subclass::configure(ansi: FALSE);
-    $buffer = new PromptyInputBuffer($subclass, 'tart', '', FALSE);
+    $runtime = $this->promptyRuntime($subclass);
+    $buffer = new PromptyInputBuffer($runtime->text, $runtime->style, 'tart', '', FALSE);
 
     $buffer->edit('left');
 
@@ -171,7 +176,8 @@ final class PromptyInputEditTest extends PromptyTestCase {
   protected function createBuffer(string $before, string $after, bool $is_default = FALSE, string $placeholder = '', array $config = []): PromptyInputBuffer {
     $p = $this->createInstance($config);
     $this->setStaticProperty('instance', $p);
-    $buffer = new PromptyInputBuffer($p, $before . $after, $placeholder, $is_default);
+    $runtime = $this->promptyRuntime($p);
+    $buffer = new PromptyInputBuffer($runtime->text, $runtime->style, $before . $after, $placeholder, $is_default);
     $this->setProperty($buffer, 'before', $before);
     $this->setProperty($buffer, 'after', $after);
 

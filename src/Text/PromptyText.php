@@ -1,0 +1,538 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AlexSkrypnyk\Prompty;
+
+/**
+ * Makes text safe to draw, measures it and wraps it.
+ *
+ * @prompty-internal
+ */
+class PromptyText {
+
+  /**
+   * Characters a terminal draws 2 columns wide.
+   *
+   * Covers the East Asian wide and fullwidth ranges, emoji presentation
+   * characters and the emoji variation selector.
+   */
+  protected const WIDE_PATTERN = '/[\x{1100}-\x{115F}\x{231A}\x{231B}\x{2329}\x{232A}\x{23E9}-\x{23EC}\x{23F0}\x{23F3}\x{25FD}\x{25FE}\x{2614}\x{2615}'
+    . '\x{2648}-\x{2653}\x{267F}\x{2693}\x{26A1}\x{26AA}\x{26AB}\x{26BD}\x{26BE}\x{26C4}\x{26C5}\x{26CE}\x{26D4}\x{26EA}\x{26F2}\x{26F3}\x{26F5}'
+    . '\x{26FA}\x{26FD}\x{2705}\x{270A}\x{270B}\x{2728}\x{274C}\x{274E}\x{2753}-\x{2755}\x{2757}\x{2795}-\x{2797}\x{27B0}\x{27BF}\x{2B1B}\x{2B1C}'
+    . '\x{2B50}\x{2B55}\x{2E80}-\x{303E}\x{3041}-\x{33FF}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}\x{A000}-\x{A4CF}\x{A960}-\x{A97F}\x{AC00}-\x{D7A3}'
+    . '\x{F900}-\x{FAFF}\x{FE0F}\x{FE10}-\x{FE19}\x{FE30}-\x{FE6F}\x{FF00}-\x{FF60}\x{FFE0}-\x{FFE6}\x{1F004}\x{1F0CF}\x{1F18E}\x{1F191}-\x{1F19A}'
+    . '\x{1F1E6}-\x{1F1FF}\x{1F200}-\x{1F251}\x{1F300}-\x{1F64F}\x{1F680}-\x{1F6FF}\x{1F7E0}-\x{1F7EB}\x{1F90C}-\x{1F9FF}\x{1FA70}-\x{1FAFF}'
+    . '\x{20000}-\x{3FFFD}]/u';
+
+  /**
+   * Escape sequences a terminal acts on rather than draws.
+   *
+   * Matches an ECMA-48 CSI sequence, and a control string (OSC, DCS, SOS, PM
+   * or APC) up to BEL or ST. A control string with no terminator ends at the
+   * next ESC or at the end of the text.
+   */
+  protected const ESCAPE_PATTERN = '/\033(?:\[[0-?]*[ -\/]*[@-~]|[\]PX^_][^\007\033]*(?:\007|\033\\\\)?)/';
+
+  /**
+   * A well-formed UTF-8 sequence, captured, or a single byte 0x80-0x9F.
+   *
+   * Replacing each match with its capture keeps every sequence and removes
+   * each byte 0x80-0x9F that no sequence holds.
+   */
+  protected const LONE_C1_PATTERN = '/([\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2})|[\x80-\x9F]/';
+
+  /**
+   * The configuration in force.
+   */
+  protected PromptySettings $settings;
+
+  /**
+   * Gives the columns to wrap to.
+   */
+  protected PromptyTerminal $terminal;
+
+  /**
+   * Constructs the text helper.
+   *
+   * @param PromptySettings $settings
+   *   The configuration in force.
+   * @param PromptyTerminal $terminal
+   *   The terminal whose width the text wraps to.
+   */
+  public function __construct(PromptySettings $settings, PromptyTerminal $terminal) {
+    $this->settings = $settings;
+    $this->terminal = $terminal;
+  }
+
+  /**
+   * Neutralizes control characters that would break a rendered line.
+   *
+   * A newline or tab becomes a space, so text stays on the line the tree drew
+   * for it. Escape sequences and the remaining control characters are removed,
+   * since a terminal acts on them rather than showing them.
+   *
+   * @param string $text
+   *   Text supplied by the caller or discovered from the environment.
+   *
+   * @return string
+   *   Text safe to compose into a rendered line.
+   */
+  public function printable(string $text): string {
+    $text = $this->stripAnsi($text);
+    $text = preg_replace('/[\t\n\x0b\x0c\r]+/', ' ', $text) ?? $text;
+    $text = preg_replace('/[\x00-\x1f\x7f]/', '', $text) ?? $text;
+
+    // C1 controls are 0xC2 followed by 0x80-0x9F. 0xC2 is never a
+    // continuation byte, so the pair is matched by byte and text that is not
+    // valid UTF-8 is filtered too.
+    if (preg_match('/\xC2[\x80-\x9F]/', $text) === 1) {
+      // A removal can join 2 bytes into a new pair, so each byte is checked
+      // against the last byte kept rather than rescanning the text.
+      $kept = $text;
+      $length = 0;
+
+      for ($i = 0, $count = strlen($text); $i < $count; $i++) {
+        $byte = ord($text[$i]);
+
+        if ($length > 0 && $byte >= 0x80 && $byte <= 0x9F && $kept[$length - 1] === "\xC2") {
+          $length--;
+
+          continue;
+        }
+
+        $kept[$length++] = $text[$i];
+      }
+
+      $text = substr($kept, 0, $length);
+    }
+
+    // A terminal in an 8-bit mode reads a single byte 0x80-0x9F as a C1
+    // control. No 0xC2 byte precedes one here, so removing it forms no pair.
+    if (preg_match('//u', $text) !== 1) {
+      $text = preg_replace(static::LONE_C1_PATTERN, '$1', $text) ?? $text;
+    }
+
+    return $text;
+  }
+
+  /**
+   * Removes escape sequences, such as colors, cursor moves and window titles.
+   *
+   * @param string $text
+   *   Text that may hold escape sequences.
+   *
+   * @return string
+   *   The text without its escape sequences.
+   */
+  public function stripAnsi(string $text): string {
+    return preg_replace(static::ESCAPE_PATTERN, '', $text) ?? $text;
+  }
+
+  /**
+   * Measures the columns a terminal uses to draw text.
+   *
+   * @param string $text
+   *   Text that may hold escape sequences.
+   *
+   * @return int
+   *   The width in columns. Escape sequences count as 0, a wide character
+   *   as 2. Text that is not valid UTF-8 counts 1 column per byte.
+   */
+  public function displayWidth(string $text): int {
+    return array_sum(array_map($this->clusterWidth(...), $this->clusters($this->stripAnsi($text))));
+  }
+
+  /**
+   * Returns blank padding as wide as the given text.
+   *
+   * @param string $text
+   *   Text that may hold escape sequences.
+   *
+   * @return string
+   *   Spaces filling the columns $text draws.
+   */
+  public function pad(string $text): string {
+    return str_repeat(' ', $this->displayWidth($text));
+  }
+
+  /**
+   * Returns the first grapheme cluster of text.
+   *
+   * @param string $text
+   *   Text without escape sequences.
+   *
+   * @return string
+   *   The first cluster, the first byte of text that is not valid UTF-8, or
+   *   '' for empty text.
+   *
+   * @prompty-module input
+   */
+  public function firstCluster(string $text): string {
+    return $this->clusters($text)[0] ?? '';
+  }
+
+  /**
+   * Returns the last grapheme cluster of text.
+   *
+   * @param string $text
+   *   Text without escape sequences.
+   *
+   * @return string
+   *   The last cluster, the last byte of text that is not valid UTF-8, or ''
+   *   for empty text.
+   *
+   * @prompty-module input
+   */
+  public function lastCluster(string $text): string {
+    $clusters = $this->clusters($text);
+
+    return $clusters === [] ? '' : $clusters[count($clusters) - 1];
+  }
+
+  /**
+   * Wraps styled content to the terminal width after a gutter.
+   *
+   * Content breaks at spaces, and the spaces at a break are dropped. A word
+   * wider than a row breaks at the row's width. A style open at a break is
+   * reset at the end of the row and reopened after the continuation gutter,
+   * so the gutter keeps its own style.
+   *
+   * @param string $gutter
+   *   The tree prefix drawn before the first row.
+   * @param string $content
+   *   The text to wrap, with any color sequences.
+   * @param string $continuation
+   *   The tree prefix drawn before every further row.
+   *
+   * @return list<string>
+   *   The rows. Content that fits, or a gutter that leaves no room, gives 1
+   *   row holding the gutter and the content unchanged.
+   */
+  public function wrap(string $gutter, string $content, string $continuation): array {
+    $columns = $this->terminal->columns();
+
+    return $this->wrapWithin($gutter, $content, $continuation, $columns - $this->displayWidth($gutter), $columns - $this->displayWidth($continuation));
+  }
+
+  /**
+   * Wraps a line of styled text so its further rows keep its leading spaces.
+   *
+   * The leading spaces are dropped from the further rows when they leave no
+   * room for the widest character of the content.
+   *
+   * @param string $gutter
+   *   The tree prefix drawn before the first row.
+   * @param string $content
+   *   The line to wrap, with any color sequences.
+   * @param string $continuation
+   *   The tree prefix drawn before every further row, ahead of the spaces.
+   *
+   * @return list<string>
+   *   The rows, as wrap() returns them.
+   */
+  public function wrapIndented(string $gutter, string $content, string $continuation): array {
+    $indent = str_repeat(' ', strspn($this->stripAnsi($content), ' '));
+    $room = preg_match(static::WIDE_PATTERN, $content) === 1 ? 2 : 1;
+    $indent = $this->terminal->columns() - $this->displayWidth($continuation . $indent) >= $room ? $indent : '';
+
+    return $this->wrap($gutter, $content, $continuation . $indent);
+  }
+
+  /**
+   * Wraps styled content to given row widths after a gutter.
+   *
+   * Breaks and styles follow wrap().
+   *
+   * @param string $gutter
+   *   The prefix drawn before the first row.
+   * @param string $content
+   *   The text to wrap, with any color sequences.
+   * @param string $continuation
+   *   The prefix drawn before every further row.
+   * @param int $first
+   *   Columns available for content on the first row.
+   * @param int $rest
+   *   Columns available for content on every further row.
+   *
+   * @return list<string>
+   *   The rows. Content that fits, or a width below 1, gives 1 row holding
+   *   the gutter and the content unchanged.
+   */
+  public function wrapWithin(string $gutter, string $content, string $continuation, int $first, int $rest): array {
+    if ($first < 1 || $rest < 1 || $this->displayWidth($content) <= $first) {
+      return [$gutter . $content];
+    }
+
+    $runs = $this->wrapRuns($content);
+    $row_of = $this->wrapRows($runs, $first, $rest);
+    $reset = $this->settings->current()->colors['reset'];
+
+    $rows = [];
+    $row = $gutter;
+    $current = 0;
+    $active = '';
+    $index = 0;
+
+    foreach ($runs as $run) {
+      foreach ($run['units'] as $unit) {
+        $target = $row_of[$index++];
+
+        if ($target === NULL) {
+          continue;
+        }
+
+        while ($target > $current) {
+          $rows[] = $active !== '' ? $row . $reset : $row;
+          $row = $continuation . $active;
+          $current++;
+        }
+
+        $row .= $unit['text'];
+
+        if ($unit['kind'] === 'style') {
+          $active = $unit['text'] === $reset || preg_match('/^\033\[0*m$/', $unit['text']) === 1 ? '' : $active . $unit['text'];
+        }
+      }
+    }
+
+    $rows[] = $row;
+
+    return $rows;
+  }
+
+  /**
+   * Cuts content to the row it starts on, ending a cut row with an ellipsis.
+   *
+   * @param string $gutter
+   *   The prefix drawn before the content.
+   * @param string $content
+   *   The text to fit, with any color sequences.
+   * @param string $ellipsis
+   *   The styled text that ends a cut row.
+   *
+   * @return string
+   *   The row, no wider than the terminal. A gutter that leaves no room for
+   *   the content is cut with it. A terminal narrower than the ellipsis
+   *   gets the cut row alone. A cut row that still overflows, such as 1 wide
+   *   character on a 1 column terminal, is dropped.
+   *
+   * @prompty-module tasks
+   */
+  public function fitRow(string $gutter, string $content, string $ellipsis): string {
+    $columns = $this->terminal->columns();
+    $rows = $this->wrap($gutter, $content, $gutter);
+
+    if (count($rows) === 1 && $this->displayWidth($rows[0]) <= $columns) {
+      return $rows[0];
+    }
+
+    $room = $columns - $this->displayWidth($ellipsis);
+
+    if ($room < 1) {
+      $row = $this->wrapWithin('', $gutter . $content, '', $columns, $columns)[0];
+
+      return $this->displayWidth($row) <= $columns ? $row : '';
+    }
+
+    // The content is wrapped again, narrower by the ellipsis, so the cut row
+    // and the ellipsis fit together.
+    $first = $room - $this->displayWidth($gutter);
+    $row = $first > 0 ? $this->wrapWithin($gutter, $content, $gutter, $first, $first)[0] : $this->wrapWithin('', $gutter . $content, '', $room, $room)[0];
+
+    // A character wider than the room is placed whole by the wrap.
+    if ($this->displayWidth($row) > $room) {
+      $row = '';
+    }
+
+    return $row . $ellipsis;
+  }
+
+  /**
+   * Splits text into grapheme clusters.
+   *
+   * @param string $text
+   *   Text without escape sequences.
+   *
+   * @return list<string>
+   *   The clusters in order. Text that is not valid UTF-8 splits into bytes.
+   */
+  protected function clusters(string $text): array {
+    if (preg_match_all('/./su', $text, $matches) === FALSE) {
+      return str_split($text);
+    }
+
+    $clusters = [];
+
+    foreach ($matches[0] as $char) {
+      $last = array_key_last($clusters);
+
+      if ($last !== NULL && $this->joinsCluster($clusters[$last], $char)) {
+        $clusters[$last] .= $char;
+
+        continue;
+      }
+
+      $clusters[] = $char;
+    }
+
+    return $clusters;
+  }
+
+  /**
+   * Checks whether a character continues the cluster before it.
+   *
+   * Grapheme clusters are formed here rather than with \X, because PCRE2
+   * releases before 10.43 join adjacent pictographic characters such as '◼◻'.
+   *
+   * @param string $cluster
+   *   The cluster so far.
+   * @param string $char
+   *   The next character.
+   *
+   * @return bool
+   *   TRUE for a combining mark, a joiner, a variation selector or a skin
+   *   tone, for any character after a zero-width joiner, and for the second
+   *   regional indicator of a flag.
+   */
+  protected function joinsCluster(string $cluster, string $char): bool {
+    if (str_ends_with($cluster, "\u{200D}") || preg_match('/^[\p{Mn}\p{Me}\x{200D}\x{FE00}-\x{FE0F}\x{1F3FB}-\x{1F3FF}]$/u', $char) === 1) {
+      return TRUE;
+    }
+
+    return preg_match('/^[\x{1F1E6}-\x{1F1FF}]$/u', $cluster) === 1 && preg_match('/^[\x{1F1E6}-\x{1F1FF}]$/u', $char) === 1;
+  }
+
+  /**
+   * Measures the columns a terminal uses to draw 1 grapheme cluster.
+   *
+   * @param string $cluster
+   *   A grapheme cluster, or a single byte of text that is not valid UTF-8.
+   *
+   * @return int
+   *   2 for a cluster holding a wide character, 0 for a cluster of combining
+   *   marks and format characters alone, otherwise 1.
+   */
+  protected function clusterWidth(string $cluster): int {
+    if (preg_match(static::WIDE_PATTERN, $cluster) === 1) {
+      return 2;
+    }
+
+    return preg_match('/^[\p{Mn}\p{Me}\p{Cf}]+$/u', $cluster) === 1 ? 0 : 1;
+  }
+
+  /**
+   * Splits styled content into alternating runs of spaces and words.
+   *
+   * A color sequence belongs to the run it sits in and has no width.
+   *
+   * @param string $content
+   *   The text to split, with any color sequences.
+   *
+   * @return list<array{space: bool, width: int, units: list<array{text: string, kind: string, width: int}>}>
+   *   The runs in order. A unit is a color sequence ('style'), a space
+   *   ('space') or a grapheme cluster ('char').
+   */
+  protected function wrapRuns(string $content): array {
+    // Text that is not valid UTF-8 fails the /u match and splits by byte.
+    if (preg_match_all('/\033\[[0-9;:]*m| |./su', $content, $matches) === FALSE) {
+      preg_match_all('/\033\[[0-9;:]*m| |./s', $content, $matches);
+    }
+
+    $units = [];
+
+    foreach ($matches[0] as $text) {
+      $kind = match (TRUE) {
+        preg_match('/^\033\[[0-9;:]*m$/', $text) === 1 => 'style',
+        $text === ' ' => 'space',
+        default => 'char',
+      };
+      $previous = end($units);
+
+      if ($kind === 'char' && $previous !== FALSE && $previous['kind'] === 'char' && $this->joinsCluster($previous['text'], $text)) {
+        $text = $previous['text'] . $text;
+        array_pop($units);
+      }
+
+      $width = $kind === 'char' ? $this->clusterWidth($text) : (int) ($kind === 'space');
+      $units[] = ['text' => $text, 'kind' => $kind, 'width' => $width];
+    }
+
+    $runs = [];
+
+    foreach ($units as $unit) {
+      $last = array_key_last($runs);
+
+      if ($last === NULL || ($unit['kind'] !== 'style' && $runs[$last]['space'] !== ($unit['kind'] === 'space'))) {
+        $runs[] = ['space' => $unit['kind'] === 'space', 'width' => 0, 'units' => []];
+        $last = array_key_last($runs);
+      }
+
+      $runs[$last]['units'][] = $unit;
+      $runs[$last]['width'] += $unit['width'];
+    }
+
+    return $runs;
+  }
+
+  /**
+   * Assigns each unit of the wrapped runs to a row.
+   *
+   * @param list<array{space: bool, width: int, units: list<array{text: string, kind: string, width: int}>}> $runs
+   *   Runs from wrapRuns().
+   * @param int $first
+   *   Columns available on the first row.
+   * @param int $rest
+   *   Columns available on every further row.
+   *
+   * @return list<int|null>
+   *   The row of each unit in order, or NULL for a space dropped at a break.
+   */
+  protected function wrapRows(array $runs, int $first, int $rest): array {
+    $row_of = [];
+    $row = 0;
+    $used = 0;
+    $available = $first;
+    $is_break_due = FALSE;
+
+    foreach ($runs as $index => $run) {
+      // Spaces before the first word are content, so they wrap like a word.
+      if ($run['space'] && ($row > 0 || $used > 0)) {
+        $is_kept = $used + $run['width'] + ($runs[$index + 1]['width'] ?? 0) <= $available;
+
+        foreach ($run['units'] as $unit) {
+          $row_of[] = $is_kept || $unit['kind'] === 'style' ? $row : NULL;
+        }
+
+        $used += $is_kept ? $run['width'] : 0;
+        $is_break_due = !$is_kept;
+
+        continue;
+      }
+
+      if ($is_break_due || $used + $run['width'] > $available) {
+        if ($used > 0) {
+          $row++;
+          $used = 0;
+          $available = $rest;
+        }
+
+        $is_break_due = FALSE;
+      }
+
+      foreach ($run['units'] as $unit) {
+        if ($used > 0 && $used + $unit['width'] > $available) {
+          $row++;
+          $used = 0;
+          $available = $rest;
+        }
+
+        $row_of[] = $row;
+        $used += $unit['width'];
+      }
+    }
+
+    return $row_of;
+  }
+
+}

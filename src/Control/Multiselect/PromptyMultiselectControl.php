@@ -85,7 +85,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
     }
 
     $this->scrollToFocus();
-    $given_keys ??= $this->prompty->isInteractive() ? NULL : $this->defaultKeys;
+    $given_keys ??= $this->isInteractive() ? NULL : $this->defaultKeys;
 
     return $this->answer($given_keys === NULL ? NULL : $this->ordered($given_keys));
   }
@@ -161,7 +161,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    */
   #[\Override]
   protected function display(mixed $answer): string {
-    return $answer === [] ? $this->prompty->label('none') : implode(', ', array_map($this->optionDisplay(...), $answer));
+    return $answer === [] ? $this->style->label('none') : implode(', ', array_map($this->optionDisplay(...), $answer));
   }
 
   /**
@@ -187,7 +187,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    */
   #[\Override]
   protected function marker(int $index): string {
-    return $this->prompty->color($this->prompty->symbol($this->isChecked($index) ? 'check_on' : 'check_off'), $this->isHighlighted($index) ? 'green' : 'dim') . ' ';
+    return $this->style->mark($this->isChecked($index) ? 'check_on' : 'check_off', $this->isHighlighted($index) ? 'green' : 'dim') . ' ';
   }
 
   /**
@@ -265,7 +265,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    */
   protected function assertOrder(string|\Closure $order): void {
     if (is_string($order) && !in_array($order, ['options', 'default', 'selection'], TRUE)) {
-      throw new \InvalidArgumentException($this->prompty->printable(sprintf('Order "%s" for "%s" is not valid. Use "options", "default" or "selection".', $order, $this->label)));
+      throw new \InvalidArgumentException($this->text->printable(sprintf('Order "%s" for "%s" is not valid. Use "options", "default" or "selection".', $order, $this->label)));
     }
   }
 
@@ -291,9 +291,9 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
         $result = $order($a, $b);
 
         if (!is_int($result)) {
-          $this->prompty->teardownTty();
+          $this->runtime->terminal->restore();
 
-          throw new \UnexpectedValueException($this->prompty->printable(sprintf('Order for "%s" returned %s. An order closure compares 2 option keys and returns an int, as for usort().', $this->label, get_debug_type($result))));
+          throw new \UnexpectedValueException($this->text->printable(sprintf('Order for "%s" returned %s. An order closure compares 2 option keys and returns an int, as for usort().', $this->label, get_debug_type($result))));
         }
 
         return $result;

@@ -41,7 +41,7 @@ class PromptyConfirmControl extends PromptyControl {
 
     $given = $this->discovered === NULL ? NULL : $this->discoveredBool($this->discovered);
 
-    return $this->answer($given ?? ($this->prompty->isInteractive() ? NULL : $this->isYes));
+    return $this->answer($given ?? ($this->isInteractive() ? NULL : $this->isYes));
   }
 
   /**
@@ -112,7 +112,7 @@ class PromptyConfirmControl extends PromptyControl {
    */
   #[\Override]
   protected function display(mixed $answer): string {
-    return $this->prompty->label($answer ? 'yes' : 'no');
+    return $this->style->label($answer ? 'yes' : 'no');
   }
 
   /**
@@ -120,9 +120,9 @@ class PromptyConfirmControl extends PromptyControl {
    */
   #[\Override]
   protected function inputLines(): array {
-    $choices = $this->choice('yes', $this->isYes) . ' ' . $this->prompty->color($this->prompty->label('separator'), 'dim') . ' ' . $this->choice('no', !$this->isYes);
+    $choices = $this->choice('yes', $this->isYes) . ' ' . $this->style->color($this->style->label('separator'), 'dim') . ' ' . $this->choice('no', !$this->isYes);
 
-    return $this->prompty->wrap($this->gutter(), $choices, $this->gutter());
+    return $this->text->wrap($this->gutter(), $choices, $this->gutter());
   }
 
   /**
@@ -145,11 +145,11 @@ class PromptyConfirmControl extends PromptyControl {
    *   The answer after its radio symbol.
    */
   protected function choice(string $name, bool $is_focused): string {
-    $text = $this->prompty->label($name);
+    $text = $this->style->label($name);
 
     return $is_focused
-      ? $this->prompty->color($this->prompty->symbol('radio_on'), 'green') . ' ' . $text
-      : $this->prompty->color($this->prompty->symbol('radio_off'), 'dim') . ' ' . $this->prompty->color($text, 'dim');
+      ? $this->style->mark('radio_on', 'green') . ' ' . $text
+      : $this->style->mark('radio_off', 'dim') . ' ' . $this->style->color($text, 'dim');
   }
 
   /**
@@ -184,7 +184,7 @@ class PromptyConfirmControl extends PromptyControl {
 
     $accepted = implode(', ', [...$config['truthy'], ...$config['falsy']]);
 
-    throw new \InvalidArgumentException($this->prompty->printable(sprintf('Discovered value "%s" for "%s" is not a valid answer. Accepted values: %s.', $display, $this->label, $accepted)));
+    throw new \InvalidArgumentException($this->text->printable(sprintf('Discovered value "%s" for "%s" is not a valid answer. Accepted values: %s.', $display, $this->label, $accepted)));
   }
 
 }

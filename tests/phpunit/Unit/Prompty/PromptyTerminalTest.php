@@ -1,0 +1,252 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
+
+use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyConfig;
+use AlexSkrypnyk\Prompty\PromptyRuntime;
+use AlexSkrypnyk\Prompty\PromptySettings;
+use AlexSkrypnyk\Prompty\PromptyTerminal;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+
+/**
+ * Tests for the terminal session and the cursor.
+ */
+#[CoversClass(PromptyTerminal::class)]
+#[CoversClass(Prompty::class)]
+#[CoversClass(PromptyRuntime::class)]
+#[Group('module:input')]
+final class PromptyTerminalTest extends PromptyTestCase {
+
+  protected const string RAW = 'stty -echo -icanon -isig -ixon -iexten min 1 time 0';
+
+  /**
+   * The commands run and the bytes written, in order.
+   *
+   * @var \ArrayObject<int, string>
+   */
+  protected \ArrayObject $log;
+
+  protected function setUp(): void {
+    parent::setUp();
+    $this->log = new \ArrayObject();
+  }
+
+  public function testSessionSwitchesToRawModeAndBack(): void {
+    $terminal = $this->createTerminal('cooked');
+
+    $this->assertFalse($terminal->isActive());
+    $this->assertTrue($terminal->begin(TRUE));
+    $this->assertTrue($terminal->isActive());
+    $this->assertSame(['stty -g', "\033[?25l", self::RAW], $this->log->exchangeArray([]));
+
+    $terminal->finish();
+    $this->assertFalse($terminal->isActive());
+    $this->assertSame(['stty cooked', "\033[?25h"], $this->log->exchangeArray([]));
+
+    $this->assertTrue($terminal->begin(TRUE), 'A finished session can begin again.');
+  }
+
+  public function testOnlyTheFirstCallerOwnsTheSession(): void {
+    $terminal = $this->createTerminal('cooked');
+    $terminal->begin(TRUE);
+    $this->log->exchangeArray([]);
+
+    $this->assertFalse($terminal->begin(TRUE));
+    $this->assertFalse($terminal->begin(FALSE));
+    $this->assertSame([], $this->log->getArrayCopy());
+  }
+
+  #[DataProvider('dataProviderSessionWithoutRawMode')]
+  public function testSessionWithoutRawMode(bool $is_raw, array $expected): void {
+    $terminal = $this->createTerminal('');
+
+    $this->assertTrue($terminal->begin($is_raw));
+    $this->assertFalse($terminal->begin($is_raw));
+    $terminal->suspend();
+    $terminal->resume();
+    $terminal->restore();
+    $terminal->finish();
+
+    $this->assertFalse($terminal->isActive());
+    $this->assertSame($expected, $this->log->getArrayCopy());
+  }
+
+  public static function dataProviderSessionWithoutRawMode(): \Iterator {
+    yield 'not asked for' => [FALSE, []];
+    yield 'stdin is not a terminal' => [TRUE, ['stty -g']];
+  }
+
+  public function testSuspendLeavesRawModeUntilResume(): void {
+    $terminal = $this->createTerminal('cooked');
+    $terminal->begin(TRUE);
+    $this->log->exchangeArray([]);
+
+    $terminal->suspend();
+    $terminal->resume();
+
+    $this->assertTrue($terminal->isActive());
+    $this->assertSame(['stty cooked', self::RAW], $this->log->getArrayCopy());
+  }
+
+  public function testRestoreKeepsTheSessionAndRunsOnce(): void {
+    $terminal = $this->createTerminal('cooked');
+    $terminal->begin(TRUE);
+    $this->log->exchangeArray([]);
+
+    $terminal->restore();
+    $terminal->resume();
+    $terminal->restore();
+    $terminal->finish();
+
+    $this->assertSame(['stty cooked', "\033[?25h"], $this->log->getArrayCopy());
+  }
+
+  public function testTargetThatThrowsLeavesTheTerminalAlone(): void {
+    $terminal = $this->createTerminal('cooked', static fn(string $chunk): never => throw new \RuntimeException('Printer is out of paper'));
+
+    try {
+      $terminal->begin(TRUE);
+      $this->fail('The target did not throw.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertSame('Printer is out of paper', $exception->getMessage());
+    }
+
+    $this->assertFalse($terminal->isActive());
+    $this->assertSame(['stty -g'], $this->log->getArrayCopy());
+  }
+
+  public function testSttyReadsStdin(): void {
+    // 'stty -g' prints nothing when STDIN is not a terminal. Windows has no
+    // stty.
+    $is_tty = PHP_OS_FAMILY !== 'Windows' && stream_isatty(STDIN);
+    $terminal = $this->promptyRuntime($this->createInstance())->terminal;
+
+    $saved = $this->callProtected($terminal, 'stty', '-g');
+
+    $this->assertIsString($saved);
+    $this->assertSame($is_tty, $saved !== '');
+    $this->assertSame(trim($saved), $saved);
+  }
+
+  #[DataProvider('dataProviderCursorVisibility')]
+  public function testCursorVisibility(string $method, string $expected): void {
+    $terminal = $this->promptyRuntime($this->createInstance())->terminal;
+
+    // Asserts on the raw escape sequence, which captureOutput() strips.
+    ob_start();
+    $this->callProtected($terminal, $method);
+    $output = ob_get_clean();
+
+    $this->assertSame($expected, $output);
+  }
+
+  public static function dataProviderCursorVisibility(): \Iterator {
+    yield 'show cursor' => ['showCursor', "\033[?25h"];
+    yield 'hide cursor' => ['hideCursor', "\033[?25l"];
+  }
+
+  #[Group('module:text')]
+  public function testStandaloneWidgetReleasesTheTerminal(): void {
+    $p = $this->createAndSetInstance(['unicode' => FALSE]);
+    $stream = fopen('php://memory', 'r+');
+    $this->assertIsResource($stream);
+    fwrite($stream, 'Pie' . self::KEY_ENTER);
+    rewind($stream);
+    $this->promptyRuntime($p)->readFrom($stream);
+    $was_active = NULL;
+
+    $this->captureOutput(function () use ($p, &$was_active): void {
+      Prompty::text('Dish', validate: function () use ($p, &$was_active): ?string {
+        $was_active = $this->promptyRuntime($p)->terminal->isActive();
+
+        return NULL;
+      });
+    });
+
+    $this->assertTrue($was_active);
+    $this->assertTerminalReleased();
+    fclose($stream);
+  }
+
+  /**
+   * Tests that a widget called by a step's callback draws at the top level.
+   */
+  #[Group('module:text')]
+  #[Group('module:flow')]
+  public function testWidgetInsideStepCallbackDrawsAtTopLevel(): void {
+    $active = [];
+
+    $r = $this->promptyRunScript(function () use (&$active): void {
+      Prompty::flow()
+        ->text('course', 'Course')
+        ->children()
+          ->text('dish', 'Dish', validate: function () use (&$active): ?string {
+            $instance = $this->getStaticProperty('instance');
+            $this->assertInstanceOf(Prompty::class, $instance);
+            $terminal = $this->promptyRuntime($instance)->terminal;
+            Prompty::text('Garnish');
+            $active[] = $terminal->isActive();
+
+            return NULL;
+          })
+        ->end()
+        ->run();
+    }, 'Main' . self::KEY_ENTER . 'Pie' . self::KEY_ENTER . 'Mint' . self::KEY_ENTER);
+
+    $this->assertSame(['course' => 'Main', 'dish' => 'Pie'], Prompty::results());
+    $this->assertSame([TRUE], $active, 'The nested widget ended the session of the flow.');
+    $this->assertMatchesRegularExpression('/^\S  Garnish$/m', $r['output']);
+    $this->assertMatchesRegularExpression('/^\S  \S  Dish$/m', $r['output']);
+    $this->assertTerminalReleased();
+  }
+
+  /**
+   * Create a terminal that logs its commands instead of running them.
+   *
+   * @param string $settings
+   *   What 'stty -g' prints.
+   * @param \Closure|null $write
+   *   Receives the bytes written, or NULL to log them.
+   */
+  protected function createTerminal(string $settings, ?\Closure $write = NULL): PromptyTerminal {
+    $log = $this->log;
+    $write ??= $log->append(...);
+
+    $terminal = new class(new PromptySettings(new PromptyConfig()), $write) extends PromptyTerminal {
+
+      /**
+       * The commands run.
+       *
+       * @var \ArrayObject<int, string>
+       */
+      public \ArrayObject $log;
+
+      /**
+       * What 'stty -g' prints.
+       */
+      public string $printed = '';
+
+      /**
+       * {@inheritdoc}
+       */
+      #[\Override]
+      protected function stty(string $arguments): string {
+        $this->log->append('stty ' . $arguments);
+
+        return $arguments === '-g' ? $this->printed : '';
+      }
+
+    };
+    $terminal->log = $log;
+    $terminal->printed = $settings;
+
+    return $terminal;
+  }
+
+}

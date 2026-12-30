@@ -220,7 +220,6 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
 
     $this->assertSame($level, ob_get_level());
     $this->assertNull($this->getStaticProperty('instance'));
-    $this->assertFalse($this->getStaticProperty('isInFlow'));
   }
 
   #[Group('module:text')]
@@ -242,7 +241,7 @@ final class PromptyThrowOnInvalidTest extends PromptyTestCase {
     }
 
     $this->assertSame($level, ob_get_level());
-    $this->assertFalse($this->getStaticProperty('isInFlow'));
+    $this->assertTerminalReleased();
   }
 
   #[DataProvider('dataProviderExceptionMessage')]

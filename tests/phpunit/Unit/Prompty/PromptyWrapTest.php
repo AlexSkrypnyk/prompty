@@ -7,6 +7,9 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyOutput;
+use AlexSkrypnyk\Prompty\PromptyTerminal;
+use AlexSkrypnyk\Prompty\PromptyText;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,6 +21,9 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyOutput::class)]
+#[CoversClass(PromptyTerminal::class)]
+#[CoversClass(PromptyText::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:base')]
@@ -44,7 +50,7 @@ final class PromptyWrapTest extends PromptyTestCase {
   public function testDisplayWidth(string $text, int $expected): void {
     $p = $this->createInstance();
 
-    $this->assertSame($expected, $this->callProtected($p, 'displayWidth', $text));
+    $this->assertSame($expected, $this->promptyRuntime($p)->text->displayWidth($text));
   }
 
   public static function dataProviderDisplayWidth(): \Iterator {
@@ -88,7 +94,7 @@ final class PromptyWrapTest extends PromptyTestCase {
   public function testWrap(int $width, string $gutter, string $content, string $continuation, array $expected): void {
     $p = $this->createInstance(['ansi' => FALSE, 'width' => $width]);
 
-    $this->assertSame($expected, $this->callProtectedLines($p, 'wrap', $gutter, $content, $continuation));
+    $this->assertSame($expected, $this->promptyRuntime($p)->text->wrap($gutter, $content, $continuation));
   }
 
   public static function dataProviderWrap(): \Iterator {
@@ -147,7 +153,7 @@ final class PromptyWrapTest extends PromptyTestCase {
   public function testWrapIndented(int $width, string $content, array $expected): void {
     $p = $this->createInstance(['ansi' => FALSE, 'width' => $width]);
 
-    $this->assertSame($expected, $this->callProtectedLines($p, 'wrapIndented', '|  ', $content, '|  '));
+    $this->assertSame($expected, $this->promptyRuntime($p)->text->wrapIndented('|  ', $content, '|  '));
   }
 
   public static function dataProviderWrapIndented(): \Iterator {
@@ -171,7 +177,7 @@ final class PromptyWrapTest extends PromptyTestCase {
   public function testWrapIndentedMeasuresSpacesInsideStyle(): void {
     $p = $this->createInstance(['ansi' => TRUE, 'width' => 12]);
 
-    $lines = $this->callProtectedLines($p, 'wrapIndented', '| ', "\033[2m  one two three\033[0m", '| ');
+    $lines = $this->promptyRuntime($p)->text->wrapIndented('| ', "\033[2m  one two three\033[0m", '| ');
 
     $this->assertSame(["| \033[2m  one two\033[0m", "|   \033[2mthree\033[0m"], $lines);
   }
@@ -222,7 +228,7 @@ final class PromptyWrapTest extends PromptyTestCase {
   public function testWrapReopensStyleAfterTheContinuation(): void {
     $p = $this->createInstance(['ansi' => TRUE, 'width' => 10]);
 
-    $lines = $this->callProtectedLines($p, 'wrap', '| ', "\033[2mone two three\033[0m", '| ');
+    $lines = $this->promptyRuntime($p)->text->wrap('| ', "\033[2mone two three\033[0m", '| ');
 
     $this->assertSame(["| \033[2mone two\033[0m", "| \033[2mthree\033[0m"], $lines);
   }
@@ -230,7 +236,7 @@ final class PromptyWrapTest extends PromptyTestCase {
   public function testWrapClosesEveryStyleAtBreak(): void {
     $p = $this->createInstance(['ansi' => TRUE, 'width' => 10]);
 
-    $lines = $this->callProtectedLines($p, 'wrap', '| ', "\033[2mone\033[0m \033[31mtwo three\033[0m", "\033[90m|\033[0m ");
+    $lines = $this->promptyRuntime($p)->text->wrap('| ', "\033[2mone\033[0m \033[31mtwo three\033[0m", "\033[90m|\033[0m ");
 
     $this->assertSame(["| \033[2mone\033[0m \033[31mtwo\033[0m", "\033[90m|\033[0m \033[31mthree\033[0m"], $lines);
   }
@@ -260,7 +266,7 @@ final class PromptyWrapTest extends PromptyTestCase {
   public function testWrapSplitsTextThatIsNotUtf8ByByte(): void {
     $p = $this->createInstance(['ansi' => FALSE, 'width' => 8]);
 
-    $lines = $this->callProtectedLines($p, 'wrap', '|  ', "Plum\xff compote", '|  ');
+    $lines = $this->promptyRuntime($p)->text->wrap('|  ', "Plum\xff compote", '|  ');
 
     $this->assertSame(["|  Plum\xff", '|  compo', '|  te'], $lines);
   }
@@ -269,7 +275,7 @@ final class PromptyWrapTest extends PromptyTestCase {
     $this->setRawEnv('COLUMNS', '100');
     $p = $this->createInstance(['width' => 42]);
 
-    $this->assertSame(42, $this->callProtected($p, 'columns'));
+    $this->assertSame(42, $this->promptyRuntime($p)->terminal->columns());
   }
 
   #[DataProvider('dataProviderColumnsReadsEnvironment')]
@@ -277,7 +283,7 @@ final class PromptyWrapTest extends PromptyTestCase {
     $this->setRawEnv('COLUMNS', $value);
     $p = $this->createInstance(['width' => 0]);
 
-    $this->assertSame($expected, $this->callProtected($p, 'columns'));
+    $this->assertSame($expected, $this->promptyRuntime($p)->terminal->columns());
   }
 
   public static function dataProviderColumnsReadsEnvironment(): \Iterator {
@@ -288,12 +294,11 @@ final class PromptyWrapTest extends PromptyTestCase {
   #[DataProvider('dataProviderColumnsIgnoresInvalidEnvironment')]
   public function testColumnsIgnoresInvalidEnvironment(string $value): void {
     $this->setRawEnv('COLUMNS', NULL);
-    $fallback = $this->callProtected($this->createInstance(['width' => 0]), 'columns');
+    $fallback = $this->promptyRuntime($this->createInstance(['width' => 0]))->terminal->columns();
 
     $this->setRawEnv('COLUMNS', $value);
-    $columns = $this->callProtected($this->createInstance(['width' => 0]), 'columns');
+    $columns = $this->promptyRuntime($this->createInstance(['width' => 0]))->terminal->columns();
 
-    $this->assertIsInt($fallback);
     $this->assertGreaterThan(0, $fallback);
     $this->assertSame($fallback, $columns);
   }
@@ -311,15 +316,15 @@ final class PromptyWrapTest extends PromptyTestCase {
     $p = $this->createInstance(['width' => 0]);
     $this->configureInstance($p, output: static fn(string $chunk): null => NULL);
 
-    $this->assertSame(50, $this->callProtected($p, 'columns'));
+    $this->assertSame(50, $this->promptyRuntime($p)->terminal->columns());
 
     $this->setRawEnv('COLUMNS', '70');
-    $this->assertSame(50, $this->callProtected($p, 'columns'));
+    $this->assertSame(50, $this->promptyRuntime($p)->terminal->columns());
 
-    $this->callProtected($p, 'printLines', ['Plum compote']);
-    $this->callProtected($p, 'printLines', ['Lemon tart']);
+    $this->promptyRuntime($p)->output->printLines(['Plum compote']);
+    $this->promptyRuntime($p)->output->printLines(['Lemon tart']);
 
-    $columns = $this->callProtected($p, 'columns');
+    $columns = $this->promptyRuntime($p)->terminal->columns();
     $this->assertSame(50, $columns);
   }
 
@@ -328,14 +333,14 @@ final class PromptyWrapTest extends PromptyTestCase {
     $p = $this->createInstance(['width' => 0]);
     $this->configureInstance($p, output: static fn(string $chunk): null => NULL);
 
-    $this->assertSame(50, $this->callProtected($p, 'columns'));
+    $this->assertSame(50, $this->promptyRuntime($p)->terminal->columns());
 
     $this->setRawEnv('COLUMNS', '70');
-    $this->setProperty($p, 'columnsMeasuredAt', microtime(TRUE) - 2);
-    $this->assertSame(50, $this->callProtected($p, 'columns'), 'An expired width is kept until the frame is printed.');
+    $this->setProperty($this->promptyRuntime($p)->terminal, 'columnsMeasuredAt', microtime(TRUE) - 2);
+    $this->assertSame(50, $this->promptyRuntime($p)->terminal->columns(), 'An expired width is kept until the frame is printed.');
 
-    $this->callProtected($p, 'printLines', ['Plum compote']);
-    $this->assertSame(70, $this->callProtected($p, 'columns'));
+    $this->promptyRuntime($p)->output->printLines(['Plum compote']);
+    $this->assertSame(70, $this->promptyRuntime($p)->terminal->columns());
   }
 
   public function testColumnsAreMeasuredAgainWhenFrameStartsAfterRefreshWindow(): void {
@@ -343,13 +348,13 @@ final class PromptyWrapTest extends PromptyTestCase {
     $p = $this->createInstance(['width' => 0]);
     $this->configureInstance($p, output: static fn(string $chunk): null => NULL);
 
-    $this->callProtected($p, 'columns');
-    $this->callProtected($p, 'printLines', ['Plum compote']);
+    $this->promptyRuntime($p)->terminal->columns();
+    $this->promptyRuntime($p)->output->printLines(['Plum compote']);
 
     $this->setRawEnv('COLUMNS', '70');
-    $this->setProperty($p, 'columnsMeasuredAt', microtime(TRUE) - 2);
+    $this->setProperty($this->promptyRuntime($p)->terminal, 'columnsMeasuredAt', microtime(TRUE) - 2);
 
-    $this->assertSame(70, $this->callProtected($p, 'columns'));
+    $this->assertSame(70, $this->promptyRuntime($p)->terminal->columns());
   }
 
   public function testTerminalWidthLeavesFrameWidthUnfixed(): void {
@@ -357,21 +362,21 @@ final class PromptyWrapTest extends PromptyTestCase {
     $p = $this->createAndSetInstance(['width' => 0]);
 
     $this->assertSame(50, Prompty::terminalWidth());
-    $this->assertNull($this->getProperty($p, 'columns'));
+    $this->assertNull($this->getProperty($this->promptyRuntime($p)->terminal, 'columns'));
   }
 
   public function testTerminalWidthMeasuresAgainAfterRefreshWindow(): void {
     $this->setRawEnv('COLUMNS', '50');
     $p = $this->createAndSetInstance(['width' => 0]);
 
-    $this->assertSame(50, $this->callProtected($p, 'columns'));
+    $this->assertSame(50, $this->promptyRuntime($p)->terminal->columns());
 
     $this->setRawEnv('COLUMNS', '70');
     $this->assertSame(50, Prompty::terminalWidth());
 
-    $this->setProperty($p, 'columnsMeasuredAt', microtime(TRUE) - 2);
+    $this->setProperty($this->promptyRuntime($p)->terminal, 'columnsMeasuredAt', microtime(TRUE) - 2);
     $this->assertSame(70, Prompty::terminalWidth());
-    $this->assertSame(50, $this->callProtected($p, 'columns'), 'The frame keeps its width.');
+    $this->assertSame(50, $this->promptyRuntime($p)->terminal->columns(), 'The frame keeps its width.');
   }
 
   public function testColumnsRecordMeasurementTime(): void {
@@ -379,9 +384,9 @@ final class PromptyWrapTest extends PromptyTestCase {
     $p = $this->createInstance(['width' => 0]);
 
     $before = microtime(TRUE);
-    $this->callProtected($p, 'columns');
+    $this->promptyRuntime($p)->terminal->columns();
 
-    $measured_at = $this->getProperty($p, 'columnsMeasuredAt');
+    $measured_at = $this->getProperty($this->promptyRuntime($p)->terminal, 'columnsMeasuredAt');
     $this->assertIsFloat($measured_at);
     $this->assertGreaterThanOrEqual($before, $measured_at);
     $this->assertLessThanOrEqual(microtime(TRUE), $measured_at);
@@ -390,11 +395,11 @@ final class PromptyWrapTest extends PromptyTestCase {
   public function testColumnsSkipMeasurementWithConfiguredWidth(): void {
     $p = $this->createInstance(['width' => 42]);
 
-    $this->callProtected($p, 'columns');
+    $this->promptyRuntime($p)->terminal->columns();
 
-    $this->assertNull($this->getProperty($p, 'columns'));
-    $this->assertNull($this->getProperty($p, 'detectedColumns'));
-    $this->assertEqualsWithDelta(0.0, $this->getProperty($p, 'columnsMeasuredAt'), PHP_FLOAT_EPSILON);
+    $this->assertNull($this->getProperty($this->promptyRuntime($p)->terminal, 'columns'));
+    $this->assertNull($this->getProperty($this->promptyRuntime($p)->terminal, 'detectedColumns'));
+    $this->assertEqualsWithDelta(0.0, $this->getProperty($this->promptyRuntime($p)->terminal, 'columnsMeasuredAt'), PHP_FLOAT_EPSILON);
   }
 
   public function testMeasureColumnsFallsBackWithoutTerminal(): void {
@@ -405,7 +410,7 @@ final class PromptyWrapTest extends PromptyTestCase {
     $this->setRawEnv('COLUMNS', '');
     $p = $this->createInstance(['width' => 0]);
 
-    $this->assertSame(80, $this->callProtected($p, 'measureColumns'));
+    $this->assertSame(80, $this->callProtected($this->promptyRuntime($p)->terminal, 'measureColumns'));
   }
 
   /**
@@ -421,7 +426,7 @@ final class PromptyWrapTest extends PromptyTestCase {
     $p = $this->createInstance(['width' => 10]);
     $this->configureInstance($p, output: static fn(string $chunk): null => NULL);
 
-    $this->assertSame($expected, $this->callProtected($p, 'printLines', $lines));
+    $this->assertSame($expected, $this->promptyRuntime($p)->output->printLines($lines));
   }
 
   public static function dataProviderPrintLinesCountsRows(): \Iterator {

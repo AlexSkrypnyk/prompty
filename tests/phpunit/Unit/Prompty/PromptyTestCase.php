@@ -57,7 +57,7 @@ abstract class PromptyTestCase extends TestCase {
     $this->promptySetStatic('instance', $p);
 
     if ($is_in_flow) {
-      $this->promptySetStatic('isInFlow', TRUE);
+      $this->promptyRuntime($p)->terminal->begin(FALSE);
     }
 
     return $p;
@@ -73,7 +73,16 @@ abstract class PromptyTestCase extends TestCase {
    */
   protected function configureInstance(Prompty $p, mixed ...$options): void {
     $runtime = $this->promptyRuntime($p);
-    $runtime->settings()->apply($options, $runtime->input());
+    $runtime->settings->apply($options, $runtime->input());
+  }
+
+  /**
+   * Assert that the singleton holds no terminal session.
+   */
+  protected function assertTerminalReleased(): void {
+    $p = $this->getStaticProperty('instance');
+    $this->assertInstanceOf(Prompty::class, $p);
+    $this->assertFalse($this->promptyRuntime($p)->terminal->isActive());
   }
 
   /**

@@ -39,7 +39,7 @@ class PromptyPauseControl extends PromptyControl {
     $this->isEnterOnly = $enter_only;
     $this->shouldErase = $erase;
 
-    return $this->answer($this->prompty->isInteractive() ? NULL : TRUE);
+    return $this->answer($this->isInteractive() ? NULL : TRUE);
   }
 
   /**
@@ -107,7 +107,7 @@ class PromptyPauseControl extends PromptyControl {
     }
 
     $this->prompty->settleOpen($answer, $this->open);
-    $this->prompty->clearRows($rows);
+    $this->runtime->output->clearRows($rows);
 
     return $answer;
   }
@@ -150,7 +150,7 @@ class PromptyPauseControl extends PromptyControl {
   protected function cancelledLines(): array {
     return [
       ...$this->prompty->renderLabel($this->drawnLabel, 'active', 'red', $this->depth, $this->open),
-      $this->gutter() . $this->prompty->color($this->prompty->label('cancelled'), 'red'),
+      $this->gutter() . $this->style->color($this->style->label('cancelled'), 'red'),
       $this->prefix(),
     ];
   }

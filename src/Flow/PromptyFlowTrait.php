@@ -57,9 +57,9 @@ trait PromptyFlowTrait {
 
     $replaced = $p->settings->override($config, $p->runtime->input());
     $p->results = [];
-    $p->rows = 0;
+    $p->output->resetRows();
     $p->resetStepBack();
-    static::$isInFlow = TRUE;
+    $is_owner = FALSE;
 
     try {
       $p->assertSteps($steps);
@@ -68,20 +68,7 @@ trait PromptyFlowTrait {
         'numbering' => $numbering,
       ];
 
-      if ($p->settings->config()->isInteractive) {
-        $p->setupTty();
-      }
-
-      if ($p->prevTty !== NULL) {
-        // @codeCoverageIgnoreStart
-        // Restore the terminal on a fatal error, which skips the finally
-        // below. teardownTty() clears prevTty, so this is a no-op once the
-        // finally has run.
-        register_shutdown_function(function () use ($p): void {
-          $p->teardownTty();
-        });
-        // @codeCoverageIgnoreEnd
-      }
+      $is_owner = $p->terminal->begin($p->runtime->isReadingTerminal());
 
       $p->drawFlowMessage('intro', $intro);
 
@@ -98,9 +85,9 @@ trait PromptyFlowTrait {
       catch (\Throwable $throwable) {
         // The walk marks a step drawn only once it returns, so the rows a
         // throwing step printed count too.
-        if ($p->hasDrawn || $p->rows > 0) {
+        if ($p->hasDrawn || $p->output->rows() > 0) {
           $p->hasDrawn = TRUE;
-          $p->drawFlowMessage('failed', $failed ?? $p->label('failed'));
+          $p->drawFlowMessage('failed', $failed ?? $p->style->label('failed'));
         }
 
         throw $throwable;
@@ -117,12 +104,14 @@ trait PromptyFlowTrait {
       return $p->results;
     }
     finally {
-      $p->teardownTty();
+      if ($is_owner) {
+        $p->terminal->finish();
+      }
+
       $p->pending = NULL;
       $p->hasDrawn = FALSE;
-      $p->rows = 0;
+      $p->output->resetRows();
       $p->resetStepBack();
-      static::$isInFlow = FALSE;
       $p->settings->restore($replaced);
     }
   }
@@ -157,7 +146,7 @@ trait PromptyFlowTrait {
       return;
     }
 
-    $this->printLines($parameter === 'intro' ? $this->renderIntro($message) : $this->renderOutro($message, !$this->hasDrawn, $parameter === 'failed' ? 'red' : 'green'));
+    $this->output->printLines($parameter === 'intro' ? $this->renderIntro($message) : $this->renderOutro($message, !$this->hasDrawn, $parameter === 'failed' ? 'red' : 'green'));
   }
 
   /**
@@ -187,7 +176,7 @@ trait PromptyFlowTrait {
 
       /** @var string $key */
       $key = $step['__key'];
-      $name = $this->settings->config()->envPrefix . strtoupper($key);
+      $name = $this->settings->current()->envPrefix . strtoupper($key);
 
       // The name is checked rather than the key, so a prefix that cannot be
       // exported is caught as well as a key that cannot.
@@ -265,7 +254,7 @@ trait PromptyFlowTrait {
       $this->pending = ['key' => $key, 'depth' => $depth, 'rest' => $rest];
       $place = $this->placeStep($step, $rest, $depth, $options, $number_prefix, $numbered);
       $numbered += $place['number'] === NULL ? 0 : 1;
-      $config = $this->settings->config();
+      $config = $this->settings->current();
       $env_value = getenv($config->envPrefix . strtoupper($key));
 
       $ctx = [

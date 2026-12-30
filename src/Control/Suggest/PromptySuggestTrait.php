@@ -79,7 +79,9 @@ trait PromptySuggestTrait {
     ?callable $validate = NULL,
     ?array $ctx = NULL,
   ): ?string {
-    return (new PromptySuggestControl(static::instance(), $label, $description, $help, $discovered, $transform, $required, $validate, $ctx))->ask($options, $default, $placeholder, $scroll);
+    $p = static::instance();
+
+    return (new PromptySuggestControl($p, $p->runtime, $label, $description, $help, $discovered, $transform, $required, $validate, $ctx))->ask($options, $default, $placeholder, $scroll);
   }
 
 }

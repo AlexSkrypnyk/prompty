@@ -32,9 +32,9 @@ trait PromptyFlowTreeTrait {
 
     /** @var string $number */
     $number = $ctx['number'];
-    $suffix = is_int($ctx['total'] ?? NULL) ? sprintf($this->label('step_total'), (int) $number, $ctx['total']) : '(' . $number . ')';
+    $suffix = is_int($ctx['total'] ?? NULL) ? sprintf($this->style->label('step_total'), (int) $number, $ctx['total']) : '(' . $number . ')';
 
-    return $label . ' ' . $this->color($suffix, 'dim');
+    return $label . ' ' . $this->style->color($suffix, 'dim');
   }
 
   /**
@@ -54,18 +54,18 @@ trait PromptyFlowTreeTrait {
    */
   protected function renderSection(string $title, string $description, bool $is_first): array {
     $lines = $is_first ? [''] : [];
-    $symbol = $this->color($this->symbol($is_first ? 'intro' : 'section'), 'gray');
+    $symbol = $this->style->mark($is_first ? 'intro' : 'section', 'gray');
 
-    $indent = $this->settings->config()->spacing['indent'];
+    $indent = $this->settings->current()->spacing['indent'];
     $gutter = $this->bar() . $indent;
 
     foreach (explode("\n", $title) as $index => $text_line) {
-      $lines = array_merge($lines, $this->wrap(($index === 0 ? $symbol : $this->bar()) . $indent, $this->color($this->printable($text_line), 'bold'), $gutter));
+      $lines = array_merge($lines, $this->text->wrap(($index === 0 ? $symbol : $this->bar()) . $indent, $this->style->color($this->text->printable($text_line), 'bold'), $gutter));
     }
 
     if ($description !== '') {
       foreach (explode("\n", $description) as $text_line) {
-        $lines = array_merge($lines, $this->wrapIndented($gutter, $this->color($this->printable($text_line), 'dim'), $gutter));
+        $lines = array_merge($lines, $this->text->wrapIndented($gutter, $this->style->color($this->text->printable($text_line), 'dim'), $gutter));
       }
     }
 
@@ -367,7 +367,7 @@ trait PromptyFlowTreeTrait {
     $title = $section['__section'];
     /** @var string $description */
     $description = $section['__description'] ?? '';
-    $this->printLines($this->renderSection($title, $description, !$this->hasDrawn));
+    $this->output->printLines($this->renderSection($title, $description, !$this->hasDrawn));
     $this->hasDrawn = TRUE;
   }
 
@@ -407,7 +407,7 @@ trait PromptyFlowTreeTrait {
     $type = $this->noteText('type', $note['__type'], sprintf('1 of: %s', implode(', ', static::NOTE_TYPES)));
     $this->assertNoteType($type);
 
-    $this->printLines($this->renderNote($message, $type, $depth, $this->open));
+    $this->output->printLines($this->renderNote($message, $type, $depth, $this->open));
     $this->hasDrawn = TRUE;
   }
 
@@ -492,7 +492,7 @@ trait PromptyFlowTreeTrait {
     $number = $ctx['number'];
     $child_depth = $depth + 1;
 
-    $this->printLines([$this->bar() . $this->labelPrefix($child_depth, $this->open) . $this->bar()]);
+    $this->output->printLines([$this->bar() . $this->labelPrefix($child_depth, $this->open) . $this->bar()]);
 
     return $this->walkFlow($children, $child_depth, $number === NULL ? [...$options, 'numbering' => FALSE] : $options, (string) $number);
   }

@@ -5,15 +5,20 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyOutput;
+use AlexSkrypnyk\Prompty\PromptyStyle;
+use AlexSkrypnyk\Prompty\PromptyText;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Tests for Prompty rendering, styling and output.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyOutput::class)]
+#[CoversClass(PromptyStyle::class)]
+#[CoversClass(PromptyText::class)]
 #[Group('unit')]
 #[Group('module:base')]
 final class PromptyRenderTest extends PromptyTestCase {
@@ -304,7 +309,7 @@ EXPECTED,
   public function testStyledColouredBase(string $text, string $expected): void {
     $p = $this->createInstance();
 
-    $this->assertSame($expected, $this->callProtected($p, 'styled', $text, 'gray'));
+    $this->assertSame($expected, $this->promptyRuntime($p)->style->styled($text, 'gray'));
   }
 
   public static function dataProviderStyledColouredBase(): \Iterator {
@@ -601,7 +606,7 @@ EXPECTED,
   public function testColor(array $config, string $text, string $color_name, string $expected): void {
     $p = $this->createInstance($config);
 
-    $result = $this->callProtected($p, 'color', $text, $color_name);
+    $result = $this->promptyRuntime($p)->style->color($text, $color_name);
 
     $this->assertSame($expected, $result);
   }
@@ -701,8 +706,8 @@ EXPECTED,
     $p = $this->createInstance();
 
     ob_start();
-    $this->callProtected($p, 'hideCursor');
-    $this->callProtected($p, 'showCursor');
+    $this->promptyRuntime($p)->terminal->hideCursor();
+    $this->promptyRuntime($p)->terminal->showCursor();
     $raw = ob_get_clean();
 
     $this->assertIsString($raw);
@@ -757,11 +762,11 @@ EXPECTED,
 
     try {
       if ($initial_lines !== []) {
-        $count = $this->callProtected($p, 'printLines', $initial_lines);
+        $count = $this->promptyRuntime($p)->output->printLines($initial_lines);
         $this->assertSame(count($initial_lines), $count);
       }
 
-      $new_count = $this->callProtected($p, 'redraw', count($initial_lines), $new_lines);
+      $new_count = $this->promptyRuntime($p)->output->redraw(count($initial_lines), $new_lines);
       $this->assertSame(count($new_lines), $new_count);
     }
     finally {
@@ -774,81 +779,6 @@ EXPECTED,
   public static function dataProviderRedraw(): \Iterator {
     yield 'clears previous lines' => [['old line 1', 'old line 2'], ['new line 1', 'new line 2', 'new line 3'], "old line 1\nold line 2\n\033[2A\r\033[Jnew line 1\nnew line 2\nnew line 3\n"];
     yield 'zero previous lines' => [[], ['line 1'], "line 1\n"];
-  }
-
-  #[DataProvider('dataProviderCursorVisibility')]
-  public function testCursorVisibility(string $method, string $expected): void {
-    $p = $this->createInstance();
-
-    // Asserts on the raw escape sequence, so the base captureOutput(), which
-    // strips ANSI, cannot be used here.
-    ob_start();
-    $this->callProtected($p, $method);
-    $output = ob_get_clean();
-
-    $this->assertSame($expected, $output);
-  }
-
-  public static function dataProviderCursorVisibility(): \Iterator {
-    yield 'show cursor' => ['showCursor', "\033[?25h"];
-    yield 'hide cursor' => ['hideCursor', "\033[?25l"];
-  }
-
-  #[DoesNotPerformAssertions]
-  public function testRestoreTty(): void {
-    $p = $this->createInstance();
-
-    // restoreTty() shells out to stty. Without a TTY the command fails
-    // silently, so a dummy value only has to not throw.
-    $this->callProtected($p, 'restoreTty', 'dummy-settings');
-  }
-
-  #[Group('module:input')]
-  public function testSetupTty(): void {
-    $p = $this->createInstance();
-    // The 'stty -g' command reads the settings of STDIN and prints nothing
-    // when STDIN is not a terminal. Windows has no stty.
-    $is_tty = PHP_OS_FAMILY !== 'Windows' && stream_isatty(STDIN);
-    $prev = NULL;
-
-    try {
-      $this->captureOutput(fn(): mixed => $this->callProtected($p, 'setupTty'));
-      $prev = $this->getProperty($p, 'prevTty');
-    }
-    finally {
-      $this->captureOutput(fn(): mixed => $this->callProtected($p, 'teardownTty'));
-    }
-
-    if (!$is_tty) {
-      $this->assertNull($prev);
-
-      return;
-    }
-
-    $this->assertIsString($prev);
-    $this->assertNotSame('', $prev);
-    $this->assertSame(trim($prev), $prev);
-  }
-
-  #[DataProvider('dataProviderTeardownTty')]
-  #[Group('module:input')]
-  public function testTeardownTty(?string $prev_tty, string $expected): void {
-    $p = $this->createInstance();
-    $this->setProperty($p, 'prevTty', $prev_tty);
-
-    ob_start();
-    $this->callProtected($p, 'teardownTty');
-    $output = ob_get_clean();
-
-    $this->assertSame($expected, $output);
-    $this->assertNull($this->getProperty($p, 'prevTty'));
-  }
-
-  public static function dataProviderTeardownTty(): \Iterator {
-    // A set prevTty restores the TTY through shell_exec(), which prints
-    // nothing, so only the show-cursor escape reaches stdout.
-    yield 'previous tty unset' => [NULL, ''];
-    yield 'previous tty set' => ['dummy-tty-settings', "\033[?25h"];
   }
 
 }

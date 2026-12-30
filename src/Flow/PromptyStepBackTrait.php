@@ -63,7 +63,7 @@ trait PromptyStepBackTrait {
    */
   #[\Override]
   public function requestBack(string $key): bool {
-    $back_key = $this->settings->config()->backKey;
+    $back_key = $this->settings->current()->backKey;
 
     if ($back_key === '' || $key !== $back_key || $this->pending === NULL) {
       return FALSE;
@@ -137,8 +137,8 @@ trait PromptyStepBackTrait {
 
     /** @var int $depth */
     $depth = $ctx['depth'];
-    $this->replay = NULL;
-    $this->journal[] = ['key' => $key, 'depth' => $depth, 'rows' => $this->rows, 'asked' => FALSE];
+    $this->replayTo(NULL);
+    $this->journal[] = ['key' => $key, 'depth' => $depth, 'rows' => $this->output->rows(), 'asked' => FALSE];
 
     return $ctx;
   }
@@ -149,9 +149,20 @@ trait PromptyStepBackTrait {
    * @return bool
    *   TRUE until the walk reaches the reopened step.
    */
-  #[\Override]
   protected function isReplaying(): bool {
     return $this->replay !== NULL;
+  }
+
+  /**
+   * Starts or ends the replay, and mutes the output while it runs.
+   *
+   * @param string|null $key
+   *   The step key to replay up to, or NULL to end the replay.
+   */
+  protected function replayTo(?string $key): void {
+    $this->replay = $key;
+    // A replayed step is already on screen.
+    $this->output->mute($key !== NULL);
   }
 
   /**
@@ -174,9 +185,9 @@ trait PromptyStepBackTrait {
     // A skipped step's NULL would replay as a cancellation, and would hide the
     // answer the step had before it was skipped.
     $this->previous = array_replace($this->previous, array_filter($this->results, fn(mixed $value): bool => $value !== NULL));
-    $this->clearRows($this->rows - $entry['rows']);
+    $this->output->clearRows($this->output->rows() - $entry['rows']);
     $this->journal = array_slice($this->journal, 0, $this->stepBack);
-    $this->replay = $entry['key'];
+    $this->replayTo($entry['key']);
     $this->stepBack = NULL;
 
     return TRUE;
@@ -190,7 +201,7 @@ trait PromptyStepBackTrait {
     $this->journal = [];
     $this->previous = [];
     $this->inputs = [];
-    $this->replay = NULL;
+    $this->replayTo(NULL);
     $this->stepBack = NULL;
   }
 

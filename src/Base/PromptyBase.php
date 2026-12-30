@@ -7,8 +7,8 @@ namespace AlexSkrypnyk\Prompty;
 /**
  * Holds what every build of Prompty needs, whatever modules it is built with.
  *
- * That is the lifecycle, the configuration, output, styling, wrapping, and the
- * renderers more than 1 module draws with.
+ * That is the lifecycle, the public API and the renderers more than 1 module
+ * draws with.
  *
  * PromptySeams declares the methods a module can override.
  *
@@ -21,60 +21,11 @@ namespace AlexSkrypnyk\Prompty;
 abstract class PromptyBase extends PromptySeams {
 
   /**
-   * Where shell commands send their errors.
-   *
-   * Windows' cmd.exe cannot open /dev/null, and a failed redirect skips the
-   * command and prints an error instead.
-   */
-  protected const NULL_DEVICE = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
-
-  /**
-   * Columns assumed when the terminal width cannot be detected.
-   */
-  protected const DEFAULT_COLUMNS = 80;
-
-  /**
-   * Seconds a detected terminal width is reused before it is measured again.
-   */
-  protected const COLUMNS_REFRESH = 1;
-
-  /**
    * The types a note can have.
    *
    * Each type has a 'note_<type>' symbol and a 'note_<type>' colour.
    */
   protected const array NOTE_TYPES = ['info', 'success', 'warning', 'error'];
-
-  /**
-   * Characters a terminal draws 2 columns wide.
-   *
-   * Covers the East Asian wide and fullwidth ranges, emoji presentation
-   * characters and the emoji variation selector.
-   */
-  protected const WIDE_PATTERN = '/[\x{1100}-\x{115F}\x{231A}\x{231B}\x{2329}\x{232A}\x{23E9}-\x{23EC}\x{23F0}\x{23F3}\x{25FD}\x{25FE}\x{2614}\x{2615}'
-    . '\x{2648}-\x{2653}\x{267F}\x{2693}\x{26A1}\x{26AA}\x{26AB}\x{26BD}\x{26BE}\x{26C4}\x{26C5}\x{26CE}\x{26D4}\x{26EA}\x{26F2}\x{26F3}\x{26F5}'
-    . '\x{26FA}\x{26FD}\x{2705}\x{270A}\x{270B}\x{2728}\x{274C}\x{274E}\x{2753}-\x{2755}\x{2757}\x{2795}-\x{2797}\x{27B0}\x{27BF}\x{2B1B}\x{2B1C}'
-    . '\x{2B50}\x{2B55}\x{2E80}-\x{303E}\x{3041}-\x{33FF}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}\x{A000}-\x{A4CF}\x{A960}-\x{A97F}\x{AC00}-\x{D7A3}'
-    . '\x{F900}-\x{FAFF}\x{FE0F}\x{FE10}-\x{FE19}\x{FE30}-\x{FE6F}\x{FF00}-\x{FF60}\x{FFE0}-\x{FFE6}\x{1F004}\x{1F0CF}\x{1F18E}\x{1F191}-\x{1F19A}'
-    . '\x{1F1E6}-\x{1F1FF}\x{1F200}-\x{1F251}\x{1F300}-\x{1F64F}\x{1F680}-\x{1F6FF}\x{1F7E0}-\x{1F7EB}\x{1F90C}-\x{1F9FF}\x{1FA70}-\x{1FAFF}'
-    . '\x{20000}-\x{3FFFD}]/u';
-
-  /**
-   * Escape sequences a terminal acts on rather than draws.
-   *
-   * Matches an ECMA-48 CSI sequence, and a control string (OSC, DCS, SOS, PM
-   * or APC) up to BEL or ST. A control string with no terminator ends at the
-   * next ESC or at the end of the text.
-   */
-  protected const ESCAPE_PATTERN = '/\033(?:\[[0-?]*[ -\/]*[@-~]|[\]PX^_][^\007\033]*(?:\007|\033\\\\)?)/';
-
-  /**
-   * A well-formed UTF-8 sequence, captured, or a single byte 0x80-0x9F.
-   *
-   * Replacing each match with its capture keeps every sequence and removes
-   * each byte 0x80-0x9F that no sequence holds.
-   */
-  protected const LONE_C1_PATTERN = '/([\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2})|[\x80-\x9F]/';
 
   /**
    * The release version, or the placeholder token in an unreleased copy.
@@ -99,12 +50,7 @@ abstract class PromptyBase extends PromptySeams {
   protected static ?self $instance = NULL;
 
   /**
-   * Whether a flow is running, so it sets up the terminal for its widgets.
-   */
-  protected static bool $isInFlow = FALSE;
-
-  /**
-   * What the library shares: the settings and the input stream.
+   * What the library shares: the objects below and the input stream.
    */
   protected PromptyRuntime $runtime;
 
@@ -114,9 +60,24 @@ abstract class PromptyBase extends PromptySeams {
   protected PromptySettings $settings;
 
   /**
-   * Terminal settings saved by setupTty() for teardownTty() to restore.
+   * Switches the terminal to raw mode and measures its width.
    */
-  protected ?string $prevTty = NULL;
+  protected PromptyTerminal $terminal;
+
+  /**
+   * Makes text printable, measures it and wraps it.
+   */
+  protected PromptyText $text;
+
+  /**
+   * Applies the configured colors, symbols and labels.
+   */
+  protected PromptyStyle $style;
+
+  /**
+   * Writes to the output target.
+   */
+  protected PromptyOutput $output;
 
   /**
    * Collected answers.
@@ -151,28 +112,6 @@ abstract class PromptyBase extends PromptySeams {
   protected bool $hasDrawn = FALSE;
 
   /**
-   * Terminal rows the running flow has printed.
-   */
-  protected int $rows = 0;
-
-  /**
-   * Terminal columns fixed for the frame being rendered.
-   *
-   * Cleared by printLines(), so the next frame takes the detected width again.
-   */
-  protected ?int $columns = NULL;
-
-  /**
-   * Terminal columns last detected, reused for COLUMNS_REFRESH seconds.
-   */
-  protected ?int $detectedColumns = NULL;
-
-  /**
-   * The time $detectedColumns was detected, in seconds.
-   */
-  protected float $columnsMeasuredAt = 0.0;
-
-  /**
    * Exceptions whose failure has been drawn before they were thrown.
    *
    * @var \WeakMap<\Throwable, true>
@@ -187,7 +126,12 @@ abstract class PromptyBase extends PromptySeams {
    */
   protected function __construct(?PromptyRuntime $runtime = NULL) {
     $this->runtime = $runtime ?? new PromptyRuntime();
-    $this->settings = $this->runtime->settings();
+    $this->settings = $this->runtime->settings;
+    $this->terminal = $this->runtime->terminal;
+    $this->text = $this->runtime->text;
+    $this->style = $this->runtime->style;
+    $this->output = $this->runtime->output;
+    $this->output->captureWith($this);
     $this->drawnFailures = new \WeakMap();
   }
 
@@ -291,7 +235,7 @@ abstract class PromptyBase extends PromptySeams {
    *   The resolved configuration.
    */
   public static function config(): array {
-    return static::instance()->settings->config()->toArray();
+    return static::instance()->settings->current()->toArray();
   }
 
   /**
@@ -388,7 +332,7 @@ abstract class PromptyBase extends PromptySeams {
   public static function note(string $message, string $type = 'info'): void {
     $p = static::instance();
     $p->assertNoteType($type);
-    $p->printLines($p->renderNote($message, $type));
+    $p->output->printLines($p->renderNote($message, $type));
   }
 
   /**
@@ -396,7 +340,7 @@ abstract class PromptyBase extends PromptySeams {
    */
   public static function intro(string $message): void {
     $p = static::instance();
-    $p->printLines($p->renderIntro($message));
+    $p->output->printLines($p->renderIntro($message));
   }
 
   /**
@@ -404,7 +348,7 @@ abstract class PromptyBase extends PromptySeams {
    */
   public static function outro(string $message): void {
     $p = static::instance();
-    $p->printLines($p->renderOutro($message, !$p->hasDrawn));
+    $p->output->printLines($p->renderOutro($message, !$p->hasDrawn));
   }
 
   /**
@@ -417,7 +361,7 @@ abstract class PromptyBase extends PromptySeams {
    *   The number of lines printed.
    */
   public static function output(array $lines): int {
-    static::instance()->printLines($lines);
+    static::instance()->output->printLines($lines);
 
     return count($lines);
   }
@@ -442,35 +386,7 @@ abstract class PromptyBase extends PromptySeams {
    *   When a name is 'reset' or not a key of the 'colors' configuration.
    */
   public static function style(string $text, string ...$styles): string {
-    $p = static::instance();
-    $colors = $p->settings->config()->colors;
-    $codes = '';
-
-    foreach ($styles as $style) {
-      if ($style === 'reset' || !array_key_exists($style, $colors)) {
-        $available = array_diff(array_keys($colors), ['reset']);
-
-        throw new \InvalidArgumentException(sprintf('Style "%s" is not valid. Available styles: %s.', $style, implode(', ', $available)));
-      }
-
-      $codes .= $colors[$style];
-    }
-
-    if ($codes === '') {
-      return $text;
-    }
-
-    $lines = array_map(function (string $line) use ($p, $colors, $codes): string {
-      if ($line === '') {
-        return '';
-      }
-
-      $line = preg_replace_callback('/\033\[[0-9;:]*m/', fn(array $match): string => $match[0] . ($p->switchesOff($match[0]) ? $codes : ''), $line) ?? $line;
-
-      return $codes . $line . $colors['reset'];
-    }, explode("\n", $text));
-
-    return implode("\n", $lines);
+    return static::instance()->style->layered($text, $styles);
   }
 
   /**
@@ -483,7 +399,7 @@ abstract class PromptyBase extends PromptySeams {
    *   The text without its escape sequences.
    */
   public static function strip(string $text): string {
-    return static::instance()->stripAnsi($text);
+    return static::instance()->text->stripAnsi($text);
   }
 
   /**
@@ -501,7 +417,7 @@ abstract class PromptyBase extends PromptySeams {
   public static function width(string $text): int {
     $p = static::instance();
 
-    return max(array_map($p->displayWidth(...), explode("\n", $text)));
+    return max(array_map($p->text->displayWidth(...), explode("\n", $text)));
   }
 
   /**
@@ -515,9 +431,9 @@ abstract class PromptyBase extends PromptySeams {
     $p = static::instance();
 
     // Reading the frame width would fix it until the next frame is printed.
-    $width = $p->settings->config()->width;
+    $width = $p->settings->current()->width;
 
-    return $width > 0 ? $width : $p->detectedColumns();
+    return $width > 0 ? $width : $p->terminal->detectedColumns();
   }
 
   /**
@@ -536,117 +452,6 @@ abstract class PromptyBase extends PromptySeams {
   }
 
   /**
-   * Returns how many options to draw at once.
-   *
-   * @param int|null $scroll
-   *   The supplied scroll size, or NULL for the configured one.
-   * @param string $label
-   *   The control's label, which the error message names.
-   *
-   * @return int
-   *   The number of options, or 0 for every one.
-   *
-   * @throws \InvalidArgumentException
-   *   When the size is negative.
-   */
-  public function resolveScroll(?int $scroll, string $label): int {
-    $scroll ??= $this->settings->config()->scroll;
-    PromptyConfig::assertScroll($scroll, $this->printable($label));
-
-    return $scroll;
-  }
-
-  /**
-   * Checks whether a flow is running.
-   */
-  public function isInFlow(): bool {
-    return static::$isInFlow;
-  }
-
-  /**
-   * Checks whether controls read input.
-   */
-  public function isInteractive(): bool {
-    return $this->settings->config()->isInteractive;
-  }
-
-  /**
-   * Reports an answer that a check rejected to the onInvalid handler.
-   *
-   * @param string $label
-   *   The control's label.
-   * @param string|bool|list<string> $answer
-   *   The rejected answer.
-   * @param string $error
-   *   The error message.
-   */
-  public function reportInvalid(string $label, string|bool|array $answer, string $error): void {
-    $this->runtime->reportInvalid($label, $answer, $error);
-  }
-
-  /**
-   * Switches the terminal to unbuffered input without echo or signals.
-   */
-  protected function enterRawMode(): void {
-    // @codeCoverageIgnoreStart
-    // -isig delivers Ctrl+C to readKey() as a byte rather than as SIGINT,
-    // which would end the process before the terminal is restored. -ixon and
-    // -iexten deliver Ctrl+S, Ctrl+Q, Ctrl+V and Ctrl+O, which the terminal
-    // driver otherwise consumes, so each can be the back key.
-    shell_exec('stty -echo -icanon -isig -ixon -iexten min 1 time 0 2>' . static::NULL_DEVICE);
-    // @codeCoverageIgnoreEnd
-  }
-
-  /**
-   * Restores TTY settings to the previously saved state.
-   */
-  protected function restoreTty(string $prev): void {
-    shell_exec('stty ' . $prev . ' 2>' . static::NULL_DEVICE);
-  }
-
-  /**
-   * Shows the terminal cursor.
-   */
-  protected function showCursor(): void {
-    $this->write("\033[?25h");
-  }
-
-  /**
-   * Hides the terminal cursor.
-   */
-  protected function hideCursor(): void {
-    $this->write("\033[?25l");
-  }
-
-  /**
-   * Writes a chunk of rendered output to its target.
-   *
-   * @param string $chunk
-   *   The bytes to write, escape sequences included.
-   */
-  protected function write(string $chunk): void {
-    $target = $this->outputTarget();
-
-    if ($this->captureWrite($chunk, $target)) {
-      return;
-    }
-
-    if ($target instanceof \Closure) {
-      $target($chunk);
-
-      return;
-    }
-
-    if ($target !== NULL) {
-      fwrite($target, $chunk);
-
-      return;
-    }
-
-    echo $chunk;
-  }
-
-  /**
    * Throws an exception whose failure has been drawn, marking it for isDrawn().
    *
    * @param \Throwable $throwable
@@ -662,716 +467,10 @@ abstract class PromptyBase extends PromptySeams {
   }
 
   /**
-   * Prints an array of lines to the output target and returns the row count.
-   *
-   * @param array<int, string> $lines
-   *   Lines to print.
-   *
-   * @return int
-   *   The number of terminal rows the lines occupy. A line wider than the
-   *   terminal occupies 1 row per terminal width.
-   */
-  public function printLines(array $lines): int {
-    // A replayed step is already on screen.
-    if ($this->isReplaying()) {
-      return 0;
-    }
-
-    $this->write(implode(PHP_EOL, $lines) . PHP_EOL);
-
-    $columns = $this->columns();
-    $rows = 0;
-
-    foreach ($lines as $line) {
-      $rows += max(1, (int) ceil($this->displayWidth($line) / $columns));
-    }
-
-    $this->columns = NULL;
-
-    if (!$this->isCapturedByStream()) {
-      $this->rows += $rows;
-    }
-
-    return $rows;
-  }
-
-  /**
-   * Clears previously printed rows and redraws with new content.
-   *
-   * @param int $prev_line_count
-   *   The number of terminal rows previously printed to clear.
-   * @param array<int, string> $lines
-   *   Lines to redraw.
-   *
-   * @return int
-   *   The number of terminal rows printed.
-   */
-  public function redraw(int $prev_line_count, array $lines): int {
-    $this->clearRows($prev_line_count);
-
-    return $this->printLines($lines);
-  }
-
-  /**
-   * Erases previously printed rows and leaves the cursor where they began.
-   *
-   * @param int $rows
-   *   The number of terminal rows to erase.
-   */
-  public function clearRows(int $rows): void {
-    if ($rows <= 0) {
-      return;
-    }
-
-    $this->write("\033[{$rows}A\r\033[J");
-
-    if (!$this->isCapturedByStream()) {
-      $this->rows -= $rows;
-    }
-  }
-
-  /**
-   * Wraps text in an ANSI color sequence.
-   */
-  public function color(string $text, string $color): string {
-    $colors = $this->settings->config()->colors;
-
-    return isset($colors[$color]) ? $colors[$color] . $text . $colors['reset'] : $text;
-  }
-
-  /**
-   * Draws text in a base style and keeps the SGR sequences it carries.
-   *
-   * The text between SGR sequences is made printable. A kept sequence that
-   * switches an attribute off is followed by the base style, so the base
-   * resumes where the caller closed a run. With ANSI off, the SGR sequences
-   * are removed as well.
-   *
-   * @param string $text
-   *   Text supplied by the caller.
-   * @param string $base
-   *   The color the text is drawn in.
-   *
-   * @return string
-   *   The text in the base style, closed with a reset.
-   */
-  protected function styled(string $text, string $base): string {
-    $config = $this->settings->config();
-    $parts = preg_split('/(\033\[[0-9;:]*m)/', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text];
-    $styled = '';
-
-    foreach ($parts as $index => $part) {
-      if ($index % 2 === 0) {
-        $styled .= $this->printable($part);
-
-        continue;
-      }
-
-      if (!$config->useAnsi) {
-        continue;
-      }
-
-      $styled .= $part;
-
-      if ($this->switchesOff($part)) {
-        $styled .= $config->colors[$base] ?? '';
-      }
-    }
-
-    return $this->color($styled, $base);
-  }
-
-  /**
-   * Checks whether an SGR sequence switches an attribute off.
-   *
-   * Parameter 0 (or none), 21-29, 39 and 49 switch an attribute off. The
-   * arguments of an extended colour (38, 48 or 58 followed by ';5;n' or
-   * ';2;r;g;b') are colour values, so they are skipped.
-   *
-   * @param string $sequence
-   *   An SGR sequence, from the escape byte to the final 'm'.
-   *
-   * @return bool
-   *   TRUE when any parameter of the sequence switches an attribute off.
-   */
-  protected function switchesOff(string $sequence): bool {
-    $params = explode(';', substr($sequence, 2, -1));
-    $count = count($params);
-
-    for ($i = 0; $i < $count; $i++) {
-      if (in_array($params[$i], ['38', '48', '58'], TRUE)) {
-        $i += match ($params[$i + 1] ?? '') {
-          '5' => 2,
-          '2' => 4,
-          default => 0,
-        };
-
-        continue;
-      }
-
-      if (preg_match('/^(?:0*|2[0-9]|39|49)$/', $params[$i]) === 1) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
-  }
-
-  /**
-   * Neutralizes control characters that would break a rendered line.
-   *
-   * A newline or tab becomes a space, so text stays on the line the tree drew
-   * for it. Escape sequences and the remaining control characters are removed,
-   * since a terminal acts on them rather than showing them.
-   *
-   * @param string $text
-   *   Text supplied by the caller or discovered from the environment.
-   *
-   * @return string
-   *   Text safe to compose into a rendered line.
-   */
-  public function printable(string $text): string {
-    $text = preg_replace(static::ESCAPE_PATTERN, '', $text) ?? $text;
-    $text = preg_replace('/[\t\n\x0b\x0c\r]+/', ' ', $text) ?? $text;
-    $text = preg_replace('/[\x00-\x1f\x7f]/', '', $text) ?? $text;
-
-    // C1 controls are 0xC2 followed by 0x80-0x9F. 0xC2 is never a
-    // continuation byte, so the pair is matched by byte and text that is not
-    // valid UTF-8 is filtered too.
-    if (preg_match('/\xC2[\x80-\x9F]/', $text) === 1) {
-      // A removal can join 2 bytes into a new pair, so each byte is checked
-      // against the last byte kept rather than rescanning the text.
-      $kept = $text;
-      $length = 0;
-
-      for ($i = 0, $count = strlen($text); $i < $count; $i++) {
-        $byte = ord($text[$i]);
-
-        if ($length > 0 && $byte >= 0x80 && $byte <= 0x9F && $kept[$length - 1] === "\xC2") {
-          $length--;
-
-          continue;
-        }
-
-        $kept[$length++] = $text[$i];
-      }
-
-      $text = substr($kept, 0, $length);
-    }
-
-    // A terminal in an 8-bit mode reads a single byte 0x80-0x9F as a C1
-    // control. No 0xC2 byte precedes one here, so removing it forms no pair.
-    if (preg_match('//u', $text) !== 1) {
-      $text = preg_replace(static::LONE_C1_PATTERN, '$1', $text) ?? $text;
-    }
-
-    return $text;
-  }
-
-  /**
-   * Removes escape sequences, such as colors, cursor moves and window titles.
-   *
-   * @param string $text
-   *   Text that may hold escape sequences.
-   *
-   * @return string
-   *   The text without its escape sequences.
-   */
-  protected function stripAnsi(string $text): string {
-    return preg_replace(static::ESCAPE_PATTERN, '', $text) ?? $text;
-  }
-
-  /**
-   * Returns the terminal columns that rendered lines wrap to.
-   *
-   * Takes the configured width, then a positive COLUMNS environment
-   * variable, then the width 'stty size' reports, then DEFAULT_COLUMNS.
-   * A detected width is kept until printLines() clears it.
-   */
-  protected function columns(): int {
-    $width = $this->settings->config()->width;
-
-    if ($width > 0) {
-      return $width;
-    }
-
-    return $this->columns ??= $this->detectedColumns();
-  }
-
-  /**
-   * Returns the detected terminal width, measuring it again once it expires.
-   *
-   * @return int
-   *   The width measureColumns() returned within the last COLUMNS_REFRESH
-   *   seconds.
-   */
-  protected function detectedColumns(): int {
-    if ($this->detectedColumns === NULL || microtime(TRUE) - $this->columnsMeasuredAt >= static::COLUMNS_REFRESH) {
-      $this->detectedColumns = $this->measureColumns();
-      $this->columnsMeasuredAt = microtime(TRUE);
-    }
-
-    return $this->detectedColumns;
-  }
-
-  /**
-   * Measures the terminal width from the environment or the terminal.
-   *
-   * @return int
-   *   A positive COLUMNS environment variable, then the width 'stty size'
-   *   reports, then DEFAULT_COLUMNS.
-   */
-  protected function measureColumns(): int {
-    $env = trim((string) getenv('COLUMNS'));
-
-    if (preg_match('/^[1-9]\d*$/', $env) === 1) {
-      return (int) $env;
-    }
-
-    // 'stty size' reads the terminal on stdin, so it fails without one.
-    if (PHP_OS_FAMILY === 'Windows' || !stream_isatty(STDIN)) {
-      return static::DEFAULT_COLUMNS;
-    }
-
-    // @codeCoverageIgnoreStart
-    // 'stty size' prints "<rows> <columns>". A pseudo-terminal that was never
-    // sized reports 0 columns.
-    $size = trim((string) shell_exec('stty size 2>' . static::NULL_DEVICE));
-
-    return preg_match('/^\d+ ([1-9]\d*)$/', $size, $matches) === 1 ? (int) $matches[1] : static::DEFAULT_COLUMNS;
-    // @codeCoverageIgnoreEnd
-  }
-
-  /**
-   * Measures the columns a terminal uses to draw text.
-   *
-   * @param string $text
-   *   Text that may hold escape sequences.
-   *
-   * @return int
-   *   The width in columns. Escape sequences count as 0, a wide character
-   *   as 2. Text that is not valid UTF-8 counts 1 column per byte.
-   */
-  protected function displayWidth(string $text): int {
-    return array_sum(array_map($this->clusterWidth(...), $this->clusters($this->stripAnsi($text))));
-  }
-
-  /**
-   * Splits text into grapheme clusters.
-   *
-   * @param string $text
-   *   Text without escape sequences.
-   *
-   * @return list<string>
-   *   The clusters in order. Text that is not valid UTF-8 splits into bytes.
-   */
-  protected function clusters(string $text): array {
-    if (preg_match_all('/./su', $text, $matches) === FALSE) {
-      return str_split($text);
-    }
-
-    $clusters = [];
-
-    foreach ($matches[0] as $char) {
-      $last = array_key_last($clusters);
-
-      if ($last !== NULL && $this->joinsCluster($clusters[$last], $char)) {
-        $clusters[$last] .= $char;
-
-        continue;
-      }
-
-      $clusters[] = $char;
-    }
-
-    return $clusters;
-  }
-
-  /**
-   * Returns the first grapheme cluster of text.
-   *
-   * @param string $text
-   *   Text without escape sequences.
-   *
-   * @return string
-   *   The first cluster, the first byte of text that is not valid UTF-8, or
-   *   '' for empty text.
-   */
-  public function firstCluster(string $text): string {
-    return $this->clusters($text)[0] ?? '';
-  }
-
-  /**
-   * Returns the last grapheme cluster of text.
-   *
-   * @param string $text
-   *   Text without escape sequences.
-   *
-   * @return string
-   *   The last cluster, the last byte of text that is not valid UTF-8, or ''
-   *   for empty text.
-   */
-  public function lastCluster(string $text): string {
-    $clusters = $this->clusters($text);
-
-    return $clusters === [] ? '' : $clusters[count($clusters) - 1];
-  }
-
-  /**
-   * Checks whether a character continues the cluster before it.
-   *
-   * Grapheme clusters are formed here rather than with \X, because PCRE2
-   * releases before 10.43 join adjacent pictographic characters such as '◼◻'.
-   *
-   * @param string $cluster
-   *   The cluster so far.
-   * @param string $char
-   *   The next character.
-   *
-   * @return bool
-   *   TRUE for a combining mark, a joiner, a variation selector or a skin
-   *   tone, for any character after a zero-width joiner, and for the second
-   *   regional indicator of a flag.
-   */
-  protected function joinsCluster(string $cluster, string $char): bool {
-    if (str_ends_with($cluster, "\u{200D}") || preg_match('/^[\p{Mn}\p{Me}\x{200D}\x{FE00}-\x{FE0F}\x{1F3FB}-\x{1F3FF}]$/u', $char) === 1) {
-      return TRUE;
-    }
-
-    return preg_match('/^[\x{1F1E6}-\x{1F1FF}]$/u', $cluster) === 1 && preg_match('/^[\x{1F1E6}-\x{1F1FF}]$/u', $char) === 1;
-  }
-
-  /**
-   * Measures the columns a terminal uses to draw 1 grapheme cluster.
-   *
-   * @param string $cluster
-   *   A grapheme cluster, or a single byte of text that is not valid UTF-8.
-   *
-   * @return int
-   *   2 for a cluster holding a wide character, 0 for a cluster of combining
-   *   marks and format characters alone, otherwise 1.
-   */
-  protected function clusterWidth(string $cluster): int {
-    if (preg_match(static::WIDE_PATTERN, $cluster) === 1) {
-      return 2;
-    }
-
-    return preg_match('/^[\p{Mn}\p{Me}\p{Cf}]+$/u', $cluster) === 1 ? 0 : 1;
-  }
-
-  /**
-   * Wraps styled content to the terminal width after a gutter.
-   *
-   * Content breaks at spaces, and the spaces at a break are dropped. A word
-   * wider than a row breaks at the row's width. A style open at a break is
-   * reset at the end of the row and reopened after the continuation gutter,
-   * so the gutter keeps its own style.
-   *
-   * @param string $gutter
-   *   The tree prefix drawn before the first row.
-   * @param string $content
-   *   The text to wrap, with any color sequences.
-   * @param string $continuation
-   *   The tree prefix drawn before every further row.
-   *
-   * @return list<string>
-   *   The rows. Content that fits, or a gutter that leaves no room, gives 1
-   *   row holding the gutter and the content unchanged.
-   */
-  public function wrap(string $gutter, string $content, string $continuation): array {
-    $columns = $this->columns();
-
-    return $this->wrapWithin($gutter, $content, $continuation, $columns - $this->displayWidth($gutter), $columns - $this->displayWidth($continuation));
-  }
-
-  /**
-   * Wraps a line of styled text so its further rows keep its leading spaces.
-   *
-   * The leading spaces are dropped from the further rows when they leave no
-   * room for the widest character of the content.
-   *
-   * @param string $gutter
-   *   The tree prefix drawn before the first row.
-   * @param string $content
-   *   The line to wrap, with any color sequences.
-   * @param string $continuation
-   *   The tree prefix drawn before every further row, ahead of the spaces.
-   *
-   * @return list<string>
-   *   The rows, as wrap() returns them.
-   */
-  protected function wrapIndented(string $gutter, string $content, string $continuation): array {
-    $indent = str_repeat(' ', strspn($this->stripAnsi($content), ' '));
-    $room = preg_match(static::WIDE_PATTERN, $content) === 1 ? 2 : 1;
-    $indent = $this->columns() - $this->displayWidth($continuation . $indent) >= $room ? $indent : '';
-
-    return $this->wrap($gutter, $content, $continuation . $indent);
-  }
-
-  /**
-   * Wraps styled content to given row widths after a gutter.
-   *
-   * Breaks and styles follow wrap().
-   *
-   * @param string $gutter
-   *   The prefix drawn before the first row.
-   * @param string $content
-   *   The text to wrap, with any color sequences.
-   * @param string $continuation
-   *   The prefix drawn before every further row.
-   * @param int $first
-   *   Columns available for content on the first row.
-   * @param int $rest
-   *   Columns available for content on every further row.
-   *
-   * @return list<string>
-   *   The rows. Content that fits, or a width below 1, gives 1 row holding
-   *   the gutter and the content unchanged.
-   */
-  protected function wrapWithin(string $gutter, string $content, string $continuation, int $first, int $rest): array {
-    if ($first < 1 || $rest < 1 || $this->displayWidth($content) <= $first) {
-      return [$gutter . $content];
-    }
-
-    $runs = $this->wrapRuns($content);
-    $row_of = $this->wrapRows($runs, $first, $rest);
-    $reset = $this->settings->config()->colors['reset'];
-
-    $rows = [];
-    $row = $gutter;
-    $current = 0;
-    $active = '';
-    $index = 0;
-
-    foreach ($runs as $run) {
-      foreach ($run['units'] as $unit) {
-        $target = $row_of[$index++];
-
-        if ($target === NULL) {
-          continue;
-        }
-
-        while ($target > $current) {
-          $rows[] = $active !== '' ? $row . $reset : $row;
-          $row = $continuation . $active;
-          $current++;
-        }
-
-        $row .= $unit['text'];
-
-        if ($unit['kind'] === 'style') {
-          $active = $unit['text'] === $reset || preg_match('/^\033\[0*m$/', $unit['text']) === 1 ? '' : $active . $unit['text'];
-        }
-      }
-    }
-
-    $rows[] = $row;
-
-    return $rows;
-  }
-
-  /**
-   * Splits styled content into alternating runs of spaces and words.
-   *
-   * A color sequence belongs to the run it sits in and has no width.
-   *
-   * @param string $content
-   *   The text to split, with any color sequences.
-   *
-   * @return list<array{space: bool, width: int, units: list<array{text: string, kind: string, width: int}>}>
-   *   The runs in order. A unit is a color sequence ('style'), a space
-   *   ('space') or a grapheme cluster ('char').
-   */
-  protected function wrapRuns(string $content): array {
-    // Text that is not valid UTF-8 fails the /u match and splits by byte.
-    if (preg_match_all('/\033\[[0-9;:]*m| |./su', $content, $matches) === FALSE) {
-      preg_match_all('/\033\[[0-9;:]*m| |./s', $content, $matches);
-    }
-
-    $units = [];
-
-    foreach ($matches[0] as $text) {
-      $kind = match (TRUE) {
-        preg_match('/^\033\[[0-9;:]*m$/', $text) === 1 => 'style',
-        $text === ' ' => 'space',
-        default => 'char',
-      };
-      $previous = end($units);
-
-      if ($kind === 'char' && $previous !== FALSE && $previous['kind'] === 'char' && $this->joinsCluster($previous['text'], $text)) {
-        $text = $previous['text'] . $text;
-        array_pop($units);
-      }
-
-      $width = $kind === 'char' ? $this->clusterWidth($text) : (int) ($kind === 'space');
-      $units[] = ['text' => $text, 'kind' => $kind, 'width' => $width];
-    }
-
-    $runs = [];
-
-    foreach ($units as $unit) {
-      $last = array_key_last($runs);
-
-      if ($last === NULL || ($unit['kind'] !== 'style' && $runs[$last]['space'] !== ($unit['kind'] === 'space'))) {
-        $runs[] = ['space' => $unit['kind'] === 'space', 'width' => 0, 'units' => []];
-        $last = array_key_last($runs);
-      }
-
-      $runs[$last]['units'][] = $unit;
-      $runs[$last]['width'] += $unit['width'];
-    }
-
-    return $runs;
-  }
-
-  /**
-   * Assigns each unit of the wrapped runs to a row.
-   *
-   * @param list<array{space: bool, width: int, units: list<array{text: string, kind: string, width: int}>}> $runs
-   *   Runs from wrapRuns().
-   * @param int $first
-   *   Columns available on the first row.
-   * @param int $rest
-   *   Columns available on every further row.
-   *
-   * @return list<int|null>
-   *   The row of each unit in order, or NULL for a space dropped at a break.
-   */
-  protected function wrapRows(array $runs, int $first, int $rest): array {
-    $row_of = [];
-    $row = 0;
-    $used = 0;
-    $available = $first;
-    $is_break_due = FALSE;
-
-    foreach ($runs as $index => $run) {
-      // Spaces before the first word are content, so they wrap like a word.
-      if ($run['space'] && ($row > 0 || $used > 0)) {
-        $is_kept = $used + $run['width'] + ($runs[$index + 1]['width'] ?? 0) <= $available;
-
-        foreach ($run['units'] as $unit) {
-          $row_of[] = $is_kept || $unit['kind'] === 'style' ? $row : NULL;
-        }
-
-        $used += $is_kept ? $run['width'] : 0;
-        $is_break_due = !$is_kept;
-
-        continue;
-      }
-
-      if ($is_break_due || $used + $run['width'] > $available) {
-        if ($used > 0) {
-          $row++;
-          $used = 0;
-          $available = $rest;
-        }
-
-        $is_break_due = FALSE;
-      }
-
-      foreach ($run['units'] as $unit) {
-        if ($used > 0 && $used + $unit['width'] > $available) {
-          $row++;
-          $used = 0;
-          $available = $rest;
-        }
-
-        $row_of[] = $row;
-        $used += $unit['width'];
-      }
-    }
-
-    return $row_of;
-  }
-
-  /**
-   * Cuts content to the row it starts on, ending a cut row with an ellipsis.
-   *
-   * @param string $gutter
-   *   The prefix drawn before the content.
-   * @param string $content
-   *   The text to fit, with any color sequences.
-   *
-   * @return string
-   *   The row, no wider than the terminal. A gutter that leaves no room for
-   *   the content is cut with it. A terminal narrower than the ellipsis
-   *   gets the cut row alone. A cut row that still overflows, such as 1 wide
-   *   character on a 1 column terminal, is dropped.
-   */
-  protected function fitRow(string $gutter, string $content): string {
-    $columns = $this->columns();
-    $rows = $this->wrap($gutter, $content, $gutter);
-
-    if (count($rows) === 1 && $this->displayWidth($rows[0]) <= $columns) {
-      return $rows[0];
-    }
-
-    $ellipsis = $this->color($this->symbol('ellipsis'), 'dim');
-    $room = $columns - $this->displayWidth($ellipsis);
-
-    if ($room < 1) {
-      $row = $this->wrapWithin('', $gutter . $content, '', $columns, $columns)[0];
-
-      return $this->displayWidth($row) <= $columns ? $row : '';
-    }
-
-    // The content is wrapped again, narrower by the ellipsis, so the cut row
-    // and the ellipsis fit together.
-    $first = $room - $this->displayWidth($gutter);
-    $row = $first > 0 ? $this->wrapWithin($gutter, $content, $gutter, $first, $first)[0] : $this->wrapWithin('', $gutter . $content, '', $room, $room)[0];
-
-    // A character wider than the room is placed whole by the wrap.
-    if ($this->displayWidth($row) > $room) {
-      $row = '';
-    }
-
-    return $row . $ellipsis;
-  }
-
-  /**
-   * Returns blank padding as wide as the given text.
-   *
-   * @param string $text
-   *   Text that may hold escape sequences.
-   *
-   * @return string
-   *   Spaces filling the columns $text draws.
-   */
-  public function pad(string $text): string {
-    return str_repeat(' ', $this->displayWidth($text));
-  }
-
-  /**
-   * Returns a configured label as printable text.
-   *
-   * @param string $name
-   *   The label to read.
-   *
-   * @return string
-   *   The label, safe to compose into a rendered line.
-   */
-  public function label(string $name): string {
-    return $this->printable($this->settings->config()->labels[$name] ?? '');
-  }
-
-  /**
-   * Returns a symbol of the active symbol set.
-   *
-   * @param string $name
-   *   The symbol to read.
-   *
-   * @return string
-   *   The symbol, unstyled.
-   */
-  public function symbol(string $name): string {
-    return $this->settings->config()->symbols[$name];
-  }
-
-  /**
    * Returns the styled vertical bar character for the tree connector.
    */
   public function bar(): string {
-    return $this->color($this->symbol('bar'), 'gray');
+    return $this->style->mark('bar', 'gray');
   }
 
   /**
@@ -1401,7 +500,7 @@ abstract class PromptyBase extends PromptySeams {
    *   The body prefix string.
    */
   public function bodyPrefix(int $depth, array $open): string {
-    $indent = $this->settings->config()->spacing['indent'];
+    $indent = $this->settings->current()->spacing['indent'];
     $result = $indent;
 
     for ($level = 1; $level <= $depth; $level++) {
@@ -1409,6 +508,36 @@ abstract class PromptyBase extends PromptySeams {
     }
 
     return $result;
+  }
+
+  /**
+   * Returns what starts a widget's body row: the bar, then the indentation.
+   *
+   * @param int $depth
+   *   The current nesting depth.
+   * @param array<int, bool> $open
+   *   Tracks which depth levels have continuing siblings.
+   *
+   * @return string
+   *   The bar and the body prefix.
+   */
+  protected function gutter(int $depth, array $open): string {
+    return $this->bar() . $this->bodyPrefix($depth, $open);
+  }
+
+  /**
+   * Returns a body row with no text, which is the bar alone at the top level.
+   *
+   * @param int $depth
+   *   The current nesting depth.
+   * @param array<int, bool> $open
+   *   Tracks which depth levels have continuing siblings.
+   *
+   * @return string
+   *   The row.
+   */
+  protected function emptyRow(int $depth, array $open): string {
+    return $depth > 0 ? $this->gutter($depth, $open) : $this->bar();
   }
 
   /**
@@ -1421,12 +550,12 @@ abstract class PromptyBase extends PromptySeams {
    *   The rendered intro lines.
    */
   protected function renderIntro(string $message): array {
-    $message = $this->printable($message);
-    $gutter = $this->color($this->symbol('intro'), 'gray') . $this->settings->config()->spacing['indent'];
+    $message = $this->text->printable($message);
+    $gutter = $this->style->mark('intro', 'gray') . $this->settings->current()->spacing['indent'];
 
     return [
       '',
-      ...$this->wrap($gutter, $this->color($message, 'bold'), $this->bar() . $this->settings->config()->spacing['indent']),
+      ...$this->text->wrap($gutter, $this->style->color($message, 'bold'), $this->gutter(0, [])),
       $this->bar(),
     ];
   }
@@ -1446,13 +575,13 @@ abstract class PromptyBase extends PromptySeams {
    *   The rendered outro lines.
    */
   protected function renderOutro(string $message, bool $is_first = TRUE, string $color = 'green'): array {
-    $message = $this->printable($message);
-    $gutter = $this->color($this->symbol('outro'), 'gray') . $this->settings->config()->spacing['indent'];
+    $message = $this->text->printable($message);
+    $gutter = $this->style->mark('outro', 'gray') . $this->settings->current()->spacing['indent'];
 
     // The outro ends the tree, so its continuation rows draw no bar.
     return [
       ...($is_first ? [$this->bar()] : []),
-      ...$this->wrap($gutter, $this->color($message, $color), $this->pad($gutter)),
+      ...$this->text->wrap($gutter, $this->style->color($message, $color), $this->text->pad($gutter)),
       '',
     ];
   }
@@ -1474,16 +603,16 @@ abstract class PromptyBase extends PromptySeams {
    */
   protected function renderNote(string $message, string $type, int $depth = 0, array $open = []): array {
     $key = 'note_' . $type;
-    $body = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->settings->config()->spacing['indent']);
+    $body = $this->gutter($depth, $open);
     $text_lines = explode("\n", $message);
 
-    $lines = $this->renderMarkedLabel($this->styled(array_shift($text_lines), $key), $this->color($this->symbol($key), $key), $depth, $open);
+    $lines = $this->renderMarkedLabel($this->style->styled(array_shift($text_lines), $key), $this->style->mark($key, $key), $depth, $open);
 
     foreach ($text_lines as $text_line) {
-      $lines = array_merge($lines, $this->wrapIndented($body, $this->styled($text_line, $key), $body));
+      $lines = array_merge($lines, $this->text->wrapIndented($body, $this->style->styled($text_line, $key), $body));
     }
 
-    $lines[] = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : '');
+    $lines[] = $this->emptyRow($depth, $open);
 
     return $lines;
   }
@@ -1506,7 +635,7 @@ abstract class PromptyBase extends PromptySeams {
    *   The label rows. Continuation rows align with the widget's body lines.
    */
   public function renderLabel(string $label, string $symbol, string $color, int $depth = 0, array $open = []): array {
-    return $this->renderMarkedLabel($label, $this->color($this->symbol($symbol), $color), $depth, $open);
+    return $this->renderMarkedLabel($label, $this->style->mark($symbol, $color), $depth, $open);
   }
 
   /**
@@ -1525,9 +654,9 @@ abstract class PromptyBase extends PromptySeams {
    *   The label rows. Continuation rows align with the widget's body lines.
    */
   protected function renderMarkedLabel(string $label, string $marker, int $depth = 0, array $open = []): array {
-    $gutter = ($depth > 0 ? $this->bar() . $this->labelPrefix($depth, $open) : '') . $marker . $this->settings->config()->spacing['indent'];
+    $gutter = ($depth > 0 ? $this->bar() . $this->labelPrefix($depth, $open) : '') . $marker . $this->settings->current()->spacing['indent'];
 
-    return $this->wrapIndented($gutter, $label, $this->bar() . $this->bodyPrefix($depth, $open));
+    return $this->text->wrapIndented($gutter, $label, $this->gutter($depth, $open));
   }
 
   /**
@@ -1544,14 +673,14 @@ abstract class PromptyBase extends PromptySeams {
    *   The rendered description lines.
    */
   public function renderDescription(string $description, int $depth = 0, array $open = []): array {
-    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->settings->config()->spacing['indent']);
+    $gutter = $this->gutter($depth, $open);
     $lines = [];
 
     foreach (explode("\n", $description) as $text_line) {
-      $lines = array_merge($lines, $this->wrapIndented($gutter, $this->styled($text_line, 'dim_italic'), $gutter));
+      $lines = array_merge($lines, $this->text->wrapIndented($gutter, $this->style->styled($text_line, 'dim_italic'), $gutter));
     }
 
-    $lines[] = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : '');
+    $lines[] = $this->emptyRow($depth, $open);
 
     return $lines;
   }
@@ -1570,14 +699,14 @@ abstract class PromptyBase extends PromptySeams {
    *   The rendered hint lines.
    */
   public function renderHint(string $hint, int $depth = 0, array $open = []): array {
-    $body_prefix = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : '');
-    $spacing = $this->settings->config()->spacing;
+    $body_prefix = $this->emptyRow($depth, $open);
+    $spacing = $this->settings->current()->spacing;
     $continuation = $body_prefix . $spacing['hint_cont'];
-    $gutter = $body_prefix . $spacing['hint_indent'] . $this->color($this->symbol('hint_arrow'), 'dim') . ' ';
+    $gutter = $body_prefix . $spacing['hint_indent'] . $this->style->mark('hint_arrow', 'dim') . ' ';
     $lines = [];
 
     foreach (explode("\n", $hint) as $text_line) {
-      $lines = array_merge($lines, $this->wrapIndented($gutter, $this->color($this->printable($text_line), 'dim_italic'), $continuation));
+      $lines = array_merge($lines, $this->text->wrapIndented($gutter, $this->style->color($this->text->printable($text_line), 'dim_italic'), $continuation));
       $gutter = $continuation;
     }
 
@@ -1605,12 +734,11 @@ abstract class PromptyBase extends PromptySeams {
       return [];
     }
 
-    $body_prefix = $depth > 0 ? $this->bodyPrefix($depth, $open) : $this->settings->config()->spacing['indent'];
-
-    $lines = [$this->bar() . ($depth > 0 ? $body_prefix : '')];
+    $gutter = $this->gutter($depth, $open);
+    $lines = [$this->emptyRow($depth, $open)];
 
     foreach (explode("\n", $help) as $text_line) {
-      $lines = array_merge($lines, $this->wrapIndented($this->bar() . $body_prefix, $this->color($this->printable($text_line), 'dim'), $this->bar() . $body_prefix));
+      $lines = array_merge($lines, $this->text->wrapIndented($gutter, $this->style->color($this->text->printable($text_line), 'dim'), $gutter));
     }
 
     return $lines;
@@ -1634,10 +762,10 @@ abstract class PromptyBase extends PromptySeams {
       return [];
     }
 
-    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->settings->config()->spacing['indent']);
-    $marker = $this->symbol('error') . ' ';
+    $gutter = $this->gutter($depth, $open);
+    $marker = $this->style->symbol('error') . ' ';
 
-    return $this->wrap($gutter, $this->color($marker . $this->printable($error), 'red'), $gutter . $this->pad($marker));
+    return $this->text->wrap($gutter, $this->style->color($marker . $this->text->printable($error), 'red'), $gutter . $this->text->pad($marker));
   }
 
   /**
@@ -1656,15 +784,15 @@ abstract class PromptyBase extends PromptySeams {
    *   The rendered completed-state lines.
    */
   public function renderCompleted(string $label, string $value, int $depth = 0, array $open = []): array {
-    $label = $this->printable($label);
-    $value = $this->printable($value);
+    $label = $this->text->printable($label);
+    $value = $this->text->printable($value);
 
-    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->settings->config()->spacing['indent']);
+    $gutter = $this->gutter($depth, $open);
 
     return [
       ...$this->renderLabel($label, 'completed', 'cyan', $depth, $open),
-      ...$this->wrap($gutter, $this->color($value, 'dim'), $gutter),
-      $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : ''),
+      ...$this->text->wrap($gutter, $this->style->color($value, 'dim'), $gutter),
+      $this->emptyRow($depth, $open),
     ];
   }
 
@@ -1684,16 +812,16 @@ abstract class PromptyBase extends PromptySeams {
    *   The rendered cancelled-state lines.
    */
   public function renderCancelled(string $label, string $value, int $depth = 0, array $open = []): array {
-    $label = $this->printable($label);
-    $value = $this->printable($value);
+    $label = $this->text->printable($label);
+    $value = $this->text->printable($value);
 
-    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->settings->config()->spacing['indent']);
-    $cancelled = $this->color($this->label('cancelled'), 'red');
+    $gutter = $this->gutter($depth, $open);
+    $cancelled = $this->style->color($this->style->label('cancelled'), 'red');
 
     return [
       ...$this->renderLabel($label, 'active', 'red', $depth, $open),
-      ...$this->wrap($gutter, $value === '' ? $cancelled : $this->color($value, 'dim') . ' ' . $cancelled, $gutter),
-      $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : ''),
+      ...$this->text->wrap($gutter, $value === '' ? $cancelled : $this->style->color($value, 'dim') . ' ' . $cancelled, $gutter),
+      $this->emptyRow($depth, $open),
     ];
   }
 
@@ -1715,16 +843,16 @@ abstract class PromptyBase extends PromptySeams {
    *   The rendered failed-state lines.
    */
   public function renderFailed(string $label, string $value, string $error, int $depth = 0, array $open = []): array {
-    $label = $this->printable($label);
-    $value = $this->printable($value);
+    $label = $this->text->printable($label);
+    $value = $this->text->printable($value);
 
-    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->settings->config()->spacing['indent']);
+    $gutter = $this->gutter($depth, $open);
 
     return [
       ...$this->renderLabel($label, 'active', 'red', $depth, $open),
-      ...($value === '' ? [] : $this->wrap($gutter, $this->color($value, 'dim'), $gutter)),
+      ...($value === '' ? [] : $this->text->wrap($gutter, $this->style->color($value, 'dim'), $gutter)),
       ...$this->renderError($error, $depth, $open),
-      $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : ''),
+      $this->emptyRow($depth, $open),
     ];
   }
 
@@ -1732,16 +860,8 @@ abstract class PromptyBase extends PromptySeams {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function outputTarget() {
-    return $this->settings->config()->output;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  #[\Override]
   public function numberLabel(string $label, array $ctx): string {
-    return $this->printable($label);
+    return $this->text->printable($label);
   }
 
 }

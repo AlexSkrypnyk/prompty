@@ -7,6 +7,8 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyStyle;
+use AlexSkrypnyk\Prompty\PromptyText;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,6 +20,8 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyStyle::class)]
+#[CoversClass(PromptyText::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:base')]
@@ -539,7 +543,7 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     $this->assertSame($expected, $output);
     $this->assertSame([], $this->getProperty($p, 'streams'));
     $this->assertNull($this->getProperty($p, 'streamDrawing'));
-    $this->assertSame(substr_count($output, "\n"), $this->getProperty($p, 'rows'));
+    $this->assertSame(substr_count($output, "\n"), $this->promptyRuntime($p)->output->rows());
   }
 
   public static function dataProviderStreamNested(): \Iterator {
@@ -865,11 +869,12 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderFitRow')]
+  #[Group('module:tasks')]
   public function testFitRow(string $gutter, string $content, int $width, string $expected): void {
     $p = $this->createInstance(['ansi' => FALSE, 'width' => $width]);
 
-    $this->assertSame($expected, $this->callProtected($p, 'fitRow', $gutter, $content));
-    $this->assertSame($width, $this->promptyRuntime($p)->settings()->config()->width);
+    $this->assertSame($expected, $this->promptyRuntime($p)->text->fitRow($gutter, $content, $this->promptyRuntime($p)->style->symbol('ellipsis')));
+    $this->assertSame($width, $this->promptyRuntime($p)->settings->current()->width);
   }
 
   public static function dataProviderFitRow(): \Iterator {
@@ -885,13 +890,13 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderFitRowFitsTheTerminal')]
+  #[Group('module:tasks')]
   public function testFitRowFitsTheTerminal(string $gutter, string $content, int $width, bool $unicode): void {
     $p = $this->createInstance(['width' => $width, 'unicode' => $unicode]);
 
-    $row = $this->callProtected($p, 'fitRow', $gutter, $content);
-    $this->assertIsString($row);
+    $row = $this->promptyRuntime($p)->text->fitRow($gutter, $content, $this->promptyRuntime($p)->style->symbol('ellipsis'));
 
-    $this->assertLessThanOrEqual($width, $this->callProtected($p, 'displayWidth', $row));
+    $this->assertLessThanOrEqual($width, $this->promptyRuntime($p)->text->displayWidth($row));
   }
 
   public static function dataProviderFitRowFitsTheTerminal(): \Iterator {

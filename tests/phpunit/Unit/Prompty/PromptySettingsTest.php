@@ -70,7 +70,7 @@ final class PromptySettingsTest extends PromptyTestCase {
     $settings = new PromptySettings($config);
     $settings->apply([$option => $value], NULL);
 
-    $changed = $settings->config();
+    $changed = $settings->current();
     $this->assertNotSame($config, $changed);
     $this->assertSame($before, $config->toArray());
 
@@ -132,7 +132,7 @@ final class PromptySettingsTest extends PromptyTestCase {
   #[DataProvider('dataProviderRejectedValueChangesNothing')]
   public function testRejectedValueChangesNothing(array $options): void {
     $settings = new PromptySettings(new PromptyConfig());
-    $config = $settings->config();
+    $config = $settings->current();
     $before = $config->toArray();
     $options += ['labels' => ['yes' => 'Aye'], 'env_prefix' => 'KITCHEN_', 'width' => 40];
 
@@ -147,8 +147,8 @@ final class PromptySettingsTest extends PromptyTestCase {
       }
 
       $this->assertInstanceOf(\InvalidArgumentException::class, $thrown);
-      $this->assertSame($config, $settings->config());
-      $this->assertSame($before, $settings->config()->toArray());
+      $this->assertSame($config, $settings->current());
+      $this->assertSame($before, $settings->current()->toArray());
     }
   }
 
@@ -190,7 +190,7 @@ final class PromptySettingsTest extends PromptyTestCase {
 
   public function testOverrideAndRestore(): void {
     $settings = new PromptySettings(new PromptyConfig(width: 80));
-    $config = $settings->config();
+    $config = $settings->current();
 
     $outer = $settings->override(['width' => 60], NULL);
     $this->assertSame($config, $outer);
@@ -199,10 +199,10 @@ final class PromptySettingsTest extends PromptyTestCase {
     $this->assertNull($inner);
 
     $settings->restore($inner);
-    $this->assertSame(60, $settings->config()->width);
+    $this->assertSame(60, $settings->current()->width);
 
     $settings->restore($outer);
-    $this->assertSame($config, $settings->config());
+    $this->assertSame($config, $settings->current());
   }
 
   public function testDisplayIsDetectedOnce(): void {
@@ -337,7 +337,6 @@ final class PromptySettingsTest extends PromptyTestCase {
     $this->assertSame($level, ob_get_level());
     $this->assertSame('resource (closed)', gettype($stream));
     $this->assertNull($this->getStaticProperty('instance'));
-    $this->assertFalse($this->getStaticProperty('isInFlow'));
     $this->assertSame('PROMPTY_', Prompty::config()['env_prefix']);
     $this->assertSame(0, Prompty::config()['width']);
   }

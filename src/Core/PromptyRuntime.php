@@ -21,7 +21,27 @@ class PromptyRuntime {
   /**
    * The configuration in force.
    */
-  protected PromptySettings $settings;
+  public readonly PromptySettings $settings;
+
+  /**
+   * Switches the terminal to raw mode and measures its width.
+   */
+  public readonly PromptyTerminal $terminal;
+
+  /**
+   * Makes text printable, measures it and wraps it.
+   */
+  public readonly PromptyText $text;
+
+  /**
+   * Applies the configured colors, symbols and labels.
+   */
+  public readonly PromptyStyle $style;
+
+  /**
+   * Writes to the output target.
+   */
+  public readonly PromptyOutput $output;
 
   /**
    * Input stream for reading keystrokes (NULL = STDIN).
@@ -38,13 +58,10 @@ class PromptyRuntime {
    */
   public function __construct(?PromptyConfig $config = NULL) {
     $this->settings = new PromptySettings($config ?? new PromptyConfig());
-  }
-
-  /**
-   * Returns the settings.
-   */
-  public function settings(): PromptySettings {
-    return $this->settings;
+    $this->terminal = new PromptyTerminal($this->settings, $this->write(...));
+    $this->text = new PromptyText($this->settings, $this->terminal);
+    $this->style = new PromptyStyle($this->settings, $this->text);
+    $this->output = new PromptyOutput($this->settings, $this->terminal, $this->text);
   }
 
   /**
@@ -55,6 +72,18 @@ class PromptyRuntime {
    */
   public function input() {
     return $this->input;
+  }
+
+  /**
+   * Checks whether widgets read their keys from STDIN.
+   *
+   * @return bool
+   *   FALSE when no input is read, or when a stream is injected.
+   *
+   * @prompty-module input
+   */
+  public function isReadingTerminal(): bool {
+    return $this->settings->current()->isInteractive && $this->input === NULL;
   }
 
   /**
@@ -77,6 +106,16 @@ class PromptyRuntime {
    */
   public static function onInvalid(?\Closure $handler): void {
     static::$onInvalid = $handler;
+  }
+
+  /**
+   * Writes the bytes of the terminal, which exists before the output does.
+   *
+   * @param string $chunk
+   *   The bytes to write.
+   */
+  protected function write(string $chunk): void {
+    $this->output->write($chunk);
   }
 
   /**

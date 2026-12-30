@@ -12,6 +12,7 @@ use AlexSkrypnyk\Prompty\PromptyFlowBase;
 use AlexSkrypnyk\Prompty\PromptyFlowTreeStepTrait;
 use AlexSkrypnyk\Prompty\PromptyFlowTreeTrait;
 use AlexSkrypnyk\Prompty\PromptyLegendTrait;
+use AlexSkrypnyk\Prompty\PromptyOutput;
 use AlexSkrypnyk\Prompty\PromptyRuntime;
 use AlexSkrypnyk\Prompty\PromptySeams;
 use AlexSkrypnyk\Prompty\PromptyStepBackTrait;
@@ -40,7 +41,6 @@ final class PromptyModulesTest extends PromptyTestCase {
     'requestBack' => PromptyStepBackTrait::class,
     'recordAsked' => PromptyStepBackTrait::class,
     'recordInput' => PromptyStepBackTrait::class,
-    'isReplaying' => PromptyStepBackTrait::class,
     'backTarget' => PromptyStepBackTrait::class,
     'openStep' => PromptyStepBackTrait::class,
     'reopenStep' => PromptyStepBackTrait::class,
@@ -212,7 +212,7 @@ final class PromptyModulesTest extends PromptyTestCase {
   }
 
   public static function dataProviderSeamIsNeutralInBase(): \Iterator {
-    yield 'outputTarget' => ['outputTarget', [], NULL];
+    yield 'outputTarget' => ['outputTarget', ['soup'], 'soup'];
 
     yield 'captureWrite' => ['captureWrite', ['soup', NULL], FALSE];
 
@@ -225,8 +225,6 @@ final class PromptyModulesTest extends PromptyTestCase {
     yield 'recordAsked' => ['recordAsked', [], NULL];
 
     yield 'recordInput' => ['recordInput', ['soup'], NULL];
-
-    yield 'isReplaying' => ['isReplaying', [], FALSE];
 
     yield 'backTarget' => ['backTarget', [], NULL];
 
@@ -258,15 +256,15 @@ final class PromptyModulesTest extends PromptyTestCase {
   }
 
   public function testBaseDrawsWithoutModules(): void {
-    $base = $this->createBase();
+    $output = $this->getProperty($this->createBase(), 'output');
+    $this->assertInstanceOf(PromptyOutput::class, $output);
 
-    $output = $this->captureOutput(function () use ($base): void {
-      $rows = $this->callProtected($base, 'printLines', ['soup', 'salad']);
-      $this->callProtected($base, 'clearRows', $rows);
+    $drawn = $this->captureOutput(function () use ($output): void {
+      $output->clearRows($output->printLines(['soup', 'salad']));
     });
 
-    $this->assertSame("soup\nsalad\n\r", $output);
-    $this->assertSame(0, $this->getProperty($base, 'rows'));
+    $this->assertSame("soup\nsalad\n\r", $drawn);
+    $this->assertSame(0, $output->rows());
   }
 
   #[DataProvider('dataProviderHas')]

@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyConfig;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyOutput;
+use AlexSkrypnyk\Prompty\PromptySeams;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -19,8 +22,10 @@ use PHPUnit\Framework\Attributes\Group;
  * it would have been echoed, and nothing may reach the output buffer.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyConfig::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyOutput::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:base')]
@@ -417,7 +422,144 @@ final class PromptyOutputTest extends PromptyTestCase {
 
     $this->assertSame('', $output);
     $this->assertNull(Prompty::config()['output']);
-    $this->assertFalse($this->getStaticProperty('isInFlow'));
+    $this->assertTerminalReleased();
+  }
+
+  #[Group('module:flow')]
+  public function testMutedOutputDropsLinesOnly(): void {
+    $output = $this->createOutput($written);
+    $output->printLines(['Soup', 'Salad']);
+    $written = '';
+
+    $output->mute(TRUE);
+
+    $this->assertSame(0, $output->printLines(['Tart']));
+    $this->assertSame('', $written);
+    $this->assertSame(2, $output->rows());
+
+    $output->clearRows(1);
+
+    $this->assertSame("\033[1A\r\033[J", $written);
+    $this->assertSame(1, $output->rows());
+
+    $output->mute(FALSE);
+    $written = '';
+
+    $this->assertSame(1, $output->printLines(['Tart']));
+    $this->assertSame('Tart' . PHP_EOL, $written);
+    $this->assertSame(2, $output->rows());
+  }
+
+  #[Group('module:tasks')]
+  public function testNestedDrawToPinsTheInnermostTarget(): void {
+    $output = $this->createOutput($configured);
+    $outer = '';
+    $inner = '';
+
+    $output->drawTo($this->collect($outer), function () use ($output, &$inner): void {
+      $output->write('outer 1,');
+      $output->drawTo($this->collect($inner), fn() => $output->write('inner'));
+
+      try {
+        $output->drawTo($this->collect($inner), fn(): never => throw new \RuntimeException('Printer is out of paper'));
+      }
+      catch (\RuntimeException) {
+        // The write below shows that the target is unpinned.
+      }
+
+      $output->write('outer 2');
+    });
+    $output->write('configured');
+
+    $this->assertSame('outer 1,outer 2', $outer);
+    $this->assertSame('inner', $inner);
+    $this->assertSame('configured', $configured);
+  }
+
+  #[Group('module:tasks')]
+  public function testDrawToEchoesWithNullTarget(): void {
+    $output = $this->createOutput($configured);
+
+    $echoed = $this->captureOutput(fn() => $output->drawTo(NULL, fn() => $output->write('Soup')));
+
+    $this->assertSame('Soup', $echoed);
+    $this->assertSame('', $configured);
+  }
+
+  public function testCapturedRowsAreNotCounted(): void {
+    $output = $this->createOutput($written);
+    $seams = new class() extends PromptySeams {
+
+      /**
+       * Whether output is captured.
+       */
+      public bool $isCapturing = FALSE;
+
+      /**
+       * The chunks captured.
+       */
+      public string $captured = '';
+
+      #[\Override]
+      public function captureWrite(string $chunk, $target): bool {
+        $this->captured .= $this->isCapturing ? $chunk : '';
+
+        return $this->isCapturing;
+      }
+
+      #[\Override]
+      public function isCapturedByStream(): bool {
+        return $this->isCapturing;
+      }
+
+      #[\Override]
+      public function numberLabel(string $label, array $ctx): string {
+        return $label;
+      }
+
+    };
+    $output->captureWith($seams);
+    $output->printLines(['Soup']);
+
+    $seams->isCapturing = TRUE;
+    $this->assertSame(2, $output->printLines(['Salad', 'Tart']), 'The rows drawn are returned, to erase them later.');
+    $output->clearRows(1);
+
+    $this->assertSame(1, $output->rows());
+    $this->assertSame('Soup' . PHP_EOL, $written);
+    $this->assertSame('Salad' . PHP_EOL . 'Tart' . PHP_EOL . "\033[1A\r\033[J", $seams->captured);
+
+    $seams->isCapturing = FALSE;
+    $output->printLines(['Pie']);
+    $this->assertSame(2, $output->rows());
+
+    $output->resetRows();
+    $this->assertSame(0, $output->rows());
+  }
+
+  /**
+   * Create an output that writes to a string.
+   *
+   * @param string|null $written
+   *   Receives the bytes written.
+   *
+   * @param-out string $written
+   */
+  protected function createOutput(?string &$written): PromptyOutput {
+    $written = '';
+    $p = $this->createInstance(['width' => 40]);
+    $this->configureInstance($p, output: $this->collect($written));
+
+    return $this->promptyRuntime($p)->output;
+  }
+
+  /**
+   * Create an output target that appends to a string.
+   */
+  protected function collect(string &$written): \Closure {
+    return function (string $chunk) use (&$written): void {
+      $written .= $chunk;
+    };
   }
 
   /**

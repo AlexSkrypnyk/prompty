@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyOutput;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -13,6 +14,7 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests for a task whose action configures another output target.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyOutput::class)]
 #[Group('unit')]
 #[Group('module:tasks')]
 final class PromptyTaskOutputTest extends PromptyTestCase {
@@ -146,7 +148,7 @@ final class PromptyTaskOutputTest extends PromptyTestCase {
 
     $this->assertSame($expected, $this->promptyNormalizeOutput($this->started));
     $this->assertSame("Oven off\n", $this->promptyNormalizeOutput($this->configured));
-    $this->assertSame([], $this->getProperty($p, 'drawTargets'));
+    $this->assertSame([], $this->getProperty($this->promptyRuntime($p)->output, 'pinned'));
   }
 
   public static function dataProviderConfigureOutputWhileDrawing(): \Iterator {
