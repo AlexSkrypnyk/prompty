@@ -317,18 +317,18 @@ final class EmbedScriptTest extends EmbedTestCase {
   }
 
   /**
-   * Tests that an embed and a re-embed hold the license notice once.
+   * Tests that an embed and a re-embed hold the file header once.
    */
-  #[DataProvider('dataProviderEmbedHoldsLicenseNotice')]
-  public function testEmbedHoldsLicenseNotice(bool $is_compact): void {
+  #[DataProvider('dataProviderEmbedHoldsFileHeader')]
+  public function testEmbedHoldsFileHeader(bool $is_compact): void {
     $target = $this->embedAndReturnTarget($is_compact);
-    $this->assertHoldsLicenseNoticeOnce($this->readFile($target));
+    $this->assertHoldsFileHeaderOnce($this->readFile($target));
 
     $this->runEmbed(...$this->withMode($is_compact, ['--no-verify', '--edition=slim', $target]));
-    $this->assertHoldsLicenseNoticeOnce($this->readFile($target));
+    $this->assertHoldsFileHeaderOnce($this->readFile($target));
   }
 
-  public static function dataProviderEmbedHoldsLicenseNotice(): \Iterator {
+  public static function dataProviderEmbedHoldsFileHeader(): \Iterator {
     yield from self::modes();
   }
 

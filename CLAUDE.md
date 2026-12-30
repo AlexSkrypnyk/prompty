@@ -266,10 +266,10 @@ have, or when `MODULES` and the tags differ. `Prompty` comes first, because
 its child, because PHP declares a class early only after its parent. Run
 `composer dump-autoload` after you add or move a file.
 
-`LICENSE_NOTICE` in `scripts/build.php` holds the license notice of the files
-that people embed or download. The build puts it under the summary line of the
-`Prompty` docblock, and fails when it can't. Never add it to `src/`: the
-Composer package has `LICENSE`. Never pass a file of `src/` to
+`FILE_HEADER` in `scripts/build.php` holds the title and the license notice of
+the files that people embed or download. The build replaces the summary line of
+the `Prompty` docblock with it, and fails when it can't. Never add either to
+`src/`: the Composer package has `LICENSE`. Never pass a file of `src/` to
 `embed.php --source`, because it holds 1 class and no notice.
 
 `composer build` also writes every release file to the git-ignored `build/`,

@@ -64,7 +64,7 @@ final class ReleaseAssetsTest extends EmbedTestCase {
     foreach (glob($this->releaseDir . '/Prompty.*') ?: [] as $path) {
       $this->assertStringNotContainsString("VERSION = '__", $this->readFile($path), basename($path) . ' has the version imprinted.');
       $this->assertStringContainsString('// Bundle: Prompty 1.2.3, ', $this->readFile($path), basename($path) . ' names its build.');
-      $this->assertHoldsLicenseNoticeOnce($this->readFile($path), basename($path));
+      $this->assertHoldsFileHeaderOnce($this->readFile($path), basename($path));
     }
 
     // The signature and the attestation bundle join the assets later.

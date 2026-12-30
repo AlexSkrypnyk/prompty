@@ -24,9 +24,10 @@ abstract class FunctionalTestCase extends TestCase {
   use TuiTrait;
 
   /**
-   * The notice that every copy of the class file holds.
+   * The title and the license notice that every copy of the class file holds.
    */
-  protected const string LICENSE_NOTICE = <<<'NOTICE'
+  protected const string FILE_HEADER = <<<'HEADER'
+ * 🧙Prompty - Zero-dependency interactive CLI prompt library.
  *
  * Copy the contents of this file directly into your script, preserving
  * this header.
@@ -45,7 +46,12 @@ abstract class FunctionalTestCase extends TestCase {
  * This notice must be included in all copies of this file, including when
  * used as a part of other files.
 
-NOTICE;
+HEADER;
+
+  /**
+   * The summary of Prompty in src/, which the file header replaces.
+   */
+  protected const string SOURCE_SUMMARY = 'The static API of the library.';
 
   /**
    * Whether this process has built the root Prompty.php.
@@ -125,12 +131,14 @@ NOTICE;
   }
 
   /**
-   * Assert that a content holds the license notice exactly once.
+   * Assert that a content holds the file header exactly once.
    */
-  protected function assertHoldsLicenseNoticeOnce(string $content, string $message = ''): void {
-    $this->assertSame(1, substr_count($content, self::LICENSE_NOTICE), $message);
+  protected function assertHoldsFileHeaderOnce(string $content, string $message = ''): void {
+    $this->assertSame(1, substr_count($content, self::FILE_HEADER), $message);
+    $this->assertSame(1, substr_count($content, 'Zero-dependency interactive CLI prompt library'), $message);
     $this->assertSame(1, substr_count($content, 'Copyright (c)'), $message);
     $this->assertSame(1, substr_count($content, '@license'), $message);
+    $this->assertStringNotContainsString(self::SOURCE_SUMMARY, $content, $message);
   }
 
   /**

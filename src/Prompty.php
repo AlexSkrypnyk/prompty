@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty;
 
 /**
- * 🧙Prompty - Zero-dependency interactive CLI prompt library.
+ * The static API of the library.
  *
  * @phpstan-type PromptyAnswers array<string, string|bool|list<string>|null>
  *

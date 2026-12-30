@@ -92,29 +92,31 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->assertEqualsCanonicalizing(array_map(static fn(string $path): string => basename($path, '.php'), $this->listSources()), $declarations[1]);
   }
 
-  public function testSourcesHoldNoLicenseNotice(): void {
+  public function testSourcesHoldNoFileHeader(): void {
+    $this->assertStringContainsString("\n/**\n * " . self::SOURCE_SUMMARY . "\n *\n", (string) file_get_contents(self::$root . '/src/Prompty.php'));
+
     foreach ($this->listSources() as $path) {
-      $this->assertDoesNotMatchRegularExpression('/copyright|@license|permission is|this notice/i', (string) file_get_contents(self::$root . '/src/' . $path), $path);
+      $this->assertDoesNotMatchRegularExpression('/🧙|zero-dependency|copyright|@license|permission is|this notice/iu', (string) file_get_contents(self::$root . '/src/' . $path), $path);
     }
   }
 
   /**
-   * Tests that every build holds the notice under the summary of its class.
+   * Tests that the header opens the docblock of the first class in every build.
    *
    * @param list<string> $flags
    *   The flags that name the build.
    */
-  #[DataProvider('dataProviderBuildAddsLicenseNotice')]
-  public function testBuildAddsLicenseNotice(array $flags): void {
+  #[DataProvider('dataProviderBuildAddsFileHeader')]
+  public function testBuildAddsFileHeader(array $flags): void {
     $this->runBuild(...$flags, ...[$this->sourceDir, $this->output]);
     $this->assertProcessSuccessful();
 
     $content = (string) file_get_contents($this->output);
-    $this->assertHoldsLicenseNoticeOnce($content);
-    $this->assertStringContainsString("\n/**\n * 🧙Prompty - Zero-dependency interactive CLI prompt library.\n" . self::LICENSE_NOTICE . " *\n * @phpstan-type ", $content);
+    $this->assertHoldsFileHeaderOnce($content);
+    $this->assertStringContainsString("\n/**\n" . self::FILE_HEADER . " *\n * @phpstan-type ", $content);
   }
 
-  public static function dataProviderBuildAddsLicenseNotice(): \Iterator {
+  public static function dataProviderBuildAddsFileHeader(): \Iterator {
     yield 'no flag' => [[]];
 
     yield 'edition' => [['--edition=slim']];
@@ -182,11 +184,13 @@ final class BuildScriptTest extends FunctionalTestCase {
     yield 'missing entry class' => ['Prompty.php', NULL, 'has no Prompty.php'];
 
     $preamble = "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n";
-    $unplaced = 'Could not add the license notice. Prompty.php has to open with a docblock directly above its class';
+    $unplaced = 'Could not add the file header. Prompty.php has to open with a docblock directly above its class';
 
     yield 'entry class without a docblock' => ['Prompty.php', $preamble . "final class Prompty {}\n", $unplaced];
 
     yield 'entry class with a docblock of 1 line' => ['Prompty.php', $preamble . "/** Takes orders. */\nfinal class Prompty {}\n", $unplaced];
+
+    yield 'entry class with a summary of 2 lines' => ['Prompty.php', $preamble . "/**\n * Takes orders\n * for the kitchen.\n */\nfinal class Prompty {}\n", $unplaced];
 
     yield 'entry class with code under its docblock' => ['Prompty.php', $preamble . "/**\n * Takes orders.\n */\nconst DISH = 'soup';\n\nfinal class Prompty {}\n", $unplaced];
 

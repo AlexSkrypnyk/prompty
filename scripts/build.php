@@ -8,8 +8,8 @@
  * Each file in src/ and its folders opens with the same preamble: the strict
  * types declaration and the namespace. The assembled file holds the preamble
  * once, then the declaration of each file: Prompty.php first, then the others
- * by path, with each class after the class it extends. The docblock of the first
- * class gets the license notice, which the files in src/ do not hold.
+ * by path, with each class after the class it extends. The file header, which
+ * the files in src/ do not hold, replaces the summary of the first class.
  *
  * A build holds every module, or the ones --edition or --modules names. A
  * class or a method names its module in its docblock, and a class also names
@@ -51,9 +51,10 @@ define('VERSION_TOKEN', '__PROMPTY_VERSION__');
 
 define('PREAMBLE', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n");
 
-// The lines that go under the summary of the first class. embed.php keeps that
-// docblock, so each copy of the class file holds the notice.
-define('LICENSE_NOTICE', <<<'NOTICE'
+// The title and the license notice, which open the docblock of the first class.
+// embed.php keeps that docblock, so each copy of the class file holds them.
+define('FILE_HEADER', <<<'HEADER'
+ * 🧙Prompty - Zero-dependency interactive CLI prompt library.
  *
  * Copy the contents of this file directly into your script, preserving
  * this header.
@@ -72,7 +73,7 @@ define('LICENSE_NOTICE', <<<'NOTICE'
  * This notice must be included in all copies of this file, including when
  * used as a part of other files.
 
-NOTICE);
+HEADER);
 
 define('USAGE', 'Usage: php scripts/build.php [--edition=<name> | --modules=<list>] [--version=<version>] [<source directory> <output file>]');
 
@@ -183,7 +184,7 @@ function name_bundle(string $assembled): string {
  * @throws \RuntimeException
  *   When a file that has to exist does not, 2 files have the same name, a file
  *   does not open with the preamble, a file does not hold 1 declaration, the
- *   license notice has no place, or MODULES does not list the modules the
+ *   file header has no place, or MODULES does not list the modules the
  *   docblocks name.
  */
 function assemble(string $source_dir): string {
@@ -220,7 +221,7 @@ function assemble(string $source_dir): string {
     throw new \RuntimeException(sprintf('%s has no %s.', $source_dir, implode(', ', $missing)));
   }
 
-  $code[ENTRY_FILE] = add_license_notice($code[ENTRY_FILE]);
+  $code[ENTRY_FILE] = add_file_header($code[ENTRY_FILE]);
 
   $assembled = PREAMBLE . implode("\n", array_map(static fn(string $file): string => $code[$file], order_files($parents)));
   assert_modules($assembled);
@@ -229,26 +230,26 @@ function assemble(string $source_dir): string {
 }
 
 /**
- * Add the license notice to the docblock of the entry class.
+ * Replace the summary of the entry class with the file header.
  *
  * @param string $code
  *   The code of the entry file, without the preamble.
  *
  * @return string
- *   The code with the notice under the summary line.
+ *   The code, with a docblock that opens with the header.
  *
  * @throws \RuntimeException
- *   When the code does not open with a docblock of several lines that belongs
- *   to the class.
+ *   When the code does not open with a docblock that belongs to the class and
+ *   has a summary of 1 line.
  */
-function add_license_notice(string $code): string {
-  $noticed = preg_replace('/\A\/\*\*\n \* [^\n]+\n(?=(?: \*[^\n]*\n)*? \*\/\n(?:(?:abstract|final|readonly) )*class )/', '$0' . LICENSE_NOTICE, $code, 1, $count);
+function add_file_header(string $code): string {
+  $headed = preg_replace('/\A\/\*\*\n \* [^\n]+\n(?=(?: \*\n(?: \*[^\n]*\n)*?)? \*\/\n(?:(?:abstract|final|readonly) )*class )/', "/**\n" . FILE_HEADER, $code, 1, $count);
 
-  if ($noticed === NULL || $count !== 1) {
-    throw new \RuntimeException(sprintf('Could not add the license notice. %s has to open with a docblock directly above its class, with the summary on the second line.', ENTRY_FILE));
+  if ($headed === NULL || $count !== 1) {
+    throw new \RuntimeException(sprintf('Could not add the file header. %s has to open with a docblock directly above its class, with a summary of 1 line.', ENTRY_FILE));
   }
 
-  return $noticed;
+  return $headed;
 }
 
 /**
