@@ -120,6 +120,13 @@ final class PromptyInputEditTest extends PromptyTestCase {
     yield 'right steps over a four-byte character' => ['right', '', "\u{1F350}a", ["\u{1F350}", 'a']];
     yield 'left steps over a combining mark with its base' => ['left', "cafe\u{0301}", '', ['caf', "e\u{0301}"]];
     yield 'delete removes a joined emoji sequence' => ['delete', '', "\u{1F469}\u{200D}\u{1F373}a", ['', 'a']];
+    yield 'left steps over a spacing mark with its letter' => ['left', "a\u{0915}\u{093F}", '', ['a', "\u{0915}\u{093F}"]];
+    yield 'right steps over a spacing mark with its letter' => ['right', '', "\u{0915}\u{093F}a", ["\u{0915}\u{093F}", 'a']];
+    yield 'backspace removes a spacing mark with its letter' => ['backspace', "a\u{0915}\u{093F}", '', ['a', '']];
+    yield 'backspace removes 1 of 2 letters with a joiner' => ['backspace', "\u{0915}\u{094D}\u{200D}\u{0937}", '', ["\u{0915}\u{094D}\u{200D}", '']];
+    yield 'delete removes 1 of 2 letters with a joiner' => ['delete', '', "\u{0915}\u{094D}\u{200D}\u{0937}", ['', "\u{0937}"]];
+    yield 'delete removes a joined emoji with a skin tone' => ['delete', '', "\u{1F469}\u{1F3FD}\u{200D}\u{1F373}a", ['', 'a']];
+    yield 'backspace removes a skin tone alone after a letter' => ['backspace', "a\u{1F3FD}", '', ['a', '']];
     yield 'backspace removes a flag' => ['backspace', "a\u{1F1EB}\u{1F1F7}", '', ['a', '']];
     yield 'left steps over 1 byte of text that is not utf8' => ['left', "ab\xFF", '', ['ab', "\xFF"]];
     yield 'delete removes 1 byte of text that is not utf8' => ['delete', '', "\xFFab", ['', 'ab']];
@@ -193,6 +200,8 @@ final class PromptyInputEditTest extends PromptyTestCase {
   }
 
   public static function dataProviderTextEdit(): \Iterator {
+    yield 'spacing mark typed after its letter' => ["\u{0915}\u{093F}\u{0917}" . self::KEY_LEFT . self::KEY_BACKSPACE, '', "\u{0917}"];
+    yield 'letters with a joiner' => ["\u{0915}\u{094D}\u{200D}\u{0937}" . self::KEY_BACKSPACE . 'a', '', "\u{0915}\u{094D}\u{200D}a"];
     yield 'insert before the last character' => ['abc' . self::KEY_LEFT . 'x', '', 'abxc'];
     yield 'backspace in the middle' => ['abc' . self::KEY_LEFT . self::KEY_LEFT . self::KEY_BACKSPACE, '', 'bc'];
     yield 'delete at the start' => ['abc' . self::KEY_HOME . self::KEY_DELETE, '', 'bc'];

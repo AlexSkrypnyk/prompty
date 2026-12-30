@@ -26,6 +26,13 @@ class PromptyText {
     . '\x{20000}-\x{3FFFD}]/u';
 
   /**
+   * 2 regional indicators, or a pictograph and what continues it.
+   *
+   * A zero-width joiner joins 2 pictographs, and a skin tone colors 1.
+   */
+  protected const EMOJI_PATTERN = '/^(?:[\x{1F1E6}-\x{1F1FF}]{2}|[\x{2190}-\x{2BFF}\x{1F300}-\x{1FAFF}].*(?:\x{200D}[\x{2190}-\x{2BFF}\x{1F300}-\x{1FAFF}]|[\x{1F3FB}-\x{1F3FF}]))$/su';
+
+  /**
    * Escape sequences a terminal acts on rather than draws.
    *
    * Matches an ECMA-48 CSI sequence, and a control string (OSC, DCS, SOS, PM
@@ -233,7 +240,7 @@ class PromptyText {
    */
   public function wrapIndented(string $gutter, string $content, string $continuation): array {
     $indent = str_repeat(' ', strspn($this->stripAnsi($content), ' '));
-    $room = preg_match(static::WIDE_PATTERN, $content) === 1 ? 2 : 1;
+    $room = max([1, ...array_map($this->clusterWidth(...), $this->clusters($this->stripAnsi($content)))]);
     $indent = $this->terminal->columns() - $this->displayWidth($continuation . $indent) >= $room ? $indent : '';
 
     return $this->wrap($gutter, $content, $continuation . $indent);
@@ -391,47 +398,48 @@ class PromptyText {
    *   The next character.
    *
    * @return bool
-   *   TRUE for a combining mark, a joiner, a variation selector or a skin
-   *   tone, for any character after a zero-width joiner, and for the second
-   *   regional indicator of a flag.
+   *   TRUE for a mark, a variation selector or a zero-width joiner. TRUE for a
+   *   pictograph after a pictograph and a joiner, for the skin tone of a
+   *   pictograph, and for the second regional indicator of a flag.
    */
   protected function joinsCluster(string $cluster, string $char): bool {
-    if (str_ends_with($cluster, "\u{200D}") || preg_match('/^[\p{Mn}\p{Me}\x{200D}\x{FE00}-\x{FE0F}\x{1F3FB}-\x{1F3FF}]$/u', $char) === 1) {
-      return TRUE;
-    }
-
-    return preg_match('/^[\x{1F1E6}-\x{1F1FF}]$/u', $cluster) === 1 && preg_match('/^[\x{1F1E6}-\x{1F1FF}]$/u', $char) === 1;
+    return preg_match('/^[\p{M}\x{200D}]$/u', $char) === 1 || preg_match(static::EMOJI_PATTERN, $cluster . $char) === 1;
   }
 
   /**
    * Measures the columns a terminal uses to draw 1 grapheme cluster.
    *
+   * Most terminals draw a spacing mark in a column of its own.
+   *
    * @param string $cluster
    *   A grapheme cluster, or a single byte of text that is not valid UTF-8.
    *
    * @return int
-   *   2 for a cluster holding a wide character, 0 for a cluster of combining
-   *   marks and format characters alone, otherwise 1.
+   *   1 for each character that is not a non-spacing mark or a format
+   *   character. A cluster holding a wide character is 2, and 1 more for each
+   *   spacing mark.
    */
   protected function clusterWidth(string $cluster): int {
-    if (preg_match(static::WIDE_PATTERN, $cluster) === 1) {
-      return 2;
-    }
+    $is_wide = preg_match(static::WIDE_PATTERN, $cluster) === 1;
+    $columns = preg_match_all($is_wide ? '/\p{Mc}/u' : '/[^\p{Mn}\p{Me}\p{Cf}]/u', $cluster);
 
-    return preg_match('/^[\p{Mn}\p{Me}\p{Cf}]+$/u', $cluster) === 1 ? 0 : 1;
+    // The match fails for a byte that is not valid UTF-8.
+    return $columns === FALSE ? 1 : $columns + ($is_wide ? 2 : 0);
   }
 
   /**
    * Splits styled content into alternating runs of spaces and words.
    *
-   * A color sequence belongs to the run it sits in and has no width.
+   * A color sequence belongs to the run it sits in and has no width. The
+   * first character of a grapheme cluster holds the width of the cluster, also
+   * when a color sequence splits it, so a row never ends inside a cluster.
    *
    * @param string $content
    *   The text to split, with any color sequences.
    *
    * @return list<array{space: bool, width: int, units: list<array{text: string, kind: string, width: int}>}>
    *   The runs in order. A unit is a color sequence ('style'), a space
-   *   ('space') or a grapheme cluster ('char').
+   *   ('space') or another character ('char').
    */
   protected function wrapRuns(string $content): array {
     // Text that is not valid UTF-8 fails the /u match and splits by byte.
@@ -440,22 +448,29 @@ class PromptyText {
     }
 
     $units = [];
+    $cluster = '';
+    $start = 0;
 
-    foreach ($matches[0] as $text) {
-      $kind = match (TRUE) {
-        preg_match('/^\033\[[0-9;:]*m$/', $text) === 1 => 'style',
-        $text === ' ' => 'space',
-        default => 'char',
-      };
-      $previous = end($units);
+    foreach ($matches[0] as $index => $text) {
+      if (preg_match('/^\033\[[0-9;:]*m$/', $text) === 1) {
+        $units[] = ['text' => $text, 'kind' => 'style', 'width' => 0];
 
-      if ($kind === 'char' && $previous !== FALSE && $previous['kind'] === 'char' && $this->joinsCluster($previous['text'], $text)) {
-        $text = $previous['text'] . $text;
-        array_pop($units);
+        continue;
       }
 
-      $width = $kind === 'char' ? $this->clusterWidth($text) : (int) ($kind === 'space');
-      $units[] = ['text' => $text, 'kind' => $kind, 'width' => $width];
+      $units[] = ['text' => $text, 'kind' => $text === ' ' ? 'space' : 'char', 'width' => 0];
+
+      if ($cluster !== '' && $this->joinsCluster($cluster, $text)) {
+        $cluster .= $text;
+        // A space that carries a mark is not a break.
+        $units[$start]['kind'] = 'char';
+      }
+      else {
+        $cluster = $text;
+        $start = $index;
+      }
+
+      $units[$start]['width'] = $this->clusterWidth($cluster);
     }
 
     $runs = [];
@@ -521,7 +536,7 @@ class PromptyText {
       }
 
       foreach ($run['units'] as $unit) {
-        if ($used > 0 && $used + $unit['width'] > $available) {
+        if ($used > 0 && $unit['width'] > 0 && $used + $unit['width'] > $available) {
           $row++;
           $used = 0;
           $available = $rest;
