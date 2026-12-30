@@ -102,6 +102,13 @@ final class EmbedCompactTest extends EmbedTestCase {
       ['dish', 'side', 'meal'], ['starter', 'dirty', 'serve', 'clear', 'plate'],
     ];
 
+    yield 'arguments unpacked into a closure' => [
+      sprintf($api, 'public static function order(): string { $serve = (new Cook())->serve(...); $arguments = ["dish" => "soup", "side" => "rice"]; return $serve(...$arguments) . (new Cook())->plate("deep"); }')
+      . sprintf($internal, 'class Cook', 'public function serve(string $side, string $dish): string { return $dish . $side; } public function plate(string $shape): string { return $shape; }'),
+      '\Kitchen\Kitchen::order()', 'soupricedeep',
+      ['dish', 'side'], ['serve', 'plate', 'shape'],
+    ];
+
     yield 'closures, static, nullsafe, self and parent calls' => [
       sprintf($api, 'public static function order(?Cook $cook = NULL): array { $cook ??= new Baker(); $none = NULL; $later = $cook->serve(...); $hire = Cook::hire(...); return [$later("soup"), $hire()?->serve("tea"), $none?->serve("stew"), array_map($cook->serve(...), ["tart"]), $cook::$count]; }')
       . sprintf($internal, 'class Cook', 'public static int $count = 0; public static function hire(): ?static { self::$count++; return new static(); } public function serve(string $dish): string { return static::label($dish); } public static function label(string $word): string { return self::shout($word); } public static function shout(string $word): string { return strtoupper($word); }')

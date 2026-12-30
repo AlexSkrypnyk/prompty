@@ -518,7 +518,8 @@ function embed_compact_members(array $tokens, array $internal): array {
  *   Argument names keyed by the lowercase name of the function or method
  *   called, '__construct' for a call with 'new', or '' when the callee has
  *   no name, such as a closure in a variable. The name '...' stands for an
- *   unpacked array, whose keys can name any parameter.
+ *   unpacked array, whose keys can name any parameter, and '(...)' for a
+ *   closure made of the method.
  */
 function embed_compact_named_arguments(array $tokens): array {
   $named = [];
@@ -552,23 +553,20 @@ function embed_compact_named_arguments(array $tokens): array {
 
     $next = find_significant_token($tokens, $i + 1, 1);
 
-    // '...' before ')' makes a closure of the method and passes nothing.
-    if ($token[0] === T_ELLIPSIS) {
-      if ($next !== NULL && $tokens[$next] !== ')') {
-        $named[$callee]['...'] = TRUE;
-      }
+    $previous = find_significant_token($tokens, $i - 1, -1);
 
+    // The '...' of a variadic parameter follows its type instead.
+    if ($previous === NULL || $next === NULL || !in_array($tokens[$previous], ['(', ','], TRUE)) {
+      continue;
+    }
+
+    if ($token[0] === T_ELLIPSIS) {
+      $named[$callee][$tokens[$next] === ')' ? '(...)' : '...'] = TRUE;
       continue;
     }
 
     // A name that is a keyword, such as 'default', has its own token type.
-    if (preg_match('/^[A-Za-z_]\w*$/', $token[1]) !== 1) {
-      continue;
-    }
-
-    $previous = find_significant_token($tokens, $i - 1, -1);
-
-    if ($previous !== NULL && $next !== NULL && in_array($tokens[$previous], ['(', ','], TRUE) && $tokens[$next] === ':') {
+    if ($tokens[$next] === ':' && preg_match('/^[A-Za-z_]\w*$/', $token[1]) === 1) {
       $named[$callee][$token[1]] = TRUE;
     }
   }
@@ -814,7 +812,10 @@ function embed_compact(string $class_code, array $internal): string {
   foreach ($methods as $scope => $method) {
     $kept[$scope] = array_fill_keys(EMBED_RESERVED_VARIABLES, TRUE) + ($named[''] ?? []);
     $method_name = strtolower($method['name']);
-    $by_name = isset($kept_methods[$method_name]) || isset($named[$method_name]['...']) ? $method['parameters'] : array_intersect($method['parameters'], array_keys($named[$method_name] ?? []));
+    // A call of a closure does not name the method, so an array unpacked into
+    // any closure can hold the parameter names of every method made into one.
+    $is_unpacked = isset($named[$method_name]['...']) || (isset($named[$method_name]['(...)']) && isset($named['']['...']));
+    $by_name = isset($kept_methods[$method_name]) || $is_unpacked ? $method['parameters'] : array_intersect($method['parameters'], array_keys($named[$method_name] ?? []));
     $signature_kept[$scope] = array_fill_keys(array_diff($by_name, array_keys($kept[$scope])), TRUE);
     $aliases[$scope] = embed_compact_aliases($tokens, $method, array_diff(array_keys($signature_kept[$scope]), $method['references']));
     $reserved['s' . $scope] = array_change_key_case($kept[$scope] + $signature_kept[$scope]);
