@@ -9,6 +9,8 @@ namespace AlexSkrypnyk\Prompty;
  *
  * A configuration never changes, so a change replaces it. Code that outlives a
  * change keeps this object and calls config() each time it needs a value.
+ *
+ * @prompty-internal
  */
 class PromptySettings {
 

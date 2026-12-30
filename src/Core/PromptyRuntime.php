@@ -6,6 +6,8 @@ namespace AlexSkrypnyk\Prompty;
 
 /**
  * Creates and holds what the rest of the library shares.
+ *
+ * @prompty-internal
  */
 class PromptyRuntime {
 

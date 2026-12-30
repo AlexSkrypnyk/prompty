@@ -12,6 +12,8 @@ namespace AlexSkrypnyk\Prompty;
  *
  * The parameters of the constructor and with(), and the keys of toArray(), are
  * the options that Prompty::configure() documents.
+ *
+ * @prompty-internal
  */
 class PromptyConfig {
 
