@@ -52,6 +52,10 @@ The 6 widgets that ask or wait for a key no longer have the internal `ctx` argum
 
 A closure of a step can run a flow of its own, such as in the action of a task. In 2.x, the 2 flows don't affect each other. In 1.x, the inner flow cleared the answers of the outer one, so the outer flow returned the inner answers in place of its earlier ones. If your script stores the earlier answers elsewhere to work around that, you can remove the workaround.
 
+## Check conditions that read a skipped step
+
+A condition or a closure can read the answer of an earlier step that its own condition skipped. In 2.x, it reads `NULL`. In 1.x, the key could be missing, which gave an `Undefined array key` warning. A check such as `$results['sauce'] ?? NULL` works in both versions.
+
 ## Check classes that extend a flow
 
 `PromptyFlow` is final in 2.x, so a class can't extend it. To reuse steps in several flows, implement [`PromptyStepInterface`](README.md#step-providers) and add the step with `add()`.

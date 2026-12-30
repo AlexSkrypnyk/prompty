@@ -6,8 +6,12 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyConfig;
+use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyFlowRunner;
+use AlexSkrypnyk\Prompty\PromptyFlowStep;
+use AlexSkrypnyk\Prompty\PromptyFlowTree;
 use AlexSkrypnyk\Prompty\PromptyRuntime;
+use AlexSkrypnyk\Prompty\PromptyStepBack;
 use AlexSkrypnyk\Prompty\PromptyStepContext;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -19,6 +23,10 @@ use PHPUnit\Framework\Attributes\Group;
  * @phpstan-import-type PromptyFlowOptions from Prompty
  */
 #[CoversClass(PromptyFlowRunner::class)]
+#[CoversClass(PromptyFlow::class)]
+#[CoversClass(PromptyFlowStep::class)]
+#[CoversClass(PromptyFlowTree::class)]
+#[CoversClass(PromptyStepBack::class)]
 #[Group('unit')]
 #[Group('module:flow')]
 final class PromptyFlowRunnerTest extends PromptyTestCase {

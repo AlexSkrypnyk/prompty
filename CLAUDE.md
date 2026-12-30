@@ -347,8 +347,8 @@ which accept `--no-unicode` / `--no-ansi`.
 ### Method order
 
 `PromptyBase` groups its methods by concern: lifecycle, then the public API
-(configuration, output, text helpers). A class holds its public methods first, then its helpers.
-Add a method to its group. A boolean method about state is named `is*`.
+(configuration, output, text helpers). A class holds its public methods first,
+then its helpers. Add a method to its group. A boolean method about state is named `is*`.
 
 ### Where new code goes
 

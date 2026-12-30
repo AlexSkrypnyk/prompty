@@ -7,6 +7,7 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
+use AlexSkrypnyk\Prompty\PromptyFlowRunner;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptyLayout;
 use AlexSkrypnyk\Prompty\PromptyNote;
@@ -19,6 +20,8 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests for Prompty::note(), an info, success, warning or error message.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyFlow::class)]
+#[CoversClass(PromptyFlowRunner::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
 #[CoversClass(PromptyLayout::class)]

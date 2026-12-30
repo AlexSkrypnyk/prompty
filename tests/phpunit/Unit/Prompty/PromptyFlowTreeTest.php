@@ -196,6 +196,20 @@ final class PromptyFlowTreeTest extends PromptyTestCase {
     yield 'note with a condition' => [$note + ['__condition' => $never], [], FALSE, FALSE, NULL];
   }
 
+  #[DataProvider('dataProviderNoteClosureReturnsNoString')]
+  public function testNoteClosureReturnsNoString(array $entry, string $message): void {
+    $this->expectException(\UnexpectedValueException::class);
+    $this->expectExceptionMessage($message);
+
+    $this->createTree()->entryLines($entry, [], 0, [], FALSE, FALSE);
+  }
+
+  public static function dataProviderNoteClosureReturnsNoString(): \Iterator {
+    yield 'message' => [['__note' => static fn(array $r): int => 7, '__type' => 'info'], 'The message closure of a note returned int. It must return the text to draw.'];
+
+    yield 'type' => [['__note' => 'Hot', '__type' => static fn(array $r): null => NULL], 'The type closure of a note returned null. It must return 1 of: '];
+  }
+
   public function testSectionEndsAtTheNextOne(): void {
     $rest = [$this->step('sauce', static fn(array $r): bool => FALSE), ['__section' => 'Table'], $this->step('table')];
 
