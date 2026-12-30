@@ -146,7 +146,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
     $output = $this->captureOutputThrows(\InvalidArgumentException::class, $message, fn(): mixed => $build(Prompty::flow())->run(unicode: FALSE));
 
     $this->assertSame('', $output);
-    $this->assertFalse($this->getStaticProperty('isInFlow'));
+    $this->assertTerminalReleased();
   }
 
   public static function dataProviderFlowRejectsEmptyOptions(): \Iterator {
@@ -279,7 +279,7 @@ final class PromptyWidgetValidationTest extends PromptyTestCase {
       ->run(unicode: FALSE));
 
     $this->assertSame('', $output);
-    $this->assertFalse($this->getStaticProperty('isInFlow'));
+    $this->assertTerminalReleased();
   }
 
   #[Group('module:multiselect')]

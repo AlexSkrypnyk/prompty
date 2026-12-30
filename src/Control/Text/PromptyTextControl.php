@@ -33,9 +33,9 @@ class PromptyTextControl extends PromptyControl {
   public function ask(string $default, string $placeholder): ?string {
     /** @var string $default */
     $default = $this->prompty->previousAnswer($this->ctx, $default, is_string(...));
-    $default = $this->prompty->printable($default);
+    $default = $this->text->printable($default);
     // An answer replayed by stepping back is edited, not replaced.
-    $this->buffer = new PromptyInputBuffer($this->prompty, $default, $this->prompty->printable($placeholder), !is_string($this->ctx['previous'] ?? NULL));
+    $this->buffer = new PromptyInputBuffer($this->text, $this->style, $default, $this->text->printable($placeholder), !is_string($this->ctx['previous'] ?? NULL));
 
     return $this->answer($this->givenText($default));
   }
@@ -45,7 +45,7 @@ class PromptyTextControl extends PromptyControl {
    */
   #[\Override]
   protected function input(): string {
-    return $this->prompty->printable($this->buffer->contents());
+    return $this->text->printable($this->buffer->contents());
   }
 
   /**
@@ -71,7 +71,7 @@ class PromptyTextControl extends PromptyControl {
    */
   #[\Override]
   protected function transformed(mixed $input): string {
-    return $this->prompty->printable($this->transformString($input));
+    return $this->text->printable($this->transformString($input));
   }
 
   /**
@@ -79,7 +79,7 @@ class PromptyTextControl extends PromptyControl {
    */
   #[\Override]
   protected function inputLines(): array {
-    return $this->prompty->wrap($this->gutter(), $this->buffer->rendered(), $this->gutter());
+    return $this->text->wrap($this->gutter(), $this->buffer->rendered(), $this->gutter());
   }
 
   /**

@@ -285,7 +285,7 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   public static function dataProviderBuildModules(): \Iterator {
-    $core = ['Prompty', 'PromptySeams', 'PromptyBase', 'PromptyConfig', 'PromptySettings', 'PromptyRuntime'];
+    $core = ['Prompty', 'PromptySeams', 'PromptyBase', 'PromptyConfig', 'PromptySettings', 'PromptyRuntime', 'PromptyTerminal', 'PromptyOutput', 'PromptyText', 'PromptyStyle'];
     $flow = [...$core, 'PromptyFlowBase', 'PromptyFlow', 'PromptyStepInterface'];
     $flow_contracts = ['PromptyFlowInterface', 'PromptyFlowBuilderInterface', 'PromptyFlowTreeStepInterface'];
     $base = ['PromptyInterface', 'PromptyManifestInterface'];

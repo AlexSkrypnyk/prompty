@@ -73,10 +73,10 @@ abstract class PromptyOptionsControl extends PromptyControl {
 
     foreach (array_slice($this->optionLabels, $this->first, $visible, TRUE) as $index => $label) {
       $marker = $this->marker($index);
-      $text = $this->isHighlighted($index) ? $label : $this->prompty->color($label, 'dim');
+      $text = $this->isHighlighted($index) ? $label : $this->style->color($label, 'dim');
       $gutter = $prefix . $this->pointer($index === $this->focused) . $marker;
-      $continuation = $prefix . $this->prompty->pad($this->pointer(FALSE) . $marker);
-      array_push($rows, ...$this->prompty->wrap($gutter, $text, $continuation));
+      $continuation = $prefix . $this->text->pad($this->pointer(FALSE) . $marker);
+      array_push($rows, ...$this->text->wrap($gutter, $text, $continuation));
 
       if ($index === $this->focused && ($this->hints[$index] ?? '') !== '') {
         array_push($rows, ...$this->prompty->renderHint($this->hints[$index], $this->depth, $this->open));
@@ -136,7 +136,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
    *   followed by a separating space.
    */
   protected function pointer(bool $is_focused): string {
-    return ($is_focused ? $this->prompty->color($this->prompty->symbol('pointer'), 'cyan') : ' ') . ' ';
+    return ($is_focused ? $this->style->mark('pointer', 'cyan') : ' ') . ' ';
   }
 
   /**
@@ -151,7 +151,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
    *   The row, blank when nothing is hidden.
    */
   protected function hiddenLine(string $symbol, int $hidden): string {
-    return $this->prefix() . ($hidden > 0 ? $this->pointer(FALSE) . $this->prompty->color($this->prompty->symbol($symbol) . ' ' . $hidden . ' ' . $this->prompty->label('more'), 'dim') : '');
+    return $this->prefix() . ($hidden > 0 ? $this->pointer(FALSE) . $this->style->color($this->style->symbol($symbol) . ' ' . $hidden . ' ' . $this->style->label('more'), 'dim') : '');
   }
 
   /**
@@ -210,9 +210,28 @@ abstract class PromptyOptionsControl extends PromptyControl {
    */
   protected function setOptions(array $options, array $hints, ?int $scroll): void {
     $this->options = $options;
-    $this->optionLabels = array_map($this->prompty->printable(...), array_values($options));
+    $this->optionLabels = array_map($this->text->printable(...), array_values($options));
     $this->hints = array_map(static fn(string $key): string => $hints[$key] ?? '', $this->optionKeys());
-    $this->scroll = $this->prompty->resolveScroll($scroll, $this->label);
+    $this->scroll = $this->resolveScroll($scroll);
+  }
+
+  /**
+   * Returns how many options to draw at once.
+   *
+   * @param int|null $scroll
+   *   The supplied scroll size, or NULL for the configured one.
+   *
+   * @return int
+   *   The number of options, or 0 for every one.
+   *
+   * @throws \InvalidArgumentException
+   *   When the size is negative.
+   */
+  protected function resolveScroll(?int $scroll): int {
+    $scroll ??= $this->runtime->settings->current()->scroll;
+    PromptyConfig::assertScroll($scroll, $this->text->printable($this->label));
+
+    return $scroll;
   }
 
   /**
@@ -226,7 +245,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
    */
   protected function assertDeclaredOptions(array $options): void {
     if ($options === []) {
-      throw new \InvalidArgumentException($this->prompty->printable(sprintf('No options declared for "%s". Provide at least one option.', $this->label)));
+      throw new \InvalidArgumentException($this->text->printable(sprintf('No options declared for "%s". Provide at least one option.', $this->label)));
     }
   }
 
@@ -249,7 +268,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
     $key = is_scalar($value) ? trim((string) $value) : get_debug_type($value);
 
     if (!array_key_exists($key, $this->options)) {
-      throw new \InvalidArgumentException($this->prompty->printable(sprintf('%s value "%s" for "%s" is not a valid option. Available options: %s.', $parameter, $key, $this->label, implode(', ', $this->optionKeys()))));
+      throw new \InvalidArgumentException($this->text->printable(sprintf('%s value "%s" for "%s" is not a valid option. Available options: %s.', $parameter, $key, $this->label, implode(', ', $this->optionKeys()))));
     }
 
     return $key;

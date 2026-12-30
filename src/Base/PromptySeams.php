@@ -35,12 +35,17 @@ abstract class PromptySeams {
   }
 
   /**
-   * Seam: returns where output is drawn now. The tasks module extends it.
+   * Seam: returns where output is drawn now. The tasks module overrides it.
+   *
+   * @param resource|\Closure|null $target
+   *   The target pinned or configured (NULL = echo).
    *
    * @return resource|\Closure|null
-   *   The configured output target (NULL = echo).
+   *   The target as given.
    */
-  abstract protected function outputTarget();
+  public function outputTarget($target) {
+    return $target;
+  }
 
   /**
    * Seam: takes a chunk instead of its target. The tasks module overrides it.
@@ -53,7 +58,7 @@ abstract class PromptySeams {
    * @return bool
    *   FALSE, since nothing takes the chunk.
    */
-  protected function captureWrite(string $chunk, $target): bool {
+  public function captureWrite(string $chunk, $target): bool {
     return FALSE;
   }
 
@@ -63,7 +68,7 @@ abstract class PromptySeams {
    * @return bool
    *   FALSE, since nothing captures output.
    */
-  protected function isCapturedByStream(): bool {
+  public function isCapturedByStream(): bool {
     return FALSE;
   }
 
@@ -115,16 +120,6 @@ abstract class PromptySeams {
    *   The input before the widget's transform.
    */
   public function recordInput(mixed $input): void {
-  }
-
-  /**
-   * Seam: checks for a replay. The flow module overrides it.
-   *
-   * @return bool
-   *   FALSE, since no step is replayed.
-   */
-  protected function isReplaying(): bool {
-    return FALSE;
   }
 
   /**

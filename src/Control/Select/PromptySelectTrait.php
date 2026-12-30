@@ -77,7 +77,9 @@ trait PromptySelectTrait {
     ?callable $validate = NULL,
     ?array $ctx = NULL,
   ): ?string {
-    return (new PromptySelectControl(static::instance(), $label, $description, $help, $discovered, $transform, $required, $validate, $ctx))->ask($options, $default, $hints, $scroll);
+    $p = static::instance();
+
+    return (new PromptySelectControl($p, $p->runtime, $label, $description, $help, $discovered, $transform, $required, $validate, $ctx))->ask($options, $default, $hints, $scroll);
   }
 
 }

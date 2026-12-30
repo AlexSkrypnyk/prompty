@@ -362,7 +362,7 @@ final class PromptyFlowTest extends PromptyTestCase {
     $output = $this->captureOutputThrows(\RuntimeException::class, 'The oven door is open.', fn(): mixed => $flow->run(...[...$options, 'unicode' => TRUE, 'interactive' => FALSE]), $is_drawn);
 
     $this->assertSame($expected, $output);
-    $this->assertFalse($this->getStaticProperty('isInFlow'));
+    $this->assertTerminalReleased();
   }
 
   public static function dataProviderFlowFailed(): \Iterator {
@@ -628,7 +628,7 @@ final class PromptyFlowTest extends PromptyTestCase {
 
     $this->captureOutputThrows(\InvalidArgumentException::class, $message, $run);
 
-    $this->assertFalse($this->getStaticProperty('isInFlow'));
+    $this->assertTerminalReleased();
   }
 
   public static function dataProviderFlowRejectsOutOfDomainEnv(): \Iterator {
@@ -708,7 +708,7 @@ final class PromptyFlowTest extends PromptyTestCase {
 
     $this->captureOutputThrows(\RuntimeException::class, 'boom', $run);
 
-    $this->assertFalse($this->getStaticProperty('isInFlow'));
+    $this->assertTerminalReleased();
   }
 
   public static function dataProviderFlowResetsStateWhenCallbackThrows(): \Iterator {

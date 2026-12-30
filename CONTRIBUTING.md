@@ -59,7 +59,7 @@ Consumers get the library as 1 file with no dependencies, by design. A change th
 
 ## Library source
 
-The source lives in `src/`, with 1 class, interface or trait per file. `src/Prompty.php` is the main class, and every other file is in the folder of its module. Files that every build has are in `src/Base/`, and in `src/Core/` for the configuration and the objects that hold it. The build reads every folder, so it accepts a file in any of them. All the files share 1 namespace. `composer build` assembles it into the root `Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from `src/` at the tag.
+The source lives in `src/`, with 1 class, interface or trait per file. `src/Prompty.php` is the main class, and every other file is in the folder of its module. Files that every build has are in 4 folders: `src/Base/`, `src/Core/` for the configuration and the objects that hold it, `src/Terminal/` for raw mode and output, and `src/Text/` for wrapping and styling. The build reads every folder, so it accepts a file in any of them. All the files share 1 namespace. `composer build` assembles it into the root `Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from `src/` at the tag.
 
 `Prompty` is composed: `PromptyBase` holds what every build needs, and each module adds its feature with 1 or more traits. `PromptyFlow` is composed the same way, from `PromptyFlowBase`, 1 step trait per widget module and `PromptyFlowTreeStepTrait`:
 
@@ -86,7 +86,7 @@ The trait of a control holds the documentation of its public method. Each other 
 
 Each trait and each interface of a module names the module in its docblock with `@prompty-module`. A module that calls another one lists it with `@prompty-requires` in its trait. A step trait needs no `@prompty-requires`, because a build leaves out a trait or an interface when it leaves out the class that names it. `Prompty::MODULES` lists every module in order.
 
-A class that scripts never call has the `@prompty-internal` tag in its docblock, as every control and every class in `src/Core/` does. `embed.php --compact` shortens the names of its public methods and properties, and of the parameters that no call passes by name. The parameters of its constructor keep their names. A name stays as it is when a class without the tag makes it public. A class without the tag counts as public API, so a forgotten tag makes compact files larger but breaks no script.
+A class that scripts never call has the `@prompty-internal` tag in its docblock, as every control and every class in `src/Core/`, `src/Terminal/` and `src/Text/` does. `embed.php --compact` shortens the names of its public methods and properties, and of the parameters that no call passes by name. The parameters of its constructor keep their names. A name stays as it is when a class without the tag makes it public. A class without the tag counts as public API, so a forgotten tag makes compact files larger but breaks no script.
 
 A method can have a module of its own. When its docblock has `@prompty-module`, a build without that module leaves out the method, its docblock and its attributes. The class keeps its other methods.
 

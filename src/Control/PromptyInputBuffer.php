@@ -13,9 +13,14 @@ namespace AlexSkrypnyk\Prompty;
 class PromptyInputBuffer {
 
   /**
-   * The instance the text is styled and measured with.
+   * Makes the drawn text printable and splits it into characters.
    */
-  protected Prompty $prompty;
+  protected PromptyText $text;
+
+  /**
+   * Styles the drawn text.
+   */
+  protected PromptyStyle $style;
 
   /**
    * The text before the cursor.
@@ -42,20 +47,23 @@ class PromptyInputBuffer {
   /**
    * Constructs a buffer with the cursor at the end of its text.
    *
-   * @param \AlexSkrypnyk\Prompty\Prompty $prompty
-   *   The instance to style and measure with.
-   * @param string $text
+   * @param PromptyText $text
+   *   Makes the drawn text printable and splits it into characters.
+   * @param PromptyStyle $style
+   *   Styles the drawn text.
+   * @param string $contents
    *   The text to start with.
    * @param string $placeholder
    *   The text to show while the buffer is empty.
    * @param bool $is_default
-   *   Whether $text is a default that typing replaces.
+   *   Whether $contents is a default that typing replaces.
    */
-  public function __construct(Prompty $prompty, string $text, string $placeholder, bool $is_default) {
-    $this->prompty = $prompty;
-    $this->before = $text;
+  public function __construct(PromptyText $text, PromptyStyle $style, string $contents, string $placeholder, bool $is_default) {
+    $this->text = $text;
+    $this->style = $style;
+    $this->before = $contents;
     $this->placeholder = $placeholder;
-    $this->isDefaultUntouched = $is_default && $text !== '';
+    $this->isDefaultUntouched = $is_default && $contents !== '';
   }
 
   /**
@@ -91,8 +99,8 @@ class PromptyInputBuffer {
       return FALSE;
     }
 
-    $last = $this->prompty->lastCluster($this->before);
-    $next = $this->prompty->firstCluster($this->after);
+    $last = $this->text->lastCluster($this->before);
+    $next = $this->text->firstCluster($this->after);
     $shortened = substr($this->before, 0, strlen($this->before) - strlen($last));
     $remaining = substr($this->after, strlen($next));
 
@@ -122,29 +130,27 @@ class PromptyInputBuffer {
    *   The styled text, without a gutter.
    */
   public function rendered(): string {
-    $block = $this->prompty->color('█', 'cyan');
+    $block = $this->style->color('█', 'cyan');
 
     if ($this->contents() === '') {
-      return $this->prompty->color($this->placeholder, 'gray') . $block;
+      return $this->style->color($this->placeholder, 'gray') . $block;
     }
 
     $style = $this->isDefaultUntouched ? 'input_default' : 'white';
 
     // The buffer holds bytes as typed, and a paste can put a control
     // character among them.
-    $before = $this->prompty->color($this->prompty->printable($this->before), $style);
-    $after = $this->prompty->printable($this->after);
+    $before = $this->style->color($this->text->printable($this->before), $style);
+    $after = $this->text->printable($this->after);
 
     if ($after === '') {
       return $before . $block;
     }
 
-    $next = $this->prompty->firstCluster($after);
-    $rest = $this->prompty->color(substr($after, strlen($next)), $style);
-    /** @var array<string, string> $colors */
-    $colors = $this->prompty::config()['colors'];
+    $next = $this->text->firstCluster($after);
+    $rest = $this->style->color(substr($after, strlen($next)), $style);
 
-    return $before . ($colors['input_cursor'] === '' ? $block . $next : $this->prompty->color($next, 'input_cursor')) . $rest;
+    return $before . ($this->style->code('input_cursor') === '' ? $block . $next : $this->style->color($next, 'input_cursor')) . $rest;
   }
 
   /**

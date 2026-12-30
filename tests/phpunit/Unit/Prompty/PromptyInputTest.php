@@ -7,6 +7,7 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyText;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -24,6 +25,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyText::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:base')]
@@ -42,7 +44,7 @@ final class PromptyInputTest extends PromptyTestCase {
   public function testPrintable(string $text, string $expected): void {
     $p = $this->createInstance();
 
-    $this->assertSame($expected, $this->callProtected($p, 'printable', $text));
+    $this->assertSame($expected, $this->promptyRuntime($p)->text->printable($text));
   }
 
   public static function dataProviderPrintable(): \Iterator {

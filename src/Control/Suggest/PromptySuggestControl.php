@@ -47,12 +47,12 @@ class PromptySuggestControl extends PromptyOptionsControl {
     }
 
     $this->source = $options;
-    $this->scroll = $this->prompty->resolveScroll($scroll, $this->label);
+    $this->scroll = $this->resolveScroll($scroll);
     /** @var string $default */
     $default = $this->prompty->previousAnswer($this->ctx, $default, is_string(...));
-    $default = $this->prompty->printable($default);
+    $default = $this->text->printable($default);
     // An answer replayed by stepping back is edited, not replaced.
-    $this->buffer = new PromptyInputBuffer($this->prompty, $default, $this->prompty->printable($placeholder), !is_string($this->ctx['previous'] ?? NULL));
+    $this->buffer = new PromptyInputBuffer($this->text, $this->style, $default, $this->text->printable($placeholder), !is_string($this->ctx['previous'] ?? NULL));
 
     return $this->answer($this->givenText($default));
   }
@@ -72,7 +72,7 @@ class PromptySuggestControl extends PromptyOptionsControl {
    */
   #[\Override]
   protected function input(): string {
-    return $this->focused === NULL ? $this->prompty->printable($this->buffer->contents()) : $this->optionLabels[$this->focused];
+    return $this->focused === NULL ? $this->text->printable($this->buffer->contents()) : $this->optionLabels[$this->focused];
   }
 
   /**
@@ -125,7 +125,7 @@ class PromptySuggestControl extends PromptyOptionsControl {
    */
   #[\Override]
   protected function transformed(mixed $input): string {
-    return $this->prompty->printable($this->transformString($input));
+    return $this->text->printable($this->transformString($input));
   }
 
   /**
@@ -133,7 +133,7 @@ class PromptySuggestControl extends PromptyOptionsControl {
    */
   #[\Override]
   protected function inputLines(): array {
-    $typed = $this->prompty->wrap($this->gutter(), $this->buffer->rendered(), $this->gutter());
+    $typed = $this->text->wrap($this->gutter(), $this->buffer->rendered(), $this->gutter());
 
     return [...$typed, ...parent::inputLines()];
   }
@@ -150,7 +150,7 @@ class PromptySuggestControl extends PromptyOptionsControl {
    * Lists the suggestions for the typed text, with none of them focused.
    */
   protected function refreshMatches(): void {
-    $this->optionLabels = $this->matches($this->prompty->printable($this->buffer->contents()));
+    $this->optionLabels = $this->matches($this->text->printable($this->buffer->contents()));
     $this->focused = NULL;
     $this->first = 0;
   }
@@ -168,10 +168,10 @@ class PromptySuggestControl extends PromptyOptionsControl {
     if ($this->source instanceof \Closure) {
       $found = ($this->source)($typed);
 
-      return is_array($found) ? array_values(array_map(fn(string|int|float|bool $entry): string => $this->prompty->printable((string) $entry), array_filter($found, is_scalar(...)))) : [];
+      return is_array($found) ? array_values(array_map(fn(string|int|float|bool $entry): string => $this->text->printable((string) $entry), array_filter($found, is_scalar(...)))) : [];
     }
 
-    $candidates = array_values(array_map($this->prompty->printable(...), $this->source));
+    $candidates = array_values(array_map($this->text->printable(...), $this->source));
 
     if ($typed === '') {
       return $candidates;

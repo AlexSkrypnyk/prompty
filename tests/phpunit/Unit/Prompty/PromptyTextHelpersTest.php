@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyStyle;
+use AlexSkrypnyk\Prompty\PromptyText;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -15,6 +17,8 @@ use PHPUnit\Framework\Attributes\Group;
  * Covers style(), strip(), width() and terminalWidth().
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyStyle::class)]
+#[CoversClass(PromptyText::class)]
 #[Group('unit')]
 #[Group('module:base')]
 final class PromptyTextHelpersTest extends PromptyTestCase {
@@ -161,7 +165,7 @@ final class PromptyTextHelpersTest extends PromptyTestCase {
   public function testStyledKeepsOnlySgrSequences(string $text, string $expected): void {
     $p = $this->createInstance();
 
-    $this->assertSame($expected, $this->callProtected($p, 'styled', $text, 'gray'));
+    $this->assertSame($expected, $this->promptyRuntime($p)->style->styled($text, 'gray'));
   }
 
   public static function dataProviderStyledKeepsOnlySgrSequences(): \Iterator {
@@ -243,7 +247,7 @@ final class PromptyTextHelpersTest extends PromptyTestCase {
     $p = $this->createAndSetInstance();
     Prompty::configure(width: 40);
 
-    $this->assertSame($this->callProtected($p, 'columns'), Prompty::terminalWidth());
+    $this->assertSame($this->promptyRuntime($p)->terminal->columns(), Prompty::terminalWidth());
   }
 
 }

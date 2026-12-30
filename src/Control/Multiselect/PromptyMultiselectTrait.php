@@ -88,7 +88,9 @@ trait PromptyMultiselectTrait {
     ?callable $validate = NULL,
     ?array $ctx = NULL,
   ): ?array {
-    return (new PromptyMultiselectControl(static::instance(), $label, $description, $help, $discovered, $transform, $required, $validate, $ctx))->ask($options, $default, $hints, $scroll, $order);
+    $p = static::instance();
+
+    return (new PromptyMultiselectControl($p, $p->runtime, $label, $description, $help, $discovered, $transform, $required, $validate, $ctx))->ask($options, $default, $hints, $scroll, $order);
   }
 
 }

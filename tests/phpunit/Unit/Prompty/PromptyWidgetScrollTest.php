@@ -453,7 +453,8 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
   #[DataProvider('dataProviderScrollToFocus')]
   #[Group('module:select')]
   public function testScrollToFocus(int $first, int $focused, int $visible, int $expected): void {
-    $control = new PromptySelectControl($this->createInstance(), 'Menu');
+    $p = $this->createInstance();
+    $control = new PromptySelectControl($p, $this->promptyRuntime($p), 'Menu');
     $this->setProperty($control, 'optionLabels', array_fill(0, 8, 'Tart'));
     $this->setProperty($control, 'first', $first);
     $this->setProperty($control, 'focused', $focused);

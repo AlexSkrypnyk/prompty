@@ -106,10 +106,11 @@ trait PromptyTestTrait {
 
     $instance = $this->promptyCreateInstance($config);
 
-    $this->promptyRuntime($instance)->readFrom($stream);
+    $runtime = $this->promptyRuntime($instance);
+    $runtime->readFrom($stream);
+    $runtime->terminal->begin(FALSE);
 
     $this->promptySetStatic('instance', $instance);
-    $this->promptySetStatic('isInFlow', TRUE);
 
     // The buffer and the singleton are released when the callback throws, so
     // a test that expects an exception leaves no state behind.
@@ -126,7 +127,6 @@ trait PromptyTestTrait {
       }
 
       $this->promptySetStatic('instance', NULL);
-      $this->promptySetStatic('isInFlow', FALSE);
     }
 
     $output = $this->promptyNormalizeOutput($raw_output ?: '');
@@ -138,9 +138,9 @@ trait PromptyTestTrait {
    * Run a consumer script with simulated keystrokes.
    *
    * Installs a singleton carrying the keystroke stream, which the script's
-   * own Prompty::flow() call then reuses. Unlike promptyRun(), $isInFlow is
-   * left FALSE and the singleton survives the call, so Prompty::results()
-   * still reads the collected answers afterwards.
+   * own Prompty::flow() call then reuses. Unlike promptyRun(), no terminal
+   * session is open and the singleton survives the call, so
+   * Prompty::results() still reads the collected answers afterwards.
    *
    * @param callable $callback
    *   Typically: function () { require 'my-script.php'; }.
@@ -391,7 +391,6 @@ trait PromptyTestTrait {
   protected function promptyTearDown(): void {
     $this->promptyCloseInput();
     $this->promptySetStatic('instance', NULL);
-    $this->promptySetStatic('isInFlow', FALSE);
     PromptyRuntime::onInvalid(NULL);
   }
 

@@ -8,7 +8,7 @@ namespace AlexSkrypnyk\Prompty;
  * Holds the configuration in force.
  *
  * A configuration never changes, so a change replaces it. Code that outlives a
- * change keeps this object and calls config() each time it needs a value.
+ * change keeps this object and calls current() each time it needs a value.
  *
  * @prompty-internal
  */
@@ -32,7 +32,7 @@ class PromptySettings {
   /**
    * Returns the configuration in force.
    */
-  public function config(): PromptyConfig {
+  public function current(): PromptyConfig {
     return $this->config;
   }
 

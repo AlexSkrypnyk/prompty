@@ -417,7 +417,6 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[Group('module:confirm')]
   public function testConfirmStandaloneUsesConfiguredTruthyFalsy(): void {
-    $this->setStaticProperty('isInFlow', FALSE);
     $this->createAndSetInstance(['truthy' => ['on'], 'falsy' => ['off']]);
 
     $r = $this->runWidget(fn(): mixed => Prompty::confirm('OK?', discovered: 'off'));
@@ -427,7 +426,6 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[Group('module:confirm')]
   public function testConfirmStandaloneUsesTruthyFalsyOfSubclass(): void {
-    $this->setStaticProperty('isInFlow', FALSE);
     $this->createAndSetInstance();
     $subclass = $this->createSubclassInstance();
     $subclass::configure(truthy: ['aye'], falsy: ['nay']);
@@ -439,7 +437,6 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
 
   #[Group('module:confirm')]
   public function testConfirmStandaloneRejectsValueOutsideConfiguredLists(): void {
-    $this->setStaticProperty('isInFlow', FALSE);
     $this->createAndSetInstance(['truthy' => ['on'], 'falsy' => ['off']]);
 
     $this->captureOutputThrows(
@@ -505,7 +502,6 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
   #[Group('module:confirm')]
   #[Group('module:select')]
   public function testWidgetStandaloneWithDiscovered(\Closure $call, mixed $expected, string $expected_output): void {
-    $this->setStaticProperty('isInFlow', FALSE);
     $this->createAndSetInstance();
 
     $r = $this->runWidget(fn(): mixed => $call());

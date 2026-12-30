@@ -47,13 +47,6 @@ trait PromptyTasksTrait {
   protected ?int $streamDrawing = NULL;
 
   /**
-   * Output targets pinned by drawTo(), innermost last.
-   *
-   * @var list<resource|\Closure|null>
-   */
-  protected array $drawTargets = [];
-
-  /**
    * Output drawn while the stream's buffer handler runs, or NULL outside it.
    */
   protected ?string $streamBuffer = NULL;
@@ -76,7 +69,7 @@ trait PromptyTasksTrait {
       'is_last' => FALSE,
       'open' => [],
     ];
-    $is_standalone = !static::$isInFlow;
+    $is_standalone = !$p->terminal->isActive();
     $plain_label = $label;
 
     /** @var int $depth */
@@ -100,42 +93,32 @@ trait PromptyTasksTrait {
         'ok' => $has_succeeded,
         'hint' => !$throwable instanceof \Throwable || is_string($hint) ? $p->taskText($plain_label, 'hint', $hint, $value) : '',
         'details' => is_array($value) && array_is_list($value) && count(array_filter($value, is_string(...))) === count($value) ? $value : [],
-        'message' => $message !== '' ? $message : $p->label($has_succeeded ? 'done' : 'failed'),
+        'message' => $message !== '' ? $message : $p->style->label($has_succeeded ? 'done' : 'failed'),
         // No later sibling runs after an exception, so their conditions are
         // not evaluated.
         'open' => $throwable instanceof \Throwable ? $open : $p->settleOpen($has_succeeded, $open),
       ];
     };
 
-    $output = $p->settings->config()->output;
+    $output = $p->settings->current()->output;
 
     if ($is_live && $is_standalone) {
-      $p->hideCursor();
+      $p->terminal->hideCursor();
     }
 
     // A flow holds the terminal in raw mode, where Ctrl+C is a key rather than
-    // SIGINT. The action runs with the settings the flow saved, so Ctrl+C
-    // stops it and its child processes read a normal terminal.
-    $tty = $p->prevTty;
-
-    if ($tty !== NULL) {
-      // @codeCoverageIgnoreStart
-      $p->restoreTty($tty);
-      // @codeCoverageIgnoreEnd
-    }
+    // SIGINT. Outside raw mode, Ctrl+C stops the action and its child processes
+    // read a normal terminal.
+    $p->terminal->suspend();
 
     try {
       return $stream ? $p->runStreamed($label, $action, $outcome, $depth, $open, $is_live) : $p->runSpinner($label, $action, $outcome, $depth, $open, $is_live);
     }
     finally {
-      if ($tty !== NULL) {
-        // @codeCoverageIgnoreStart
-        $p->enterRawMode();
-        // @codeCoverageIgnoreEnd
-      }
+      $p->terminal->resume();
 
       if ($is_live && $is_standalone) {
-        $p->drawTo($output, $p->showCursor(...));
+        $p->output->drawTo($output, $p->terminal->showCursor(...));
       }
     }
   }
@@ -149,7 +132,7 @@ trait PromptyTasksTrait {
    *   callable target is never a terminal.
    */
   protected function isLive(): bool {
-    $config = $this->settings->config();
+    $config = $this->settings->current();
 
     if (!$config->isInteractive || !$config->useAnsi) {
       return FALSE;
@@ -193,7 +176,7 @@ trait PromptyTasksTrait {
     $resolved = $text($value);
 
     if (!is_string($resolved)) {
-      throw new \UnexpectedValueException($this->printable(sprintf('The %s callable for task "%s" returned %s. It must return the text to draw.', $parameter, $label, get_debug_type($resolved))), 0, $value instanceof \Throwable ? $value : NULL);
+      throw new \UnexpectedValueException($this->text->printable(sprintf('The %s callable for task "%s" returned %s. It must return the text to draw.', $parameter, $label, get_debug_type($resolved))), 0, $value instanceof \Throwable ? $value : NULL);
     }
 
     return $resolved;
@@ -220,18 +203,18 @@ trait PromptyTasksTrait {
    *   The action's return value.
    */
   protected function runSpinner(string $label, callable $action, \Closure $outcome, int $depth, array $open, bool $is_live): mixed {
-    $output = $this->settings->config()->output;
-    $frames = preg_split('//u', $this->symbol('spinner'), -1, PREG_SPLIT_NO_EMPTY) ?: [$this->symbol('spinner')];
-    $frame = fn(int $index): array => $this->renderMarkedLabel($label, $this->color($frames[$index % count($frames)], 'cyan'), $depth, $open);
+    $output = $this->settings->current()->output;
+    $frames = preg_split('//u', $this->style->symbol('spinner'), -1, PREG_SPLIT_NO_EMPTY) ?: [$this->style->symbol('spinner')];
+    $frame = fn(int $index): array => $this->renderMarkedLabel($label, $this->style->color($frames[$index % count($frames)], 'cyan'), $depth, $open);
 
     // Without redraw, the label is printed after the action, so it shows the
     // final symbol. An enclosing stream shows each line as it arrives, so the
     // label is printed first there.
     $is_label_held = !$is_live && !$this->isCapturedByStream();
     $rows = match (TRUE) {
-      $is_live => $this->printLines($frame(0)),
+      $is_live => $this->output->printLines($frame(0)),
       $is_label_held => 0,
-      default => $this->printLines($this->renderLabel($label, 'active', 'cyan', $depth, $open)),
+      default => $this->output->printLines($this->renderLabel($label, 'active', 'cyan', $depth, $open)),
     };
     $spinner = $is_live ? $this->animate($frame, $rows) : NULL;
     $value = NULL;
@@ -252,7 +235,7 @@ trait PromptyTasksTrait {
       $this->stopAnimation($spinner);
 
       if ($is_live) {
-        $this->drawTo($output, fn() => $this->clearRows($rows));
+        $this->output->drawTo($output, fn() => $this->output->clearRows($rows));
       }
 
       throw $throwable;
@@ -263,7 +246,9 @@ trait PromptyTasksTrait {
     $result = $this->renderTaskResult($resolved['ok'], $resolved['hint'], $resolved['details'], $resolved['message'], '', $depth, $resolved['open']);
     $label_rows = $is_live || $is_label_held ? $this->renderTaskLabel($label, $resolved['ok'], $depth, $resolved['open']) : [];
     $drawn = [...$label_rows, ...$result];
-    $this->drawTo($output, fn(): int => $is_live ? $this->redraw($rows, $drawn) : $this->printLines($drawn));
+    // The action can configure another target, so the one it started on is
+    // pinned.
+    $this->output->drawTo($output, fn(): int => $is_live ? $this->output->redraw($rows, $drawn) : $this->output->printLines($drawn));
 
     if ($thrown instanceof \Throwable) {
       $this->throwDrawn($thrown);
@@ -294,15 +279,15 @@ trait PromptyTasksTrait {
    *   The action's return value.
    */
   protected function runStreamed(string $label, callable $action, \Closure $outcome, int $depth, array $open, bool $is_live): mixed {
-    $output = $this->settings->config()->output;
+    $output = $this->settings->current()->output;
     // Printed before the stream starts, so an enclosing stream captures it.
-    $rows = $this->printLines($this->renderLabel($label, 'active', 'cyan', $depth, $open));
+    $rows = $this->output->printLines($this->renderLabel($label, 'active', 'cyan', $depth, $open));
     $index = count($this->streams);
 
     $draw = $is_live ? function () use ($index, $label, $depth, $open, &$rows): void {
-      $rows = $this->redraw($rows, array_merge($this->renderLabel($label, 'active', 'cyan', $depth, $open), $this->renderTaskWindow($this->streams[$index], $depth, $open)));
+      $rows = $this->output->redraw($rows, array_merge($this->renderLabel($label, 'active', 'cyan', $depth, $open), $this->renderTaskWindow($this->streams[$index], $depth, $open)));
     } : function (string $line) use ($depth, $open): void {
-      $this->printLines($this->renderTaskLine($line, $depth, $open));
+      $this->output->printLines($this->renderTaskLine($line, $depth, $open));
     };
 
     $this->streams[] = ['lines' => [], 'partial' => '', 'is_live' => $is_live, 'draw' => $draw, 'output' => $output];
@@ -334,7 +319,7 @@ trait PromptyTasksTrait {
     catch (\Throwable $throwable) {
       if ($is_live) {
         $failed = array_merge($this->renderLabel($label, 'active', 'red', $depth, $open), $this->renderTaskLines($lines, $depth, $open));
-        $this->drawTo($output, fn(): int => $this->redraw($rows, $failed));
+        $this->output->drawTo($output, fn(): int => $this->output->redraw($rows, $failed));
       }
 
       throw $throwable;
@@ -342,21 +327,21 @@ trait PromptyTasksTrait {
 
     $has_succeeded = $resolved['ok'];
     $settled = $resolved['open'];
-    $gap = $lines !== [] ? [$this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $settled) : '')] : [];
+    $gap = $lines !== [] ? [$this->emptyRow($depth, $settled)] : [];
     $count = count($lines);
 
     // A collapsed window draws the count of the lines it hid.
-    $note = $is_live && $has_succeeded && $count > 0 ? sprintf(' (%d %s)', $count, $this->label($count === 1 ? 'line' : 'lines')) : '';
+    $note = $is_live && $has_succeeded && $count > 0 ? sprintf(' (%d %s)', $count, $this->style->label($count === 1 ? 'line' : 'lines')) : '';
     $result = $this->renderTaskResult($has_succeeded, $resolved['hint'], $resolved['details'], $resolved['message'], $note, $depth, $settled);
 
     if ($is_live) {
       // A failure keeps every line, since the cause is among them.
       $body = $has_succeeded ? $result : array_merge($this->renderTaskLines($lines, $depth, $settled), $gap, $result);
       $drawn = array_merge($this->renderTaskLabel($label, $has_succeeded, $depth, $settled), $body);
-      $this->drawTo($output, fn(): int => $this->redraw($rows, $drawn));
+      $this->output->drawTo($output, fn(): int => $this->output->redraw($rows, $drawn));
     }
     else {
-      $this->drawTo($output, fn(): int => $this->printLines(array_merge($gap, $result)));
+      $this->output->drawTo($output, fn(): int => $this->output->printLines(array_merge($gap, $result)));
     }
 
     if ($thrown instanceof \Throwable) {
@@ -505,7 +490,7 @@ trait PromptyTasksTrait {
    *   The child's process ID, or NULL when the spinner cannot animate.
    */
   protected function animate(\Closure $frame, int $rows): ?int {
-    $output = $this->settings->config()->output;
+    $output = $this->settings->current()->output;
 
     // A buffered echo reaches the terminal after the child's frames, and a
     // callable target cannot be written from another process.
@@ -560,44 +545,20 @@ trait PromptyTasksTrait {
   }
 
   /**
-   * Runs a draw against an output target, leaving the configuration alone.
-   *
-   * A task draws its result on the target it started on, even when its action
-   * configured another.
-   *
-   * @param resource|\Closure|null $target
-   *   The output target to draw on (NULL = echo).
-   * @param \Closure $draw
-   *   Draws the output.
-   */
-  protected function drawTo($target, \Closure $draw): void {
-    $this->drawTargets[] = $target;
-
-    try {
-      $draw();
-    }
-    finally {
-      array_pop($this->drawTargets);
-    }
-  }
-
-  /**
    * Returns where output is drawn now.
    *
    * While a streamed task runs, the target is the one the outermost stream
-   * started on, since every stream draws into it. Otherwise a target pinned
-   * by drawTo() comes before the configured one.
+   * started on, since every stream draws into it.
+   *
+   * @param resource|\Closure|null $target
+   *   The target pinned or configured (NULL = echo).
    *
    * @return resource|\Closure|null
    *   The output target (NULL = echo).
    */
   #[\Override]
-  protected function outputTarget() {
-    return match (TRUE) {
-      $this->streams !== [] => $this->streams[0]['output'],
-      $this->drawTargets !== [] => $this->drawTargets[array_key_last($this->drawTargets)],
-      default => parent::outputTarget(),
-    };
+  public function outputTarget($target) {
+    return $this->streams !== [] ? $this->streams[0]['output'] : $target;
   }
 
   /**
@@ -612,7 +573,7 @@ trait PromptyTasksTrait {
    *   TRUE when a stream took the chunk, FALSE when it goes to the target.
    */
   #[\Override]
-  protected function captureWrite(string $chunk, $target): bool {
+  public function captureWrite(string $chunk, $target): bool {
     if ($this->streamBuffer !== NULL && $target === NULL) {
       $this->streamBuffer .= $chunk;
 
@@ -642,7 +603,7 @@ trait PromptyTasksTrait {
    *   outermost stream.
    */
   #[\Override]
-  protected function isCapturedByStream(): bool {
+  public function isCapturedByStream(): bool {
     return $this->capturingStream() !== NULL;
   }
 
@@ -700,12 +661,12 @@ trait PromptyTasksTrait {
    *   The rendered lines, closed with a bar line.
    */
   protected function renderTaskResult(bool $has_succeeded, string $hint, array $details, string $message, string $note = '', int $depth = 0, array $open = []): array {
-    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $this->settings->config()->spacing['indent']);
+    $gutter = $this->gutter($depth, $open);
     $lines = [];
 
     if ($hint !== '') {
       foreach (explode("\n", $hint) as $text_line) {
-        $lines = array_merge($lines, $this->wrapIndented($gutter, $this->styled($text_line, 'dim'), $gutter));
+        $lines = array_merge($lines, $this->text->wrapIndented($gutter, $this->style->styled($text_line, 'dim'), $gutter));
       }
     }
 
@@ -713,10 +674,10 @@ trait PromptyTasksTrait {
       $lines = array_merge($lines, $this->renderTaskLine($detail, $depth, $open));
     }
 
-    $marker = $this->symbol($has_succeeded ? 'success' : 'error') . ' ';
-    $result = $this->color($marker . $this->printable($message), $has_succeeded ? 'green' : 'red') . ($note !== '' ? $this->color($note, 'dim') : '');
-    $lines = array_merge($lines, $this->wrap($gutter, $result, $gutter . $this->pad($marker)));
-    $lines[] = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : '');
+    $marker = $this->style->symbol($has_succeeded ? 'success' : 'error') . ' ';
+    $result = $this->style->color($marker . $this->text->printable($message), $has_succeeded ? 'green' : 'red') . ($note !== '' ? $this->style->color($note, 'dim') : '');
+    $lines = array_merge($lines, $this->text->wrap($gutter, $result, $gutter . $this->text->pad($marker)));
+    $lines[] = $this->emptyRow($depth, $open);
 
     return $lines;
   }
@@ -768,12 +729,14 @@ trait PromptyTasksTrait {
     }
 
     $hidden = max(0, count($lines) - static::STREAM_WINDOW);
-    $indent = $this->settings->config()->spacing['indent'];
-    $body = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $indent);
-    $rows = $hidden > 0 ? [$body . $this->color($this->symbol('scroll_up') . ' ' . $hidden . ' ' . $this->label('more'), 'dim')] : [];
+    $indent = $this->settings->current()->spacing['indent'];
+    $body = $this->gutter($depth, $open);
+    $rows = $hidden > 0 ? [$body . $this->style->color($this->style->symbol('scroll_up') . ' ' . $hidden . ' ' . $this->style->label('more'), 'dim')] : [];
+
+    $ellipsis = $this->style->mark('ellipsis', 'dim');
 
     foreach (array_slice($lines, $hidden) as $line) {
-      $rows[] = $this->fitRow($body . $indent, $this->styled($line, 'dim'));
+      $rows[] = $this->text->fitRow($body . $indent, $this->style->styled($line, 'dim'), $ellipsis);
     }
 
     return $rows;
@@ -793,10 +756,10 @@ trait PromptyTasksTrait {
    *   The rendered rows. A wrapped row keeps the indent.
    */
   protected function renderTaskLine(string $line, int $depth = 0, array $open = []): array {
-    $indent = $this->settings->config()->spacing['indent'];
-    $gutter = $this->bar() . ($depth > 0 ? $this->bodyPrefix($depth, $open) : $indent) . $indent;
+    $indent = $this->settings->current()->spacing['indent'];
+    $gutter = $this->gutter($depth, $open) . $indent;
 
-    return $this->wrapIndented($gutter, $this->styled($line, 'dim'), $gutter);
+    return $this->text->wrapIndented($gutter, $this->style->styled($line, 'dim'), $gutter);
   }
 
 }

@@ -22,7 +22,7 @@ trait PromptyTableBoxTrait {
       return;
     }
 
-    $p->printLines($lines);
+    $p->output->printLines($lines);
   }
 
   /**
@@ -30,7 +30,7 @@ trait PromptyTableBoxTrait {
    */
   public static function box(string $content, string $title = ''): void {
     $p = static::instance();
-    $p->printLines($p->renderBox($content, $title));
+    $p->output->printLines($p->renderBox($content, $title));
   }
 
   /**
@@ -162,7 +162,7 @@ trait PromptyTableBoxTrait {
 
     // Each column adds a vertical border and 2 spaces of padding, and the
     // table adds 1 closing border.
-    $available = $this->columns() - $this->displayWidth($this->boxGutter()) - 3 * $count - 1;
+    $available = $this->terminal->columns() - $this->text->displayWidth($this->boxGutter()) - 3 * $count - 1;
 
     while (array_sum($widths) > $available && max($widths) > 1) {
       $widest = array_keys($widths, max($widths), TRUE);
@@ -184,17 +184,17 @@ trait PromptyTableBoxTrait {
    *   The rendered box lines.
    */
   protected function renderBox(string $content, string $title): array {
-    $available = $this->columns() - $this->displayWidth($this->boxGutter()) - 4;
+    $available = $this->terminal->columns() - $this->text->displayWidth($this->boxGutter()) - 4;
     $width = max(1, min($available, max($this->blockWidth($content, ''), $this->blockWidth($title, 'bold'))));
 
     $lines = [$this->boxRule([$width], FALSE, FALSE, 'top')];
 
     if ($title !== '') {
       $title_lines = $this->blockLines($title, 'bold', $width);
-      $underline = max(0, ...array_map($this->displayWidth(...), $title_lines));
+      $underline = max(0, ...array_map($this->text->displayWidth(...), $title_lines));
 
       $lines = array_merge($lines, $this->boxRows([$title], [$width], 'bold'));
-      $lines[] = $this->boxFrame([$this->color(str_repeat($this->symbol('box_horizontal'), $underline), 'gray')], [$width]);
+      $lines[] = $this->boxFrame([$this->style->color(str_repeat($this->style->symbol('box_horizontal'), $underline), 'gray')], [$width]);
     }
 
     return [
@@ -209,7 +209,7 @@ trait PromptyTableBoxTrait {
    * Returns the tree gutter drawn before every line of a table or a box.
    */
   protected function boxGutter(): string {
-    return $this->bar() . $this->settings->config()->spacing['indent'];
+    return $this->gutter(0, []);
   }
 
   /**
@@ -241,9 +241,9 @@ trait PromptyTableBoxTrait {
       default => ['box_left_tee', 'box_right_tee'],
     };
 
-    $segments = array_map(fn(int $width): string => str_repeat($this->symbol('box_horizontal'), $width + 2), $widths);
+    $segments = array_map(fn(int $width): string => str_repeat($this->style->symbol('box_horizontal'), $width + 2), $widths);
 
-    return $this->boxGutter() . $this->color($this->symbol($left) . implode($this->symbol($join), $segments) . $this->symbol($right), 'gray');
+    return $this->boxGutter() . $this->style->color($this->style->symbol($left) . implode($this->style->symbol($join), $segments) . $this->style->symbol($right), 'gray');
   }
 
   /**
@@ -288,12 +288,12 @@ trait PromptyTableBoxTrait {
    *   The line, after the gutter.
    */
   protected function boxFrame(array $contents, array $widths): string {
-    $border = $this->color($this->symbol('box_vertical'), 'gray');
+    $border = $this->style->mark('box_vertical', 'gray');
     $line = $this->boxGutter() . $border;
 
     foreach ($widths as $column => $width) {
       $content = $contents[$column] ?? '';
-      $line .= ' ' . $content . str_repeat(' ', max(0, $width - $this->displayWidth($content))) . ' ' . $border;
+      $line .= ' ' . $content . str_repeat(' ', max(0, $width - $this->text->displayWidth($content))) . ' ' . $border;
     }
 
     return $line;
@@ -323,10 +323,10 @@ trait PromptyTableBoxTrait {
       $indent = str_repeat(' ', strspn($text_line, ' '));
       $indent = strlen($indent) < $width ? $indent : '';
 
-      foreach ($this->wrapWithin('', $this->styled($text_line, $base), $indent, $width, $width - strlen($indent)) as $row) {
+      foreach ($this->text->wrapWithin('', $this->style->styled($text_line, $base), $indent, $width, $width - strlen($indent)) as $row) {
         preg_match_all('/\033\[[0-9;:]*m/', $row, $matches);
         $last = end($matches[0]);
-        $rows[] = $last !== FALSE && preg_match('/^\033\[0*m$/', $last) !== 1 ? $row . $this->settings->config()->colors['reset'] : $row;
+        $rows[] = $last !== FALSE && preg_match('/^\033\[0*m$/', $last) !== 1 ? $row . $this->settings->current()->colors['reset'] : $row;
       }
     }
 
@@ -345,7 +345,7 @@ trait PromptyTableBoxTrait {
    *   The width in columns of the widest line.
    */
   protected function blockWidth(string $text, string $base): int {
-    return max(array_map(fn(string $text_line): int => $this->displayWidth($this->styled($text_line, $base)), explode("\n", $text)));
+    return max(array_map(fn(string $text_line): int => $this->text->displayWidth($this->style->styled($text_line, $base)), explode("\n", $text)));
   }
 
 }

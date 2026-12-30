@@ -12,8 +12,8 @@ namespace AlexSkrypnyk\Prompty;
  * the control's own input. A control adds an ask() method, which takes its own
  * arguments and ends with answer().
  *
- * A control draws and reads through the Prompty instance, which keeps the
- * configuration, the terminal and the state of the running flow.
+ * A control reads keys and renders its lines through the Prompty instance,
+ * which keeps the state of the running flow.
  *
  * @template T of string|bool|list<string>
  *
@@ -23,9 +23,24 @@ namespace AlexSkrypnyk\Prompty;
 abstract class PromptyControl {
 
   /**
-   * The instance the control draws and reads through.
+   * The instance the control reads and renders through.
    */
   protected Prompty $prompty;
+
+  /**
+   * What the control shares with the rest of the library.
+   */
+  protected PromptyRuntime $runtime;
+
+  /**
+   * Makes text printable, measures it and wraps it.
+   */
+  protected PromptyText $text;
+
+  /**
+   * Applies the configured colors, symbols and labels.
+   */
+  protected PromptyStyle $style;
 
   /**
    * The label as given, which error messages name the control by.
@@ -95,7 +110,9 @@ abstract class PromptyControl {
    * Constructs a control.
    *
    * @param \AlexSkrypnyk\Prompty\Prompty $prompty
-   *   The instance to draw and read through.
+   *   The instance to read and render through.
+   * @param PromptyRuntime $runtime
+   *   The runtime of the instance.
    * @param string $label
    *   The label.
    * @param string $description
@@ -115,6 +132,7 @@ abstract class PromptyControl {
    */
   public function __construct(
     Prompty $prompty,
+    PromptyRuntime $runtime,
     string $label,
     string $description = '',
     string $help = '',
@@ -125,6 +143,9 @@ abstract class PromptyControl {
     ?array $ctx = NULL,
   ) {
     $this->prompty = $prompty;
+    $this->runtime = $runtime;
+    $this->text = $runtime->text;
+    $this->style = $runtime->style;
     $this->ctx = $ctx ?? [];
     $this->label = $label;
     $this->drawnLabel = $prompty->numberLabel($label, $this->ctx);
@@ -216,13 +237,13 @@ abstract class PromptyControl {
    *   The text, or NULL when the user is asked.
    */
   protected function givenText(string $default): ?string {
-    if ($this->discovered === NULL && $this->prompty->isInteractive()) {
+    if ($this->discovered === NULL && $this->isInteractive()) {
       return NULL;
     }
 
     /** @var int|float|string|bool|null $discovered */
     $discovered = $this->discovered;
-    $text = trim($this->prompty->printable((string) $discovered));
+    $text = trim($this->text->printable((string) $discovered));
 
     return $text === '' ? $default : $text;
   }
@@ -249,18 +270,14 @@ abstract class PromptyControl {
       $this->assertAnswer($answer);
     }
 
-    $is_standalone = !$this->prompty->isInFlow();
-
-    if ($is_standalone && $this->prompty->isInteractive()) {
-      $this->prompty->setupTty();
-    }
+    $is_owner = $this->runtime->terminal->begin($this->runtime->isReadingTerminal());
 
     try {
       return $answer === NULL ? $this->readAnswer() : $this->accept($answer, 0);
     }
     finally {
-      if ($is_standalone) {
-        $this->prompty->teardownTty();
+      if ($is_owner) {
+        $this->runtime->terminal->finish();
       }
     }
   }
@@ -272,7 +289,7 @@ abstract class PromptyControl {
    *   The answer, or NULL when the user cancels or steps back.
    */
   protected function readAnswer(): string|bool|array|null {
-    $rows = $this->prompty->printLines($this->activeLines());
+    $rows = $this->runtime->output->printLines($this->activeLines());
 
     while (TRUE) {
       $key = $this->prompty->readKey($this->isAsking());
@@ -282,7 +299,7 @@ abstract class PromptyControl {
       }
 
       if (in_array($key, ['ctrl-c', 'escape', 'eof'], TRUE)) {
-        $this->prompty->redraw($rows, $this->cancelledLines());
+        $this->runtime->output->redraw($rows, $this->cancelledLines());
 
         return NULL;
       }
@@ -302,7 +319,7 @@ abstract class PromptyControl {
         continue;
       }
 
-      $rows = $this->prompty->redraw($rows, $this->activeLines());
+      $rows = $this->runtime->output->redraw($rows, $this->activeLines());
     }
   }
 
@@ -326,9 +343,16 @@ abstract class PromptyControl {
       $this->open = $this->prompty->settleOpen($answer, $this->open);
     }
 
-    $this->prompty->redraw($rows, $this->completedLines($answer));
+    $this->runtime->output->redraw($rows, $this->completedLines($answer));
 
     return $is_cancelling ? NULL : $answer;
+  }
+
+  /**
+   * Checks whether the control reads input.
+   */
+  protected function isInteractive(): bool {
+    return $this->runtime->settings->current()->isInteractive;
   }
 
   /**
@@ -450,7 +474,7 @@ abstract class PromptyControl {
       return ($this->transform)($input);
     }
     catch (\Throwable $throwable) {
-      $this->prompty->teardownTty();
+      $this->runtime->terminal->restore();
 
       throw $throwable;
     }
@@ -490,9 +514,9 @@ abstract class PromptyControl {
    *   Always.
    */
   protected function rejectTransformed(string $actual, string $expected): never {
-    $this->prompty->teardownTty();
+    $this->runtime->terminal->restore();
 
-    throw new \UnexpectedValueException($this->prompty->printable(sprintf('Transform for "%s" returned %s. A transform returns %s, the type the widget answers with.', $this->label, $actual, $expected)));
+    throw new \UnexpectedValueException($this->text->printable(sprintf('Transform for "%s" returned %s. A transform returns %s, the type the widget answers with.', $this->label, $actual, $expected)));
   }
 
   /**
@@ -521,24 +545,24 @@ abstract class PromptyControl {
     try {
       if ($this->required !== FALSE && $is_empty) {
         // A blank message would read as no error, so it takes the label.
-        $error = is_string($this->required) && trim($this->prompty->printable($this->required)) !== '' ? trim($this->required) : $this->prompty->label('required');
+        $error = is_string($this->required) && trim($this->text->printable($this->required)) !== '' ? trim($this->required) : $this->style->label('required');
       }
       elseif ($this->validate instanceof \Closure) {
         $error = ($this->validate)($answer, $this->ctx['results'] ?? []);
 
         if ($error !== NULL && !is_string($error)) {
-          throw new \UnexpectedValueException($this->prompty->printable(sprintf('Validator for "%s" returned %s. A validator returns NULL for a valid answer or an error message string.', $this->label, get_debug_type($error))));
+          throw new \UnexpectedValueException($this->text->printable(sprintf('Validator for "%s" returned %s. A validator returns NULL for a valid answer or an error message string.', $this->label, get_debug_type($error))));
         }
 
-        $error = $error === NULL || trim($this->prompty->printable($error)) === '' ? NULL : trim($error);
+        $error = $error === NULL || trim($this->text->printable($error)) === '' ? NULL : trim($error);
       }
 
       if ($error !== NULL) {
-        $this->prompty->reportInvalid($this->label, $answer, $error);
+        $this->runtime->reportInvalid($this->label, $answer, $error);
       }
     }
     catch (\Throwable $throwable) {
-      $this->prompty->teardownTty();
+      $this->runtime->terminal->restore();
 
       throw $throwable;
     }
@@ -573,9 +597,9 @@ abstract class PromptyControl {
       default => $answer,
     };
 
-    $this->prompty->printLines($this->prompty->renderFailed($this->drawnLabel, $this->display($answer), $error, $this->depth, $this->open));
+    $this->runtime->output->printLines($this->prompty->renderFailed($this->drawnLabel, $this->display($answer), $error, $this->depth, $this->open));
 
-    $this->prompty->throwDrawn(new \InvalidArgumentException($this->prompty->printable(sprintf('%s value "%s" for "%s" is not valid. %s', $this->discovered !== NULL ? 'Discovered' : 'Default', $value, $this->label, $error))));
+    $this->prompty->throwDrawn(new \InvalidArgumentException($this->text->printable(sprintf('%s value "%s" for "%s" is not valid. %s', $this->discovered !== NULL ? 'Discovered' : 'Default', $value, $this->label, $error))));
   }
 
 }

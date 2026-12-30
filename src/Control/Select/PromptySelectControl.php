@@ -42,7 +42,7 @@ class PromptySelectControl extends PromptyOptionsControl {
     $this->focused = (int) array_search($default_key, $this->optionKeys(), TRUE);
     $this->scrollToFocus();
 
-    return $this->answer($given ?? ($this->prompty->isInteractive() ? NULL : $default_key));
+    return $this->answer($given ?? ($this->isInteractive() ? NULL : $default_key));
   }
 
   /**
@@ -94,7 +94,7 @@ class PromptySelectControl extends PromptyOptionsControl {
   protected function marker(int $index): string {
     $is_focused = $index === $this->focused;
 
-    return $this->prompty->color($this->prompty->symbol($is_focused ? 'radio_on' : 'radio_off'), $is_focused ? 'green' : 'dim') . ' ';
+    return $this->style->mark($is_focused ? 'radio_on' : 'radio_off', $is_focused ? 'green' : 'dim') . ' ';
   }
 
   /**

@@ -7,6 +7,8 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyOutput;
+use AlexSkrypnyk\Prompty\PromptyTerminal;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,6 +20,8 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyOutput::class)]
+#[CoversClass(PromptyTerminal::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:base')]
@@ -414,6 +418,21 @@ final class PromptyTaskTest extends PromptyTestCase {
   }
 
   #[Group('module:tasks')]
+  public function testLiveTaskTextCallableInvalidErasesTheLabel(): void {
+    $p = $this->createAndSetInstance();
+    $this->setProperty($p, 'isTerminal', TRUE);
+    $written = '';
+    $this->configureInstance($p, output: function (string $chunk) use (&$written): void {
+      $written .= $chunk;
+    });
+
+    $this->captureOutputThrows(\UnexpectedValueException::class, 'The hint callable for task "Preheating the oven" returned int. It must return the text to draw.', fn(): mixed => Prompty::task('Preheating the oven', action: fn(): bool => TRUE, hint: fn(): int => 180), FALSE);
+
+    $this->assertStringEndsWith("Preheating the oven\n\033[1A\r\033[J\033[?25h", str_replace(PHP_EOL, "\n", $this->stripColors($written)));
+    $this->assertSame(0, $this->promptyRuntime($p)->output->rows());
+  }
+
+  #[Group('module:tasks')]
   public function testTaskTextStringIsNeverCalled(): void {
     $this->createAndSetInstance(['interactive' => FALSE]);
 
@@ -631,10 +650,10 @@ final class PromptyTaskTest extends PromptyTestCase {
   public function testClearRows(): void {
     $p = $this->createAndSetInstance();
 
-    $output = $this->captureRaw(fn(): mixed => $this->callProtected($p, 'clearRows', 3));
+    $output = $this->captureRaw(fn() => $this->promptyRuntime($p)->output->clearRows(3));
     $this->assertSame("\033[3A\r\033[J", $output);
 
-    $output = $this->captureRaw(fn(): mixed => $this->callProtected($p, 'clearRows', 0));
+    $output = $this->captureRaw(fn() => $this->promptyRuntime($p)->output->clearRows(0));
     $this->assertSame('', $output);
   }
 

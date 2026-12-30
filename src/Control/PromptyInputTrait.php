@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty;
 
 /**
- * Reads keys, and switches the terminal to raw mode while they are read.
+ * Reads keys.
  *
  * @prompty-module input
  */
@@ -167,37 +167,6 @@ trait PromptyInputTrait {
     // lead byte, so a missing byte ends the read instead of blocking.
     while ($rest > 0 && $this->readSequenceByte($stream) !== '') {
       $rest--;
-    }
-  }
-
-  /**
-   * Puts the terminal into raw mode and saves the settings it replaces.
-   *
-   * Leaves prevTty NULL when an input stream is injected or stdin is not a
-   * TTY.
-   */
-  public function setupTty(): void {
-    $this->prevTty = $this->runtime->input() === NULL ? (shell_exec('stty -g 2>' . static::NULL_DEVICE) ?: NULL) : NULL;
-
-    if ($this->prevTty !== NULL) {
-      // @codeCoverageIgnoreStart
-      $this->prevTty = trim($this->prevTty);
-      $this->enterRawMode();
-      $this->hideCursor();
-      // @codeCoverageIgnoreEnd
-    }
-  }
-
-  /**
-   * Restores the terminal settings saved by setupTty() and shows the cursor.
-   */
-  public function teardownTty(): void {
-    if ($this->prevTty !== NULL) {
-      // @codeCoverageIgnoreStart
-      $this->restoreTty($this->prevTty);
-      $this->showCursor();
-      $this->prevTty = NULL;
-      // @codeCoverageIgnoreEnd
     }
   }
 

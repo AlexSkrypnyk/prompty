@@ -65,7 +65,9 @@ trait PromptyTextTrait {
     ?callable $validate = NULL,
     ?array $ctx = NULL,
   ): ?string {
-    return (new PromptyTextControl(static::instance(), $label, $description, $help, $discovered, $transform, $required, $validate, $ctx))->ask($default, $placeholder);
+    $p = static::instance();
+
+    return (new PromptyTextControl($p, $p->runtime, $label, $description, $help, $discovered, $transform, $required, $validate, $ctx))->ask($default, $placeholder);
   }
 
 }

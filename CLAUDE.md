@@ -26,6 +26,8 @@ git-ignored), `PromptyTestTrait.php` (test helper).
                                PromptyManifestInterface.
   src/Core/                    PromptyConfig, PromptySettings and
                                PromptyRuntime.
+  src/Terminal/                PromptyTerminal and PromptyOutput.
+  src/Text/                    PromptyText and PromptyStyle.
   src/Flow/                    PromptyFlowTrait, PromptyFlow, PromptyFlowBase, the
                                tree traits, PromptyStepBackTrait, their
                                interfaces and PromptyStepInterface.
@@ -49,8 +51,9 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   `PromptyOptionsControl` adds the scrolling list for the 3 list controls. The
   trait creates the control and calls `ask()`. A task reads no input, so it is
   not a control.
-- **Instance methods** - a control draws through the `Prompty` instance, so the
-  methods it calls there are public. The API of an application is static, and
+- **Instance methods** - a control writes, wraps and styles through the runtime,
+  and renders through the `Prompty` instance, so the methods it calls there are
+  public. The API of an application is static, and
   `instance()` stays protected. `embed.php --compact` keeps the public names of
   a class with no `@prompty-internal` tag, so make a method of `Prompty` public
   only when a control calls it.
@@ -83,8 +86,8 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   `PromptyLegendTrait`, and `flow` has `PromptyFlowTreeTrait` and
   `PromptyStepBackTrait`. `PromptyFlow` is `PromptyFlowBase` plus
   `PromptyFlowTreeStepTrait` and 1 `Prompty<Module>StepTrait` for each widget
-  module. State that more than 1 module reads, such as `$pending`,
-  `$open` and `$rows`, stays in `PromptyBase`.
+  module. State that more than 1 module reads, such as `$pending` and
+  `$open`, stays in `PromptyBase`.
 - **Module manifest** - the docblock of each trait and each module interface
   names its module with `@prompty-module`, and a trait names the modules it
   calls with `@prompty-requires`.
@@ -107,11 +110,11 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   does. It calls a seam instead: a method of `PromptySeams`, the
   parent of `PromptyBase`, that exactly 1 module overrides. `PromptySeams`
   returns a neutral result, or declares the seam abstract when the result needs
-  the state of `PromptyBase`. A seam that a control calls is
-  public. Every override has `#[\Override]`. Tasks override `outputTarget()`, `captureWrite()` and `isCapturedByStream()`;
+  the state of `PromptyBase`. A seam that a control or
+  `PromptyOutput` calls is public. Every override has `#[\Override]`. Tasks override `outputTarget()`, `captureWrite()` and `isCapturedByStream()`;
   the legend `renderLegend()`; the flow tree `numberLabel()`, `settleOpen()`
   and the seams under "Flow tree"; step back `previousAnswer()`, `requestBack()`, `recordAsked()`,
-  `recordInput()`, `isReplaying()`, `backTarget()`, `openStep()`,
+  `recordInput()`, `backTarget()`, `openStep()`,
   `reopenStep()` and `resetStepBack()`. `PromptyModulesTest` lists them.
 - **Singleton** - `static::$instance`, never `new Prompty()`.
 - **Widgets** - `text`, `select`, `multiselect`, `suggest`, `confirm`,
@@ -133,10 +136,26 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   `override()` and `restore()`. Both pass their arguments to `with()` by
   position, so the 3 signatures keep the same options in the same order, which
   `PromptySettingsTest` checks. Never keep a `PromptyConfig` across a call that
-  can change it: read `$this->settings->config()` again.
-- **Runtime** - `PromptyRuntime` creates the settings and holds the input
-  stream and the handler for rejected answers. `Prompty` takes one in its
-  constructor, and `PromptyTestTrait` builds one per test instance.
+  can change it: read `$this->settings->current()` again.
+- **Runtime** - `PromptyRuntime` creates the settings, the terminal, the text,
+  the style and the output, and holds the input stream and the handler for
+  rejected answers. `Prompty` takes one in its constructor, and
+  `PromptyTestTrait` builds one per test instance.
+- **Text and style** - every caller text goes through `PromptyText::printable()`
+  or `PromptyStyle::styled()` before it is drawn. `PromptyText` also measures
+  and wraps. `PromptyStyle` reads the configured colors, symbols and labels.
+- **Output** - `PromptyOutput::write()` is the only way to the output target.
+  `printLines()` and `clearRows()` count the rows on screen, except captured
+  ones. `drawTo()` pins a target for 1 draw, and `mute()` drops printed lines
+  during a replay. `Prompty` hands itself to `captureWith()`, so the output can
+  call the 3 seams of the tasks module.
+- **Terminal sessions** - `PromptyTerminal::begin()` returns `TRUE` to the
+  caller that owns the session, and only that caller calls `finish()`. A flow
+  and a standalone control begin one, so a widget called inside a callback
+  leaves raw mode as it is. It still draws at the top level, because only `ctx`
+  gives a depth. A task never begins one: it calls `suspend()` and `resume()`
+  around its action. Every `stty` call goes through `stty()`, which
+  `PromptyTerminalTest` overrides.
 - **Flow builder** - `Prompty::flow()` returns a `PromptyFlow`. Its widget
   methods take the step key first, then the static widget's arguments; a
   `\Closure` given for a value argument runs with the answers when the step
@@ -294,9 +313,8 @@ which accept `--no-unicode` / `--no-ansi`.
 ### Method order
 
 `PromptyBase` groups its methods by concern: lifecycle, then the public API
-(configuration, output, text helpers), then protected helpers (config
-validation, terminal, writing, styling, wrapping, chrome, renderers), then the
-seams it implements. A trait holds its public methods first, then its helpers.
+(configuration, output, text helpers), then protected helpers (validation,
+chrome, renderers), then the seams it implements. A trait holds its public methods first, then its helpers.
 Add a method to its group. A boolean method about state is named `is*`.
 
 ### Where new code goes

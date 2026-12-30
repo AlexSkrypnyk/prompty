@@ -1,0 +1,269 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AlexSkrypnyk\Prompty;
+
+/**
+ * Switches the terminal to raw mode and back, and measures its width.
+ *
+ * A session is the time in which keys are read. The caller that begins one
+ * finishes it, so a widget that runs inside a flow leaves the terminal as the
+ * flow set it up.
+ *
+ * @prompty-internal
+ */
+class PromptyTerminal {
+
+  /**
+   * Where shell commands send their errors.
+   *
+   * Windows' cmd.exe cannot open /dev/null, and a failed redirect skips the
+   * command and prints an error instead.
+   */
+  protected const NULL_DEVICE = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
+
+  /**
+   * Columns assumed when the terminal width cannot be detected.
+   */
+  protected const DEFAULT_COLUMNS = 80;
+
+  /**
+   * Seconds a detected terminal width is reused before it is measured again.
+   */
+  protected const COLUMNS_REFRESH = 1;
+
+  /**
+   * The configuration in force.
+   */
+  protected PromptySettings $settings;
+
+  /**
+   * Receives the escape sequences that show and hide the cursor.
+   */
+  protected \Closure $write;
+
+  /**
+   * Whether a session is running.
+   */
+  protected bool $isActive = FALSE;
+
+  /**
+   * The settings that raw mode replaced, or NULL outside raw mode.
+   */
+  protected ?string $saved = NULL;
+
+  /**
+   * Terminal columns fixed for the frame being rendered.
+   */
+  protected ?int $columns = NULL;
+
+  /**
+   * Terminal columns last detected, reused for COLUMNS_REFRESH seconds.
+   */
+  protected ?int $detectedColumns = NULL;
+
+  /**
+   * The time $detectedColumns was detected, in seconds.
+   */
+  protected float $columnsMeasuredAt = 0.0;
+
+  /**
+   * Constructs a terminal.
+   *
+   * @param PromptySettings $settings
+   *   The configuration in force.
+   * @param \Closure $write
+   *   Receives the bytes to write to the output target.
+   */
+  public function __construct(PromptySettings $settings, \Closure $write) {
+    $this->settings = $settings;
+    $this->write = $write;
+  }
+
+  /**
+   * Begins a session, unless one is running.
+   *
+   * @param bool $is_raw
+   *   Whether to enter raw mode and hide the cursor. Nothing changes when
+   *   stdin is not a terminal.
+   *
+   * @return bool
+   *   TRUE when the caller owns the session and has to call finish(). FALSE
+   *   when an outer caller owns it.
+   */
+  public function begin(bool $is_raw): bool {
+    if ($this->isActive) {
+      return FALSE;
+    }
+
+    $saved = $is_raw ? $this->stty('-g') : '';
+
+    if ($saved !== '') {
+      // Hidden first, because an output target can throw.
+      $this->hideCursor();
+      $this->saved = $saved;
+      $this->enterRawMode();
+      // A fatal error skips the caller's finally.
+      register_shutdown_function($this->restore(...));
+    }
+
+    $this->isActive = TRUE;
+
+    return TRUE;
+  }
+
+  /**
+   * Restores the terminal and ends the session.
+   *
+   * @prompty-module input
+   */
+  public function finish(): void {
+    $this->isActive = FALSE;
+    $this->restore();
+  }
+
+  /**
+   * Checks whether a session is running.
+   */
+  public function isActive(): bool {
+    return $this->isActive;
+  }
+
+  /**
+   * Leaves raw mode and shows the cursor, without ending the session.
+   */
+  public function restore(): void {
+    if ($this->saved === NULL) {
+      return;
+    }
+
+    $this->suspend();
+    $this->saved = NULL;
+    $this->showCursor();
+  }
+
+  /**
+   * Leaves raw mode until resume() is called.
+   */
+  public function suspend(): void {
+    if ($this->saved !== NULL) {
+      $this->stty($this->saved);
+    }
+  }
+
+  /**
+   * Enters raw mode again after suspend().
+   */
+  public function resume(): void {
+    if ($this->saved !== NULL) {
+      $this->enterRawMode();
+    }
+  }
+
+  /**
+   * Shows the terminal cursor.
+   */
+  public function showCursor(): void {
+    ($this->write)("\033[?25h");
+  }
+
+  /**
+   * Hides the terminal cursor.
+   */
+  public function hideCursor(): void {
+    ($this->write)("\033[?25l");
+  }
+
+  /**
+   * Returns the terminal columns that rendered lines wrap to.
+   *
+   * Takes the configured width, then a positive COLUMNS environment
+   * variable, then the width 'stty size' reports, then DEFAULT_COLUMNS.
+   * A detected width is kept until releaseColumns() is called.
+   */
+  public function columns(): int {
+    $width = $this->settings->current()->width;
+
+    if ($width > 0) {
+      return $width;
+    }
+
+    return $this->columns ??= $this->detectedColumns();
+  }
+
+  /**
+   * Ends the frame that columns() fixed the width for.
+   */
+  public function releaseColumns(): void {
+    $this->columns = NULL;
+  }
+
+  /**
+   * Returns the detected terminal width, measuring it again once it expires.
+   *
+   * @return int
+   *   The width measureColumns() returned within the last COLUMNS_REFRESH
+   *   seconds.
+   */
+  public function detectedColumns(): int {
+    if ($this->detectedColumns === NULL || microtime(TRUE) - $this->columnsMeasuredAt >= static::COLUMNS_REFRESH) {
+      $this->detectedColumns = $this->measureColumns();
+      $this->columnsMeasuredAt = microtime(TRUE);
+    }
+
+    return $this->detectedColumns;
+  }
+
+  /**
+   * Measures the terminal width from the environment or the terminal.
+   *
+   * @return int
+   *   A positive COLUMNS environment variable, then the width 'stty size'
+   *   reports, then DEFAULT_COLUMNS.
+   */
+  protected function measureColumns(): int {
+    $env = trim((string) getenv('COLUMNS'));
+
+    if (preg_match('/^[1-9]\d*$/', $env) === 1) {
+      return (int) $env;
+    }
+
+    // 'stty size' reads the terminal on stdin, so it fails without one.
+    if (PHP_OS_FAMILY === 'Windows' || !stream_isatty(STDIN)) {
+      return static::DEFAULT_COLUMNS;
+    }
+
+    // @codeCoverageIgnoreStart
+    // 'stty size' prints "<rows> <columns>". A pseudo-terminal that was never
+    // sized reports 0 columns.
+    return preg_match('/^\d+ ([1-9]\d*)$/', $this->stty('size'), $matches) === 1 ? (int) $matches[1] : static::DEFAULT_COLUMNS;
+    // @codeCoverageIgnoreEnd
+  }
+
+  /**
+   * Switches the terminal to unbuffered input without echo or signals.
+   */
+  protected function enterRawMode(): void {
+    // -isig delivers Ctrl+C to readKey() as a byte rather than as SIGINT,
+    // which would end the process before the terminal is restored. -ixon and
+    // -iexten deliver Ctrl+S, Ctrl+Q, Ctrl+V and Ctrl+O, which the terminal
+    // driver otherwise consumes, so each can be the back key.
+    $this->stty('-echo -icanon -isig -ixon -iexten min 1 time 0');
+  }
+
+  /**
+   * Runs 'stty' and returns what it prints.
+   *
+   * @param string $arguments
+   *   The arguments, which reach a shell: constants, or settings that
+   *   'stty -g' printed.
+   *
+   * @return string
+   *   The trimmed output, or '' when stdin is not a terminal.
+   */
+  protected function stty(string $arguments): string {
+    return trim((string) shell_exec('stty ' . $arguments . ' 2>' . static::NULL_DEVICE));
+  }
+
+}

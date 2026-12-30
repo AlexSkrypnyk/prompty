@@ -444,7 +444,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
 
     $this->assertSame(self::failedOutput('Dish', 'Lentil Stew', 'Pick a dish from the menu.') . "#  Failed\n\n", $output);
     $this->assertSame(0, ftell($stream));
-    $this->assertFalse($this->getStaticProperty('isInFlow'));
+    $this->assertTerminalReleased();
   }
 
   #[DataProvider('dataProviderValidateThreadsThroughFlowBuilder')]
@@ -567,7 +567,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
       ->text('dish', 'Dish name', validate: fn(): bool => FALSE)
       ->run(unicode: FALSE));
 
-    $this->assertFalse($this->getStaticProperty('isInFlow'));
+    $this->assertTerminalReleased();
   }
 
   #[DataProvider('dataProviderDiscoveredRejected')]
@@ -806,7 +806,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
 
     $this->assertSame(self::failedOutput('Dish name', 'pear', 'Name the whole dish.') . "#  Failed\n\n", $output);
     $this->assertSame(0, ftell($stream));
-    $this->assertFalse($this->getStaticProperty('isInFlow'));
+    $this->assertTerminalReleased();
   }
 
   #[DataProvider('dataProviderFlowRejectedStepDrawn')]

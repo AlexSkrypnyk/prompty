@@ -387,7 +387,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     return function (array $ctx) use ($value): string {
       $p = $this->createInstance();
       $this->captureOutput(function () use ($p, $value, $ctx): void {
-        $this->callProtected($p, 'printLines', $this->callProtected($p, 'renderCompleted', 'label', $value, $ctx['depth'] ?? 0, $ctx['open'] ?? []));
+        $this->promptyRuntime($p)->output->printLines($this->callProtectedLines($p, 'renderCompleted', 'label', $value, $ctx['depth'] ?? 0, $ctx['open'] ?? []));
       });
 
       return $value;
