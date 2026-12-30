@@ -207,7 +207,7 @@ trait PromptyTasksTrait {
   protected function runSpinner(string $label, callable $action, \Closure $outcome, int $depth, array $open, bool $is_live): mixed {
     $output = $this->settings->current()->output;
     $frames = preg_split('//u', $this->style->symbol('spinner'), -1, PREG_SPLIT_NO_EMPTY) ?: [$this->style->symbol('spinner')];
-    $frame = fn(int $index): array => $this->renderMarkedLabel($label, $this->style->color($frames[$index % count($frames)], 'cyan'), $depth, $open);
+    $frame = fn(int $index): array => $this->runtime->layout->markedLabel($label, $this->style->color($frames[$index % count($frames)], 'cyan'), $depth, $open);
 
     // Without redraw, the label is printed after the action, so it shows the
     // final symbol. An enclosing stream shows each line as it arrives, so the
@@ -216,7 +216,7 @@ trait PromptyTasksTrait {
     $rows = match (TRUE) {
       $is_live => $this->output->printLines($frame(0)),
       $is_label_held => 0,
-      default => $this->output->printLines($this->renderLabel($label, 'active', 'cyan', $depth, $open)),
+      default => $this->output->printLines($this->runtime->layout->label($label, 'active', 'cyan', $depth, $open)),
     };
     $spinner = $is_live ? $this->animate($frame, $rows) : NULL;
     $value = NULL;
@@ -253,7 +253,7 @@ trait PromptyTasksTrait {
     $this->output->drawTo($output, fn(): int => $is_live ? $this->output->redraw($rows, $drawn) : $this->output->printLines($drawn));
 
     if ($thrown instanceof \Throwable) {
-      $this->throwDrawn($thrown);
+      $this->runtime->throwDrawn($thrown);
     }
 
     return $value;
@@ -283,11 +283,11 @@ trait PromptyTasksTrait {
   protected function runStreamed(string $label, callable $action, \Closure $outcome, int $depth, array $open, bool $is_live): mixed {
     $output = $this->settings->current()->output;
     // Printed before the stream starts, so an enclosing stream captures it.
-    $rows = $this->output->printLines($this->renderLabel($label, 'active', 'cyan', $depth, $open));
+    $rows = $this->output->printLines($this->runtime->layout->label($label, 'active', 'cyan', $depth, $open));
     $index = count($this->streams);
 
     $draw = $is_live ? function () use ($index, $label, $depth, $open, &$rows): void {
-      $rows = $this->output->redraw($rows, array_merge($this->renderLabel($label, 'active', 'cyan', $depth, $open), $this->renderTaskWindow($this->streams[$index], $depth, $open)));
+      $rows = $this->output->redraw($rows, array_merge($this->runtime->layout->label($label, 'active', 'cyan', $depth, $open), $this->renderTaskWindow($this->streams[$index], $depth, $open)));
     } : function (string $line) use ($depth, $open): void {
       $this->output->printLines($this->renderTaskLine($line, $depth, $open));
     };
@@ -320,7 +320,7 @@ trait PromptyTasksTrait {
     }
     catch (\Throwable $throwable) {
       if ($is_live) {
-        $failed = array_merge($this->renderLabel($label, 'active', 'red', $depth, $open), $this->renderTaskLines($lines, $depth, $open));
+        $failed = array_merge($this->runtime->layout->label($label, 'active', 'red', $depth, $open), $this->renderTaskLines($lines, $depth, $open));
         $this->output->drawTo($output, fn(): int => $this->output->redraw($rows, $failed));
       }
 
@@ -329,7 +329,7 @@ trait PromptyTasksTrait {
 
     $has_succeeded = $resolved['ok'];
     $settled = $resolved['open'];
-    $gap = $lines !== [] ? [$this->emptyRow($depth, $settled)] : [];
+    $gap = $lines !== [] ? [$this->runtime->layout->blank($depth, $settled)] : [];
     $count = count($lines);
 
     // A collapsed window draws the count of the lines it hid.
@@ -347,7 +347,7 @@ trait PromptyTasksTrait {
     }
 
     if ($thrown instanceof \Throwable) {
-      $this->throwDrawn($thrown);
+      $this->runtime->throwDrawn($thrown);
     }
 
     return $value;
@@ -638,7 +638,7 @@ trait PromptyTasksTrait {
    *   The label rows.
    */
   protected function renderTaskLabel(string $label, bool $has_succeeded, int $depth = 0, array $open = []): array {
-    return $has_succeeded ? $this->renderLabel($label, 'completed', 'cyan', $depth, $open) : $this->renderLabel($label, 'active', 'red', $depth, $open);
+    return $has_succeeded ? $this->runtime->layout->label($label, 'completed', 'cyan', $depth, $open) : $this->runtime->layout->label($label, 'active', 'red', $depth, $open);
   }
 
   /**
@@ -663,7 +663,7 @@ trait PromptyTasksTrait {
    *   The rendered lines, closed with a bar line.
    */
   protected function renderTaskResult(bool $has_succeeded, string $hint, array $details, string $message, string $note = '', int $depth = 0, array $open = []): array {
-    $gutter = $this->gutter($depth, $open);
+    $gutter = $this->runtime->layout->gutter($depth, $open);
     $lines = [];
 
     if ($hint !== '') {
@@ -679,7 +679,7 @@ trait PromptyTasksTrait {
     $marker = $this->style->symbol($has_succeeded ? 'success' : 'error') . ' ';
     $result = $this->style->color($marker . $this->text->printable($message), $has_succeeded ? 'green' : 'red') . ($note !== '' ? $this->style->color($note, 'dim') : '');
     $lines = array_merge($lines, $this->text->wrap($gutter, $result, $gutter . $this->text->pad($marker)));
-    $lines[] = $this->emptyRow($depth, $open);
+    $lines[] = $this->runtime->layout->blank($depth, $open);
 
     return $lines;
   }
@@ -732,7 +732,7 @@ trait PromptyTasksTrait {
 
     $hidden = max(0, count($lines) - static::STREAM_WINDOW);
     $indent = $this->settings->current()->spacing['indent'];
-    $body = $this->gutter($depth, $open);
+    $body = $this->runtime->layout->gutter($depth, $open);
     $rows = $hidden > 0 ? [$body . $this->style->color($this->style->symbol('scroll_up') . ' ' . $hidden . ' ' . $this->style->label('more'), 'dim')] : [];
 
     $ellipsis = $this->style->mark('ellipsis', 'dim');
@@ -759,7 +759,7 @@ trait PromptyTasksTrait {
    */
   protected function renderTaskLine(string $line, int $depth = 0, array $open = []): array {
     $indent = $this->settings->current()->spacing['indent'];
-    $gutter = $this->gutter($depth, $open) . $indent;
+    $gutter = $this->runtime->layout->gutter($depth, $open) . $indent;
 
     return $this->text->wrapIndented($gutter, $this->style->styled($line, 'dim'), $gutter);
   }

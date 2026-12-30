@@ -79,7 +79,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
       array_push($rows, ...$this->text->wrap($gutter, $text, $continuation));
 
       if ($index === $this->focused && ($this->hints[$index] ?? '') !== '') {
-        array_push($rows, ...$this->prompty->renderHint($this->hints[$index], $this->depth, $this->open));
+        array_push($rows, ...$this->runtime->layout->hint($this->hints[$index], $this->depth, $this->open));
       }
     }
 

@@ -7,6 +7,7 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyLayout;
 use AlexSkrypnyk\Prompty\PromptyText;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
@@ -25,6 +26,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyLayout::class)]
 #[CoversClass(PromptyText::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
@@ -183,7 +185,7 @@ final class PromptyInputTest extends PromptyTestCase {
   public function testConfiguredCancelLabelIsPrintable(): void {
     $p = $this->createAndSetInstance(['labels' => ['yes' => 'Yes', 'no' => 'No', 'cancelled' => "cancel\nled", 'none' => 'None', 'separator' => '/']]);
 
-    $lines = $this->callProtectedLines($p, 'renderCancelled', 'Dish name', 'plum compote', 0, []);
+    $lines = $this->promptyRuntime($p)->layout->cancelled('Dish name', 'plum compote', 0, []);
 
     $this->assertSame('|  plum compote cancel led', $this->stripAnsi($lines[1]));
   }

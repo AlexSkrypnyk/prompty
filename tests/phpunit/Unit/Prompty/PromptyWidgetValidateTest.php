@@ -8,6 +8,7 @@ use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyLayout;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -23,6 +24,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyLayout::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:base')]
@@ -328,7 +330,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
   public function testRenderError(?string $error, array $config, int $depth, array $open, array $expected): void {
     $p = $this->createInstance($config);
 
-    $this->assertSame($expected, $this->callProtectedLines($p, 'renderError', $error, $depth, $open));
+    $this->assertSame($expected, $this->promptyRuntime($p)->layout->error($error, $depth, $open));
   }
 
   public static function dataProviderRenderError(): \Iterator {
@@ -344,7 +346,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
   public function testRenderFailed(string $label, string $value, array $config, int $depth, array $open, array $expected): void {
     $p = $this->createInstance($config);
 
-    $this->assertSame($expected, $this->callProtectedLines($p, 'renderFailed', $label, $value, 'Too salty.', $depth, $open));
+    $this->assertSame($expected, $this->promptyRuntime($p)->layout->failed($label, $value, 'Too salty.', $depth, $open));
   }
 
   public static function dataProviderRenderFailed(): \Iterator {

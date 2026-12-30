@@ -57,7 +57,7 @@ trait PromptyLegendTrait {
 
     $segments = array_filter($segments, fn(string $segment): bool => trim($segment) !== '');
 
-    return $this->renderHelp(implode(' ' . $this->style->symbol('legend_separator') . ' ', $segments), $depth, $open);
+    return $this->runtime->layout->help(implode(' ' . $this->style->symbol('legend_separator') . ' ', $segments), $depth, $open);
   }
 
 }

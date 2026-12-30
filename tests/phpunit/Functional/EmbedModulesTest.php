@@ -524,7 +524,9 @@ final class EmbedModulesTest extends EmbedTestCase {
 
     yield 'method' => ["Prompty::task('Ring the bell', fn(): bool => TRUE);", 'Prompty::task() is in the "tasks"' . $hint . 'tasks and any module it needs'];
 
-    yield 'method with another module name' => ["Prompty::box('Soup');", 'Prompty::box() is in the "table-box"' . $hint . 'table-box and any module it needs'];
+    yield 'method with a module of its own' => ["Prompty::table([['Dish', 'pear tart']]);", 'Prompty::table() is in the "table-box"' . $hint . 'table-box and any module it needs'];
+
+    yield 'other method of that module' => ["Prompty::box('Soup');", 'Prompty::box() is in the "table-box"' . $hint . 'table-box and any module it needs'];
 
     yield 'step' => ["Prompty::flow()->suggest('dish', 'Dish name', options: ['pear tart']);", 'PromptyFlow::suggest() is in the "suggest"' . $hint . 'suggest and any module it needs'];
 
@@ -544,14 +546,32 @@ final class EmbedModulesTest extends EmbedTestCase {
     yield 'options of modules left out' => ["Prompty::configure(back_key: 'ctrl-b', legend: TRUE, scroll: 2); echo json_encode(Prompty::flow()->text('dish', 'Dish name', default: 'soup')->run(interactive: FALSE));", '{"dish":"soup"}'];
   }
 
-  public function testOutputEditionDraws(): void {
-    $target = $this->prepareScript("Prompty::configure(unicode: FALSE, width: 80); Prompty::task('Ring the bell', fn(): bool => TRUE, success: 'Rung'); Prompty::table([['Dish', 'pear tart']]);");
+  #[DataProvider('dataProviderBuildDrawsTableAndBox')]
+  public function testBuildDrawsTableAndBox(string $edition, bool $is_compact): void {
+    $target = $this->prepareScript("Prompty::configure(unicode: FALSE, ansi: FALSE, width: 80); Prompty::table([['Dish', 'pear tart']]); Prompty::box('Soup', 'Special');");
+
+    $this->runEmbed(...$this->withMode($is_compact, ['--no-killswitch', '--source', $this->buildSource(), '--edition=' . $edition, $target]));
+
+    $output = $this->runScriptWithoutInput($target);
+    $this->assertStringContainsString('| Dish | pear tart |', $output);
+    $this->assertStringContainsString('Special', $output);
+    $this->assertStringContainsString('| Soup', $output);
+  }
+
+  public static function dataProviderBuildDrawsTableAndBox(): \Iterator {
+    foreach (['min' => FALSE, 'compact' => TRUE] as $mode => $is_compact) {
+      yield 'full, ' . $mode => ['full', $is_compact];
+
+      yield 'output, ' . $mode => ['output', $is_compact];
+    }
+  }
+
+  public function testOutputEditionRunsTask(): void {
+    $target = $this->prepareScript("Prompty::configure(unicode: FALSE, width: 80); Prompty::task('Ring the bell', fn(): bool => TRUE, success: 'Rung');");
 
     $this->runEmbed('--no-killswitch', '--source', $this->buildSource(), '--edition=output', $target);
 
-    $output = $this->runScriptWithoutInput($target);
-    $this->assertStringContainsString('Ring the bell', $output);
-    $this->assertStringContainsString('pear tart', $output);
+    $this->assertStringContainsString('Ring the bell', $this->runScriptWithoutInput($target));
   }
 
   /**

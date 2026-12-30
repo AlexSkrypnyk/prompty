@@ -138,7 +138,7 @@ class PromptyPauseControl extends PromptyControl {
    */
   #[\Override]
   protected function completedLines(mixed $answer): array {
-    $lines = $this->prompty->renderLabel($this->drawnLabel, 'completed', 'cyan', $this->depth, $this->open);
+    $lines = $this->runtime->layout->label($this->drawnLabel, 'completed', 'cyan', $this->depth, $this->open);
 
     return [...$lines, $this->prefix()];
   }
@@ -149,7 +149,7 @@ class PromptyPauseControl extends PromptyControl {
   #[\Override]
   protected function cancelledLines(): array {
     return [
-      ...$this->prompty->renderLabel($this->drawnLabel, 'active', 'red', $this->depth, $this->open),
+      ...$this->runtime->layout->label($this->drawnLabel, 'active', 'red', $this->depth, $this->open),
       $this->gutter() . $this->style->color($this->style->label('cancelled'), 'red'),
       $this->prefix(),
     ];

@@ -44,11 +44,33 @@ class PromptyRuntime {
   public readonly PromptyOutput $output;
 
   /**
+   * Renders the rows of a control or a task.
+   */
+  public readonly PromptyLayout $layout;
+
+  /**
+   * Renders the intro and the outro.
+   */
+  public readonly PromptyBanner $banner;
+
+  /**
+   * Renders notes.
+   */
+  public readonly PromptyNote $note;
+
+  /**
    * Input stream for reading keystrokes (NULL = STDIN).
    *
    * @var resource|null
    */
   protected $input;
+
+  /**
+   * Exceptions whose failure has been drawn before they were thrown.
+   *
+   * @var \WeakMap<\Throwable, true>
+   */
+  protected \WeakMap $drawnFailures;
 
   /**
    * Constructs a runtime.
@@ -62,6 +84,10 @@ class PromptyRuntime {
     $this->text = new PromptyText($this->settings, $this->terminal);
     $this->style = new PromptyStyle($this->settings, $this->text);
     $this->output = new PromptyOutput($this->settings, $this->terminal, $this->text);
+    $this->layout = new PromptyLayout($this->settings, $this->text, $this->style);
+    $this->banner = new PromptyBanner($this->settings, $this->text, $this->style, $this->layout);
+    $this->note = new PromptyNote($this->text, $this->style, $this->layout);
+    $this->drawnFailures = new \WeakMap();
   }
 
   /**
@@ -132,6 +158,36 @@ class PromptyRuntime {
     if (static::$onInvalid instanceof \Closure) {
       (static::$onInvalid)($label, $answer, $error);
     }
+  }
+
+  /**
+   * Throws an exception whose failure has been drawn, marking it for isDrawn().
+   *
+   * @param \Throwable $throwable
+   *   The exception.
+   *
+   * @throws \Throwable
+   *   Always.
+   */
+  public function throwDrawn(\Throwable $throwable): never {
+    $this->drawnFailures[$throwable] = TRUE;
+
+    throw $throwable;
+  }
+
+  /**
+   * Checks whether throwDrawn() of this runtime threw an exception.
+   *
+   * An exception that wraps a drawn one is not drawn itself.
+   *
+   * @param \Throwable $throwable
+   *   The exception.
+   *
+   * @return bool
+   *   TRUE when its failure is on screen.
+   */
+  public function isDrawn(\Throwable $throwable): bool {
+    return isset($this->drawnFailures[$throwable]);
   }
 
 }

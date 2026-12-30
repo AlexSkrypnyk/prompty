@@ -146,7 +146,7 @@ trait PromptyFlowTrait {
       return;
     }
 
-    $this->output->printLines($parameter === 'intro' ? $this->renderIntro($message) : $this->renderOutro($message, !$this->hasDrawn, $parameter === 'failed' ? 'red' : 'green'));
+    $this->output->printLines($parameter === 'intro' ? $this->runtime->banner->opening($message) : $this->runtime->banner->closing($message, !$this->hasDrawn, $parameter === 'failed' ? 'red' : 'green'));
   }
 
   /**
@@ -164,7 +164,7 @@ trait PromptyFlowTrait {
    *
    * @throws \InvalidArgumentException
    *   When the name a step resolves through is not a valid variable name, or
-   *   a note has a type that is not one of NOTE_TYPES.
+   *   a note has a type that is not one of PromptyNote::TYPES.
    */
   protected function assertSteps(array $steps): void {
     foreach ($steps as $step) {
