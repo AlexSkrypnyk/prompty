@@ -78,9 +78,18 @@ trait PromptyStepBackTrait {
   protected function openStep(string $key, array $ctx): array {
     /** @var int $depth */
     $depth = $ctx['depth'];
-    $state = ['previous' => $this->stepBack()->keptInput($key), 'replayed' => $this->stepBack()->startStep($key, $depth)];
+    $previous = $this->stepBack()->keptInput($key);
+    $replayed = $this->stepBack()->startStep($key, $depth);
 
-    return $ctx + array_filter($state, static fn(mixed $value): bool => $value !== NULL);
+    if ($previous !== NULL) {
+      $ctx['previous'] = $previous;
+    }
+
+    if ($replayed !== NULL) {
+      $ctx['replayed'] = $replayed;
+    }
+
+    return $ctx;
   }
 
   /**
