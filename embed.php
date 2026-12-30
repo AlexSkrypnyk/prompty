@@ -16,8 +16,8 @@
  * inserted code and the SHA-256 of this script.
  *
  * The class can be embedded with some of its modules only, and the start
- * marker then lists them. A trait names its module and the modules it needs
- * in its docblock, so the list is read from the class file itself.
+ * marker then lists them. A class, a trait or a method names its module in its
+ * docblock, so the list is read from the class file itself.
  *
  * The same source, mode and modules always produce the same bytes, so the
  * inserted code can be compared with a rebuild from a release. On the first
@@ -60,9 +60,19 @@ define('EMBED_EDITIONS', [
 // Group 1 is the module names, each in single quotes.
 define('EMBED_MODULES_PATTERN', '/\bconst\s+array\s+MODULES\s*=\s*\[([^\]]*)\]/');
 
+// Group 1 is the methods the build lost, each with its module. A class with
+// this constant is part of the public API, and so is a class that extends it.
+define('EMBED_MISSING_PATTERN', '/\bconst\s+array\s+MISSING\s*=\s*\[([^\]]*)\]/');
+
+// The start of a class at the start of a line, with its modifiers.
+define('EMBED_CLASS_PATTERN', '/^(?:(?:abstract|final|readonly)\s+)*class\s+\w+/m');
+
+// The keywords that can stand between a docblock and 'class'.
+define('EMBED_CLASS_MODIFIERS', [T_ABSTRACT, T_FINAL, T_READONLY]);
+
 // A class header that implements interfaces: what comes before the keyword, the
 // whitespace before each name, the names, and the opening brace.
-define('EMBED_IMPLEMENTS_PATTERN', '/^((?:abstract |final )?class \w+(?: extends \w+)?) implements(\s+)(\w+(?:,\s*\w+)*)(\s*\{)/m');
+define('EMBED_IMPLEMENTS_PATTERN', '/^((?:(?:abstract|final|readonly) )*class \w+(?: extends \w+)?) implements(\s+)(\w+(?:,\s*\w+)*)(\s*\{)/m');
 
 // The line that names a build. scripts/build.php writes the first one, so a
 // class file without it stays without it.
@@ -1112,11 +1122,11 @@ function embed_source_modules(string $source): ?array {
  * @param string $source
  *   The content of the class file.
  *
- * @return list<array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>}>
- *   For each declaration, its name, 'class', 'trait' or 'interface', the
- *   offset its docblock starts at, its code with the docblock, the module its
- *   docblock names or NULL, the modules that module needs, and the methods it
- *   declares.
+ * @return list<array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}>
+ *   For each declaration, its name, 'class', 'trait' or 'interface', the class
+ *   it extends or NULL, the offset its docblock starts at, its code with the
+ *   docblock, the module its docblock names or NULL, the modules that module
+ *   needs, and its traits and methods from embed_members().
  */
 function embed_declarations(string $source): array {
   $kinds = [T_CLASS => 'class', T_TRAIT => 'trait', T_INTERFACE => 'interface'];
@@ -1139,18 +1149,18 @@ function embed_declarations(string $source): array {
         $start = $token_start;
         $docblock = $text;
       }
-      elseif ($type === T_ABSTRACT || $type === T_FINAL) {
+      elseif (in_array($type, EMBED_CLASS_MODIFIERS, TRUE)) {
         $start ??= $token_start;
       }
       elseif (isset($kinds[$type])) {
         $current = [
           'name' => embed_name_after($tokens, $index),
           'kind' => $kinds[$type],
+          'parent' => NULL,
           'start' => $start ?? $token_start,
           'code' => '',
           'module' => embed_docblock_words($docblock, 'module')[0] ?? NULL,
           'requires' => embed_docblock_words($docblock, 'requires'),
-          'methods' => [],
         ];
       }
       elseif ($type !== T_WHITESPACE) {
@@ -1161,8 +1171,8 @@ function embed_declarations(string $source): array {
       continue;
     }
 
-    if ($type === T_FUNCTION && $depth === 1) {
-      $current['methods'][] = embed_name_after($tokens, $index);
+    if ($type === T_EXTENDS && $depth === 0 && $current['kind'] === 'class') {
+      $current['parent'] = embed_name_after($tokens, $index);
     }
     elseif (in_array($type, ['{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], TRUE)) {
       $depth++;
@@ -1171,7 +1181,8 @@ function embed_declarations(string $source): array {
       $depth--;
 
       if ($depth === 0) {
-        $declarations[] = ['code' => substr($source, $current['start'], $offset - $current['start'])] + $current;
+        $code = substr($source, $current['start'], $offset - $current['start']);
+        $declarations[] = ['code' => $code] + $current + embed_members($code);
         $current = NULL;
         $start = NULL;
         $docblock = '';
@@ -1180,6 +1191,106 @@ function embed_declarations(string $source): array {
   }
 
   return $declarations;
+}
+
+/**
+ * Lists the traits and the methods of a declaration.
+ *
+ * @param string $code
+ *   The code of a class, a trait or an interface.
+ *
+ * @return array{traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}
+ *   The traits, and for each method its name, the module its docblock names or
+ *   NULL, and its extent in the code. The extent starts at the docblock, and
+ *   without one at the first attribute or modifier.
+ */
+function embed_members(string $code): array {
+  $members = ['traits' => [], 'methods' => []];
+  $empty = ['name' => '', 'module' => NULL, 'is_public' => TRUE, 'is_static' => FALSE];
+  $tokens = token_get_all('<?php ' . $code);
+  $offset = -strlen('<?php ');
+  $depth = 0;
+  $nesting = 0;
+  $method = $empty;
+  $start = NULL;
+  $has_begun = FALSE;
+
+  foreach ($tokens as $index => $token) {
+    $type = is_array($token) ? $token[0] : $token;
+    $text = is_array($token) ? $token[1] : $token;
+    $token_start = $offset;
+    $offset += strlen($text);
+
+    if (in_array($type, ['{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], TRUE)) {
+      $depth++;
+      continue;
+    }
+
+    if ($type === '}') {
+      $depth--;
+    }
+
+    // Only the tokens between the bodies are read.
+    if ($depth !== 1) {
+      continue;
+    }
+
+    if (in_array($type, ['(', '[', T_ATTRIBUTE], TRUE)) {
+      $nesting++;
+    }
+    elseif (in_array($type, [')', ']'], TRUE)) {
+      $nesting--;
+    }
+
+    if ($nesting === 0 && in_array($type, [';', '}'], TRUE)) {
+      if ($method['name'] !== '') {
+        $members['methods'][] = $method + ['start' => $start ?? $token_start, 'end' => $offset];
+      }
+
+      $method = $empty;
+      $start = NULL;
+      $has_begun = FALSE;
+      continue;
+    }
+
+    if ($type === T_WHITESPACE || $type === T_COMMENT) {
+      continue;
+    }
+
+    if ($type === T_DOC_COMMENT) {
+      // PHP reads the last docblock before the 'function' keyword.
+      if ($method['name'] === '') {
+        $method['module'] = embed_docblock_words($text, 'module')[0] ?? NULL;
+        $start = $has_begun ? $start : $token_start;
+      }
+
+      continue;
+    }
+
+    $start ??= $token_start;
+    $has_begun = TRUE;
+
+    // A 'static' after the name is a return type.
+    if ($nesting !== 0 || $method['name'] !== '') {
+      continue;
+    }
+
+    if ($type === T_PROTECTED || $type === T_PRIVATE) {
+      $method['is_public'] = FALSE;
+    }
+    elseif ($type === T_STATIC) {
+      $method['is_static'] = TRUE;
+    }
+    elseif ($type === T_USE) {
+      $members['traits'][] = embed_name_after($tokens, $index);
+    }
+    elseif ($type === T_FUNCTION) {
+      $next = find_significant_token($tokens, $index + 1, 1);
+      $method['name'] = embed_name_after($tokens, $next !== NULL && embed_is_ampersand($tokens[$next]) ? $next : $index);
+    }
+  }
+
+  return $members;
 }
 
 /**
@@ -1211,11 +1322,27 @@ function embed_name_after(array $tokens, int $index): string {
  *   The words after the tag, or no words when the docblock does not have it.
  */
 function embed_docblock_words(string $docblock, string $tag): array {
-  if (preg_match('/^\s*\*\s*@prompty-' . preg_quote($tag, '/') . '\h+(.*?)\s*$/m', $docblock, $match) !== 1) {
+  if (preg_match('/^\s*(?:\/\*)?\*\s*@prompty-' . preg_quote($tag, '/') . '\h+(.*?)\s*(?:\*\/)?$/m', $docblock, $match) !== 1) {
     return [];
   }
 
   return preg_split('/\s+/', $match[1], -1, PREG_SPLIT_NO_EMPTY) ?: [];
+}
+
+/**
+ * Lists the modules that the docblocks of a class file name.
+ *
+ * @param list<array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}> $declarations
+ *   The declarations of the class file.
+ *
+ * @return list<string>
+ *   The modules of the declarations and of their methods, each once.
+ */
+function embed_modules_tagged(array $declarations): array {
+  $methods = array_merge(...array_column($declarations, 'methods'));
+  $modules = array_merge(array_column($declarations, 'module'), array_column($methods, 'module'));
+
+  return array_values(array_unique(array_filter($modules)));
 }
 
 /**
@@ -1267,7 +1394,7 @@ function embed_modules_assert_known(array $modules, array $available): void {
  * The base module is added to every set. A module that another one needs is
  * not: the set has to name it.
  *
- * @param list<array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>}> $declarations
+ * @param list<array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}> $declarations
  *   The declarations of the class file.
  * @param list<string> $available
  *   The modules the class file holds.
@@ -1313,8 +1440,8 @@ function embed_modules_resolve(array $declarations, array $available, array $mod
   foreach ($kept as $declaration) {
     $overrides = [];
 
-    foreach (embed_used_traits($declaration) as $trait) {
-      foreach ($methods[$trait] ?? [] as $method) {
+    foreach ($declaration['traits'] as $trait) {
+      foreach (array_column($methods[$trait] ?? [], 'name') as $method) {
         $other = $overrides[strtolower($method)] ?? NULL;
 
         if ($other !== NULL) {
@@ -1330,28 +1457,9 @@ function embed_modules_resolve(array $declarations, array $available, array $mod
 }
 
 /**
- * Lists the traits a class uses.
- *
- * @param array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>} $declaration
- *   The declaration.
- *
- * @return list<string>
- *   The trait names, or none when the declaration is not a class.
- */
-function embed_used_traits(array $declaration): array {
-  if ($declaration['kind'] !== 'class') {
-    return [];
-  }
-
-  preg_match_all('/^\h*use (\w+);/m', $declaration['code'], $matches);
-
-  return $matches[1];
-}
-
-/**
  * Lists the interfaces a class implements.
  *
- * @param array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>} $declaration
+ * @param array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>} $declaration
  *   The declaration.
  *
  * @return list<string>
@@ -1370,22 +1478,134 @@ function embed_implemented_interfaces(array $declaration): array {
  *
  * A step trait and its interface belong to the widget's module, and the class
  * that names them to the flow module. A trait or an interface is left out when
- * only classes outside the build name it.
+ * only classes outside the build name it. A declaration that stays loses the
+ * methods whose module the build leaves out.
  *
- * @param list<array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>}> $declarations
+ * @param list<array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}> $declarations
  *   The declarations of the class file.
  * @param list<string> $modules
  *   The modules of the build.
  *
- * @return list<array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>}>
+ * @return list<array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}>
  *   The declarations the build holds.
  */
 function embed_declarations_kept(array $declarations, array $modules): array {
   $kept = array_filter($declarations, fn(array $declaration): bool => $declaration['module'] === NULL || in_array($declaration['module'], $modules, TRUE));
-  $list_named = fn(array $classes): array => array_merge(...array_map(embed_used_traits(...), $classes), ...array_map(embed_implemented_interfaces(...), $classes));
+  $list_named = fn(array $classes): array => array_merge(...array_column($classes, 'traits'), ...array_map(embed_implemented_interfaces(...), $classes));
   $unused = array_diff($list_named($declarations), $list_named(array_values($kept)));
+  $kept = array_filter($kept, fn(array $declaration): bool => !in_array($declaration['name'], $unused, TRUE));
 
-  return array_values(array_filter($kept, fn(array $declaration): bool => !in_array($declaration['name'], $unused, TRUE)));
+  return array_values(array_map(fn(array $declaration): array => embed_declaration_reduce($declaration, $modules), $kept));
+}
+
+/**
+ * Removes the methods of a declaration that a build leaves out.
+ *
+ * @param array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>} $declaration
+ *   The declaration.
+ * @param list<string> $modules
+ *   The modules of the build.
+ *
+ * @return array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}
+ *   The declaration without the methods whose docblock names another module.
+ *   Each one goes with its docblock, its attributes and the blank line below.
+ */
+function embed_declaration_reduce(array $declaration, array $modules): array {
+  $code = $declaration['code'];
+
+  // From the last one, so the offsets of the others stay valid.
+  foreach (array_reverse($declaration['methods']) as $method) {
+    if ($method['module'] !== NULL && !in_array($method['module'], $modules, TRUE)) {
+      $code = rtrim(substr($code, 0, $method['start']), " \t") . preg_replace('/^(?:[ \t]*\r?\n)+/', '', substr($code, $method['end']));
+    }
+  }
+
+  return $code === $declaration['code'] ? $declaration : ['code' => $code] + embed_members($code) + $declaration;
+}
+
+/**
+ * Lists the classes an application calls.
+ *
+ * @param list<array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}> $declarations
+ *   The declarations of a class file.
+ *
+ * @return list<string>
+ *   The names of the classes that have a MISSING constant or inherit one, and
+ *   that no class in the file extends.
+ */
+function embed_api_classes(array $declarations): array {
+  $parents = array_filter(array_column($declarations, 'parent'));
+  $classes = array_filter($declarations, fn(array $declaration): bool => $declaration['kind'] === 'class' && !in_array($declaration['name'], $parents, TRUE));
+  $has_map = fn(string $class): bool => preg_grep(EMBED_MISSING_PATTERN, array_column(embed_class_parts($declarations, $class), 'code')) !== [];
+
+  return array_values(array_filter(array_column($classes, 'name'), $has_map));
+}
+
+/**
+ * Lists the declarations that the members of a class come from.
+ *
+ * @param list<array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}> $declarations
+ *   The declarations of a class file.
+ * @param string $class
+ *   The class name.
+ *
+ * @return list<array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}>
+ *   The class, the classes it extends and the traits they use. A name that the
+ *   file does not declare is left out.
+ */
+function embed_class_parts(array $declarations, string $class): array {
+  $by_name = array_column($declarations, NULL, 'name');
+  $names = [$class];
+  $parts = [];
+
+  // The names added here are visited too, and each name only once.
+  for ($index = 0; $index < count($names); $index++) {
+    $part = $by_name[$names[$index]] ?? NULL;
+
+    if ($part !== NULL) {
+      $parts[] = $part;
+      array_push($names, ...array_diff(array_filter([$part['parent'], ...$part['traits']]), $names));
+    }
+  }
+
+  return $parts;
+}
+
+/**
+ * Lists the methods an application can call.
+ *
+ * __callStatic() and __call() answer for a method that a build leaves out, so a
+ * class with the first one has a static API, and one with the second an
+ * instance API.
+ *
+ * @param list<array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}> $declarations
+ *   The declarations of a class file.
+ * @param string $class
+ *   The class name.
+ *
+ * @return array<string, string|null>
+ *   The module of each method, or NULL when every build has it, keyed by the
+ *   lowercase name. A method with no module of its own is in the module of the
+ *   declaration that holds it.
+ */
+function embed_api_methods(array $declarations, string $class): array {
+  $parts = embed_class_parts($declarations, $class);
+  $names = array_map(strtolower(...), array_column(array_merge(...array_column($parts, 'methods')), 'name'));
+  $has_static_api = in_array('__callstatic', $names, TRUE);
+  $has_instance_api = in_array('__call', $names, TRUE);
+  $methods = [];
+
+  foreach ($parts as $part) {
+    foreach ($part['methods'] as $method) {
+      $is_called = $method['is_public'] && ($method['is_static'] ? $has_static_api : $has_instance_api);
+
+      if ($is_called && !str_starts_with($method['name'], '__')) {
+        $methods[strtolower($method['name'])] ??= $method['module'] ?? $part['module'];
+      }
+    }
+  }
+
+  return $methods;
 }
 
 /**
@@ -1458,17 +1678,19 @@ function embed_module_flags(array $modules): string {
  *
  * @param string $source
  *   The content of the class file.
- * @param list<array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>}> $declarations
+ * @param list<array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}> $declarations
  *   The declarations of the class file.
  * @param list<string> $modules
  *   The modules of the build, from embed_modules_resolve().
  *
  * @return string
- *   The class file with those modules only, and MODULES listing them. The line
- *   that names the build describes them, when the class file has one.
+ *   The class file with those modules only, and MODULES listing them. The
+ *   MISSING constant of each public API class lists the methods it lost, with
+ *   those it already listed. The line that names the build describes the
+ *   modules, when the class file has one.
  */
 function embed_source_reduce(string $source, array $declarations, array $modules): string {
-  $kept = embed_declarations_kept($declarations, $modules);
+  $kept = embed_missing_write($declarations, embed_declarations_kept($declarations, $modules));
   $list = "[\n" . implode('', array_map(fn(string $module): string => "    '" . $module . "',\n", $modules)) . '  ]';
 
   $line = embed_bundle_line(embed_source_identity(token_get_all($source)), $modules, FALSE);
@@ -1478,13 +1700,47 @@ function embed_source_reduce(string $source, array $declarations, array $modules
 }
 
 /**
+ * Writes the methods that a build lost into its public API classes.
+ *
+ * @param list<array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}> $declarations
+ *   The declarations of the class file.
+ * @param list<array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}> $kept
+ *   The declarations of the build.
+ *
+ * @return list<array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}>
+ *   The declarations of the build, with their MISSING constants written. The
+ *   names are sorted, so the order of the reductions does not matter.
+ */
+function embed_missing_write(array $declarations, array $kept): array {
+  foreach (embed_api_classes($kept) as $class) {
+    $lost = array_filter(array_diff_key(embed_api_methods($declarations, $class), embed_api_methods($kept, $class)));
+    $parts = array_column(embed_class_parts($kept, $class), 'name');
+
+    foreach ($kept as $index => $declaration) {
+      if (!in_array($declaration['name'], $parts, TRUE) || preg_match(EMBED_MISSING_PATTERN, $declaration['code'], $match) !== 1) {
+        continue;
+      }
+
+      preg_match_all("/'([^']+)'\s*=>\s*'([^']+)'/", $match[1], $listed);
+      $missing = array_combine($listed[1], $listed[2]) + $lost;
+      ksort($missing);
+      $entries = array_map(fn(string $method, string $module): string => sprintf("    '%s' => '%s',\n", $method, $module), array_keys($missing), $missing);
+      $list = $entries === [] ? '[]' : "[\n" . implode('', $entries) . '  ]';
+      $kept[$index]['code'] = (string) preg_replace(EMBED_MISSING_PATTERN, 'const array MISSING = ' . $list, $declaration['code'], 1);
+    }
+  }
+
+  return $kept;
+}
+
+/**
  * Joins some of the declarations of a class file into a class file.
  *
  * @param string $source
  *   The content of the class file.
- * @param list<array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>}> $declarations
+ * @param list<array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}> $declarations
  *   The declarations of the class file.
- * @param list<array{name: string, kind: string, start: int, code: string, module: string|null, requires: list<string>, methods: list<string>}> $kept
+ * @param list<array{name: string, kind: string, parent: string|null, start: int, code: string, module: string|null, requires: list<string>, traits: list<string>, methods: list<array{name: string, module: string|null, is_public: bool, is_static: bool, start: int, end: int}>}> $kept
  *   The declarations to keep.
  *
  * @return string
@@ -1602,8 +1858,16 @@ function embed_source_select(string $source, ?string $edition = NULL, array $wit
   $is_whole = array_diff($available, $modules) === [];
   $declarations = embed_declarations($source);
 
+  $tagged = embed_modules_tagged($declarations);
+  $unlisted = array_diff($tagged, $available);
+
+  // Every build but the full one would lose the code.
+  if ($unlisted !== []) {
+    throw new \RuntimeException(sprintf('The class file has code of module "%s", which its MODULES constant does not list.', implode('", "', $unlisted)));
+  }
+
   // Minifying removes the docblocks that name the modules.
-  if (array_filter(array_column($declarations, 'module')) === []) {
+  if ($tagged === []) {
     if ($is_whole) {
       return ['source' => $source, 'modules' => $available];
     }
@@ -1626,6 +1890,9 @@ function embed_source_select(string $source, ?string $edition = NULL, array $wit
  * A release can move code from 1 module into a new one. A marker written
  * before that lists only the first one, so its list alone would drop the code.
  *
+ * Only the public API classes are compared. --compact shortens the names of
+ * other methods, and a short name can match a method it does not stand for.
+ *
  * @param string $region
  *   The code embedded now.
  * @param string $source
@@ -1637,12 +1904,17 @@ function embed_source_select(string $source, ?string $edition = NULL, array $wit
  *   The modules left out that hold a method the script has now.
  */
 function embed_modules_dropped(string $region, string $source, array $modules): array {
-  $list_methods = fn(array $declarations): array => array_merge(...array_column($declarations, 'methods'));
   $declarations = embed_declarations($source);
-  $lost = array_diff($list_methods(embed_declarations("<?php\n" . $region)), $list_methods(embed_declarations_kept($declarations, $modules)));
-  $holders = array_filter($declarations, fn(array $declaration): bool => array_intersect($declaration['methods'], $lost) !== []);
+  $kept = embed_declarations_kept($declarations, $modules);
+  $embedded = embed_declarations("<?php\n" . $region);
+  $dropped = [];
 
-  return array_values(array_unique(array_filter(array_column($holders, 'module'))));
+  foreach (embed_api_classes($declarations) as $class) {
+    $lost = array_diff_key(embed_api_methods($declarations, $class), embed_api_methods($kept, $class));
+    array_push($dropped, ...array_values(array_intersect_key($lost, embed_api_methods($embedded, $class))));
+  }
+
+  return array_values(array_diff(array_unique(array_filter($dropped)), $modules));
 }
 
 /**
@@ -1674,7 +1946,11 @@ function embed_payload(string $source, bool $is_compact): string {
       continue;
     }
 
-    $previous = find_significant_token($tokens, $i - 1, -1);
+    $previous = $i;
+
+    do {
+      $previous = find_significant_token($tokens, $previous - 1, -1);
+    } while ($previous !== NULL && is_array($tokens[$previous]) && in_array($tokens[$previous][0], EMBED_CLASS_MODIFIERS, TRUE));
 
     if ($previous !== NULL && is_array($tokens[$previous]) && $tokens[$previous][0] === T_DOC_COMMENT) {
       $class_header_index = $previous;
@@ -1782,7 +2058,7 @@ function embed_payload(string $source, bool $is_compact): string {
   $class_start = NULL;
 
   foreach ($result_lines as $idx => $result_line) {
-    if (preg_match('/^class\s+\w+\b/', $result_line)) {
+    if (preg_match(EMBED_CLASS_PATTERN, $result_line) === 1) {
       $class_start = $idx;
 
       break;
@@ -1804,7 +2080,7 @@ function embed_payload(string $source, bool $is_compact): string {
   $minified = implode("\n", $result_lines);
 
   $payload = trim($minified) . "\n";
-  $payload = (string) preg_replace('/^(class\s)/m', "// @phpstan-ignore-next-line\n$1", $payload, 1);
+  $payload = (string) preg_replace(EMBED_CLASS_PATTERN, "// @phpstan-ignore-next-line\n$0", $payload, 1);
 
   if (preg_match(EMBED_BUNDLE_PATTERN, $source, $match) !== 1) {
     return $payload;
@@ -1867,7 +2143,7 @@ function embed_marker_parse(string $attributes): array {
  *   TRUE if the region was written by an earlier embed.
  */
 function embed_region_is_embedded(array $region): bool {
-  return isset(embed_marker_parse($region['attributes'])['sha256']) || preg_match('/^class\s+\w+/m', $region['region']) === 1;
+  return isset(embed_marker_parse($region['attributes'])['sha256']) || preg_match(EMBED_CLASS_PATTERN, $region['region']) === 1;
 }
 
 /**
@@ -2356,7 +2632,7 @@ for ($arg_i = 1; $arg_i < $argc; $arg_i++) {
   }
   elseif (preg_match('/^(--edition|--with|--without)(?:=(.*))?$/s', $argv[$arg_i], $arg_match) === 1) {
     if (($arg_match[2] ?? '') === '') {
-      fwrite(STDERR, sprintf('Error: %s requires a value, such as %s.%s', $arg_match[1], $arg_match[1] === '--edition' ? '--edition=slim' : $arg_match[1] . '=tasks,legend', PHP_EOL));
+      fwrite(STDERR, sprintf('Error: %s requires a value, such as %s.%s', $arg_match[1], $arg_match[1] === '--edition' ? '--edition=slim' : $arg_match[1] . '=tasks,table-box', PHP_EOL));
       exit(1);
     }
 

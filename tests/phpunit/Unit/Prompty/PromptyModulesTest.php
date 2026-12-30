@@ -91,12 +91,12 @@ final class PromptyModulesTest extends PromptyTestCase {
    * Tests that the contract of a module declares what the module adds.
    */
   public function testEveryPublicMethodHasContract(): void {
-    $this->assertMethodsHaveContracts(Prompty::class, 'METHOD_MODULES');
+    $this->assertMethodsHaveContracts(Prompty::class);
   }
 
   #[Group('module:flow')]
   public function testEveryPublicStepHasContract(): void {
-    $this->assertMethodsHaveContracts(PromptyFlow::class, 'STEP_MODULES');
+    $this->assertMethodsHaveContracts(PromptyFlow::class);
   }
 
   /**
@@ -110,12 +110,10 @@ final class PromptyModulesTest extends PromptyTestCase {
    *
    * @param class-string $class
    *   The composed class.
-   * @param string $constant
-   *   The constant that maps method names to modules.
    */
-  protected function assertMethodsHaveContracts(string $class, string $constant): void {
+  protected function assertMethodsHaveContracts(string $class): void {
     $reflection = new \ReflectionClass($class);
-    $modules = (array) $reflection->getConstant($constant);
+    $modules = $this->moduleMethods($class);
     $names = static fn(\ReflectionMethod $method): array => array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), $method->getParameters());
 
     foreach ($this->publicApi($reflection) as $method) {
@@ -297,21 +295,27 @@ final class PromptyModulesTest extends PromptyTestCase {
   }
 
   /**
-   * Tests that the missing-method messages name the module of every method.
+   * Tests that a build lists only the methods it lost, and a full build none.
    */
-  public function testEveryModuleMethodIsMapped(): void {
-    $this->assertMethodsAreMapped(Prompty::class, 'METHOD_MODULES');
+  public function testMissingMethodsAreLeftOut(): void {
+    $this->assertMissingMethodsAreLeftOut(Prompty::class);
   }
 
   #[Group('module:flow')]
-  public function testEveryModuleStepIsMapped(): void {
-    $this->assertMethodsAreMapped(PromptyFlow::class, 'STEP_MODULES');
+  public function testMissingStepsAreLeftOut(): void {
+    $this->assertMissingMethodsAreLeftOut(PromptyFlow::class);
   }
 
   #[DataProvider('dataProviderMissingMethod')]
   public function testMissingMethod(string $method, string $module): void {
-    // A build that leaves the module out answers through Prompty itself.
-    $class = Prompty::has($module) ? $this->createBase()::class : Prompty::class;
+    // No build leaves out the module 'kitchen', so a class stands in for one.
+    $class = $module === 'kitchen' ? (new class() extends PromptyBase {
+
+      protected const array MISSING = ['soup' => 'kitchen'];
+
+      public function __construct() {}
+
+    })::class : Prompty::class;
 
     $this->expectException(\BadMethodCallException::class);
     $this->expectExceptionMessage(sprintf('Prompty::%s() is in the "%s" module, which this build leaves out. To add it, embed again with --with=%2$s and any module it needs, or use the full Prompty.php.', $method, $module));
@@ -320,22 +324,23 @@ final class PromptyModulesTest extends PromptyTestCase {
   }
 
   public static function dataProviderMissingMethod(): \Iterator {
-    yield from self::widgetModules();
+    yield 'stand-in' => ['soup', 'kitchen'];
 
-    yield 'flow' => ['flow', 'flow'];
+    yield 'stand-in, other case' => ['SOUP', 'kitchen'];
 
-    yield 'table' => ['table', 'table-box'];
-
-    yield 'box' => ['box', 'table-box'];
-
-    yield 'other case' => ['TASK', 'tasks'];
+    yield from self::leftOut([...self::WIDGETS, 'flow' => 'flow', 'table' => 'table-box', 'box' => 'table-box', 'TASK' => 'tasks']);
   }
 
   #[DataProvider('dataProviderMissingStep')]
   #[Group('module:flow')]
   public function testMissingStep(string $method, string $module): void {
     $runner = static fn(array $steps, array $options): ?array => NULL;
-    $flow = Prompty::has($module) ? new class($runner) extends PromptyFlowBase {} : new PromptyFlow($runner);
+    // No build leaves out the module 'kitchen', so a class stands in for one.
+    $flow = $module === 'kitchen' ? new class($runner) extends PromptyFlowBase {
+
+      protected const array MISSING = ['soup' => 'kitchen'];
+
+    } : new PromptyFlow($runner);
 
     $this->expectException(\BadMethodCallException::class);
     $this->expectExceptionMessage(sprintf('PromptyFlow::%s() is in the "%s" module, which this build leaves out. To add it, embed again with --with=%2$s and any module it needs, or use the full Prompty.php.', $method, $module));
@@ -344,13 +349,11 @@ final class PromptyModulesTest extends PromptyTestCase {
   }
 
   public static function dataProviderMissingStep(): \Iterator {
-    yield from self::widgetModules();
+    yield 'stand-in' => ['soup', 'kitchen'];
 
-    foreach (['section', 'note', 'add', 'unnumbered', 'children', 'end'] as $name) {
-      yield $name => [$name, 'flow'];
-    }
+    yield 'stand-in, other case' => ['SOUP', 'kitchen'];
 
-    yield 'other case' => ['TASK', 'tasks'];
+    yield from self::leftOut([...self::WIDGETS, 'TASK' => 'tasks']);
   }
 
   public function testUndefinedMethod(): void {
@@ -392,14 +395,30 @@ final class PromptyModulesTest extends PromptyTestCase {
   }
 
   /**
-   * The methods and steps that widget modules add, as data provider rows.
+   * The modules of the methods and steps that widget modules add.
    */
-  protected static function widgetModules(): \Iterator {
-    foreach (['text', 'select', 'multiselect', 'suggest', 'confirm', 'pause'] as $name) {
-      yield $name => [$name, $name];
-    }
+  protected const array WIDGETS = [
+    'text' => 'text',
+    'select' => 'select',
+    'multiselect' => 'multiselect',
+    'suggest' => 'suggest',
+    'confirm' => 'confirm',
+    'pause' => 'pause',
+    'task' => 'tasks',
+  ];
 
-    yield 'task' => ['task', 'tasks'];
+  /**
+   * The methods of modules this build leaves out, as data provider rows.
+   *
+   * @param array<string, string> $methods
+   *   The module of each method, keyed by the method name.
+   */
+  protected static function leftOut(array $methods): \Iterator {
+    foreach ($methods as $method => $module) {
+      if (!Prompty::has($module)) {
+        yield $method => [$method, $module];
+      }
+    }
   }
 
   /**
@@ -440,17 +459,15 @@ final class PromptyModulesTest extends PromptyTestCase {
   }
 
   /**
-   * Assert that a constant maps each public method a module adds to a class.
+   * List the public methods that the modules of the build add to a class.
    *
    * @param class-string $class
    *   The composed class.
-   * @param string $constant
-   *   The constant that maps method names to modules.
+   *
+   * @return array<string, string>
+   *   The module of each method, keyed by the method name.
    */
-  protected function assertMethodsAreMapped(string $class, string $constant): void {
-    $map = (new \ReflectionClassConstant($class, $constant))->getValue();
-    $this->assertIsArray($map);
-    $map = array_filter($map, static fn(mixed $module): bool => is_string($module) && Prompty::has($module));
+  protected function moduleMethods(string $class): array {
     $methods = [];
 
     foreach (class_uses($class) ?: [] as $trait) {
@@ -459,9 +476,24 @@ final class PromptyModulesTest extends PromptyTestCase {
       }
     }
 
-    ksort($map);
-    ksort($methods);
-    $this->assertSame($methods, $map);
+    return $methods;
+  }
+
+  /**
+   * Assert that MISSING lists methods the class lacks, of modules left out.
+   *
+   * @param class-string $class
+   *   The composed class.
+   */
+  protected function assertMissingMethodsAreLeftOut(string $class): void {
+    $missing = (new \ReflectionClassConstant($class, 'MISSING'))->getValue();
+    $this->assertIsArray($missing);
+
+    foreach ($missing as $method => $module) {
+      $this->assertIsString($module);
+      $this->assertFalse(Prompty::has($module), sprintf('This build has the "%s" module, and lists %s() as missing.', $module, $method));
+      $this->assertFalse(method_exists($class, (string) $method), sprintf('%s has %s(), and lists it as missing.', $class, $method));
+    }
   }
 
   /**

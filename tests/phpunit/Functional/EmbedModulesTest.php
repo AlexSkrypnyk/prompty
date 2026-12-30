@@ -116,9 +116,9 @@ final class EmbedModulesTest extends EmbedTestCase {
 
     yield '--edition without a name' => [['--edition'], 'Error: --edition requires a value, such as --edition=slim.'];
 
-    yield '--with without a list' => [['--with='], 'Error: --with requires a value, such as --with=tasks,legend.'];
+    yield '--with without a list' => [['--with='], 'Error: --with requires a value, such as --with=tasks,table-box.'];
 
-    yield '--without without a list' => [['--without'], 'Error: --without requires a value, such as --without=tasks,legend.'];
+    yield '--without without a list' => [['--without'], 'Error: --without requires a value, such as --without=tasks,table-box.'];
   }
 
   #[DataProvider('dataProviderSharedSeam')]

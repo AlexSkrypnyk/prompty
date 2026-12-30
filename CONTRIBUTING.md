@@ -59,7 +59,7 @@ Consumers get the library as 1 file with no dependencies, by design. A change th
 
 ## Library source
 
-The source lives in `src/`, with 1 class, interface or trait per file. `src/Prompty.php` is the main class, and every other file is in the folder of its module. Files that every build has are in `src/Base/`. The build fails when a file is in the wrong folder. All the files share 1 namespace. `composer build` assembles it into the root `Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from `src/` at the tag.
+The source lives in `src/`, with 1 class, interface or trait per file. `src/Prompty.php` is the main class, and every other file is in the folder of its module. Files that every build has are in `src/Base/`. The build reads every folder, so it accepts a file in any of them. All the files share 1 namespace. `composer build` assembles it into the root `Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from `src/` at the tag.
 
 `Prompty` is composed: `PromptyBase` holds what every build needs, and each module adds its feature with 1 or more traits. `PromptyFlow` is composed the same way, from `PromptyFlowBase`, 1 step trait per widget module and `PromptyFlowTreeStepTrait`:
 
@@ -88,9 +88,13 @@ Each trait and each interface of a module names the module in its docblock with 
 
 A class that scripts never call has the `@prompty-internal` tag in its docblock, as every control does. `embed.php --compact` shortens the names of its public methods and properties, and of the parameters that no call passes by name. The parameters of its constructor keep their names. A name stays as it is when a class without the tag makes it public. A class without the tag counts as public API, so a forgotten tag makes compact files larger but breaks no script.
 
+A method can have a module of its own. When its docblock has `@prompty-module`, a build without that module leaves out the method, its docblock and its attributes. The class keeps its other methods.
+
+A call to a method that the build leaves out throws an exception that names the module. The names come from the `MISSING` constant in `PromptyBase` and `PromptyFlowBase`. It's empty in `src/`, and `embed.php` fills it when it reduces a build, so don't edit it.
+
 To change the library:
 
-1. Edit the files in `src/`. If you add a trait or an interface, tag it and add it to the class that uses or implements it. If you add a module, put its files in their own folder and add the module to `Prompty::MODULES`. If you add a control, extend `PromptyControl`, tag the class with `@prompty-internal`, put its files in `src/Control/<Name>/` and add the folder to the `FOLDERS` constant of [`scripts/build.php`](scripts/build.php). Add its public methods to `METHOD_MODULES` in `PromptyBase` and `STEP_MODULES` in `PromptyFlowBase`. List any other new file in the `SOURCES` constant of [`scripts/build.php`](scripts/build.php), which sets the order of the declarations.
+1. Edit the files in `src/`. If you add a trait or an interface, tag it and add it to the class that uses or implements it. If you add a module, put its files in their own folder and add the module to `Prompty::MODULES`. If you add a control, extend `PromptyControl`, tag the class with `@prompty-internal`, and put its files in `src/Control/<Name>/`. The build finds every file in `src/` by itself. It puts `Prompty.php` first and the other files in the order of their paths, with each class after the class it extends.
 2. If you added or moved a file, update the autoloader:
 
    ```bash

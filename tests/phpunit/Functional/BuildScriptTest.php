@@ -88,7 +88,7 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->assertSame(1, preg_match_all('/^namespace /m', $content));
 
     preg_match_all('/^(?:abstract )?(?:class|interface|trait) (\w+)/m', $content, $declarations);
-    $this->assertSame(['Prompty', 'PromptySeams', 'PromptyBase', 'PromptyFlowBase', 'PromptyFlow', 'PromptyStepInterface', 'PromptyControl'], array_slice($declarations[1], 0, 7));
+    $this->assertSame(['Prompty', 'PromptySeams', 'PromptyBase'], array_slice($declarations[1], 0, 3));
     $this->assertEqualsCanonicalizing(array_map(static fn(string $path): string => basename($path, '.php'), $this->listSources()), $declarations[1]);
   }
 
@@ -132,7 +132,9 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   public static function dataProviderBuildRejectsSources(): \Iterator {
-    yield 'missing file' => ['Flow/PromptyFlow.php', NULL, 'has no PromptyFlow.php'];
+    yield 'missing entry class' => ['Prompty.php', NULL, 'has no Prompty.php'];
+
+    yield 'missing parent' => ['Flow/PromptyFlowBase.php', NULL, 'has no PromptyFlowBase.php'];
 
     yield 'missing trait' => ['TableBox/PromptyTableBoxTrait.php', NULL, 'has no PromptyTableBoxTrait.php'];
 
@@ -140,9 +142,9 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     yield 'class that implements an unknown interface' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase implements PromptyExtraInterface {\n\n}\n", 'has no PromptyExtraInterface.php'];
 
-    yield 'class that uses no trait' => ['Prompty.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Prompty extends PromptyBase {\n\n}\n", 'which no class names and scripts/build.php does not list'];
+    yield 'file without a declaration' => ['Base/PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n", 'Base/PromptyExtra.php holds 0 declarations, and a source file has to hold 1.'];
 
-    yield 'unlisted file' => ['Base/PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyExtra {}\n", 'holds PromptyExtra.php'];
+    yield 'file with 2 declarations' => ['Base/PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyExtra {}\n\nclass PromptyOther {}\n", 'Base/PromptyExtra.php holds 2 declarations, and a source file has to hold 1.'];
 
     yield 'name in 2 folders' => ['Control/Text/PromptyBase.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nabstract class PromptyBase {}\n", 'holds more than 1 PromptyBase.php'];
 
@@ -152,49 +154,63 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   /**
-   * Tests that a source file outside the folder of its module is rejected.
+   * Tests the order of the declarations in the assembled file.
    *
-   * @param string $from
-   *   The file to move.
-   * @param string $to
-   *   Where to move it.
-   * @param string|null $expected
-   *   Text the error holds, or NULL when the build takes the file there.
+   * @param array<string, string> $files
+   *   The declarations to add, keyed by the path of the file.
+   * @param list<string> $expected
+   *   The names of the added classes, in the order of the assembled file.
    */
-  #[DataProvider('dataProviderBuildChecksFolders')]
-  public function testBuildChecksFolders(string $from, string $to, ?string $expected): void {
-    if (!is_dir(dirname($this->sourceDir . '/' . $to))) {
-      mkdir(dirname($this->sourceDir . '/' . $to), 0755, TRUE);
-    }
+  #[DataProvider('dataProviderBuildOrder')]
+  public function testBuildOrder(array $files, array $expected): void {
+    foreach ($files as $path => $declaration) {
+      if (!is_dir(dirname($this->sourceDir . '/' . $path))) {
+        mkdir(dirname($this->sourceDir . '/' . $path), 0755, TRUE);
+      }
 
-    rename($this->sourceDir . '/' . $from, $this->sourceDir . '/' . $to);
+      file_put_contents($this->sourceDir . '/' . $path, "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n" . $declaration . " {}\n");
+    }
 
     $this->runBuild($this->sourceDir, $this->output);
+    $this->assertProcessSuccessful();
 
-    if ($expected === NULL) {
-      $this->assertProcessSuccessful();
-      $this->assertFileEquals(self::$root . '/Prompty.php', $this->output);
+    preg_match_all('/^(?:abstract |final )?class (\w+)/m', (string) file_get_contents($this->output), $declarations);
+    $this->assertSame('Prompty', $declarations[1][0]);
+    $this->assertSame($expected, array_values(array_intersect($declarations[1], $expected)));
 
-      return;
-    }
-
-    $this->assertProcessFailed();
-    $this->assertProcessErrorOutputContains($expected);
-    $this->assertFileDoesNotExist($this->output);
+    $this->processRun('php', ['-r', 'require $argv[1]; echo ' . Prompty::class . '::version();', $this->output]);
+    $this->assertProcessSuccessful();
+    $this->assertSame('development', $this->processGet()->getOutput());
   }
 
-  public static function dataProviderBuildChecksFolders(): \Iterator {
-    yield 'another module' => ['Control/Text/PromptyTextTrait.php', 'Tasks/PromptyTextTrait.php', 'Tasks/PromptyTextTrait.php is in the "text" module, so it belongs in Control/Text/.'];
+  public static function dataProviderBuildOrder(): \Iterator {
+    yield 'by path, in a new folder' => [['Zest/PromptySoup.php' => 'class PromptySoup', 'Base/PromptyStew.php' => 'class PromptyStew'], ['PromptyStew', 'PromptySoup']];
 
-    yield 'no folder' => ['TableBox/PromptyTableBoxTrait.php', 'PromptyTableBoxTrait.php', 'PromptyTableBoxTrait.php is in the "table-box" module, so it belongs in TableBox/.'];
+    yield 'parent below its child' => [['Base/PromptySoup.php' => 'class PromptySoup extends PromptyStew', 'Zest/PromptyStew.php' => 'class PromptyStew'], ['PromptyStew', 'PromptySoup']];
 
-    yield 'control outside its folder' => ['Control/Text/PromptyTextControl.php', 'Control/PromptyTextControl.php', 'Control/PromptyTextControl.php is in the "text" module, so it belongs in Control/Text/.'];
+    yield 'chain of 3' => [['Base/PromptyA.php' => 'class PromptyA extends PromptyB', 'Base/PromptyB.php' => 'class PromptyB extends PromptyC', 'Base/PromptyC.php' => 'abstract class PromptyC'], ['PromptyC', 'PromptyB', 'PromptyA']];
 
-    yield 'folder below the module' => ['Control/Text/PromptyTextTrait.php', 'Control/Text/Widget/PromptyTextTrait.php', 'Control/Text/Widget/PromptyTextTrait.php is in the "text" module, so it belongs in Control/Text/.'];
+    yield 'child of a class of PHP' => [['Base/PromptySoup.php' => 'class PromptySoup extends \RuntimeException'], ['PromptySoup']];
 
-    yield 'base file in a module folder' => ['Base/PromptyBase.php', 'Control/Text/PromptyBase.php', 'Control/Text/PromptyBase.php is in the "base" module, so it belongs in Base/.'];
+    yield 'final class' => [['Base/PromptySoup.php' => 'final class PromptySoup extends PromptyStew', 'Base/PromptyStew.php' => 'abstract class PromptyStew'], ['PromptyStew', 'PromptySoup']];
+  }
 
-    yield 'entry class in the base folder' => ['Prompty.php', 'Base/Prompty.php', NULL];
+  /**
+   * Tests that a method with a module of its own leaves with the module.
+   */
+  public function testBuildRemovesTaggedMethod(): void {
+    $method = "\n  /**\n   * Serve a dish.\n   *\n   * @prompty-module tasks\n   */\n  public static function serve(): string {\n    return 'soup';\n  }\n\n";
+    $this->changeSource('Prompty.php', "    'table-box',\n  ];\n\n", "    'table-box',\n  ];\n" . $method);
+
+    $this->runBuild($this->sourceDir, $this->output);
+    $this->assertProcessSuccessful();
+    $this->assertStringContainsString($method, (string) file_get_contents($this->output));
+
+    $this->runBuild('--edition=slim', $this->sourceDir, $this->output);
+    $this->assertProcessSuccessful();
+    $content = (string) file_get_contents($this->output);
+    $this->assertStringNotContainsString('function serve()', $content);
+    $this->assertStringContainsString("    'serve' => 'tasks',\n", $content);
   }
 
   /**
@@ -228,6 +244,8 @@ final class BuildScriptTest extends FunctionalTestCase {
     yield 'module listed under another name' => ['Prompty.php', "    'tasks',\n", "    'soup',\n", 'soup, tasks'];
 
     yield 'tag with another name' => ['Tasks/PromptyTasksTrait.php', '@prompty-module tasks', '@prompty-module soup', 'soup'];
+
+    yield 'method tag with another name' => ['Prompty.php', "  public const array MODULES = [", "  public const array KITCHEN = [];\n\n  /**\n   * Serve a dish.\n   *\n   * @prompty-module soup\n   */\n  protected function serve(): void {}\n\n  public const array MODULES = [", 'soup'];
   }
 
   /**
@@ -247,7 +265,7 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     $content = (string) file_get_contents($this->output);
     preg_match_all('/^(?:abstract )?(?:class|interface) (\w+)/m', $content, $declarations);
-    $this->assertSame($expected_names, $declarations[1]);
+    $this->assertEqualsCanonicalizing($expected_names, $declarations[1]);
 
     $this->processRun('php', ['-r', 'require $argv[1]; echo implode(",", ' . Prompty::class . '::MODULES);', $this->output]);
     $this->assertProcessSuccessful();
@@ -258,7 +276,7 @@ final class BuildScriptTest extends FunctionalTestCase {
     // application implements.
     preg_match_all('/^trait (\w+)/m', $content, $traits);
     preg_match_all('/^  use (\w+);/m', $content, $used);
-    $this->assertSame($used[1], $traits[1]);
+    $this->assertEqualsCanonicalizing($used[1], $traits[1]);
 
     preg_match_all('/^interface (\w+)/m', $content, $interfaces);
     preg_match_all('/^(?:abstract )?class .+ implements\s+([^{]+?)\s*\{/m', $content, $implemented);

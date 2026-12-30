@@ -91,20 +91,14 @@ abstract class PromptyBase extends PromptySeams {
   public const VERSION = '__PROMPTY_VERSION__';
 
   /**
-   * The module of each public method that a module adds.
+   * The public methods this build leaves out, each with its module.
+   *
+   * The names are lowercase. embed.php writes the list when it reduces a
+   * build, and a build with every module has none.
+   *
+   * @var array<string, string>
    */
-  protected const array METHOD_MODULES = [
-    'text' => 'text',
-    'select' => 'select',
-    'multiselect' => 'multiselect',
-    'suggest' => 'suggest',
-    'confirm' => 'confirm',
-    'pause' => 'pause',
-    'flow' => 'flow',
-    'task' => 'tasks',
-    'table' => 'table-box',
-    'box' => 'table-box',
-  ];
+  protected const array MISSING = [];
 
   /**
    * Singleton instance.
@@ -822,7 +816,7 @@ abstract class PromptyBase extends PromptySeams {
    */
   public static function __callStatic(string $name, array $arguments): never {
     // PHP matches method names without case.
-    $module = static::METHOD_MODULES[strtolower($name)] ?? NULL;
+    $module = static::MISSING[strtolower($name)] ?? NULL;
 
     if ($module === NULL) {
       throw new \Error(sprintf('Call to undefined method Prompty::%s().', $name));
