@@ -219,20 +219,33 @@ abstract class FunctionalTestCase extends TestCase {
    *
    * @param string $script_path
    *   Path to the script to run.
+   * @param array<string, string> $keystrokes
+   *   Raw keystroke bytes, keyed by the text the script prints once it reads
+   *   them. They are sent in order.
+   * @param list<string> $arguments
+   *   Arguments passed to the script.
    *
    * @return array{stdout: string, stderr: string, exit_code: int}
-   *   Process output.
+   *   Process output. It holds the keystrokes that the terminal echoed.
    */
-  protected function runOnTerminal(string $script_path): array {
+  protected function runOnTerminal(string $script_path, array $keystrokes = [], array $arguments = []): array {
     $descriptors = [0 => ['pty'], 1 => ['pty'], 2 => ['pipe', 'w']];
 
-    $process = @proc_open(['php', '-d', 'display_errors=stderr', $script_path], $descriptors, $pipes);
+    $process = @proc_open(['php', '-d', 'display_errors=stderr', $script_path, ...$arguments], $descriptors, $pipes);
 
     if (!is_resource($process)) {
       $this->markTestSkipped('This PHP build cannot open a pseudo-terminal.');
     }
 
-    $stdout = $this->readPipe($pipes[1], microtime(TRUE) + 15, 'EXITED');
+    $deadline = microtime(TRUE) + 15;
+    $stdout = '';
+
+    foreach ($keystrokes as $ready => $bytes) {
+      $stdout .= $this->readPipe($pipes[1], $deadline, $ready);
+      fwrite($pipes[0], $bytes);
+    }
+
+    $stdout .= $this->readPipe($pipes[1], $deadline, 'EXITED');
 
     // A script still running at the deadline holds stderr open.
     if (!str_contains($stdout, 'EXITED')) {
