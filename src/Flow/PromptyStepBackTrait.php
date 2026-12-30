@@ -110,7 +110,7 @@ trait PromptyStepBackTrait {
    */
   #[\Override]
   protected function reopenStep(): bool {
-    return $this->stepBack()->reopen($this->results);
+    return $this->stepBack()->reopen($this->runtime->results);
   }
 
   /**

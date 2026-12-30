@@ -7,6 +7,8 @@ namespace AlexSkrypnyk\Prompty;
 /**
  * Creates and holds what the rest of the library shares.
  *
+ * @phpstan-import-type PromptyAnswers from Prompty
+ *
  * @prompty-internal
  */
 class PromptyRuntime {
@@ -57,6 +59,18 @@ class PromptyRuntime {
    * Renders notes.
    */
   public readonly PromptyNote $note;
+
+  /**
+   * The answers of the running flow, or of the last one.
+   *
+   * @var PromptyAnswers
+   */
+  public array $results = [];
+
+  /**
+   * Whether the running flow has drawn its intro, a step, a section or a note.
+   */
+  public bool $hasDrawn = FALSE;
 
   /**
    * Input stream for reading keystrokes (NULL = STDIN).

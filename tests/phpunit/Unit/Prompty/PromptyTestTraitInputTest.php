@@ -69,7 +69,7 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
 
   public function testKeepsCollectedResults(): void {
     Prompty::configure(unicode: FALSE);
-    $this->setProperty($this->currentInstance(), 'results', ['course' => 'main']);
+    $this->promptyRuntime($this->currentInstance())->results = ['course' => 'main'];
 
     $this->promptyInput(self::KEY_ENTER);
 

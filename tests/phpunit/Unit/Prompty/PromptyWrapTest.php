@@ -217,7 +217,7 @@ final class PromptyWrapTest extends PromptyTestCase {
 
     yield 'hint' => [static fn(self $test, Prompty $p): array => $test->promptyRuntime($p)->layout->hint($text), ['|    --> Dishes:', '|        1. Plum compote', '|        with cream']];
 
-    yield 'section description' => [static fn(self $test, Prompty $p): array => $test->callProtectedLines($p, 'renderSection', 'Order', $text, FALSE), ['#  Order', '|  Dishes:', '|    1. Plum compote', '|    with cream', '|']];
+    yield 'section description' => [static fn(self $test, Prompty $p): array => $test->callProtectedLines($test->flowTree($p), 'sectionLines', 'Order', $text, FALSE), ['#  Order', '|  Dishes:', '|    1. Plum compote', '|    with cream', '|']];
 
     yield 'task line' => [static fn(self $test, Prompty $p): array => $test->callProtectedLines($test->createTask($p), 'renderLine', '  1. Plum compote with cream'), ['|      1. Plum compote', '|      with cream']];
 
@@ -257,7 +257,7 @@ final class PromptyWrapTest extends PromptyTestCase {
   public function testSectionWraps(): void {
     $p = $this->createInstance(['ansi' => FALSE, 'width' => 30]);
 
-    $lines = $this->callProtectedLines($p, 'renderSection', 'Kitchen order for table 12 at the window', 'Read out at the pass with the order.', TRUE);
+    $lines = $this->callProtectedLines($this->flowTree($p), 'sectionLines', 'Kitchen order for table 12 at the window', 'Read out at the pass with the order.', TRUE);
 
     $this->assertSame(['', '#  Kitchen order for table 12', '|  at the window', '|  Read out at the pass with', '|  the order.', '|'], $lines);
   }

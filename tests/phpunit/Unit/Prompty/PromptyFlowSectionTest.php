@@ -206,7 +206,7 @@ final class PromptyFlowSectionTest extends PromptyTestCase {
   public function testSectionColors(): void {
     $p = $this->createInstance(['unicode' => FALSE, 'ansi' => TRUE]);
 
-    $lines = $this->callProtectedLines($p, 'renderSection', "Service\nTable and extras", 'Where the order is going.', FALSE);
+    $lines = $this->callProtectedLines($this->flowTree($p), 'sectionLines', "Service\nTable and extras", 'Where the order is going.', FALSE);
 
     $this->assertSame([
       "\033[90m#\033[0m  \033[1mService\033[0m",

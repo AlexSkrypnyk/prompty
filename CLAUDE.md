@@ -33,8 +33,9 @@ git-ignored), `PromptyTestTrait.php` (test helper).
                                PromptyFrame, PromptyTable and PromptyBox of the
                                `table-box` module.
   src/Flow/                    PromptyFlowTrait, PromptyFlow, PromptyFlowBase, the
-                               tree traits, PromptyStepBack and its trait,
-                               their interfaces, PromptyStepInterface,
+                               tree traits, PromptyFlowRunner, PromptyFlowTree,
+                               PromptyStepBack and its trait, their
+                               interfaces, PromptyStepInterface,
                                PromptyInterimStepContext and
                                PromptyStepContext, which has no module tag.
   src/Control/                 PromptyControl, PromptyInputBuffer and
@@ -102,8 +103,8 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   tagged methods `table()` and `box()`. `input` holds only classes.
   `PromptyFlow` is `PromptyFlowBase` plus
   `PromptyFlowTreeStepTrait` and 1 `Prompty<Module>StepTrait` for each widget
-  module. State that more than 1 module reads, such as `$pending` and
-  `$open`, stays in `PromptyBase`.
+  module. `$pending`, the step in progress, stays in `PromptyBase`, because the
+  `input` module reads it too.
 - **Module manifest** - the docblock of each trait and each module interface
   names its module with `@prompty-module`, and a trait or a control names the
   modules it calls with `@prompty-requires`, which a method can't have.
@@ -171,8 +172,8 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   can change it: read `$this->settings->current()` again.
 - **Runtime** - `PromptyRuntime` creates the settings, the terminal, the text,
   the style, the output, the layout, the banner and the notes. It holds the
-  input stream, the handler for rejected answers and the exceptions
-  `throwDrawn()` threw. `Prompty` takes one in its constructor, and
+  answers of the flow, `$hasDrawn`, the input stream, the handler for rejected
+  answers and the exceptions `throwDrawn()` threw. `Prompty` takes one in its constructor, and
   `PromptyTestTrait` builds one per test instance.
 - **Text and style** - every caller text goes through `PromptyText::printable()`
   or `PromptyStyle::styled()` before it is drawn. `PromptyText` also measures
@@ -182,8 +183,8 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   flow. `PromptyLayout` draws the gutter and every row that controls and tasks
   share, `PromptyBanner` the intro and outro, and `PromptyNote` a note. All 3
   are on the runtime. `PromptyFrame` holds what `PromptyTable` and `PromptyBox`
-  share, and `table()` and `box()` create those. A section renders in its trait
-  and a legend in `PromptyControl`.
+  share, and `table()` and `box()` create those. `PromptyFlowTree` renders a
+  section, and `PromptyControl` the legend.
 - **Step context** - `PromptyStepContext` tells a control or a task about the
   step it runs in, and answers neutrally outside a flow. Its docblocks also say
   what a step of a flow answers. `label()` makes the label printable, so an
@@ -215,23 +216,30 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 - **Step arrays** - the builder compiles to lists of step arrays:
   `__key`/`__call`/`__children`/`__condition`/`__numbered` for a step,
   `__section` and `__note` for the keyless kinds. `walkFlow()` walks them.
+- **Flow runner** - `PromptyFlowRunner` runs a flow around its walk: it checks the
+  steps, overrides the configuration, owns the terminal session, draws the
+  messages and walks again after a step back. `runFlow()` creates one per flow and
+  hands it a closure that calls `walkFlow()`.
 - **Flow tree** - `PromptyFlowTrait` walks 1 level of steps. The tree traits
   add `children()`, `end()`, `unnumbered()`, `section()`, `note()` and
   `add()` to the builder, and nesting, connectors and numbering to the walk.
   `PromptyFlowTrait` calls them only through seams: `placeStep()`,
   `drawEntry()`, `assertEntry()`, `skipSteps()` and `walkChildren()` in
   `PromptyBase`, `assertClosed()` and `emptyScopeMessage()` in
-  `PromptyFlowBase`.
+  `PromptyFlowBase`. The seams of the walk delegate to `PromptyFlowTree`, which
+  decides which steps are due, numbers them, renders sections and notes and holds
+  the open connectors. It takes the answers as an argument, prints nothing and
+  never calls the walk.
 - **Unnumbered steps** - `PromptyFlow::unnumbered()` sets `__numbered` to
-  `FALSE`. The step takes no number, `dueStepCount()` leaves it out of the
+  `FALSE`. The step takes no number, `PromptyFlowTree::dueCount()` leaves it out of the
   total, and its children walk with numbering off.
 - **Skipped steps** - a step skipped by its condition answers `NULL`, and so
   does every step under it (`skipSteps()`). A condition tested ahead of its step
-  gets the same `NULL`s in a copy of the answers, and `settleOpen()` gives one to
+  gets the same `NULL`s in a copy of the answers, and `settle()` gives one to
   each child of the answered step, so no condition reads a missing key. Step
   back keeps `NULL`s out of its previous answers, so a replay never mistakes one
   for a cancellation.
-- **Failed flows** - `runFlow()` catches an exception from the walk, draws the
+- **Failed flows** - `PromptyFlowRunner` catches an exception from the walk, draws the
   `failed` banner when the flow has printed rows, and rethrows.
 - **Drawn failures** - a discovered or default answer that fails `required` or
   `validate` draws `PromptyLayout::failed()` in `assertAnswer()`, then throws.
@@ -245,12 +253,12 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   edited, not replaced. `placeholder` is a hint and never an answer.
 - **Step providers** - `PromptyFlow::add()` takes a `PromptyStepInterface`;
   its `widget()` and `arguments()` are asked when the step is reached.
-- **Sections** - `walkFlow()` draws a section only when a step in its group
+- **Sections** - `drawEntry()` draws a section only when a step in its group
   (the steps up to the next section) renders, and stores no result. Top
   level only.
 - **Notes** - the static `note()` prints. A flow note is a `PromptyFlow::note()`
-  entry that `drawNote()` draws at its depth; it stores no result. A closure
-  message or type resolves against the answers in `drawNote()`, so `run()`
+  entry that `drawEntry()` draws at its depth; it stores no result. A closure
+  message or type resolves against the answers in `entryLines()`, so `run()`
   checks only a string type up front.
 - **Tree rendering** - nested children use bar connectors; `open` array
   tracks continuing siblings.

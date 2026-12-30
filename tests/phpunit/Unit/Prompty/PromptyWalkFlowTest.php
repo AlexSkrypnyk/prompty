@@ -344,7 +344,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     });
 
     /** @var array<string, mixed> $results */
-    $results = $this->getProperty($p, 'results');
+    $results = $this->promptyRuntime($p)->results;
     $this->assertSame('X', $results['childa']);
     $this->assertSame('y', $results['childb']);
 
@@ -631,7 +631,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     ?string $expected_output,
   ): void {
     $p = $this->createAndSetInstance();
-    $this->setProperty($p, 'results', $initial_results);
+    $this->promptyRuntime($p)->results = $initial_results;
 
     $steps = $this->buildSteps($spec);
 
@@ -647,7 +647,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     }
 
     /** @var array<string, mixed> $results */
-    $results = $this->getProperty($p, 'results');
+    $results = $this->promptyRuntime($p)->results;
 
     foreach ($expected_values as $key => $value) {
       $this->assertArrayHasKey($key, $results);
@@ -787,7 +787,7 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
     $this->assertSame('Dish (' . $expected_number . ')', $numbers[$step_index - 1]);
 
     /** @var array<string, mixed> $results */
-    $results = $this->getProperty($p, 'results');
+    $results = $this->promptyRuntime($p)->results;
     $this->assertCount(count($steps), $results);
   }
 

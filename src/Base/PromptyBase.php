@@ -72,37 +72,16 @@ abstract class PromptyBase extends PromptySeams {
   protected PromptyOutput $output;
 
   /**
-   * Collected answers.
-   *
-   * @var PromptyAnswers
-   */
-  protected array $results = [];
-
-  /**
    * The step being rendered, and the data needed to settle its connector.
    *
    * @var array{
    *   key: string,
    *   depth: int,
-   *   children: list<array<string, mixed>>,
+   *   step: array<string, mixed>,
    *   rest: list<array<string, mixed>>,
    * }|null
    */
   protected ?array $pending = NULL;
-
-  /**
-   * Whether each depth level of the tree has siblings to come.
-   *
-   * The walk hands it to every widget. The flow module fills it.
-   *
-   * @var array<int, bool>
-   */
-  protected array $open = [];
-
-  /**
-   * Whether the running flow has drawn its intro, a step or a section.
-   */
-  protected bool $hasDrawn = FALSE;
 
   /**
    * Constructs a Prompty instance.
@@ -229,7 +208,7 @@ abstract class PromptyBase extends PromptySeams {
    *   The collected results, with NULL for a skipped step.
    */
   public static function results(): array {
-    return static::instance()->results;
+    return static::instance()->runtime->results;
   }
 
   /**
@@ -332,7 +311,7 @@ abstract class PromptyBase extends PromptySeams {
    */
   public static function outro(string $message): void {
     $p = static::instance();
-    $p->output->printLines($p->runtime->banner->closing($message, !$p->hasDrawn));
+    $p->output->printLines($p->runtime->banner->closing($message, !$p->runtime->hasDrawn));
   }
 
   /**
