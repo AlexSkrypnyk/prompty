@@ -8,6 +8,7 @@ use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptyStyle;
+use AlexSkrypnyk\Prompty\PromptyTask;
 use AlexSkrypnyk\Prompty\PromptyTaskStreams;
 use AlexSkrypnyk\Prompty\PromptyText;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -22,6 +23,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
 #[CoversClass(PromptyStyle::class)]
+#[CoversClass(PromptyTask::class)]
 #[CoversClass(PromptyTaskStreams::class)]
 #[CoversClass(PromptyText::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]

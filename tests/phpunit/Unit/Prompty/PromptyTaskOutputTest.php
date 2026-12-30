@@ -6,6 +6,7 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyOutput;
+use AlexSkrypnyk\Prompty\PromptyTask;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -15,6 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyOutput::class)]
+#[CoversClass(PromptyTask::class)]
 #[Group('unit')]
 #[Group('module:tasks')]
 final class PromptyTaskOutputTest extends PromptyTestCase {

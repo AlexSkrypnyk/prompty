@@ -8,6 +8,7 @@ use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyConfig;
 use AlexSkrypnyk\Prompty\PromptyRuntime;
 use AlexSkrypnyk\Prompty\PromptySettings;
+use AlexSkrypnyk\Prompty\PromptyTask;
 use AlexSkrypnyk\Prompty\PromptyTerminal;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -19,6 +20,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(PromptyTerminal::class)]
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyRuntime::class)]
+#[CoversClass(PromptyTask::class)]
 #[Group('module:input')]
 final class PromptyTerminalTest extends PromptyTestCase {
 
