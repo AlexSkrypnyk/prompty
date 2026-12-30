@@ -67,8 +67,8 @@ trait PromptyFlowTreeStepTrait {
         // Names the module that holds the widget.
         Prompty::__callStatic($widget, []);
       }
-      // @codeCoverageIgnoreEnd
 
+      // @codeCoverageIgnoreEnd
       $arguments = $step->arguments($context->results());
 
       foreach (['runtime', 'context'] as $reserved) {
