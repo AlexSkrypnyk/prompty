@@ -15,8 +15,8 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 
 - **Source layout** - `src/Prompty.php` is the composed class. Every other file
   is in the folder of its module: `src/TableBox/` for `table-box`, and
-  `src/Base/` for a file with no module tag. `scripts/build.php` rejects a file
-  in another folder. Folders are not namespaces: every file stays in
+  `src/Base/` for a file with no module tag. The build reads every folder and
+  takes a module from the tag alone. Folders are not namespaces: every file stays in
   `AlexSkrypnyk\Prompty`, because `embed.php` handles 1 namespace.
 
   ```text
@@ -88,10 +88,17 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   `PromptyFlow`, `PromptyFlowBase` and `PromptyStepInterface` belong to `flow`;
   a declaration with no tag is in every build. `Prompty::MODULES` lists the
   modules of the build in order, `base` first. Minifying strips the tags.
+- **Tagged methods** - a method with `@prompty-module` in its docblock is in
+  that module, whatever the module of its class. A build without the module
+  loses the method with its docblock and attributes. `embed.php` and the build
+  reject a tag with a name that `MODULES` doesn't list.
 - **Left-out modules** - `Prompty::has()` reads `MODULES`.
   `PromptyBase::__callStatic()` and `PromptyFlowBase::__call()` throw a
-  `BadMethodCallException` that names the module of a missing method, from
-  `METHOD_MODULES` and `STEP_MODULES`. `configure()` accepts the options of
+  `BadMethodCallException` that names the module of a missing method, from the
+  `MISSING` constant of their class. It's empty in `src/` and in a full build.
+  `embed.php` writes the methods a reduced build lost into it, and keeps the
+  ones it already lists, so never fill it by hand. A class that has `MISSING`
+  or inherits it is a public API class. `configure()` accepts the options of
   every module in every build.
 - **Seams** - `PromptyBase` never calls a module method; PHPStan fails when it
   does. It calls a seam instead: a method of `PromptySeams`, the
@@ -191,13 +198,14 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 Edit `src/`, never the root `Prompty.php`. The root file is a git-ignored build
 output of `composer build`: never commit it, and never tell a consumer to fetch
 it from the repository. `release.yml` builds it from `src/` at the tag.
-`scripts/build.php` joins the files its `SOURCES` constant lists, in that
-order, then the interfaces and the traits the classes name. It fails when `src/`
-holds a file neither names, when a file is in the wrong folder, or when
-`MODULES` and the tags differ.
+`scripts/build.php` joins every file in `src/`: `Prompty.php` first, then the
+others by path, with each class after the class it extends. It fails when a file
+doesn't hold exactly 1 declaration, when a declaration names a trait, an
+interface or a parent that `src/` doesn't have, or when `MODULES` and the tags
+differ.
 `Prompty` comes first, because `embed.php` takes the license header from the
-first class. `PromptySeams` comes before `PromptyBase`, because PHP declares a
-class early only after its parent. Run `composer dump-autoload` after you add or
+first class. A parent comes before its child, because PHP declares a class early
+only after its parent. Run `composer dump-autoload` after you add or
 move a file.
 
 `composer build` also writes every release file to the git-ignored `build/`,
@@ -225,8 +233,9 @@ Composer drops an option before it. `embed.php` holds the 1 resolver
 them loads `scripts/lib/embed-library.php`, which gives it the functions without
 running the embedder. Never copy that logic.
 
-A re-embed keeps the modules the marker lists. When the script has a method that
-is now in a module the marker does not list, `embed_modules_dropped()` finds it
+A re-embed keeps the modules the marker lists. When a public API class in the
+script has a method that is now in a module the marker does not list,
+`embed_modules_dropped()` finds it
 and `embed.php` stops until `--with` or `--without` names that module. Moving
 code into a new module therefore needs no change to `embed.php`.
 
@@ -282,11 +291,9 @@ Add a method to its group. A boolean method about state is named `is*`.
 ### Where new code goes
 
 - **A public method** - in the trait of its module, declared and documented in
-  the module's interface (a control documents it in the trait), and listed in
-  `METHOD_MODULES` or `STEP_MODULES`.
+  the module's interface (a control documents it in the trait).
 - **A control** - a module in `src/Control/<Name>/` with a class that extends
-  `PromptyControl` and has the `@prompty-internal` tag, listed in `SOURCES` and
-  `FOLDERS` in `scripts/build.php`.
+  `PromptyControl` and has the `@prompty-internal` tag.
 - **A module** - a folder named after it, its traits and interfaces tagged, each
   added to the `use` and `implements` lists of the composed class, and its name
   in `Prompty::MODULES`.

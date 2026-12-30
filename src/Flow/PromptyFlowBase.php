@@ -22,23 +22,14 @@ namespace AlexSkrypnyk\Prompty;
 abstract class PromptyFlowBase implements PromptyFlowBuilderInterface {
 
   /**
-   * The module of each step method that a module adds.
+   * The step methods this build leaves out, each with its module.
+   *
+   * The names are lowercase. embed.php writes the list when it reduces a
+   * build, and a build with every module has none.
+   *
+   * @var array<string, string>
    */
-  protected const array STEP_MODULES = [
-    'text' => 'text',
-    'select' => 'select',
-    'multiselect' => 'multiselect',
-    'suggest' => 'suggest',
-    'confirm' => 'confirm',
-    'pause' => 'pause',
-    'task' => 'tasks',
-    'section' => 'flow',
-    'note' => 'flow',
-    'add' => 'flow',
-    'unnumbered' => 'flow',
-    'children' => 'flow',
-    'end' => 'flow',
-  ];
+  protected const array MISSING = [];
 
   /**
    * Open scopes, outermost first, each holding the steps added to it.
@@ -173,7 +164,7 @@ abstract class PromptyFlowBase implements PromptyFlowBuilderInterface {
    */
   public function __call(string $name, array $arguments): never {
     // PHP matches method names without case.
-    $module = static::STEP_MODULES[strtolower($name)] ?? NULL;
+    $module = static::MISSING[strtolower($name)] ?? NULL;
 
     if ($module === NULL) {
       throw new \Error(sprintf('Call to undefined method PromptyFlow::%s().', $name));
