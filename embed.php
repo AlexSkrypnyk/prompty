@@ -504,16 +504,15 @@ function embed_compact_members(array $tokens, array $internal): array {
       continue;
     }
 
-    // Of several constants in 1 declaration, only the first is listed.
+    // 1 declaration can hold several constants, each with its own '='.
     if ($token_type === T_CONST) {
-      $equals = $i;
-
-      while ($tokens[$equals] !== '=') {
-        $equals++;
+      for (; $tokens[$i] !== ';'; $i++) {
+        if ($tokens[$i] === '=') {
+          $name = $tokens[(int) find_significant_token($tokens, $i - 1, -1)][1];
+          $constants[$name] = !$is_internal || ($constants[$name] ?? FALSE);
+        }
       }
 
-      $name = $tokens[(int) find_significant_token($tokens, $equals - 1, -1)][1];
-      $constants[$name] = !$is_internal || ($constants[$name] ?? FALSE);
       $visibility = NULL;
       continue;
     }
@@ -672,8 +671,9 @@ function embed_compact_callee(array $tokens, int $index, string $class): string 
  * Lists the classes whose constructors can receive arguments by name.
  *
  * An expression can name the class to create, as in 'new $control(...)'. It can
- * be any class that the file names with '::class', so those count as well. A
- * script creates no internal class, so the calls in the file are the only ones.
+ * be any class that the file names with '::class' or in a string, so those
+ * count as well. The class of an object can be any class of the file. A script
+ * creates no internal class, so the calls in the file are the only ones.
  *
  * @param array<int, array{int, string, int}|string> $tokens
  *   Tokens of the classes from token_get_all().
@@ -685,9 +685,11 @@ function embed_compact_callee(array $tokens, int $index, string $class): string 
  */
 function embed_compact_named_constructors(array $tokens, array $named): array {
   $parents = [];
+  $declared = [];
   $class_names = [];
   $class = '';
   $is_computed = FALSE;
+  $is_of_object = FALSE;
 
   foreach ($tokens as $index => $token) {
     if (!is_array($token)) {
@@ -697,26 +699,37 @@ function embed_compact_named_constructors(array $tokens, array $named): array {
     $next = find_significant_token($tokens, $index + 1, 1);
 
     if ($token[0] === T_NEW && $next !== NULL) {
-      $is_computed = $is_computed || $tokens[$next] === '(' || $tokens[$next][0] === T_VARIABLE;
+      $after = $tokens[(int) find_significant_token($tokens, $next + 1, 1)];
+      $is_computed = $is_computed || $tokens[$next] === '(' || $tokens[$next][0] === T_VARIABLE || (is_array($after) && $after[0] === T_DOUBLE_COLON);
     }
     elseif ($token[0] === T_EXTENDS) {
       $parents[$class] = strtolower(embed_name_after($tokens, $index));
     }
     elseif ($token[0] === T_CLASS && !embed_compact_is_class_name($tokens, $index)) {
       $class = strtolower(embed_name_after($tokens, $index));
+      $declared[] = $class;
     }
-    elseif ($token[0] === T_DOUBLE_COLON && $next !== NULL && is_array($tokens[$next]) && $tokens[$next][0] === T_CLASS) {
-      $named_class = $tokens[(int) find_significant_token($tokens, $index - 1, -1)];
-      $class_names[] = is_array($named_class) ? strtolower($named_class[1]) : '';
+    elseif ($token[0] === T_CLASS) {
+      $operator = (int) find_significant_token($tokens, $index - 1, -1);
+      $named_class = $tokens[(int) find_significant_token($tokens, $operator - 1, -1)];
+      $name = is_array($named_class) && $named_class[0] !== T_VARIABLE ? strtolower($named_class[1]) : '';
+      $is_of_object = $is_of_object || $name === '';
+      array_push($class_names, $name, ...(in_array($name, ['self', 'static', 'parent'], TRUE) ? [$class] : []));
+    }
+    elseif ($token[0] === T_CONSTANT_ENCAPSED_STRING) {
+      $class_names[] = strtolower(trim((string) strrchr('\\' . $token[1], '\\'), '\\\'"'));
+    }
+    elseif (in_array(strtolower(ltrim($token[1], '\\')), ['get_class', 'get_called_class', 'get_parent_class'], TRUE)) {
+      $is_of_object = TRUE;
     }
   }
 
   // What 'static' names depends on the call, so it stands for every class that
   // extends another or is extended.
   $related = [...array_keys($parents), ...array_values($parents)];
-  $classes = $is_computed ? $class_names : [];
+  $classes = $is_computed ? array_values(array_intersect($declared, $is_of_object ? $declared : $class_names)) : [];
 
-  if (array_intersect($classes, ['self', 'static', 'parent']) !== []) {
+  if ($is_computed && array_intersect($class_names, ['static', 'parent']) !== []) {
     array_push($classes, ...$related);
   }
 
@@ -751,7 +764,8 @@ function embed_compact_named_constructors(array $tokens, array $named): array {
  *
  * A constant is named where it is declared, and after 'self', 'static',
  * 'parent' or a class of the file. When an expression or a qualified name names
- * the class, the constant can belong to any class, so it keeps its name.
+ * the class, the constant can belong to any class, so it keeps its name. Every
+ * constant keeps its name in a file that reads one by a computed name.
  *
  * @param array<int, array{int, string, int}|string> $tokens
  *   Tokens of the classes from token_get_all().
@@ -773,16 +787,26 @@ function embed_compact_constants(array $tokens, array $constants): array {
   }
 
   foreach ($tokens as $index => $token) {
-    if (!is_array($token) || $token[0] !== T_STRING || !isset($constants[$token[1]])) {
+    if (!is_array($token)) {
       continue;
     }
 
     $previous = find_significant_token($tokens, $index - 1, -1);
     $next = find_significant_token($tokens, $index + 1, 1);
+
+    if (in_array(strtolower(ltrim($token[1], '\\')), ['constant', 'defined'], TRUE) || ($token[0] === T_DOUBLE_COLON && $next !== NULL && $tokens[$next] === '{')) {
+      return [];
+    }
+
+    if ($token[0] !== T_STRING || !isset($constants[$token[1]])) {
+      continue;
+    }
+
     $previous_type = $previous !== NULL && is_array($tokens[$previous]) ? $tokens[$previous][0] : NULL;
 
-    // A type or the 'const' keyword comes before the name in a declaration.
-    if (in_array($previous_type, [T_CONST, T_ARRAY, T_STRING], TRUE) && $next !== NULL && $tokens[$next] === '=') {
+    // A type, the 'const' keyword or a comma comes before the name in a
+    // declaration.
+    if (($tokens[$previous] === ',' || in_array($previous_type, [T_CONST, T_ARRAY, T_STRING], TRUE)) && $next !== NULL && $tokens[$next] === '=') {
       $uses[$index] = $token[1];
       continue;
     }
