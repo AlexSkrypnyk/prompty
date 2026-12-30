@@ -47,10 +47,11 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 
 - **Controls** - `text`, `select`, `multiselect`, `suggest`, `confirm` and
   `pause` are controls: 1 class each, extending the abstract `PromptyControl`.
-  It owns the lifecycle in `answer()` and `readAnswer()`: transform, required
-  and validate checks, key loop, frame, cancel, step back and tty. A control
-  adds `ask()` with its own arguments and overrides the hooks (`input()`,
-  `press()`, `transformed()`, `display()`, `inputLines()`, ...).
+  It owns the lifecycle in `ask()` and `readAnswer()`: transform, required
+  and validate checks, key loop, frame, cancel, step back and tty. The
+  constructor of a control takes the parameters of its widget, in the same
+  order, and sets `$given` from the discovered value. A control overrides the
+  hooks (`input()`, `press()`, `transformed()`, `display()`, `inputLines()`, ...).
   `PromptyOptionsControl` adds the scrolling list for the 3 list controls. The
   trait creates the control and calls `ask()`. A task reads no input, so it is
   not a control.

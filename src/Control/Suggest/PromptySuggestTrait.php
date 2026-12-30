@@ -81,7 +81,7 @@ trait PromptySuggestTrait {
   ): ?string {
     $p = static::instance();
 
-    return (new PromptySuggestControl($p, $p->runtime, $label, $description, $help, $discovered, $transform, $required, $validate, $ctx))->ask($options, $default, $placeholder, $scroll);
+    return (new PromptySuggestControl($p, $p->runtime, $label, $options, $default, $placeholder, $description, $scroll, $help, $discovered, $transform, $required, $validate, $ctx))->ask();
   }
 
 }

@@ -33,10 +33,7 @@ final class PromptyMultiselectOrderTest extends PromptyTestCase {
   #[DataProvider('dataProviderOrdered')]
   public function testOrdered(array $keys, string|\Closure $order, array $options, array $default_keys, array $expected): void {
     $p = $this->createInstance();
-    $control = new PromptyMultiselectControl($p, $this->promptyRuntime($p), 'Extras');
-    $this->setProperty($control, 'options', $options);
-    $this->setProperty($control, 'order', $order);
-    $this->setProperty($control, 'defaultKeys', $default_keys);
+    $control = new PromptyMultiselectControl($p, $this->promptyRuntime($p), 'Extras', $options, $default_keys, order: $order);
 
     $this->assertSame($expected, $this->callProtected($control, 'ordered', $keys));
   }

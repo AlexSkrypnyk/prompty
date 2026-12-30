@@ -69,7 +69,7 @@ trait PromptyConfirmTrait {
   ): ?bool {
     $p = static::instance();
 
-    return (new PromptyConfirmControl($p, $p->runtime, $label, $description, $help, $discovered, $transform, $required, $validate, $ctx))->ask($default, $cancel_on_no);
+    return (new PromptyConfirmControl($p, $p->runtime, $label, $default, $description, $cancel_on_no, $help, $discovered, $transform, $required, $validate, $ctx))->ask();
   }
 
 }

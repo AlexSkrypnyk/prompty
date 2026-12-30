@@ -9,11 +9,11 @@ namespace AlexSkrypnyk\Prompty;
  *
  * Holds what every control shares: the answer given without input, the
  * transform, required and validate checks, the key loop, and the lines around
- * the control's own input. A control adds an ask() method, which takes its own
- * arguments and ends with answer().
+ * the control's own input. The constructor of a control checks its arguments
+ * and sets $given.
  *
- * A control reads keys and renders its lines through the Prompty instance,
- * which keeps the state of the running flow.
+ * A control renders its lines through the Prompty instance, which keeps the
+ * state of the running flow.
  *
  * @template T of string|bool|list<string>
  *
@@ -71,6 +71,13 @@ abstract class PromptyControl {
    * The value that answers without input, or NULL for none.
    */
   protected mixed $discovered;
+
+  /**
+   * The input that $discovered supplies, or NULL when there is none.
+   *
+   * @var T|null
+   */
+  protected string|bool|array|null $given = NULL;
 
   /**
    * Changes the answer before it is checked, or NULL.
@@ -234,20 +241,20 @@ abstract class PromptyControl {
   abstract protected function legendName(): string;
 
   /**
-   * Returns the text that answers without input.
+   * Returns the text that the discovered value supplies.
    *
    * @param string $default
    *   The text that takes the place of a blank discovered value.
    *
    * @return string|null
-   *   The text, or NULL when the user is asked.
+   *   The text, or NULL when there is no discovered value.
    */
   protected function givenText(string $default): ?string {
-    if ($this->discovered === NULL && $this->isInteractive()) {
+    if ($this->discovered === NULL) {
       return NULL;
     }
 
-    /** @var int|float|string|bool|null $discovered */
+    /** @var int|float|string|bool $discovered */
     $discovered = $this->discovered;
     $text = trim($this->text->printable((string) $discovered));
 
@@ -255,18 +262,18 @@ abstract class PromptyControl {
   }
 
   /**
-   * Answers with a value known upfront, or asks the user.
+   * Answers with the discovered value, or asks the user.
    *
-   * @param T|null $input
-   *   The discovered value, or the default when no input is read. NULL asks.
+   * When no input is read, the default answers in place of the user.
    *
    * @return T|null
    *   The answer, or NULL when the user cancels or steps back.
    *
    * @throws \InvalidArgumentException
-   *   When $input is not a valid answer.
+   *   When the discovered value or the default is not a valid answer.
    */
-  protected function answer(mixed $input): string|bool|array|null {
+  public function ask(): string|bool|array|null {
+    $input = $this->given ?? ($this->runtime->settings->current()->isInteractive ? NULL : $this->input());
     $answer = NULL;
 
     // Checked before raw mode is entered, so a rejected value cannot leave the
@@ -356,13 +363,6 @@ abstract class PromptyControl {
     $this->runtime->output->redraw($rows, $this->completedLines($answer));
 
     return $is_cancelling ? NULL : $answer;
-  }
-
-  /**
-   * Checks whether the control reads input.
-   */
-  protected function isInteractive(): bool {
-    return $this->runtime->settings->current()->isInteractive;
   }
 
   /**

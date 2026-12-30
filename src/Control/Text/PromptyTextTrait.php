@@ -67,7 +67,7 @@ trait PromptyTextTrait {
   ): ?string {
     $p = static::instance();
 
-    return (new PromptyTextControl($p, $p->runtime, $label, $description, $help, $discovered, $transform, $required, $validate, $ctx))->ask($default, $placeholder);
+    return (new PromptyTextControl($p, $p->runtime, $label, $default, $placeholder, $description, $help, $discovered, $transform, $required, $validate, $ctx))->ask();
   }
 
 }

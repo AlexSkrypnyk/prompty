@@ -17,21 +17,21 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
   /**
    * The order of the answer.
    */
-  protected string|\Closure $order = 'options';
+  protected string|\Closure $order;
 
   /**
    * The keys checked by default, in default order.
    *
    * @var list<string>
    */
-  protected array $defaultKeys = [];
+  protected array $defaultKeys;
 
   /**
    * The checked keys in the order they were checked, with the default first.
    *
    * @var list<string>
    */
-  protected array $selection = [];
+  protected array $selection;
 
   /**
    * The checked keys as array keys, set for each frame.
@@ -41,23 +41,58 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
   protected array $checked = [];
 
   /**
-   * Asks the question.
+   * Constructs a multiselect control.
    *
+   * @param \AlexSkrypnyk\Prompty\Prompty $prompty
+   *   The instance to read and render through.
+   * @param PromptyRuntime $runtime
+   *   The runtime of the instance.
+   * @param string $label
+   *   The label.
    * @param array<int|string, string> $options
    *   Map of option key to display label.
    * @param array<mixed> $default
    *   The keys to check first.
+   * @param string $description
+   *   The description, or '' for none.
    * @param array<int|string, string> $hints
    *   Map of option key to hint.
    * @param int|null $scroll
    *   The options to draw at once, or NULL for the configured number.
    * @param string|\Closure $order
    *   One of 'options', 'default' or 'selection', or a comparator closure.
-   *
-   * @return list<string>|null
-   *   The keys of the options, or NULL when the user cancels or steps back.
+   * @param string $help
+   *   The help, or '' for none.
+   * @param mixed $discovered
+   *   The value that answers without input. NULL takes the one in $ctx.
+   * @param callable|null $transform
+   *   Receives the answer and returns the one to use.
+   * @param bool|string $required
+   *   TRUE or a message to reject an empty answer.
+   * @param callable|null $validate
+   *   Receives the answer and the flow results, and returns NULL or an error.
+   * @param array<string, mixed>|null $ctx
+   *   The flow context, or NULL outside a flow.
    */
-  public function ask(array $options, array $default, array $hints, ?int $scroll, string|\Closure $order): ?array {
+  public function __construct(
+    Prompty $prompty,
+    PromptyRuntime $runtime,
+    string $label,
+    array $options = [],
+    array $default = [],
+    string $description = '',
+    array $hints = [],
+    ?int $scroll = NULL,
+    string|\Closure $order = 'options',
+    string $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+    ?array $ctx = NULL,
+  ) {
+    parent::__construct($prompty, $runtime, $label, $description, $help, $discovered, $transform, $required, $validate, $ctx);
+
     $given = $this->discovered;
 
     // An environment variable holds 1 string, so several answers arrive
@@ -69,7 +104,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
 
     $this->assertDeclaredOptions($options);
     $this->options = $options;
-    $default = $this->prompty->previousAnswer($this->ctx, $default, static fn(mixed $answer): bool => is_array($answer) && array_is_list($answer) && $answer === array_values(array_filter($answer, static fn(mixed $key): bool => is_string($key) && array_key_exists($key, $options))));
+    $default = $prompty->previousAnswer($this->ctx, $default, static fn(mixed $answer): bool => is_array($answer) && array_is_list($answer) && $answer === array_values(array_filter($answer, static fn(mixed $key): bool => is_string($key) && array_key_exists($key, $options))));
     $this->defaultKeys = $this->assertOptionKeys('Default', $default);
     $this->selection = $this->defaultKeys;
     $given_keys = $given === NULL ? NULL : $this->assertOptionKeys('Discovered', $given);
@@ -85,9 +120,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
     }
 
     $this->scrollToFocus();
-    $given_keys ??= $this->isInteractive() ? NULL : $this->defaultKeys;
-
-    return $this->answer($given_keys === NULL ? NULL : $this->ordered($given_keys));
+    $this->given = $given_keys === NULL ? NULL : $this->ordered($given_keys);
   }
 
   /**

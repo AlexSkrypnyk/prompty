@@ -90,7 +90,7 @@ trait PromptyMultiselectTrait {
   ): ?array {
     $p = static::instance();
 
-    return (new PromptyMultiselectControl($p, $p->runtime, $label, $description, $help, $discovered, $transform, $required, $validate, $ctx))->ask($options, $default, $hints, $scroll, $order);
+    return (new PromptyMultiselectControl($p, $p->runtime, $label, $options, $default, $description, $hints, $scroll, $order, $help, $discovered, $transform, $required, $validate, $ctx))->ask();
   }
 
 }

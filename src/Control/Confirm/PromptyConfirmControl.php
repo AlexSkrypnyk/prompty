@@ -17,31 +17,60 @@ class PromptyConfirmControl extends PromptyControl {
   /**
    * Whether 'yes' has focus.
    */
-  protected bool $isYes = TRUE;
+  protected bool $isYes;
 
   /**
    * Whether the answer 'no' cancels.
    */
-  protected bool $shouldCancelOnNo = FALSE;
+  protected bool $shouldCancelOnNo;
 
   /**
-   * Asks the question.
+   * Constructs a confirm control.
    *
+   * @param \AlexSkrypnyk\Prompty\Prompty $prompty
+   *   The instance to read and render through.
+   * @param PromptyRuntime $runtime
+   *   The runtime of the instance.
+   * @param string $label
+   *   The label.
    * @param bool $default
    *   The answer to focus, and the answer when no input is read.
+   * @param string $description
+   *   The description, or '' for none.
    * @param bool $cancel_on_no
    *   Whether the answer 'no' cancels.
-   *
-   * @return bool|null
-   *   The answer, or NULL when the user cancels or steps back.
+   * @param string $help
+   *   The help, or '' for none.
+   * @param mixed $discovered
+   *   The value that answers without input. NULL takes the one in $ctx.
+   * @param callable|null $transform
+   *   Receives the answer and returns the one to use.
+   * @param bool|string $required
+   *   TRUE or a message to reject an empty answer.
+   * @param callable|null $validate
+   *   Receives the answer and the flow results, and returns NULL or an error.
+   * @param array<string, mixed>|null $ctx
+   *   The flow context, or NULL outside a flow.
    */
-  public function ask(bool $default, bool $cancel_on_no): ?bool {
-    $this->isYes = (bool) $this->prompty->previousAnswer($this->ctx, $default, is_bool(...));
+  public function __construct(
+    Prompty $prompty,
+    PromptyRuntime $runtime,
+    string $label,
+    bool $default = TRUE,
+    string $description = '',
+    bool $cancel_on_no = FALSE,
+    string $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+    ?array $ctx = NULL,
+  ) {
+    parent::__construct($prompty, $runtime, $label, $description, $help, $discovered, $transform, $required, $validate, $ctx);
+
+    $this->isYes = (bool) $prompty->previousAnswer($this->ctx, $default, is_bool(...));
     $this->shouldCancelOnNo = $cancel_on_no;
-
-    $given = $this->discovered === NULL ? NULL : $this->discoveredBool($this->discovered);
-
-    return $this->answer($given ?? ($this->isInteractive() ? NULL : $this->isYes));
+    $this->given = $this->discovered === NULL ? NULL : $this->discoveredBool($this->discovered);
   }
 
   /**
@@ -169,20 +198,23 @@ class PromptyConfirmControl extends PromptyControl {
       return $value;
     }
 
-    /** @var array{truthy: list<string>, falsy: list<string>} $config */
-    $config = array_replace($this->prompty::config(), $this->ctx);
+    $config = $this->runtime->settings->current();
+    /** @var list<string> $truthy */
+    $truthy = $this->ctx['truthy'] ?? $config->truthy;
+    /** @var list<string> $falsy */
+    $falsy = $this->ctx['falsy'] ?? $config->falsy;
     $display = is_scalar($value) ? trim((string) $value) : get_debug_type($value);
     $normalize = static fn(string $token): string => strtolower(trim($token));
 
-    if (in_array($normalize($display), array_map($normalize, $config['truthy']), TRUE)) {
+    if (in_array($normalize($display), array_map($normalize, $truthy), TRUE)) {
       return TRUE;
     }
 
-    if (in_array($normalize($display), array_map($normalize, $config['falsy']), TRUE)) {
+    if (in_array($normalize($display), array_map($normalize, $falsy), TRUE)) {
       return FALSE;
     }
 
-    $accepted = implode(', ', [...$config['truthy'], ...$config['falsy']]);
+    $accepted = implode(', ', [...$truthy, ...$falsy]);
 
     throw new \InvalidArgumentException($this->text->printable(sprintf('Discovered value "%s" for "%s" is not a valid answer. Accepted values: %s.', $display, $this->label, $accepted)));
   }

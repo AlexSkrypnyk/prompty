@@ -79,7 +79,7 @@ trait PromptySelectTrait {
   ): ?string {
     $p = static::instance();
 
-    return (new PromptySelectControl($p, $p->runtime, $label, $description, $help, $discovered, $transform, $required, $validate, $ctx))->ask($options, $default, $hints, $scroll);
+    return (new PromptySelectControl($p, $p->runtime, $label, $options, $default, $description, $hints, $scroll, $help, $discovered, $transform, $required, $validate, $ctx))->ask();
   }
 
 }

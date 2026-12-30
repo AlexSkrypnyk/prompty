@@ -45,7 +45,7 @@ trait PromptyPauseTrait {
   ): ?bool {
     $p = static::instance();
 
-    return (new PromptyPauseControl($p, $p->runtime, $label, $description, $help, ctx: $ctx))->ask($enter_only, $erase);
+    return (new PromptyPauseControl($p, $p->runtime, $label, $description, $help, $enter_only, $erase, $ctx))->ask();
   }
 
 }

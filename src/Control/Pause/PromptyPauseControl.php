@@ -17,29 +17,47 @@ class PromptyPauseControl extends PromptyControl {
   /**
    * Whether only Enter continues.
    */
-  protected bool $isEnterOnly = FALSE;
+  protected bool $isEnterOnly;
 
   /**
    * Whether the control is erased once the user continues.
    */
-  protected bool $shouldErase = FALSE;
+  protected bool $shouldErase;
 
   /**
-   * Waits for the key.
+   * Constructs a pause control.
    *
+   * @param \AlexSkrypnyk\Prompty\Prompty $prompty
+   *   The instance to read and render through.
+   * @param PromptyRuntime $runtime
+   *   The runtime of the instance.
+   * @param string $label
+   *   The label.
+   * @param string $description
+   *   The description, or '' for none.
+   * @param string $help
+   *   The help, or '' for none.
    * @param bool $enter_only
    *   Whether only Enter continues.
    * @param bool $erase
    *   Whether to erase the control once the user continues.
-   *
-   * @return bool|null
-   *   TRUE, or NULL when the user cancels or steps back.
+   * @param array<string, mixed>|null $ctx
+   *   The flow context, or NULL outside a flow.
    */
-  public function ask(bool $enter_only, bool $erase): ?bool {
+  public function __construct(
+    Prompty $prompty,
+    PromptyRuntime $runtime,
+    string $label,
+    string $description = '',
+    string $help = '',
+    bool $enter_only = FALSE,
+    bool $erase = FALSE,
+    ?array $ctx = NULL,
+  ) {
+    parent::__construct($prompty, $runtime, $label, $description, $help, ctx: $ctx);
+
     $this->isEnterOnly = $enter_only;
     $this->shouldErase = $erase;
-
-    return $this->answer($this->isInteractive() ? NULL : TRUE);
   }
 
   /**

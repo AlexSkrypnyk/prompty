@@ -5,9 +5,15 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyConfirmControl;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyMultiselectControl;
+use AlexSkrypnyk\Prompty\PromptyPauseControl;
+use AlexSkrypnyk\Prompty\PromptySelectControl;
+use AlexSkrypnyk\Prompty\PromptySuggestControl;
+use AlexSkrypnyk\Prompty\PromptyTextControl;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -83,6 +89,37 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
     }
 
     $this->assertEqualsCanonicalizing(self::WIDGETS, $widgets);
+  }
+
+  /**
+   * Tests that a control takes the parameters of its widget.
+   *
+   * @param string $name
+   *   The widget.
+   * @param class-string $control
+   *   The class of its control.
+   */
+  #[DataProvider('dataProviderControlMatchesWidget')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
+  #[Group('module:pause')]
+  public function testControlMatchesWidget(string $name, string $control): void {
+    $describe = fn(\ReflectionParameter $parameter): array => [$parameter->getName(), $this->typeNames($parameter), $this->defaultValue($parameter)];
+    $parameters = (new \ReflectionMethod($control, '__construct'))->getParameters();
+
+    $this->assertSame(['prompty', 'runtime'], array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), array_splice($parameters, 0, 2)));
+    $this->assertSame(array_map($describe, (new \ReflectionMethod(Prompty::class, $name))->getParameters()), array_map($describe, $parameters));
+  }
+
+  public static function dataProviderControlMatchesWidget(): \Iterator {
+    yield 'text' => ['text', PromptyTextControl::class];
+    yield 'select' => ['select', PromptySelectControl::class];
+    yield 'multiselect' => ['multiselect', PromptyMultiselectControl::class];
+    yield 'suggest' => ['suggest', PromptySuggestControl::class];
+    yield 'confirm' => ['confirm', PromptyConfirmControl::class];
+    yield 'pause' => ['pause', PromptyPauseControl::class];
   }
 
   /**
