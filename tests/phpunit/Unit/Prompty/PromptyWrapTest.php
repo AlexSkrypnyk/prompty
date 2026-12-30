@@ -187,8 +187,9 @@ final class PromptyWrapTest extends PromptyTestCase {
       $this->assertSame($printer->displayWidth($text), $printer->displayWidth($content));
 
       for ($columns = 3; $columns < 12; $columns++) {
-        $rows = $printer->wrapWithin('', $content, '', $columns, $columns);
-        $this->assertLessThanOrEqual($columns, max(array_map($printer->displayWidth(...), $rows)));
+        foreach ($printer->wrapWithin('', $content, '', $columns, $columns) as $row) {
+          $this->assertLessThanOrEqual($columns, $printer->displayWidth($row));
+        }
       }
     }
   }

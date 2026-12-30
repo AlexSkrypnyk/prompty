@@ -83,7 +83,7 @@ final class PromptyTaskStreamsTest extends PromptyTestCase {
    * @param bool $is_echo
    *   Whether the output is echoed, or written to a callable target.
    */
-  #[DataProvider('dataProviderEndStreams')]
+  #[DataProvider('dataProviderCursorIsNotStreamed')]
   public function testCursorIsNotStreamed(bool $is_echo): void {
     $runtime = $this->promptyRuntime($this->createInstance());
     $streams = new PromptyTaskStreams($runtime->output);
@@ -103,6 +103,11 @@ final class PromptyTaskStreamsTest extends PromptyTestCase {
 
     $this->assertSame(['Butter rubbed in'], $lines);
     $this->assertSame("\033[?25h", $written, 'The cursor is shown once no stream is open.');
+  }
+
+  public static function dataProviderCursorIsNotStreamed(): \Iterator {
+    yield 'echo' => [TRUE];
+    yield 'callable' => [FALSE];
   }
 
   /**

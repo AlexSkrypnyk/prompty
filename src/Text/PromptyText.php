@@ -26,7 +26,7 @@ class PromptyText {
     . '\x{20000}-\x{3FFFD}]/u';
 
   /**
-   * 2 regional indicators, or a pictograph and what continues it.
+   * Matches 2 regional indicators, or a pictograph and what continues it.
    *
    * A zero-width joiner joins 2 pictographs, and a skin tone colors 1.
    */
@@ -447,35 +447,37 @@ class PromptyText {
       preg_match_all('/\033\[[0-9;:]*m| |./s', $content, $matches);
     }
 
-    $units = [];
-    $cluster = '';
+    // The first character of a cluster holds its text, and the others an empty
+    // string. A color sequence has no entry.
+    $clusters = [];
     $start = 0;
 
     foreach ($matches[0] as $index => $text) {
       if (preg_match('/^\033\[[0-9;:]*m$/', $text) === 1) {
-        $units[] = ['text' => $text, 'kind' => 'style', 'width' => 0];
+        continue;
+      }
+
+      if (isset($clusters[$start]) && $this->joinsCluster($clusters[$start], $text)) {
+        $clusters[$start] .= $text;
+        $clusters[$index] = '';
 
         continue;
       }
 
-      $units[] = ['text' => $text, 'kind' => $text === ' ' ? 'space' : 'char', 'width' => 0];
-
-      if ($cluster !== '' && $this->joinsCluster($cluster, $text)) {
-        $cluster .= $text;
-        // A space that carries a mark is not a break.
-        $units[$start]['kind'] = 'char';
-      }
-      else {
-        $cluster = $text;
-        $start = $index;
-      }
-
-      $units[$start]['width'] = $this->clusterWidth($cluster);
+      $start = $index;
+      $clusters[$start] = $text;
     }
 
     $runs = [];
 
-    foreach ($units as $unit) {
+    foreach ($matches[0] as $index => $text) {
+      $cluster = $clusters[$index] ?? NULL;
+      $kind = match ($cluster) {
+        NULL => 'style',
+        ' ' => 'space',
+        default => 'char',
+      };
+      $unit = ['text' => $text, 'kind' => $kind, 'width' => $this->clusterWidth((string) $cluster)];
       $last = array_key_last($runs);
 
       if ($last === NULL || ($unit['kind'] !== 'style' && $runs[$last]['space'] !== ($unit['kind'] === 'space'))) {
