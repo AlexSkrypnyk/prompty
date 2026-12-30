@@ -166,7 +166,7 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
 
     $this->assertSame($instance, $this->getStaticProperty('instance'));
     $this->assertSame(['oui'], Prompty::config()['truthy']);
-    $this->assertIsResource($this->getProperty($instance, 'input'));
+    $this->assertIsResource($this->promptyRuntime($instance)->input());
   }
 
   #[Group('module:text')]
@@ -279,7 +279,7 @@ final class PromptyTestTraitInputTest extends PromptyTestCase {
    *   The stream promptyInput() installed.
    */
   protected function inputStream() {
-    $stream = $this->getProperty($this->currentInstance(), 'input');
+    $stream = $this->promptyRuntime($this->currentInstance())->input();
     $this->assertIsResource($stream);
 
     return $stream;

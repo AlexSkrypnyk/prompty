@@ -133,7 +133,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
     $this->assertIsResource($stream);
     fwrite($stream, self::KEY_ESCAPE);
     rewind($stream);
-    $this->setProperty($p, 'input', $stream);
+    $this->promptyRuntime($p)->readFrom($stream);
 
     ob_start();
     Prompty::pause('Press any key to start the order...');
@@ -152,7 +152,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
     $stream = $this->installKeystrokes('x', FALSE);
     $p = $this->getStaticProperty('instance');
     $this->assertInstanceOf(Prompty::class, $p);
-    $this->setProperty($p, 'cfgIsInteractive', FALSE);
+    $this->configureInstance($p, interactive: FALSE);
 
     $result = NULL;
     $output = $this->captureOutput(function () use (&$result, $erase): void {
@@ -280,7 +280,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
     stream_set_timeout($input, 5);
 
     $p = $this->createInstance();
-    $this->setProperty($p, 'input', $input);
+    $this->promptyRuntime($p)->readFrom($input);
 
     if ($sent !== '') {
       fwrite($sender, $sent);

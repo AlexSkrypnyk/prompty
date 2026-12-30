@@ -96,7 +96,7 @@ final class EmbedScriptTest extends EmbedTestCase {
     $this->assertStringContainsString('function confirm', $content);
     $this->assertStringContainsString('function configure', $content);
 
-    $this->assertStringNotContainsString('cfgSymbolsUnicode', $content);
+    $this->assertStringNotContainsString('symbolsUnicode', $content);
     $this->assertStringNotContainsString('renderMarkedLabel', $content);
     $this->assertStringNotContainsString('wrapWithin', $content);
 
@@ -220,7 +220,7 @@ final class EmbedScriptTest extends EmbedTestCase {
     $this->assertStringContainsString('function flow', $content);
     $this->assertStringContainsString('function text', $content);
 
-    $this->assertStringNotContainsString('cfgSymbolsUnicode', $content);
+    $this->assertStringNotContainsString('symbolsUnicode', $content);
     $this->assertStringNotContainsString('renderMarkedLabel', $content);
   }
 
@@ -329,7 +329,7 @@ final class EmbedScriptTest extends EmbedTestCase {
     $this->assertDoesNotMatchRegularExpression('/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/', $content);
     $this->assertStringContainsString('@license MIT', $content);
     $this->assertStringContainsString(" * used as a part of other files.\n */\n// @phpstan-ignore-next-line\nclass Prompty", $content);
-    $this->assertStringNotContainsString('PromptyConfig', $content);
+    $this->assertStringNotContainsString('PromptyFlowOptions', $content);
     $this->assertDoesNotMatchRegularExpression('/@(?:phpstan|psalm|phan)-/', str_replace('// @phpstan-ignore-next-line', '', $content));
   }
 

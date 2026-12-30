@@ -109,7 +109,7 @@ final class PromptyNoteTest extends PromptyTestCase {
   public function testNoteToOutputTarget(): void {
     $p = $this->createAndSetInstance(['ansi' => FALSE]);
     $written = '';
-    $this->setProperty($p, 'cfgOutput', function (string $chunk) use (&$written): void {
+    $this->configureInstance($p, output: function (string $chunk) use (&$written): void {
       $written .= $chunk;
     });
 

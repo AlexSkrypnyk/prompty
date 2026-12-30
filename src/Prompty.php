@@ -24,25 +24,6 @@ namespace AlexSkrypnyk\Prompty;
  * This notice must be included in all copies of this file, including when
  * used as a part of other files.
  *
- * @phpstan-type PromptyConfig array{
- *   symbols_unicode: array<string, string>,
- *   symbols_ascii: array<string, string>,
- *   colors: array<string, string>,
- *   spacing: array<string, string>,
- *   labels: array<string, string>,
- *   unicode: bool|null,
- *   ansi: bool|null,
- *   env_prefix: string,
- *   truthy: list<string>,
- *   falsy: list<string>,
- *   output: resource|\Closure|null,
- *   interactive: bool,
- *   scroll: int,
- *   width: int,
- *   legend: bool,
- *   back_key: string,
- * }
- *
  * @phpstan-type PromptyAnswers array<string, string|bool|list<string>|null>
  *
  * @phpstan-type PromptyFlowOptions array{
@@ -51,22 +32,7 @@ namespace AlexSkrypnyk\Prompty;
  *   cancelled: string|callable|null,
  *   failed: string|callable|null,
  *   numbering: bool|string,
- *   symbols_unicode: array<string, string>|null,
- *   symbols_ascii: array<string, string>|null,
- *   colors: array<string, string>|null,
- *   spacing: array<string, string>|null,
- *   labels: array<string, string>|null,
- *   unicode: bool|null,
- *   ansi: bool|null,
- *   env_prefix: string|null,
- *   truthy: list<string>|null,
- *   falsy: list<string>|null,
- *   output: mixed,
- *   interactive: bool|string|null,
- *   scroll: int|null,
- *   width: int|null,
- *   legend: bool|null,
- *   back_key: string|null,
+ *   config: array<int, mixed>,
  * }
  */
 class Prompty extends PromptyBase implements

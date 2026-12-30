@@ -194,7 +194,7 @@ trait PromptyTableBoxTrait {
       $underline = max(0, ...array_map($this->displayWidth(...), $title_lines));
 
       $lines = array_merge($lines, $this->boxRows([$title], [$width], 'bold'));
-      $lines[] = $this->boxFrame([$this->color(str_repeat($this->cfgSymbols['box_horizontal'], $underline), 'gray')], [$width]);
+      $lines[] = $this->boxFrame([$this->color(str_repeat($this->symbol('box_horizontal'), $underline), 'gray')], [$width]);
     }
 
     return [
@@ -209,7 +209,7 @@ trait PromptyTableBoxTrait {
    * Returns the tree gutter drawn before every line of a table or a box.
    */
   protected function boxGutter(): string {
-    return $this->bar() . $this->cfgSpacing['indent'];
+    return $this->bar() . $this->settings->config()->spacing['indent'];
   }
 
   /**
@@ -241,9 +241,9 @@ trait PromptyTableBoxTrait {
       default => ['box_left_tee', 'box_right_tee'],
     };
 
-    $segments = array_map(fn(int $width): string => str_repeat($this->cfgSymbols['box_horizontal'], $width + 2), $widths);
+    $segments = array_map(fn(int $width): string => str_repeat($this->symbol('box_horizontal'), $width + 2), $widths);
 
-    return $this->boxGutter() . $this->color($this->cfgSymbols[$left] . implode($this->cfgSymbols[$join], $segments) . $this->cfgSymbols[$right], 'gray');
+    return $this->boxGutter() . $this->color($this->symbol($left) . implode($this->symbol($join), $segments) . $this->symbol($right), 'gray');
   }
 
   /**
@@ -288,7 +288,7 @@ trait PromptyTableBoxTrait {
    *   The line, after the gutter.
    */
   protected function boxFrame(array $contents, array $widths): string {
-    $border = $this->color($this->cfgSymbols['box_vertical'], 'gray');
+    $border = $this->color($this->symbol('box_vertical'), 'gray');
     $line = $this->boxGutter() . $border;
 
     foreach ($widths as $column => $width) {
@@ -326,7 +326,7 @@ trait PromptyTableBoxTrait {
       foreach ($this->wrapWithin('', $this->styled($text_line, $base), $indent, $width, $width - strlen($indent)) as $row) {
         preg_match_all('/\033\[[0-9;:]*m/', $row, $matches);
         $last = end($matches[0]);
-        $rows[] = $last !== FALSE && preg_match('/^\033\[0*m$/', $last) !== 1 ? $row . $this->cfgColors['reset'] : $row;
+        $rows[] = $last !== FALSE && preg_match('/^\033\[0*m$/', $last) !== 1 ? $row . $this->settings->config()->colors['reset'] : $row;
       }
     }
 

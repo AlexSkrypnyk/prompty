@@ -309,7 +309,7 @@ final class PromptyWrapTest extends PromptyTestCase {
   public function testColumnsAreKeptWithinRefreshWindow(): void {
     $this->setRawEnv('COLUMNS', '50');
     $p = $this->createInstance(['width' => 0]);
-    $this->setProperty($p, 'cfgOutput', static fn(string $chunk): null => NULL);
+    $this->configureInstance($p, output: static fn(string $chunk): null => NULL);
 
     $this->assertSame(50, $this->callProtected($p, 'columns'));
 
@@ -326,7 +326,7 @@ final class PromptyWrapTest extends PromptyTestCase {
   public function testColumnsAreFixedUntilFrameIsPrinted(): void {
     $this->setRawEnv('COLUMNS', '50');
     $p = $this->createInstance(['width' => 0]);
-    $this->setProperty($p, 'cfgOutput', static fn(string $chunk): null => NULL);
+    $this->configureInstance($p, output: static fn(string $chunk): null => NULL);
 
     $this->assertSame(50, $this->callProtected($p, 'columns'));
 
@@ -341,7 +341,7 @@ final class PromptyWrapTest extends PromptyTestCase {
   public function testColumnsAreMeasuredAgainWhenFrameStartsAfterRefreshWindow(): void {
     $this->setRawEnv('COLUMNS', '50');
     $p = $this->createInstance(['width' => 0]);
-    $this->setProperty($p, 'cfgOutput', static fn(string $chunk): null => NULL);
+    $this->configureInstance($p, output: static fn(string $chunk): null => NULL);
 
     $this->callProtected($p, 'columns');
     $this->callProtected($p, 'printLines', ['Plum compote']);
@@ -419,7 +419,7 @@ final class PromptyWrapTest extends PromptyTestCase {
   #[DataProvider('dataProviderPrintLinesCountsRows')]
   public function testPrintLinesCountsRows(array $lines, int $expected): void {
     $p = $this->createInstance(['width' => 10]);
-    $this->setProperty($p, 'cfgOutput', static fn(string $chunk): null => NULL);
+    $this->configureInstance($p, output: static fn(string $chunk): null => NULL);
 
     $this->assertSame($expected, $this->callProtected($p, 'printLines', $lines));
   }

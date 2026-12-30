@@ -64,6 +64,19 @@ abstract class PromptyTestCase extends TestCase {
   }
 
   /**
+   * Configure an instance, which does not have to be the singleton.
+   *
+   * @param \AlexSkrypnyk\Prompty\Prompty $p
+   *   The instance.
+   * @param mixed ...$options
+   *   The options, named as Prompty::configure() names them.
+   */
+  protected function configureInstance(Prompty $p, mixed ...$options): void {
+    $runtime = $this->promptyRuntime($p);
+    $runtime->settings()->apply($options, $runtime->input());
+  }
+
+  /**
    * Create a Prompty subclass that keeps its own singleton.
    */
   protected function createSubclassInstance(): Prompty {
@@ -238,7 +251,7 @@ abstract class PromptyTestCase extends TestCase {
     $this->assertNotNull($stream);
     fwrite($stream, $keystrokes);
     rewind($stream);
-    $this->setProperty($p, 'input', $stream);
+    $this->promptyRuntime($p)->readFrom($stream);
 
     return $stream;
   }

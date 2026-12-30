@@ -42,7 +42,7 @@ trait PromptyInputTrait {
       $this->recordAsked();
     }
 
-    $stream = $this->input ?? STDIN;
+    $stream = $this->runtime->input() ?? STDIN;
     $char = fread($stream, 1);
 
     if ($char === FALSE || $char === '') {
@@ -161,7 +161,7 @@ trait PromptyInputTrait {
       default => 0,
     };
 
-    $stream = $this->input ?? STDIN;
+    $stream = $this->runtime->input() ?? STDIN;
 
     // A Latin-1 terminal sends an accented letter as 1 byte that reads as a
     // lead byte, so a missing byte ends the read instead of blocking.
@@ -177,7 +177,7 @@ trait PromptyInputTrait {
    * TTY.
    */
   public function setupTty(): void {
-    $this->prevTty = $this->input === NULL ? (shell_exec('stty -g 2>' . static::NULL_DEVICE) ?: NULL) : NULL;
+    $this->prevTty = $this->runtime->input() === NULL ? (shell_exec('stty -g 2>' . static::NULL_DEVICE) ?: NULL) : NULL;
 
     if ($this->prevTty !== NULL) {
       // @codeCoverageIgnoreStart

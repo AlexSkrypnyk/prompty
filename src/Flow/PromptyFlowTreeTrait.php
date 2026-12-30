@@ -54,12 +54,13 @@ trait PromptyFlowTreeTrait {
    */
   protected function renderSection(string $title, string $description, bool $is_first): array {
     $lines = $is_first ? [''] : [];
-    $symbol = $this->color($this->cfgSymbols[$is_first ? 'intro' : 'section'], 'gray');
+    $symbol = $this->color($this->symbol($is_first ? 'intro' : 'section'), 'gray');
 
-    $gutter = $this->bar() . $this->cfgSpacing['indent'];
+    $indent = $this->settings->config()->spacing['indent'];
+    $gutter = $this->bar() . $indent;
 
     foreach (explode("\n", $title) as $index => $text_line) {
-      $lines = array_merge($lines, $this->wrap(($index === 0 ? $symbol : $this->bar()) . $this->cfgSpacing['indent'], $this->color($this->printable($text_line), 'bold'), $gutter));
+      $lines = array_merge($lines, $this->wrap(($index === 0 ? $symbol : $this->bar()) . $indent, $this->color($this->printable($text_line), 'bold'), $gutter));
     }
 
     if ($description !== '') {

@@ -59,7 +59,7 @@ Consumers get the library as 1 file with no dependencies, by design. A change th
 
 ## Library source
 
-The source lives in `src/`, with 1 class, interface or trait per file. `src/Prompty.php` is the main class, and every other file is in the folder of its module. Files that every build has are in `src/Base/`. The build reads every folder, so it accepts a file in any of them. All the files share 1 namespace. `composer build` assembles it into the root `Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from `src/` at the tag.
+The source lives in `src/`, with 1 class, interface or trait per file. `src/Prompty.php` is the main class, and every other file is in the folder of its module. Files that every build has are in `src/Base/`, and in `src/Core/` for the configuration and the objects that hold it. The build reads every folder, so it accepts a file in any of them. All the files share 1 namespace. `composer build` assembles it into the root `Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from `src/` at the tag.
 
 `Prompty` is composed: `PromptyBase` holds what every build needs, and each module adds its feature with 1 or more traits. `PromptyFlow` is composed the same way, from `PromptyFlowBase`, 1 step trait per widget module and `PromptyFlowTreeStepTrait`:
 

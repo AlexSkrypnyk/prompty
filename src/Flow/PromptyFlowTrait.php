@@ -46,51 +46,16 @@ trait PromptyFlowTrait {
       'cancelled' => $cancelled,
       'failed' => $failed,
       'numbering' => $numbering,
-      'symbols_unicode' => $symbols_unicode,
-      'symbols_ascii' => $symbols_ascii,
-      'colors' => $colors,
-      'spacing' => $spacing,
-      'labels' => $labels,
-      'unicode' => $unicode,
-      'ansi' => $ansi,
-      'env_prefix' => $env_prefix,
-      'truthy' => $truthy,
-      'falsy' => $falsy,
-      'output' => $output,
-      'interactive' => $interactive,
-      'scroll' => $scroll,
-      'width' => $width,
-      'legend' => $legend,
-      'back_key' => $back_key,
+      'config' => $config,
     ] = $options;
 
     $p = static::instance();
-    $snapshot = NULL;
 
     if (is_string($numbering) && $numbering !== 'total') {
       throw new \InvalidArgumentException(sprintf('Numbering "%s" for "numbering" is not valid. Use TRUE to number steps, "total" to number them with the total, or FALSE for no numbers.', $numbering));
     }
 
-    if ($symbols_unicode !== NULL
-      || $symbols_ascii !== NULL
-      || $colors !== NULL
-      || $spacing !== NULL
-      || $labels !== NULL
-      || $unicode !== NULL
-      || $ansi !== NULL
-      || $env_prefix !== NULL
-      || $truthy !== NULL
-      || $falsy !== NULL
-      || $output !== NULL
-      || $interactive !== NULL
-      || $scroll !== NULL
-      || $width !== NULL
-      || $legend !== NULL
-      || $back_key !== NULL) {
-      $snapshot = $p->snapshotConfig();
-      static::configure($symbols_unicode, $symbols_ascii, $colors, $spacing, $labels, $unicode, $ansi, $env_prefix, $truthy, $falsy, $output, $interactive, $scroll, $width, $legend, $back_key);
-    }
-
+    $replaced = $p->settings->override($config, $p->runtime->input());
     $p->results = [];
     $p->rows = 0;
     $p->resetStepBack();
@@ -103,7 +68,7 @@ trait PromptyFlowTrait {
         'numbering' => $numbering,
       ];
 
-      if ($p->cfgIsInteractive) {
+      if ($p->settings->config()->isInteractive) {
         $p->setupTty();
       }
 
@@ -158,10 +123,7 @@ trait PromptyFlowTrait {
       $p->rows = 0;
       $p->resetStepBack();
       static::$isInFlow = FALSE;
-
-      if ($snapshot !== NULL) {
-        $p->restoreConfig($snapshot);
-      }
+      $p->settings->restore($replaced);
     }
   }
 
@@ -225,7 +187,7 @@ trait PromptyFlowTrait {
 
       /** @var string $key */
       $key = $step['__key'];
-      $name = $this->cfgEnvPrefix . strtoupper($key);
+      $name = $this->settings->config()->envPrefix . strtoupper($key);
 
       // The name is checked rather than the key, so a prefix that cannot be
       // exported is caught as well as a key that cannot.
@@ -303,7 +265,8 @@ trait PromptyFlowTrait {
       $this->pending = ['key' => $key, 'depth' => $depth, 'rest' => $rest];
       $place = $this->placeStep($step, $rest, $depth, $options, $number_prefix, $numbered);
       $numbered += $place['number'] === NULL ? 0 : 1;
-      $env_value = getenv($this->cfgEnvPrefix . strtoupper($key));
+      $config = $this->settings->config();
+      $env_value = getenv($config->envPrefix . strtoupper($key));
 
       $ctx = [
         'depth' => $depth,
@@ -312,8 +275,8 @@ trait PromptyFlowTrait {
         'results' => $this->results,
         ...$place,
         'discovered' => $env_value !== FALSE ? $env_value : NULL,
-        'truthy' => $this->cfgTruthy,
-        'falsy' => $this->cfgFalsy,
+        'truthy' => $config->truthy,
+        'falsy' => $config->falsy,
       ];
 
       $ctx = $this->openStep($key, $ctx);
