@@ -135,7 +135,9 @@ class PromptyRunningTasks {
    * Stops the spinners, ends the streams and shows the cursor.
    *
    * An action that calls exit(), or fails with a fatal error, skips the
-   * finally blocks that do it otherwise.
+   * finally blocks that do it otherwise. An exception from the output target
+   * is dropped, because it would replace the exit status of the process and
+   * skip the shutdown functions registered later.
    */
   protected function end(): void {
     // A process forked by an action inherits the shutdown function, and the
@@ -145,16 +147,21 @@ class PromptyRunningTasks {
     }
 
     $this->spinner->stopAnimations();
+    $this->streams->endStreams();
+
+    if ($this->hiddenCursors === []) {
+      return;
+    }
+
+    $output = $this->hiddenCursors[0];
+    $this->hiddenCursors = [];
 
     try {
-      $this->streams->endStreams();
-    }
-    finally {
       // Last, because an open stream captures the sequence.
-      if ($this->hiddenCursors !== []) {
-        $this->runtime->output->drawTo($this->hiddenCursors[0], $this->runtime->terminal->showCursor(...));
-        $this->hiddenCursors = [];
-      }
+      $this->runtime->output->drawTo($output, $this->runtime->terminal->showCursor(...));
+    }
+    catch (\Throwable) {
+      // The process is already exiting.
     }
   }
 

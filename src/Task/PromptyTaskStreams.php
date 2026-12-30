@@ -147,11 +147,18 @@ class PromptyTaskStreams extends PromptyCapture {
   }
 
   /**
-   * Ends every open stream, innermost first.
+   * Ends every open stream, innermost first, as the process exits.
+   *
+   * An exception from the output target is dropped, so every stream ends.
    */
   public function endStreams(): void {
     while ($this->streams !== []) {
-      $this->endStream(count($this->streams) - 1);
+      try {
+        $this->endStream(count($this->streams) - 1);
+      }
+      catch (\Throwable) {
+        // endStream() removes the stream even when it throws.
+      }
     }
   }
 

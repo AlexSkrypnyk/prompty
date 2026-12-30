@@ -11,6 +11,7 @@ use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptyOutput;
 use AlexSkrypnyk\Prompty\PromptyRunningTasks;
 use AlexSkrypnyk\Prompty\PromptyTask;
+use AlexSkrypnyk\Prompty\PromptyTaskStreams;
 use AlexSkrypnyk\Prompty\PromptyTerminal;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
@@ -26,6 +27,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(PromptyOutput::class)]
 #[CoversClass(PromptyRunningTasks::class)]
 #[CoversClass(PromptyTask::class)]
+#[CoversClass(PromptyTaskStreams::class)]
 #[CoversClass(PromptyTerminal::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
@@ -727,6 +729,35 @@ final class PromptyTaskTest extends PromptyTestCase {
     yield 'cursor hidden by 2 tasks' => [TRUE, [NULL, NULL], "\033[?25h"];
     yield 'cursor shown' => [TRUE, [], ''];
     yield 'forked process' => [FALSE, [NULL], ''];
+  }
+
+  /**
+   * Tests that an output callable that throws stops no part of the cleanup.
+   */
+  #[Group('module:tasks')]
+  public function testRunningTasksEndWithFailingOutput(): void {
+    $tasks = $this->runningTasks($this->createInstance());
+    $level = ob_get_level();
+    $written = [];
+    $fail = function (string $text) use (&$written): never {
+      $written[] = $text;
+
+      throw new \RuntimeException('The ticket printer is out of paper.');
+    };
+
+    foreach (['Rolled', 'Wrapped'] as $line) {
+      $tasks->streams->startStream(NULL, FALSE, $fail);
+      echo $line;
+    }
+
+    $this->setProperty($tasks, 'process', getmypid());
+    $this->setProperty($tasks, 'hiddenCursors', [$fail]);
+    $this->callProtected($tasks, 'end');
+
+    $this->assertSame(['Wrapped', 'Rolled', "\033[?25h"], $written);
+    $this->assertSame($level, ob_get_level());
+    $this->assertFalse($tasks->streams->isCapturing());
+    $this->assertSame([], $this->getProperty($tasks, 'hiddenCursors'));
   }
 
   public function testClearRows(): void {
