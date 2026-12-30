@@ -84,6 +84,7 @@ abstract class PromptyBase extends PromptySeams {
    * @var array{
    *   key: string,
    *   depth: int,
+   *   children: list<array<string, mixed>>,
    *   rest: list<array<string, mixed>>,
    * }|null
    */

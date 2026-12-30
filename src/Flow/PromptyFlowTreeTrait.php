@@ -135,6 +135,9 @@ trait PromptyFlowTreeTrait {
   /**
    * Checks whether any of the given steps would render against the results.
    *
+   * A step whose condition fails answers NULL for the conditions after it, as
+   * it does when the walk skips it.
+   *
    * @param list<array<string, mixed>> $steps
    *   Flow steps to test.
    * @param array<string, mixed> $results
@@ -150,6 +153,8 @@ trait PromptyFlowTreeTrait {
       if ($condition === NULL || $condition($results)) {
         return TRUE;
       }
+
+      $results = $this->withSkipped($results, [$step]);
     }
 
     return FALSE;
@@ -278,7 +283,8 @@ trait PromptyFlowTreeTrait {
    * Settles the tree connector once the step's answer is known.
    *
    * Later siblings' conditions run against the results each will see when
-   * reached, so none reads an answer that has not been collected.
+   * reached, except that the step's children are not answered yet. Each child
+   * counts as skipped, so its key exists.
    *
    * walkFlow() settles again from the stored value, so the next render gets
    * the exact state when that value differs from the drawn one. The widget's
@@ -301,7 +307,8 @@ trait PromptyFlowTreeTrait {
     }
 
     $results = $this->results;
-    $results[(string) $pending['key']] = $value;
+    $results[$pending['key']] = $value;
+    $results = $this->withSkipped($results, $pending['children']);
 
     $this->markOpen($pending['depth'], !$this->isAnyStepVisible($pending['rest'], $results));
 
@@ -450,6 +457,23 @@ trait PromptyFlowTreeTrait {
    */
   #[\Override]
   protected function skipSteps(array $steps): void {
+    $this->results = $this->withSkipped($this->results, $steps);
+  }
+
+  /**
+   * Adds NULL to answers for skipped steps and for every step under them.
+   *
+   * @param array<string, T> $results
+   *   The answers.
+   * @param list<array<string, mixed>> $steps
+   *   The skipped steps. Sections and notes among them add nothing.
+   *
+   * @return array<string, T|null>
+   *   The answers with those of the skipped steps.
+   *
+   * @template T
+   */
+  protected function withSkipped(array $results, array $steps): array {
     foreach ($steps as $step) {
       if ($this->isSection($step) || $this->isNote($step)) {
         continue;
@@ -457,12 +481,14 @@ trait PromptyFlowTreeTrait {
 
       /** @var string $key */
       $key = $step['__key'];
-      $this->results[$key] = NULL;
+      $results[$key] = NULL;
 
       /** @var list<array<string, mixed>> $children */
       $children = $step['__children'];
-      $this->skipSteps($children);
+      $results = $this->withSkipped($results, $children);
     }
+
+    return $results;
   }
 
   /**

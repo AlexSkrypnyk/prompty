@@ -226,8 +226,11 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   `FALSE`. The step takes no number, `dueStepCount()` leaves it out of the
   total, and its children walk with numbering off.
 - **Skipped steps** - a step skipped by its condition answers `NULL`, and so
-  does every step under it (`skipSteps()`). Step back keeps `NULL`s out of
-  `$previous`, so a replay never mistakes one for a cancellation.
+  does every step under it (`skipSteps()`). A condition tested ahead of its step
+  gets the same `NULL`s in a copy of the answers, and `settleOpen()` gives one to
+  each child of the answered step, so no condition reads a missing key. Step
+  back keeps `NULL`s out of its previous answers, so a replay never mistakes one
+  for a cancellation.
 - **Failed flows** - `runFlow()` catches an exception from the walk, draws the
   `failed` banner when the flow has printed rows, and rethrows.
 - **Drawn failures** - a discovered or default answer that fails `required` or

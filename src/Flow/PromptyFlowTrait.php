@@ -251,7 +251,7 @@ trait PromptyFlowTrait {
       }
 
       $rest = array_slice($steps, $index);
-      $this->pending = ['key' => $key, 'depth' => $depth, 'rest' => $rest];
+      $this->pending = ['key' => $key, 'depth' => $depth, 'children' => $children, 'rest' => $rest];
       $place = $this->placeStep($step, $rest, $depth, $options, $number_prefix, $numbered);
       $numbered += $place['number'] === NULL ? 0 : 1;
       $config = $this->settings->current();
