@@ -5,49 +5,23 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty;
 
 /**
- * Reopens an earlier step of a flow, and replays the steps before it.
+ * Connects the seams of stepping back to the state of the running flow.
  *
  * @prompty-module flow
  */
 trait PromptyStepBackTrait {
 
   /**
-   * The steps the running flow has started, in order.
-   *
-   * Each entry holds the step key, its depth, the rows printed before it and
-   * whether its widget read a key.
-   *
-   * @var list<array{key: string, depth: int, rows: int, asked: bool}>
+   * The steps, inputs and replay of the running flow, created on first use.
    */
-  protected array $journal = [];
+  protected ?PromptyStepBack $stepBack = NULL;
 
   /**
-   * Answers from before the user stepped back, which replayed steps take.
-   *
-   * @var array<string, string|bool|list<string>>
+   * Returns the step back state of the running flow.
    */
-  protected array $previous = [];
-
-  /**
-   * The input each asked step was accepted with, before its transform.
-   *
-   * A reopened step and the steps after it start from these.
-   *
-   * @var array<string, mixed>
-   */
-  protected array $inputs = [];
-
-  /**
-   * The step key the flow replays up to after stepping back, or NULL.
-   *
-   * Steps before it take their previous answers without being drawn.
-   */
-  protected ?string $replay = NULL;
-
-  /**
-   * The journal index of the step to reopen, set when the user steps back.
-   */
-  protected ?int $stepBack = NULL;
+  protected function stepBack(): PromptyStepBack {
+    return $this->stepBack ??= new PromptyStepBack($this->settings, $this->output);
+  }
 
   /**
    * Checks whether a key steps back, and records the request when it does.
@@ -63,15 +37,7 @@ trait PromptyStepBackTrait {
    */
   #[\Override]
   public function requestBack(string $key): bool {
-    $back_key = $this->settings->current()->backKey;
-
-    if ($back_key === '' || $key !== $back_key || $this->pending === NULL) {
-      return FALSE;
-    }
-
-    $this->stepBack = $this->backTarget();
-
-    return $this->stepBack !== NULL;
+    return $this->pending !== NULL && $this->stepBack()->request($key);
   }
 
   /**
@@ -88,35 +54,12 @@ trait PromptyStepBackTrait {
   /**
    * Finds the journal entry of the step to reopen when stepping back.
    *
-   * The step to reopen is the latest earlier step that read a key, at the
-   * running step's depth or shallower: a previous sibling, else the parent.
-   * When there is none, it is the latest earlier step that read a key.
-   *
    * @return int|null
    *   The index of the entry in the journal, or NULL when there is none.
    */
   #[\Override]
   protected function backTarget(): ?int {
-    $earlier = $this->journal;
-    $current = array_pop($earlier);
-    $depth = $current['depth'] ?? 0;
-    $deeper = NULL;
-
-    for ($index = count($earlier) - 1; $index >= 0; $index--) {
-      if (!$earlier[$index]['asked']) {
-        continue;
-      }
-
-      if ($earlier[$index]['depth'] <= $depth) {
-        return $index;
-      }
-
-      $deeper ??= $index;
-    }
-
-    // A parent that asked nothing, such as one answered from the environment,
-    // leaves only its children to go back to.
-    return $deeper;
+    return $this->stepBack()->target();
   }
 
   /**
@@ -133,25 +76,11 @@ trait PromptyStepBackTrait {
    */
   #[\Override]
   protected function openStep(string $key, array $ctx): array {
-    if (array_key_exists($key, $this->inputs)) {
-      $ctx['previous'] = $this->inputs[$key];
-    }
-
-    // A step before the reopened one takes its previous answer without
-    // being drawn or built again. A step with no previous answer, which a
-    // condition that changes on its own can produce, ends the replay.
-    if ($this->replay !== NULL && $this->replay !== $key && array_key_exists($key, $this->previous)) {
-      $ctx['replayed'] = $this->previous[$key];
-
-      return $ctx;
-    }
-
     /** @var int $depth */
     $depth = $ctx['depth'];
-    $this->replayTo(NULL);
-    $this->journal[] = ['key' => $key, 'depth' => $depth, 'rows' => $this->output->rows(), 'asked' => FALSE];
+    $state = ['previous' => $this->stepBack()->keptInput($key), 'replayed' => $this->stepBack()->startStep($key, $depth)];
 
-    return $ctx;
+    return $ctx + array_filter($state, static fn(mixed $value): bool => $value !== NULL);
   }
 
   /**
@@ -161,47 +90,18 @@ trait PromptyStepBackTrait {
    *   TRUE until the walk reaches the reopened step.
    */
   protected function isReplaying(): bool {
-    return $this->replay !== NULL;
-  }
-
-  /**
-   * Starts or ends the replay, and mutes the output while it runs.
-   *
-   * @param string|null $key
-   *   The step key to replay up to, or NULL to end the replay.
-   */
-  protected function replayTo(?string $key): void {
-    $this->replay = $key;
-    // A replayed step is already on screen.
-    $this->output->mute($key !== NULL);
+    return $this->stepBack()->isReplaying();
   }
 
   /**
    * Erases the steps drawn since the step to reopen, and plans the replay.
-   *
-   * The answers so far are kept as defaults, and the walk that follows
-   * replays the steps before the reopened one without drawing them.
    *
    * @return bool
    *   TRUE when requestBack() chose a step to reopen.
    */
   #[\Override]
   protected function reopenStep(): bool {
-    if ($this->stepBack === NULL) {
-      return FALSE;
-    }
-
-    $entry = $this->journal[$this->stepBack];
-
-    // A skipped step's NULL would replay as a cancellation, and would hide the
-    // answer the step had before it was skipped.
-    $this->previous = array_replace($this->previous, array_filter($this->results, fn(mixed $value): bool => $value !== NULL));
-    $this->output->clearRows($this->output->rows() - $entry['rows']);
-    $this->journal = array_slice($this->journal, 0, $this->stepBack);
-    $this->replayTo($entry['key']);
-    $this->stepBack = NULL;
-
-    return TRUE;
+    return $this->stepBack()->reopen($this->results);
   }
 
   /**
@@ -209,11 +109,7 @@ trait PromptyStepBackTrait {
    */
   #[\Override]
   protected function resetStepBack(): void {
-    $this->journal = [];
-    $this->previous = [];
-    $this->inputs = [];
-    $this->replayTo(NULL);
-    $this->stepBack = NULL;
+    $this->stepBack()->reset();
   }
 
   /**
@@ -221,24 +117,19 @@ trait PromptyStepBackTrait {
    */
   #[\Override]
   public function recordAsked(): void {
-    $last = array_key_last($this->journal);
-
-    if ($last !== NULL) {
-      $this->journal[$last]['asked'] = TRUE;
-    }
+    $this->stepBack()->markAsked();
   }
 
   /**
    * Records the input an asked flow step was accepted with.
    *
    * @param mixed $input
-   *   The input before the widget's transform: the typed text, the focused
-   *   option key, the checked option keys or the focused answer.
+   *   The input before the widget's transform.
    */
   #[\Override]
   public function recordInput(mixed $input): void {
     if ($this->pending !== NULL) {
-      $this->inputs[(string) $this->pending['key']] = $input;
+      $this->stepBack()->keepInput($this->pending['key'], $input);
     }
   }
 

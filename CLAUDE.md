@@ -33,8 +33,8 @@ git-ignored), `PromptyTestTrait.php` (test helper).
                                PromptyFrame, PromptyTable and PromptyBox of the
                                `table-box` module.
   src/Flow/                    PromptyFlowTrait, PromptyFlow, PromptyFlowBase, the
-                               tree traits, PromptyStepBackTrait, their
-                               interfaces, PromptyStepInterface,
+                               tree traits, PromptyStepBack and its trait,
+                               their interfaces, PromptyStepInterface,
                                PromptyInterimStepContext and
                                PromptyStepContext, which has no module tag.
   src/Control/                 PromptyControl, PromptyInputBuffer and
@@ -131,6 +131,10 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   and the seams under "Flow tree"; step back `previousAnswer()`, `requestBack()`, `recordAsked()`,
   `recordInput()`, `backTarget()`, `openStep()`,
   `reopenStep()` and `resetStepBack()`. `PromptyModulesTest` lists them.
+- **Step back** - `PromptyStepBack` holds the journal, the previous answers and
+  inputs, the replay and the requested step, and mutes the output while it
+  replays. `PromptyStepBackTrait` connects the seams to it, and checks
+  `$pending`, because a widget outside a flow step never steps back.
 - **Singleton** - `static::$instance`, never `new Prompty()`.
 - **Widgets** - `text`, `select`, `multiselect`, `suggest`, `confirm`,
   `pause` and `task` always run and return their answer.
