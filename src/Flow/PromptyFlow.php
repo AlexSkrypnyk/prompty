@@ -506,7 +506,7 @@ final class PromptyFlow implements PromptyTasksStepInterface {
         throw new \UnexpectedValueException(sprintf('The arguments of step "%s" have no string "label". A step provider returns named arguments, such as [\'label\' => \'Dessert\'].', $key));
       }
 
-      return static::callWidget($widgets[$widget], $arguments, $runtime, $context);
+      return self::callWidget($widgets[$widget], $arguments, $runtime, $context);
     };
 
     return $this->addStep($key, $call, $step->condition(...));
@@ -786,7 +786,7 @@ final class PromptyFlow implements PromptyTasksStepInterface {
    */
   public function __call(string $name, array $arguments): never {
     // PHP matches method names without case.
-    $module = static::MISSING[strtolower($name)] ?? NULL;
+    $module = self::MISSING[strtolower($name)] ?? NULL;
 
     if ($module === NULL) {
       throw new \Error(sprintf('Call to undefined method PromptyFlow::%s().', $name));
@@ -820,7 +820,7 @@ final class PromptyFlow implements PromptyTasksStepInterface {
     $call = static function (PromptyRuntime $runtime, PromptyStepContext $context) use ($widget, $resolved, $fixed, $outcome): mixed {
       $results = $context->results();
       $arguments = array_map(static fn(mixed $value): mixed => $value instanceof \Closure ? $value($results) : $value, $resolved);
-      $value = static::callWidget($widget, [...$arguments, ...$fixed], $runtime, $context);
+      $value = self::callWidget($widget, [...$arguments, ...$fixed], $runtime, $context);
 
       return $outcome instanceof \Closure ? $outcome($value) : $value;
     };

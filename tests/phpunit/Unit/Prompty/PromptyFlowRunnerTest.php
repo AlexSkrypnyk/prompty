@@ -115,7 +115,7 @@ final class PromptyFlowRunnerTest extends PromptyTestCase {
    */
   #[DataProvider('dataProviderEndsDuringReplay')]
   public function testEndsDuringReplay(\Closure $condition, ?string $expected, string $message): void {
-    $has_stepped_back = FALSE;
+    $backs = new \ArrayObject();
     $steps = [
       $this->step('dish', static fn(): string => 'tart'),
       $this->step('sauce', static function (PromptyRuntime $runtime, PromptyStepContext $context): string {
@@ -123,14 +123,16 @@ final class PromptyFlowRunnerTest extends PromptyTestCase {
         $runtime->output->printLines(['Sauce']);
 
         return 'cream';
-      }, static function () use ($condition, &$has_stepped_back): bool {
-        return !$has_stepped_back || $condition();
-      }),
+      }, static fn(): bool => count($backs) === 0 || $condition()),
       $this->step('table', static fn(): string => '4'),
-      $this->step('note', static function (PromptyRuntime $runtime, PromptyStepContext $context) use (&$has_stepped_back): ?string {
-        $has_stepped_back = $context->requestBack('ctrl-u');
+      $this->step('note', static function (PromptyRuntime $runtime, PromptyStepContext $context) use ($backs): ?string {
+        if (!$context->requestBack('ctrl-u')) {
+          return 'hot';
+        }
 
-        return $has_stepped_back ? NULL : 'hot';
+        $backs->append('note');
+
+        return NULL;
       }),
     ];
 

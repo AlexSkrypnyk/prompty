@@ -62,8 +62,8 @@ final class PromptyModulesTest extends PromptyTestCase {
   /**
    * Assert that each public method of a class is documented in 1 place.
    *
-   * An interface declares the method, or the method documents itself. One with a
-   * module tag always documents itself.
+   * An interface declares the method, or the method documents itself. A method
+   * with a module tag always documents itself.
    *
    * PHP does not compare parameter names, and callers pass arguments by name,
    * so the names are compared here.
@@ -342,6 +342,9 @@ final class PromptyModulesTest extends PromptyTestCase {
    *
    * @param array<string, string> $methods
    *   The module of each method, keyed by the method name.
+   *
+   * @return \Iterator<string, array{string, string}>
+   *   The method and its module, keyed by the method name.
    */
   protected static function leftOut(array $methods): \Iterator {
     foreach ($methods as $method => $module) {
