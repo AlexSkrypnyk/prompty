@@ -403,16 +403,11 @@ class PromptyText {
    *   pictograph, and for the second regional indicator of a flag.
    */
   protected function joinsCluster(string $cluster, string $char): bool {
-    if (preg_match('/^[\p{M}\x{200D}]$/u', $char) === 1) {
-      return TRUE;
-    }
-
-    // The first character and the end decide. Matching the whole cluster for
-    // each character takes quadratic time. A space stands for the rest.
-    $first = substr($cluster, 0, ord($cluster) < 0xF0 ? 3 : 4);
-    $end = str_ends_with($cluster, "\u{200D}") ? "\u{200D}" : ($first === $cluster ? '' : ' ');
-
-    return preg_match(static::EMOJI_PATTERN, $first . $end . $char) === 1;
+    // A cluster never breaks, so its size has a limit. The longest emoji
+    // sequence is 35 bytes, and a letter takes up to 3 spacing marks.
+    return strlen($cluster) < 64
+      && (preg_match('/^[\p{M}\x{200D}]$/u', $char) === 1 || preg_match(static::EMOJI_PATTERN, $cluster . $char) === 1)
+      && $this->clusterWidth($cluster . $char) <= 4;
   }
 
   /**

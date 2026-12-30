@@ -82,6 +82,7 @@ final class PromptyWrapTest extends PromptyTestCase {
     yield 'letter with a joiner and an emoji' => ["a\u{200D}\u{1F373}", 3];
     yield 'narrow emoji with a joiner' => ["\u{2764}\u{FE0F}\u{200D}\u{1F525}", 2];
     yield 'joined emoji with skin tones' => ["\u{1F469}\u{1F3FD}\u{200D}\u{1F91D}\u{200D}\u{1F469}\u{1F3FB}", 2];
+    yield 'longest emoji sequence' => ["\u{1F469}\u{1F3FD}\u{200D}\u{2764}\u{FE0F}\u{200D}\u{1F48B}\u{200D}\u{1F468}\u{1F3FD}", 2];
     yield 'letter and a skin tone' => ["a\u{1F3FD}", 3];
     yield 'space and a skin tone' => [" \u{1F3FD}", 3];
     yield 'color sequence inside a flag' => ["\u{1F1FA}\033[2m\u{1F1E6}", 2];
@@ -170,16 +171,38 @@ final class PromptyWrapTest extends PromptyTestCase {
   }
 
   /**
-   * Tests that the time to measure and wrap 1 cluster grows with its length.
+   * Tests that characters that keep joining wrap at the width, and in time.
+   *
+   * @param string $first
+   *   The first character.
+   * @param string $joined
+   *   The text that joins it, which is repeated.
    */
-  public function testLongClusterIsFast(): void {
+  #[DataProvider('dataProviderWrapLongCluster')]
+  public function testWrapLongCluster(string $first, string $joined): void {
     $printer = $this->promptyRuntime($this->createInstance(['width' => 40]))->text;
-    $cluster = "\u{1F469}" . str_repeat("\u{200D}\u{1F373}", 40000);
+    $text = $first . str_repeat($joined, 20000);
     $start = hrtime(TRUE);
+    $width = $printer->displayWidth($text);
+    $rows = $printer->wrapWithin('', $text, '', 10, 10);
 
-    $this->assertSame(2, $printer->displayWidth($cluster));
-    $this->assertCount(1, $printer->wrap('', $cluster, ''));
     $this->assertLessThan(3, (hrtime(TRUE) - $start) / 1e9);
+    $this->assertSame($text, implode('', $rows));
+    $this->assertSame($width, array_sum(array_map($printer->displayWidth(...), $rows)));
+
+    foreach (array_unique($rows) as $row) {
+      $this->assertLessThanOrEqual(10, $printer->displayWidth($row));
+    }
+  }
+
+  public static function dataProviderWrapLongCluster(): \Iterator {
+    yield 'spacing marks' => ["\u{0915}", "\u{093F}"];
+    yield 'spacing marks after a wide character' => ["\u{65E5}", "\u{093F}"];
+    yield 'combining marks' => ['e', "\u{0301}"];
+    yield 'joined emoji' => ["\u{1F469}", "\u{200D}\u{1F373}"];
+    yield 'joined narrow emoji' => ["\u{2764}", "\u{200D}\u{2764}"];
+    yield 'skin tones' => ["\u{1F44D}", "\u{1F3FD}"];
+    yield 'joiners' => ['a', "\u{200D}"];
   }
 
   /**
