@@ -250,7 +250,7 @@ final class EmbedModulesTest extends EmbedTestCase {
       yield 'output, ' . $mode => ['output', $is_compact, '', []];
 
       foreach ($types as $form => $type) {
-        yield 'interface used as a type, ' . $form . ', ' . $mode => ['slim', $is_compact, sprintf("\n  public function soup(%s \$soup): void {\n  }\n\n", $type), ['PromptyStepInterface', 'PromptyFlowInterface']];
+        yield 'interface used as a type, ' . $form . ', ' . $mode => ['slim', $is_compact, sprintf("\n  public function soup(%s \$soup): void {\n  }\n\n", $type), ['PromptyFlowInterface', 'PromptyStepInterface']];
       }
     }
   }
