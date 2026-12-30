@@ -32,6 +32,11 @@ class PromptyFlowStep extends PromptyStepContext {
   protected array $step;
 
   /**
+   * The key of the step.
+   */
+  protected string $key;
+
+  /**
    * The steps after it at the same depth.
    *
    * @var list<array<string, mixed>>
@@ -93,7 +98,11 @@ class PromptyFlowStep extends PromptyStepContext {
     $this->place = $place;
     $this->results = $results;
 
-    $value = getenv($runtime->settings->current()->envPrefix . strtoupper($this->key()));
+    /** @var string $key */
+    $key = $step['__key'];
+    $this->key = $key;
+
+    $value = getenv($runtime->settings->current()->envPrefix . strtoupper($key));
     $this->discovered = $value === FALSE ? NULL : $value;
   }
 
@@ -158,7 +167,7 @@ class PromptyFlowStep extends PromptyStepContext {
    */
   #[\Override]
   public function previous(mixed $default, \Closure $accepts): mixed {
-    return $this->hasPrevious($accepts) ? $this->stepBack->keptInput($this->key()) : $default;
+    return $this->hasPrevious($accepts) ? $this->stepBack->keptInput($this->key) : $default;
   }
 
   /**
@@ -166,7 +175,7 @@ class PromptyFlowStep extends PromptyStepContext {
    */
   #[\Override]
   public function hasPrevious(\Closure $accepts): bool {
-    $input = $this->stepBack->keptInput($this->key());
+    $input = $this->stepBack->keptInput($this->key);
 
     return $input !== NULL && $accepts($input);
   }
@@ -184,7 +193,7 @@ class PromptyFlowStep extends PromptyStepContext {
    */
   #[\Override]
   public function recordInput(mixed $input): void {
-    $this->stepBack->keepInput($this->key(), $input);
+    $this->stepBack->keepInput($this->key, $input);
   }
 
   /**
@@ -201,16 +210,6 @@ class PromptyFlowStep extends PromptyStepContext {
   #[\Override]
   public function requestBack(string $key): bool {
     return $this->stepBack->request($key);
-  }
-
-  /**
-   * Returns the key of the step.
-   */
-  protected function key(): string {
-    /** @var string $key */
-    $key = $this->step['__key'];
-
-    return $key;
   }
 
 }
