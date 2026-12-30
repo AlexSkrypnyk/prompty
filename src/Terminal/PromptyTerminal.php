@@ -9,7 +9,7 @@ namespace AlexSkrypnyk\Prompty;
  *
  * A session is the time in which keys are read. The caller that begins one
  * finishes it, so a widget that runs inside a flow leaves the terminal as the
- * flow set it up.
+ * flow set it up. While a session is suspended, another one can begin.
  *
  * @prompty-internal
  */
@@ -44,9 +44,15 @@ class PromptyTerminal {
   protected \Closure $write;
 
   /**
-   * Whether a session is running.
+   * The number of sessions running, each begun while the one before it was
+   * suspended.
    */
-  protected bool $isActive = FALSE;
+  protected int $sessions = 0;
+
+  /**
+   * Whether raw mode is left until resume() is called.
+   */
+  protected bool $isSuspended = FALSE;
 
   /**
    * The settings that raw mode replaced, or NULL outside raw mode.
@@ -82,7 +88,7 @@ class PromptyTerminal {
   }
 
   /**
-   * Begins a session, unless one is running.
+   * Begins a session, unless one is running and not suspended.
    *
    * @param bool $is_raw
    *   Whether to enter raw mode and hide the cursor. Nothing changes when
@@ -93,7 +99,14 @@ class PromptyTerminal {
    *   when an outer caller owns it.
    */
   public function begin(bool $is_raw): bool {
-    if ($this->isActive) {
+    if ($this->isSuspended && $is_raw) {
+      $this->resume();
+      $this->sessions++;
+
+      return TRUE;
+    }
+
+    if ($this->sessions > 0) {
       return FALSE;
     }
 
@@ -105,58 +118,80 @@ class PromptyTerminal {
       $this->saved = $saved;
       $this->enterRawMode();
       // A fatal error skips the caller's finally.
-      register_shutdown_function($this->restore(...));
+      register_shutdown_function($this->release(...));
     }
 
-    $this->isActive = TRUE;
+    $this->sessions++;
 
     return TRUE;
   }
 
   /**
-   * Restores the terminal and ends the session.
+   * Ends the session and leaves the terminal as it was before begin().
    *
    * @prompty-module input
    */
   public function finish(): void {
-    $this->isActive = FALSE;
-    $this->restore();
+    // Counted before the terminal is touched, because an output target can
+    // throw.
+    if (--$this->sessions > 0) {
+      $this->suspend();
+
+      return;
+    }
+
+    $this->release();
   }
 
   /**
    * Checks whether a session is running.
    */
   public function isActive(): bool {
-    return $this->isActive;
+    return $this->sessions > 0;
   }
 
   /**
-   * Leaves raw mode and shows the cursor, without ending the session.
+   * Leaves raw mode without ending the session.
+   *
+   * The outermost session also shows the cursor. A later one leaves the
+   * terminal suspended for the session around it.
+   *
+   * @prompty-module input
    */
   public function restore(): void {
-    if ($this->saved === NULL) {
+    if ($this->sessions > 1) {
+      $this->suspend();
+
       return;
     }
 
-    $this->suspend();
-    $this->saved = NULL;
-    $this->showCursor();
+    $this->release();
   }
 
   /**
    * Leaves raw mode until resume() is called.
+   *
+   * @return bool
+   *   TRUE when the caller has to call resume(). FALSE outside raw mode, or
+   *   when an outer caller suspended it.
    */
-  public function suspend(): void {
-    if ($this->saved !== NULL) {
-      $this->stty($this->saved);
+  public function suspend(): bool {
+    if ($this->saved === NULL || $this->isSuspended) {
+      return FALSE;
     }
+
+    $this->stty($this->saved);
+    $this->isSuspended = TRUE;
+
+    return TRUE;
   }
 
   /**
    * Enters raw mode again after suspend().
    */
   public function resume(): void {
-    if ($this->saved !== NULL) {
+    if ($this->isSuspended) {
+      $this->isSuspended = FALSE;
       $this->enterRawMode();
     }
   }
@@ -239,6 +274,20 @@ class PromptyTerminal {
     // sized reports 0 columns.
     return preg_match('/^\d+ ([1-9]\d*)$/', $this->stty('size'), $matches) === 1 ? (int) $matches[1] : static::DEFAULT_COLUMNS;
     // @codeCoverageIgnoreEnd
+  }
+
+  /**
+   * Restores the settings that raw mode replaced and shows the cursor.
+   */
+  protected function release(): void {
+    if ($this->saved === NULL) {
+      return;
+    }
+
+    $this->suspend();
+    $this->saved = NULL;
+    $this->isSuspended = FALSE;
+    $this->showCursor();
   }
 
   /**

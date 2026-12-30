@@ -86,11 +86,61 @@ final class PromptyTerminalTest extends PromptyTestCase {
     $terminal->begin(TRUE);
     $this->log->exchangeArray([]);
 
-    $terminal->suspend();
+    $this->assertTrue($terminal->suspend());
+    $this->assertFalse($terminal->suspend(), 'Only the first caller resumes.');
+    $terminal->resume();
     $terminal->resume();
 
     $this->assertTrue($terminal->isActive());
     $this->assertSame(['stty cooked', self::RAW], $this->log->getArrayCopy());
+  }
+
+  /**
+   * Tests a flow that runs inside the action of another flow's task.
+   */
+  #[DataProvider('dataProviderSessionInsideSuspendedOne')]
+  public function testSessionInsideSuspendedOne(bool $has_failed): void {
+    $terminal = $this->createTerminal('cooked');
+    $terminal->begin(TRUE);
+    $terminal->suspend();
+    $this->log->exchangeArray([]);
+
+    $this->assertFalse($terminal->begin(FALSE), 'A session that reads no keys leaves the terminal suspended.');
+    $this->assertTrue($terminal->begin(TRUE));
+    $this->assertFalse($terminal->begin(TRUE));
+    $this->assertSame([self::RAW], $this->log->exchangeArray([]));
+
+    if ($has_failed) {
+      $terminal->restore();
+    }
+
+    $terminal->finish();
+    $this->assertTrue($terminal->isActive());
+    $this->assertSame(['stty cooked'], $this->log->exchangeArray([]));
+
+    $terminal->resume();
+    $this->assertSame([self::RAW], $this->log->exchangeArray([]));
+
+    $terminal->finish();
+    $this->assertFalse($terminal->isActive());
+    $this->assertSame(['stty cooked', "\033[?25h"], $this->log->getArrayCopy());
+  }
+
+  public static function dataProviderSessionInsideSuspendedOne(): \Iterator {
+    yield 'finished' => [FALSE];
+    yield 'restored for an exception, then finished' => [TRUE];
+  }
+
+  public function testReleaseWhileSuspendedShowsTheCursor(): void {
+    $terminal = $this->createTerminal('cooked');
+    $terminal->begin(TRUE);
+    $terminal->suspend();
+    $this->log->exchangeArray([]);
+
+    // What the shutdown function calls when the action ends the script.
+    $this->callProtected($terminal, 'release');
+
+    $this->assertSame(["\033[?25h"], $this->log->getArrayCopy());
   }
 
   public function testRestoreKeepsTheSessionAndRunsOnce(): void {
