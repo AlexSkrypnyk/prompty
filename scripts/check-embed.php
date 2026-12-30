@@ -30,8 +30,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/lib/script.php';
 require_once __DIR__ . '/lib/embed-library.php';
 
-// The script each edition runs. The slim edition draws no step numbers, and the
-// output edition has no flow to ask with.
+// The script each edition runs. The output edition has no flow to ask with.
 define('SCRIPTS', [
   EMBED_FULL_EDITION => 'playground/05-flows-embed.php',
   'slim' => 'starter.php',

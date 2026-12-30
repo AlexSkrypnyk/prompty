@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('functional')]
 final class EmbedModulesTest extends EmbedTestCase {
 
-  protected const string ALL = 'base,input,text,select,multiselect,suggest,confirm,pause,legend,flow,flow-tree,step-back,tasks,table-box';
+  protected const string ALL = 'base,input,text,select,multiselect,suggest,confirm,pause,flow,tasks,table-box';
 
   protected const string SLIM = 'base,input,text,select,multiselect,confirm,flow';
 
@@ -49,9 +49,9 @@ final class EmbedModulesTest extends EmbedTestCase {
 
     yield '--with alone' => [['--with=tasks'], self::ALL];
 
-    yield '--without alone' => [['--without=legend,step-back'], 'base,input,text,select,multiselect,suggest,confirm,pause,flow,flow-tree,tasks,table-box'];
+    yield '--without alone' => [['--without=suggest,tasks'], 'base,input,text,select,multiselect,confirm,pause,flow,table-box'];
 
-    yield 'edition and --with' => [['--edition=slim', '--with=step-back,legend'], 'base,input,text,select,multiselect,confirm,legend,flow,step-back'];
+    yield 'edition and --with' => [['--edition=slim', '--with=tasks,pause'], 'base,input,text,select,multiselect,confirm,pause,flow,tasks'];
 
     yield 'edition and --without' => [['--edition=slim', '--without=multiselect'], 'base,input,text,select,confirm,flow'];
 
@@ -96,7 +96,7 @@ final class EmbedModulesTest extends EmbedTestCase {
   }
 
   public static function dataProviderErrors(): \Iterator {
-    $known = 'The modules in the class file are: base, input, text, select, multiselect, suggest, confirm, pause, legend, flow, flow-tree, step-back, tasks, table-box.';
+    $known = 'The modules in the class file are: base, input, text, select, multiselect, suggest, confirm, pause, flow, tasks, table-box.';
 
     yield 'unknown edition' => [['--edition=soup'], 'Error: Unknown edition "soup". The editions are: full, slim, output.'];
 
@@ -108,9 +108,9 @@ final class EmbedModulesTest extends EmbedTestCase {
 
     yield 'dependency left out' => [['--edition=slim', '--without=select'], 'Error: Module "multiselect" needs "select", which the set leaves out.'];
 
-    yield 'flow left out' => [['--without=flow,step-back'], 'Error: Module "flow-tree" needs "flow", which the set leaves out.'];
+    yield 'input left out' => [['--edition=slim', '--without=input,text,select,multiselect,confirm'], 'Error: Module "flow" needs "input", which the set leaves out.'];
 
-    yield 'module both added and left out' => [['--edition=slim', '--with=tasks,legend', '--without=tasks'], 'Error: Module "tasks" is in both --with and --without.'];
+    yield 'module both added and left out' => [['--edition=slim', '--with=tasks,pause', '--without=tasks'], 'Error: Module "tasks" is in both --with and --without.'];
 
     yield 'base left out' => [['--without=base'], 'Error: Module "base" is in every build, so --without cannot leave it out.'];
 
@@ -129,7 +129,7 @@ final class EmbedModulesTest extends EmbedTestCase {
     file_put_contents($source, $content);
     $target = $this->prepareTarget('in/starter.php');
 
-    $this->assertEmbedFails('Error: Modules "legend" and "tasks" both override Prompty::renderLegend(). Only 1 module can override a method.', '--source', $source, $flag, $target);
+    $this->assertEmbedFails('Error: Modules "input" and "tasks" both override Prompty::renderLegend(). Only 1 module can override a method.', '--source', $source, $flag, $target);
 
     $this->assertSame([$target], glob(self::$tmp . '/in/*'));
   }
@@ -245,12 +245,12 @@ final class EmbedModulesTest extends EmbedTestCase {
     foreach (['min' => FALSE, 'compact' => TRUE] as $mode => $is_compact) {
       yield 'full, ' . $mode => ['full', $is_compact, '', ['PromptyStepInterface']];
 
-      yield 'slim, ' . $mode => ['slim', $is_compact, '', []];
+      yield 'slim, ' . $mode => ['slim', $is_compact, '', ['PromptyStepInterface']];
 
       yield 'output, ' . $mode => ['output', $is_compact, '', []];
 
       foreach ($types as $form => $type) {
-        yield 'interface used as a type, ' . $form . ', ' . $mode => ['slim', $is_compact, sprintf("\n  public function soup(%s \$soup): void {\n  }\n\n", $type), ['PromptyFlowInterface']];
+        yield 'interface used as a type, ' . $form . ', ' . $mode => ['slim', $is_compact, sprintf("\n  public function soup(%s \$soup): void {\n  }\n\n", $type), ['PromptyStepInterface', 'PromptyFlowInterface']];
       }
     }
   }
@@ -330,11 +330,11 @@ final class EmbedModulesTest extends EmbedTestCase {
     $source = $this->buildSource();
     $target = $this->prepareTarget('in/starter.php');
     $this->runEmbed(...$this->withMode($is_compact, ['--no-verify', '--no-payload-file', '--source', $source, $target]));
-    file_put_contents($target, str_replace(',flow,flow-tree,', ',flow,', $this->readFile($target)));
+    file_put_contents($target, str_replace(',tasks,table-box ', ',tasks ', $this->readFile($target)));
     $before = $this->readFile($target);
 
     if ($expected === NULL) {
-      $this->assertEmbedFails('Error: Module "flow-tree" holds code that the script has, and the start marker does not list it. Pass --with=flow-tree to keep the code, or --without=flow-tree to leave it out.', '--source', $source, ...[...$flags, $target]);
+      $this->assertEmbedFails('Error: Module "table-box" holds code that the script has, and the start marker does not list it. Pass --with=table-box to keep the code, or --without=table-box to leave it out.', '--source', $source, ...[...$flags, $target]);
       $this->assertSame($before, $this->readFile($target));
       $this->assertSame([$target], glob(self::$tmp . '/in/*'));
 
@@ -350,16 +350,16 @@ final class EmbedModulesTest extends EmbedTestCase {
   }
 
   public static function dataProviderReEmbedOfMovedCode(): \Iterator {
-    $without = str_replace(',flow-tree', '', self::ALL);
+    $without = str_replace(',table-box', '', self::ALL);
 
     foreach (['min' => FALSE, 'compact' => TRUE] as $mode => $is_compact) {
       yield 'no flag, ' . $mode => [[], NULL, $is_compact];
 
-      yield 'another module left out, ' . $mode => [['--without=legend'], NULL, $is_compact];
+      yield 'another module left out, ' . $mode => [['--without=pause'], NULL, $is_compact];
 
-      yield '--with, ' . $mode => [['--with=flow-tree'], self::ALL, $is_compact];
+      yield '--with, ' . $mode => [['--with=table-box'], self::ALL, $is_compact];
 
-      yield '--without, ' . $mode => [['--without=flow-tree'], $without, $is_compact];
+      yield '--without, ' . $mode => [['--without=table-box'], $without, $is_compact];
 
       yield '--edition=full, ' . $mode => [['--edition=full'], self::ALL, $is_compact];
 
@@ -395,7 +395,7 @@ final class EmbedModulesTest extends EmbedTestCase {
     $this->assertEmbedFails('FAIL  The embedded code does not match a rebuild', '--check', $target, '--sums', $sums, '--source', $source);
 
     // Another valid list of modules.
-    file_put_contents($target, (string) preg_replace('/ modules=\S+/', ' modules=base,legend', $embedded));
+    file_put_contents($target, (string) preg_replace('/ modules=\S+/', ' modules=base,tasks', $embedded));
     $this->assertEmbedFails('FAIL  The embedded code does not match a rebuild', '--check', $target, '--sums', $sums, '--source', $source);
 
     // A class file that differs from the release.
@@ -427,6 +427,71 @@ final class EmbedModulesTest extends EmbedTestCase {
   }
 
   public static function dataProviderStarterRunsOnSlim(): \Iterator {
+    yield 'required file' => [NULL];
+
+    yield 'min embed' => [FALSE];
+
+    yield 'compact embed' => [TRUE];
+  }
+
+  /**
+   * Tests that a slim build runs a flow with every feature of the flow module.
+   *
+   * The keys pick a starter, step back from the last question and pick a main,
+   * so only a build that steps back and nests asks for the method.
+   */
+  #[DataProvider('dataProviderSlimRunsWholeFlow')]
+  public function testSlimRunsWholeFlow(?bool $is_compact): void {
+    $source = $this->buildSource('slim', '--edition=slim');
+    $target = $this->prepareScript(<<<'PHP'
+      Prompty::configure(unicode: FALSE, ansi: FALSE, width: 80);
+      $send = new class() implements PromptyStepInterface {
+        public function key(): string { return 'send'; }
+        public function widget(): string { return 'confirm'; }
+        public function arguments(array $results): array { return ['label' => 'Send order?', 'description' => 'Course: ' . $results['course']]; }
+        public function condition(array $results): bool { return TRUE; }
+      };
+      $results = Prompty::flow()
+        ->section('The dish')
+        ->text('dish', 'Dish name')
+        ->note('The kitchen opens at 5pm.')
+        ->select('course', 'Course', options: ['starter' => 'Starter', 'main' => 'Main'])
+        ->children()
+          ->select('method', 'Method', options: ['baked' => 'Baked', 'poached' => 'Poached'])
+          ->when(fn(array $results): bool => $results['course'] === 'main')
+        ->end()
+        ->add($send)
+        ->run(numbering: TRUE, legend: TRUE);
+      echo 'Answers: ' . json_encode($results) . PHP_EOL;
+      PHP);
+
+    if ($is_compact === NULL) {
+      $imports = sprintf("require %s;\nuse AlexSkrypnyk\\Prompty\\Prompty;\nuse AlexSkrypnyk\\Prompty\\PromptyStepInterface;", var_export($source, TRUE));
+      file_put_contents($target, str_replace("// @embed-start\n// @embed-end", $imports, $this->readFile($target)));
+    }
+    else {
+      $this->runEmbed(...$this->withMode($is_compact, ['--no-killswitch', '--source', $source, $target]));
+      unlink($source);
+      $this->assertSame(self::SLIM, $this->readMarker($target)['modules']);
+    }
+
+    $output = $this->runScript($target, $this->keys(
+      'pear tart', self::KEYS['ENTER'],
+      self::KEYS['ENTER'],
+      "\x15",
+      self::KEYS['DOWN'], self::KEYS['ENTER'],
+      self::KEYS['ENTER'],
+      self::KEYS['ENTER'],
+    ));
+
+    $this->assertStringContainsString('Answers: {"dish":"pear tart","course":"main","method":"baked","send":true}', $output);
+
+    foreach (['The dish', 'The kitchen opens at 5pm.', '+  Dish name (1)', '+  Course (2)', '|  +  Method (2.1)', '+  Send order? (3)', 'Course: starter', 'Course: main', 'up/down move - enter confirm - ctrl+u back'] as $text) {
+      $this->assertStringContainsString($text, $output);
+    }
+  }
+
+  public static function dataProviderSlimRunsWholeFlow(): \Iterator {
     yield 'required file' => [NULL];
 
     yield 'min embed' => [FALSE];
@@ -470,15 +535,9 @@ final class EmbedModulesTest extends EmbedTestCase {
         public function arguments(array $results): array { return ['label' => 'Dish name', 'options' => ['pear tart']]; }
         public function condition(array $results): bool { return TRUE; }
       })->run();
-      PHP, 'Prompty::suggest() is in the "suggest"' . $hint . 'suggest and any module it needs', ['--with=flow-tree']];
+      PHP, 'Prompty::suggest() is in the "suggest"' . $hint . 'suggest and any module it needs'];
 
-    yield 'children' => ["Prompty::flow()->confirm('dessert', 'Add dessert?')->children()->text('dish', 'Dish name')->end()->run();", 'PromptyFlow::children() is in the "flow-tree"' . $hint . 'flow-tree and any module it needs'];
-
-    yield 'flow note' => ["Prompty::flow()->note('Soup is off')->run();", 'PromptyFlow::note() is in the "flow-tree"' . $hint . 'flow-tree and any module it needs'];
-
-    yield 'numbering' => ["Prompty::configure(unicode: FALSE, ansi: FALSE); Prompty::flow()->text('dish', 'Dish name', default: 'soup')->run(numbering: TRUE, interactive: FALSE);", '+  Dish name' . PHP_EOL];
-
-    yield 'numbering with flow-tree' => ["Prompty::configure(unicode: FALSE, ansi: FALSE); Prompty::flow()->text('dish', 'Dish name', default: 'soup')->run(numbering: TRUE, interactive: FALSE);", '+  Dish name (1)' . PHP_EOL, ['--with=flow-tree']];
+    yield 'flow' => ["Prompty::flow();", 'Prompty::flow() is in the "flow"' . $hint . 'flow and any module it needs', ['--without=flow']];
 
     yield 'has()' => ["echo json_encode([Prompty::has('text'), Prompty::has('tasks'), Prompty::has('soup')]);", '[true,false,false]'];
 

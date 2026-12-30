@@ -76,7 +76,6 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:confirm')]
-  #[Group('module:flow-tree')]
   public function testRejectsChildKey(): void {
     $this->captureOutputThrows(\InvalidArgumentException::class, $this->rejection('with-dash'), function (): void {
       Prompty::flow()
@@ -91,7 +90,6 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
   #[DataProvider('dataProviderRejectsDuplicateKey')]
   #[Group('module:text')]
   #[Group('module:confirm')]
-  #[Group('module:flow-tree')]
   public function testRejectsDuplicateKey(string $key, \Closure $build): void {
     $message = sprintf('Step "%s" appears more than once in the flow. Each answer is stored under its step key, so a later step would overwrite the earlier answer in the results.', $key);
 
@@ -131,7 +129,6 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:confirm')]
-  #[Group('module:flow-tree')]
   public function testAcceptsDistinctKeysAcrossNesting(): void {
     $result = NULL;
     $this->captureOutput(function () use (&$result): void {
@@ -216,7 +213,6 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:confirm')]
-  #[Group('module:flow-tree')]
   public function testConditionNeverSeesMissingEarlierAnswer(): void {
     $this->setEnvVars(['course' => 'yes', 'childa' => 'x', 'childb' => 'y']);
 
@@ -238,7 +234,6 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:confirm')]
-  #[Group('module:flow-tree')]
   public function testFlowCompletesWhenWarningsBecomeExceptions(): void {
     $this->setEnvVars(['course' => 'yes', 'childa' => 'x', 'childb' => 'y']);
 
@@ -263,7 +258,6 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
   #[DataProvider('dataProviderTreeReflectsConditionalSiblingVisibility')]
   #[Group('module:text')]
   #[Group('module:confirm')]
-  #[Group('module:flow-tree')]
   public function testTreeReflectsConditionalSiblingVisibility(string $childa, ?string $childb, array $contains, array $not_contains): void {
     $env = ['course' => 'yes', 'childa' => $childa];
     $expected = ['course' => TRUE, 'childa' => $childa, 'childb' => $childb];
@@ -298,7 +292,6 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
   }
 
   #[Group('module:text')]
-  #[Group('module:flow-tree')]
   public function testStoredResultSettlesTheConnector(): void {
     $p = $this->createAndSetInstance(['unicode' => FALSE], TRUE);
     $this->setEnvVars(['childa' => 'x', 'grandchild' => 'g']);
@@ -353,7 +346,6 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
 
   #[Group('module:text')]
   #[Group('module:confirm')]
-  #[Group('module:flow-tree')]
   public function testChildConditionReadingHiddenStepIsTheCallersToGuard(): void {
     $this->setEnvVars(['course' => 'yes', 'childa' => 'z', 'childc' => 'c']);
 
@@ -501,45 +493,43 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
       NULL,
     ];
 
-    if (Prompty::has('flow-tree')) {
-      yield 'children resolve after the parent' => [
-        ['parent' => ['value' => 'parent-val', 'children' => ['child1' => 'child1-val', 'child2' => 'child2-val']]],
-        [],
-        0,
-        'done',
-        ['parent' => 'parent-val', 'child1' => 'child1-val', 'child2' => 'child2-val'],
-        [],
-        NULL,
-      ];
+    yield 'children resolve after the parent' => [
+      ['parent' => ['value' => 'parent-val', 'children' => ['child1' => 'child1-val', 'child2' => 'child2-val']]],
+      [],
+      0,
+      'done',
+      ['parent' => 'parent-val', 'child1' => 'child1-val', 'child2' => 'child2-val'],
+      [],
+      NULL,
+    ];
 
-      yield 'separator drawn before a visible child' => [
-        [
-          'parent' => [
-            'value' => 'parent-val',
-            'children' => [
-              'visible_child' => ['value' => 'visible', 'condition' => fn($r): bool => ($r['parent'] ?? '') === 'parent-val'],
-              'hidden_child' => ['value' => 'hidden', 'condition' => fn($r): false => FALSE],
-            ],
+    yield 'separator drawn before a visible child' => [
+      [
+        'parent' => [
+          'value' => 'parent-val',
+          'children' => [
+            'visible_child' => ['value' => 'visible', 'condition' => fn($r): bool => ($r['parent'] ?? '') === 'parent-val'],
+            'hidden_child' => ['value' => 'hidden', 'condition' => fn($r): false => FALSE],
           ],
         ],
-        [],
-        0,
-        'done',
-        ['visible_child' => 'visible', 'hidden_child' => NULL],
-        [],
-        "|  |\n",
-      ];
+      ],
+      [],
+      0,
+      'done',
+      ['visible_child' => 'visible', 'hidden_child' => NULL],
+      [],
+      "|  |\n",
+    ];
 
-      yield 'no separator when every child is hidden' => [
-        ['parent' => ['value' => 'parent-val', 'children' => ['child' => ['value' => 'nope', 'condition' => fn($r): false => FALSE]]]],
-        [],
-        0,
-        'done',
-        ['parent' => 'parent-val', 'child' => NULL],
-        [],
-        '',
-      ];
-    }
+    yield 'no separator when every child is hidden' => [
+      ['parent' => ['value' => 'parent-val', 'children' => ['child' => ['value' => 'nope', 'condition' => fn($r): false => FALSE]]]],
+      [],
+      0,
+      'done',
+      ['parent' => 'parent-val', 'child' => NULL],
+      [],
+      '',
+    ];
 
     yield 'cancelled step stops the walk' => [
       ['name' => 'my-app', 'cancelled' => NULL, 'unreached' => 'should-not-run'],
@@ -551,17 +541,15 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
       NULL,
     ];
 
-    if (Prompty::has('flow-tree')) {
-      yield 'cancelled child stops the walk' => [
-        ['parent' => ['value' => 'parent-val', 'children' => ['child' => NULL]]],
-        [],
-        0,
-        'cancelled',
-        ['parent' => 'parent-val'],
-        ['child'],
-        NULL,
-      ];
-    }
+    yield 'cancelled child stops the walk' => [
+      ['parent' => ['value' => 'parent-val', 'children' => ['child' => NULL]]],
+      [],
+      0,
+      'cancelled',
+      ['parent' => 'parent-val'],
+      ['child'],
+      NULL,
+    ];
 
     yield 'hidden last sibling leaves the previous one as last visible' => [
       ['child1' => 'val1', 'child2' => 'val2', 'child3' => ['value' => 'val3', 'condition' => fn($r): false => FALSE]],
@@ -585,7 +573,6 @@ final class PromptyWalkFlowTest extends PromptyTestCase {
   }
 
   #[DataProvider('dataProviderWalkFlowNumbering')]
-  #[Group('module:flow-tree')]
   public function testWalkFlowNumbering(string $number_prefix, int $step_index, string $expected_number): void {
     $p = $this->createAndSetInstance();
 

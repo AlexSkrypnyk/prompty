@@ -14,7 +14,7 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 ## Architecture
 
 - **Source layout** - `src/Prompty.php` is the composed class. Every other file
-  is in the folder of its module: `src/FlowTree/` for `flow-tree`, and
+  is in the folder of its module: `src/TableBox/` for `table-box`, and
   `src/Base/` for a file with no module tag. `scripts/build.php` rejects a file
   in another folder. Folders are not namespaces: every file stays in
   `AlexSkrypnyk\Prompty`, because `embed.php` handles 1 namespace.
@@ -23,19 +23,18 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   src/Prompty.php              The composed class.
   src/Base/                    PromptySeams, PromptyBase, PromptyInterface,
                                PromptyManifestInterface.
-  src/Flow/                    PromptyFlowTrait, PromptyFlow, PromptyFlowBase and
-                               their interfaces.
-  src/FlowTree/                The tree traits, their interface and
-                               PromptyStepInterface.
-  src/Control/                 PromptyControl, PromptyInputBuffer and
-                               PromptyInputTrait, all of the `input` module.
+  src/Flow/                    PromptyFlowTrait, PromptyFlow, PromptyFlowBase, the
+                               tree traits, PromptyStepBackTrait, their
+                               interfaces and PromptyStepInterface.
+  src/Control/                 PromptyControl, PromptyInputBuffer,
+                               PromptyInputTrait and PromptyLegendTrait, all of
+                               the `input` module.
   src/Control/<Name>/          Prompty<Name>Control, Prompty<Name>Trait and
                                Prompty<Name>StepTrait. Select/ also has
                                PromptyOptionsControl.
   src/Tasks/                   PromptyTasksTrait, PromptyTasksStepTrait and an
                                interface for each.
   src/TableBox/                PromptyTableBoxTrait and its interface.
-  src/Legend/, src/StepBack/   1 trait. These modules add no public method.
   ```
 
 - **Controls** - `text`, `select`, `multiselect`, `suggest`, `confirm` and
@@ -67,17 +66,19 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 - **Interfaces in payloads** - `embed_payload()` drops an interface that only
   the library's own classes name (`embed_source_without_contracts()`), because
   a payload runs the same without them. An interface used as a type stays.
-- **Modules** - `Prompty` is `PromptyBase` plus 1 trait per module: `input`,
-  `text`, `select`, `multiselect`, `suggest`, `confirm`, `pause`, `legend`,
-  `flow`, `flow-tree`, `step-back`, `tasks` and `table-box`, in
-  `Prompty<Module>Trait`. `PromptyFlow` is `PromptyFlowBase` plus 1
-  `Prompty<Module>StepTrait` for `flow-tree` and for each widget module. State that more than 1 module reads, such as `$pending`,
+- **Modules** - `Prompty` is `PromptyBase` plus the traits of each module:
+  `input`, `text`, `select`, `multiselect`, `suggest`, `confirm`, `pause`,
+  `flow`, `tasks` and `table-box`, in `Prompty<Module>Trait`. `input` also has
+  `PromptyLegendTrait`, and `flow` has `PromptyFlowTreeTrait` and
+  `PromptyStepBackTrait`. `PromptyFlow` is `PromptyFlowBase` plus
+  `PromptyFlowTreeStepTrait` and 1 `Prompty<Module>StepTrait` for each widget
+  module. State that more than 1 module reads, such as `$pending`,
   `$open` and `$rows`, and every config default stay in `PromptyBase`.
 - **Module manifest** - the docblock of each trait and each module interface
   names its module with `@prompty-module`, and a trait names the modules it
   calls with `@prompty-requires`.
-  `PromptyFlow` and `PromptyFlowBase` belong to `flow`, and
-  `PromptyStepInterface` to `flow-tree`; a declaration with no tag is in every build. `Prompty::MODULES` lists the
+  `PromptyFlow`, `PromptyFlowBase` and `PromptyStepInterface` belong to `flow`;
+  a declaration with no tag is in every build. `Prompty::MODULES` lists the
   modules of the build in order, `base` first. Minifying strips the tags.
 - **Left-out modules** - `Prompty::has()` reads `MODULES`.
   `PromptyBase::__callStatic()` and `PromptyFlowBase::__call()` throw a
@@ -119,14 +120,14 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 - **Step arrays** - the builder compiles to lists of step arrays:
   `__key`/`__call`/`__children`/`__condition`/`__numbered` for a step,
   `__section` and `__note` for the keyless kinds. `walkFlow()` walks them.
-- **Flow tree** - the `flow` module walks 1 level of steps. The `flow-tree`
-  module adds `children()`, `end()`, `unnumbered()`, `section()`, `note()` and
+- **Flow tree** - `PromptyFlowTrait` walks 1 level of steps. The tree traits
+  add `children()`, `end()`, `unnumbered()`, `section()`, `note()` and
   `add()` to the builder, and nesting, connectors and numbering to the walk.
-  `flow` calls it only through seams: `placeStep()`, `drawEntry()`,
-  `assertEntry()`, `skipSteps()` and `walkChildren()` in `PromptyBase`,
-  `assertClosed()` and `emptyScopeMessage()` in `PromptyFlowBase`. The `slim`
-  edition leaves it out. `bodyPrefix()` stays in the base, because notes and
-  tasks draw at a depth without a flow.
+  `PromptyFlowTrait` calls them only through seams: `placeStep()`,
+  `drawEntry()`, `assertEntry()`, `skipSteps()` and `walkChildren()` in
+  `PromptyBase`, `assertClosed()` and `emptyScopeMessage()` in
+  `PromptyFlowBase`. `bodyPrefix()` stays in the base, because notes and tasks
+  draw at a depth without a flow.
 - **Unnumbered steps** - `PromptyFlow::unnumbered()` sets `__numbered` to
   `FALSE`. The step takes no number, `dueStepCount()` leaves it out of the
   total, and its children walk with numbering off.

@@ -102,10 +102,7 @@ class Prompty extends PromptyBase implements
     'suggest',
     'confirm',
     'pause',
-    'legend',
     'flow',
-    'flow-tree',
-    'step-back',
     'tasks',
     'table-box',
   ];

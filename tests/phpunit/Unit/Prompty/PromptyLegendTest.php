@@ -35,7 +35,7 @@ final class PromptyLegendTest extends PromptyTestCase {
   protected const array CTX_AT_DEPTH = ['depth' => 1, 'is_last' => FALSE, 'open' => [1 => TRUE]];
 
   #[DataProvider('dataProviderRenderLegend')]
-  #[Group('module:legend')]
+  #[Group('module:input')]
   public function testRenderLegend(string $widget, bool $unicode, array $configure, int $depth, array $open, array $expected): void {
     $p = $this->createAndSetInstance(['unicode' => $unicode, 'ansi' => FALSE, 'legend' => TRUE]);
 
@@ -72,7 +72,7 @@ final class PromptyLegendTest extends PromptyTestCase {
     yield 'wraps to the width' => ['multiselect', FALSE, ['width' => 24], 0, [], ['|', '|  up/down move - space', '|  toggle - enter', '|  confirm']];
   }
 
-  #[Group('module:legend')]
+  #[Group('module:input')]
   public function testRenderLegendIsDim(): void {
     $p = $this->createAndSetInstance(['unicode' => FALSE, 'ansi' => TRUE, 'legend' => TRUE]);
 
@@ -88,7 +88,6 @@ final class PromptyLegendTest extends PromptyTestCase {
   #[Group('module:suggest')]
   #[Group('module:confirm')]
   #[Group('module:pause')]
-  #[Group('module:legend')]
   #[Group('module:select')]
   public function testWidgetDrawsLegend(\Closure $widget, array $ctx_overrides, string $expected): void {
     $r = $this->promptyRun(fn(): mixed => $widget($this->ctx($ctx_overrides)), self::KEY_ESCAPE, ['legend' => TRUE]);
@@ -145,7 +144,6 @@ final class PromptyLegendTest extends PromptyTestCase {
   }
 
   #[Group('module:select')]
-  #[Group('module:legend')]
   public function testLegendSitsAfterHelp(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::select('Course', options: self::COURSES, help: 'Where the dish sits in the meal.', ctx: $this->ctx()), self::KEY_ESCAPE, ['legend' => TRUE]);
 
@@ -153,7 +151,6 @@ final class PromptyLegendTest extends PromptyTestCase {
   }
 
   #[Group('module:text')]
-  #[Group('module:legend')]
   public function testLegendSitsAfterError(): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::text('Dish name', required: TRUE, ctx: $this->ctx()), self::KEY_ENTER . self::KEY_ESCAPE, ['legend' => TRUE]);
 
@@ -189,7 +186,6 @@ final class PromptyLegendTest extends PromptyTestCase {
   }
 
   #[Group('module:confirm')]
-  #[Group('module:legend')]
   public function testConfigureTurnsLegendOn(): void {
     Prompty::configure(unicode: FALSE, legend: TRUE);
     $this->promptyInput(self::KEY_ESCAPE);
@@ -202,7 +198,6 @@ final class PromptyLegendTest extends PromptyTestCase {
   }
 
   #[Group('module:text')]
-  #[Group('module:legend')]
   #[Group('module:flow')]
   public function testFlowTurnsLegendOnForItsSteps(): void {
     $this->createAndSetInstance(['unicode' => FALSE]);

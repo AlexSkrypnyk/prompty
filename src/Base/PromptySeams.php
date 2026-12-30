@@ -18,7 +18,7 @@ namespace AlexSkrypnyk\Prompty;
 abstract class PromptySeams {
 
   /**
-   * Seam: renders the keys a widget accepts. The legend module overrides it.
+   * Seam: renders the keys a widget accepts. The input module overrides it.
    *
    * @param string $widget
    *   The widget type.
@@ -68,7 +68,7 @@ abstract class PromptySeams {
   }
 
   /**
-   * Seam: returns a reopened step's input. The step-back module overrides it.
+   * Seam: returns a reopened step's input. The flow module overrides it.
    *
    * @param array<string, mixed> $ctx
    *   The flow context.
@@ -86,7 +86,7 @@ abstract class PromptySeams {
   }
 
   /**
-   * Seam: checks whether a key steps back. The step-back module overrides it.
+   * Seam: checks whether a key steps back. The flow module overrides it.
    *
    * @param string $key
    *   The key name.
@@ -101,7 +101,7 @@ abstract class PromptySeams {
   /**
    * Seam: notes that the running step read a key.
    *
-   * The step-back module overrides it.
+   * The flow module overrides it.
    */
   protected function recordAsked(): void {
   }
@@ -109,7 +109,7 @@ abstract class PromptySeams {
   /**
    * Seam: notes the input a step was accepted with.
    *
-   * The step-back module overrides it.
+   * The flow module overrides it.
    *
    * @param mixed $input
    *   The input before the widget's transform.
@@ -118,7 +118,7 @@ abstract class PromptySeams {
   }
 
   /**
-   * Seam: checks for a replay. The step-back module overrides it.
+   * Seam: checks for a replay. The flow module overrides it.
    *
    * @return bool
    *   FALSE, since no step is replayed.
@@ -128,7 +128,7 @@ abstract class PromptySeams {
   }
 
   /**
-   * Seam: finds the step to reopen. The step-back module overrides it.
+   * Seam: finds the step to reopen. The flow module overrides it.
    *
    * @return int|null
    *   NULL, since no step can be reopened.
@@ -138,7 +138,7 @@ abstract class PromptySeams {
   }
 
   /**
-   * Seam: prepares the context of a step. The step-back module overrides it.
+   * Seam: prepares the context of a step. The flow module overrides it.
    *
    * @param string $key
    *   The step key.
@@ -153,7 +153,7 @@ abstract class PromptySeams {
   }
 
   /**
-   * Seam: reopens the requested step. The step-back module overrides it.
+   * Seam: reopens the requested step. The flow module overrides it.
    *
    * @return bool
    *   FALSE, since nothing requested it.
@@ -163,7 +163,7 @@ abstract class PromptySeams {
   }
 
   /**
-   * Seam: clears the state of stepping back. The step-back module overrides it.
+   * Seam: clears the state of stepping back. The flow module overrides it.
    */
   protected function resetStepBack(): void {
   }
@@ -171,7 +171,7 @@ abstract class PromptySeams {
   /**
    * Seam: returns a widget's label.
    *
-   * The flow-tree module extends it with the step number.
+   * The flow module extends it with the step number.
    *
    * @param string $label
    *   The original label text.
@@ -184,7 +184,7 @@ abstract class PromptySeams {
   abstract public function numberLabel(string $label, array $ctx): string;
 
   /**
-   * Seam: settles the tree connector. The flow-tree module overrides it.
+   * Seam: settles the tree connector. The flow module overrides it.
    *
    * @param mixed $value
    *   The answer the step resolved to.
@@ -201,7 +201,7 @@ abstract class PromptySeams {
   /**
    * Seam: checks a flow entry that is not a step.
    *
-   * The flow-tree module overrides it.
+   * The flow module overrides it.
    *
    * @param array<string, mixed> $entry
    *   The entry.
@@ -212,7 +212,7 @@ abstract class PromptySeams {
   /**
    * Seam: draws a flow entry that is not a step.
    *
-   * The flow-tree module overrides it.
+   * The flow module overrides it.
    *
    * @param array<string, mixed> $entry
    *   The entry.
@@ -225,7 +225,7 @@ abstract class PromptySeams {
   }
 
   /**
-   * Seam: places a step in the tree. The flow-tree module overrides it.
+   * Seam: places a step in the tree. The flow module overrides it.
    *
    * @param array<string, mixed> $step
    *   The step array.
@@ -248,7 +248,7 @@ abstract class PromptySeams {
   }
 
   /**
-   * Seam: answers skipped children. The flow-tree module overrides it.
+   * Seam: answers skipped children. The flow module overrides it.
    *
    * @param list<array<string, mixed>> $steps
    *   The skipped steps.
@@ -257,7 +257,7 @@ abstract class PromptySeams {
   }
 
   /**
-   * Seam: walks the children of a step. The flow-tree module overrides it.
+   * Seam: walks the children of a step. The flow module overrides it.
    *
    * @param list<array<string, mixed>> $children
    *   The step's children.

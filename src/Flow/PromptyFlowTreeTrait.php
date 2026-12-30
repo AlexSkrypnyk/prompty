@@ -7,8 +7,7 @@ namespace AlexSkrypnyk\Prompty;
 /**
  * Nests the steps of a flow, numbers them and draws its sections and notes.
  *
- * @prompty-module flow-tree
- * @prompty-requires flow
+ * @prompty-module flow
  */
 trait PromptyFlowTreeTrait {
 

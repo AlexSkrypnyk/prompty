@@ -7,7 +7,7 @@ namespace AlexSkrypnyk\Prompty;
 /**
  * Adds scopes, sections, notes, step providers and unnumbered steps to a flow.
  *
- * @prompty-module flow-tree
+ * @prompty-module flow
  */
 trait PromptyFlowTreeStepTrait {
 

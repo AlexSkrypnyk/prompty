@@ -522,7 +522,6 @@ final class PromptyTaskTest extends PromptyTestCase {
   #[Group('module:confirm')]
   #[Group('module:flow')]
   #[Group('module:tasks')]
-  #[Group('module:flow-tree')]
   public function testTaskInFlowNestedAndNumbered(): void {
     $output = $this->captureOutput(function (): void {
       Prompty::flow()
@@ -541,7 +540,6 @@ final class PromptyTaskTest extends PromptyTestCase {
   #[Group('module:confirm')]
   #[Group('module:flow')]
   #[Group('module:tasks')]
-  #[Group('module:flow-tree')]
   public function testTaskInFlowNestedFailure(): void {
     $output = $this->captureOutput(function (): void {
       Prompty::flow()
@@ -560,7 +558,6 @@ final class PromptyTaskTest extends PromptyTestCase {
   #[Group('module:confirm')]
   #[Group('module:flow')]
   #[Group('module:tasks')]
-  #[Group('module:flow-tree')]
   public function testTaskInFlowChildrenRun(): void {
     $result = NULL;
     $this->captureOutput(function () use (&$result): void {

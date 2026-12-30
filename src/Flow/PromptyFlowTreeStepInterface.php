@@ -7,7 +7,7 @@ namespace AlexSkrypnyk\Prompty;
 /**
  * Declares the methods that shape the tree of a flow.
  *
- * @prompty-module flow-tree
+ * @prompty-module flow
  */
 interface PromptyFlowTreeStepInterface {
 

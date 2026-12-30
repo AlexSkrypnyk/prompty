@@ -254,7 +254,7 @@ final class EmbedIntegrityTest extends EmbedTestCase {
       'changed marker hash' => (string) preg_replace('/ sha256=[0-9a-f]{64}/', ' sha256=' . $zeros, $script_content),
       'changed marker embedder' => (string) preg_replace('/ embedder=[0-9a-f]{64}/', ' embedder=' . $zeros, $script_content),
       'changed marker mode' => str_replace(' mode=min ', ' mode=compact ', $script_content),
-      'module left out of the marker' => str_replace(',legend,', ',', $script_content),
+      'module left out of the marker' => str_replace(',pause,', ',', $script_content),
       'modules in another order' => str_replace(',tasks,table-box ', ',table-box,tasks ', $script_content),
       'unmet module in the marker' => (string) preg_replace('/ modules=\S+/', ' modules=base,text', $script_content),
       'unknown module in the marker' => str_replace(',table-box ', ',table-box,soup ', $script_content),

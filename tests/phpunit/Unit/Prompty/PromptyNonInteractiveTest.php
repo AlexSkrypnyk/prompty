@@ -235,7 +235,6 @@ final class PromptyNonInteractiveTest extends PromptyTestCase {
   #[Group('module:multiselect')]
   #[Group('module:flow')]
   #[Group('module:select')]
-  #[Group('module:flow-tree')]
   public function testNestedFlowFollowsConditions(): void {
     $r = $this->runNonInteractive(fn(): mixed => Prompty::flow()
       ->select('course', 'Course', options: ['main' => 'Main', 'dessert' => 'Dessert'])

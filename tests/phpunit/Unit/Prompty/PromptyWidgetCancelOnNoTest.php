@@ -56,7 +56,6 @@ final class PromptyWidgetCancelOnNoTest extends PromptyTestCase {
   #[DataProvider('dataProviderLaterConditionsNotRun')]
   #[Group('module:text')]
   #[Group('module:flow')]
-  #[Group('module:flow-tree')]
   public function testLaterConditionsNotRun(array $env, string $keystrokes): void {
     $this->setEnvVars($env);
     $calls = new \ArrayObject();
@@ -135,20 +134,18 @@ final class PromptyWidgetCancelOnNoTest extends PromptyTestCase {
       "|  No\n|\n",
     ];
 
-    if (Prompty::has('flow-tree')) {
-      yield 'nested child' => [
-        static fn(PromptyFlow $flow): PromptyFlow => $flow
-          ->text('dish', 'Dish name')
-            ->children()
-              ->confirm('send', 'Send order?', cancel_on_no: TRUE)
-            ->end()
-          ->text('note', 'Kitchen note'),
-        ['dish' => 'pear tart', 'send' => 'no'],
-        '',
-        NULL,
-        "|  +  Send order?\n|     No\n|     \n#  Order cancelled.\n",
-      ];
-    }
+    yield 'nested child' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow
+        ->text('dish', 'Dish name')
+          ->children()
+            ->confirm('send', 'Send order?', cancel_on_no: TRUE)
+          ->end()
+        ->text('note', 'Kitchen note'),
+      ['dish' => 'pear tart', 'send' => 'no'],
+      '',
+      NULL,
+      "|  +  Send order?\n|     No\n|     \n#  Order cancelled.\n",
+    ];
   }
 
 }
