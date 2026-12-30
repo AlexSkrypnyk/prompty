@@ -7,6 +7,8 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyKeyReader;
+use AlexSkrypnyk\Prompty\PromptyRuntime;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,6 +20,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyKeyReader::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:base')]
@@ -235,7 +238,7 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
     $p = $this->getStaticProperty('instance');
     $this->assertInstanceOf(Prompty::class, $p);
 
-    $this->callProtected($p, 'readCharacterRest', $key);
+    (new PromptyKeyReader($this->promptyRuntime($p)))->readCharacterRest($key);
 
     $this->assertSame($expected, ftell($stream));
 
@@ -279,15 +282,15 @@ final class PromptyWidgetPauseTest extends PromptyTestCase {
     // so a regression fails the test instead of holding the suite.
     stream_set_timeout($input, 5);
 
-    $p = $this->createInstance();
-    $this->promptyRuntime($p)->readFrom($input);
+    $runtime = new PromptyRuntime();
+    $runtime->readFrom($input);
 
     if ($sent !== '') {
       fwrite($sender, $sent);
     }
 
     $started = microtime(TRUE);
-    $this->callProtected($p, 'readCharacterRest', $key);
+    (new PromptyKeyReader($runtime))->readCharacterRest($key);
 
     $this->assertLessThan(1, microtime(TRUE) - $started, 'readCharacterRest() waited for bytes that had not been sent.');
 

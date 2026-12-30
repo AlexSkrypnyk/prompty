@@ -209,7 +209,7 @@ trait PromptyStepBackTrait {
    * Marks the running flow step as one that read a key.
    */
   #[\Override]
-  protected function recordAsked(): void {
+  public function recordAsked(): void {
     $last = array_key_last($this->journal);
 
     if ($last !== NULL) {

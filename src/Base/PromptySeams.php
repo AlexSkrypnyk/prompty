@@ -108,7 +108,7 @@ abstract class PromptySeams {
    *
    * The flow module overrides it.
    */
-  protected function recordAsked(): void {
+  public function recordAsked(): void {
   }
 
   /**

@@ -87,7 +87,7 @@ class PromptyPauseControl extends PromptyControl {
       return parent::isSubmitted($key);
     }
 
-    $this->prompty->readCharacterRest($key);
+    $this->reader->readCharacterRest($key);
 
     return TRUE;
   }

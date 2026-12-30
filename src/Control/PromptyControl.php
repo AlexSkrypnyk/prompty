@@ -43,6 +43,11 @@ abstract class PromptyControl {
   protected PromptyStyle $style;
 
   /**
+   * Reads the keys that answer.
+   */
+  protected PromptyKeyReader $reader;
+
+  /**
    * The label as given, which error messages name the control by.
    */
   protected string $label;
@@ -146,6 +151,7 @@ abstract class PromptyControl {
     $this->runtime = $runtime;
     $this->text = $runtime->text;
     $this->style = $runtime->style;
+    $this->reader = new PromptyKeyReader($runtime);
     $this->ctx = $ctx ?? [];
     $this->label = $label;
     $this->drawnLabel = $prompty->numberLabel($label, $this->ctx);
@@ -292,7 +298,11 @@ abstract class PromptyControl {
     $rows = $this->runtime->output->printLines($this->activeLines());
 
     while (TRUE) {
-      $key = $this->prompty->readKey($this->isAsking());
+      if ($this->isAsking()) {
+        $this->prompty->recordAsked();
+      }
+
+      $key = $this->reader->readKey();
 
       if ($this->prompty->requestBack($key)) {
         return NULL;

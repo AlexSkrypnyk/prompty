@@ -289,7 +289,7 @@ final class BuildScriptTest extends FunctionalTestCase {
     $flow = [...$core, 'PromptyFlowBase', 'PromptyFlow', 'PromptyStepInterface'];
     $flow_contracts = ['PromptyFlowInterface', 'PromptyFlowBuilderInterface', 'PromptyFlowTreeStepInterface'];
     $base = ['PromptyInterface', 'PromptyManifestInterface'];
-    $input = ['PromptyControl', 'PromptyInputBuffer'];
+    $input = ['PromptyControl', 'PromptyInputBuffer', 'PromptyKeyReader'];
     $frames = ['PromptyFrame', 'PromptyTable', 'PromptyBox'];
     $select = ['PromptyOptionsControl', 'PromptySelectControl', 'PromptyMultiselectControl'];
     $all = [

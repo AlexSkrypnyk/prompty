@@ -41,14 +41,13 @@ class Prompty extends PromptyBase implements
   PromptyFlowInterface,
   PromptyTasksInterface {
 
-  use PromptyInputTrait;
+  use PromptyLegendTrait;
   use PromptyTextTrait;
   use PromptySelectTrait;
   use PromptyMultiselectTrait;
   use PromptySuggestTrait;
   use PromptyConfirmTrait;
   use PromptyPauseTrait;
-  use PromptyLegendTrait;
   use PromptyFlowTrait;
   use PromptyFlowTreeTrait;
   use PromptyStepBackTrait;

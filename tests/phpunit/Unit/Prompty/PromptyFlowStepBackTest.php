@@ -8,6 +8,7 @@ use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyKeyReader;
 use AlexSkrypnyk\Prompty\PromptyStepInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
@@ -23,6 +24,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Prompty::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyKeyReader::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
 #[Group('module:base')]
@@ -738,7 +740,7 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     $p = $this->getStaticProperty('instance');
     $this->assertInstanceOf(Prompty::class, $p);
 
-    $this->assertSame($expected, $this->callProtected($p, 'readKey'));
+    $this->assertSame($expected, (new PromptyKeyReader($this->promptyRuntime($p)))->readKey());
 
     fclose($stream);
   }
@@ -767,16 +769,17 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     $p = $this->getStaticProperty('instance');
     $this->assertInstanceOf(Prompty::class, $p);
 
-    $ask = function () use ($p): ?string {
-      $this->callProtected($p, 'recordAsked');
-      $key = $this->callProtected($p, 'readKey');
-      $this->assertIsString($key);
+    $reader = new PromptyKeyReader($this->promptyRuntime($p));
 
-      if ($this->callProtected($p, 'requestBack', $key) === TRUE) {
+    $ask = static function () use ($p, $reader): ?string {
+      $p->recordAsked();
+      $key = $reader->readKey();
+
+      if ($p->requestBack($key)) {
         return NULL;
       }
 
-      $this->callProtected($p, 'recordInput', $key);
+      $p->recordInput($key);
 
       return $key;
     };

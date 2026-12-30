@@ -36,7 +36,7 @@ git-ignored), `PromptyTestTrait.php` (test helper).
                                interfaces, PromptyStepInterface and
                                PromptyStepContext, which has no module tag.
   src/Control/                 PromptyControl, PromptyInputBuffer,
-                               PromptyInputTrait and PromptyLegendTrait, all of
+                               PromptyKeyReader and PromptyLegendTrait, all of
                                the `input` module.
   src/Control/<Name>/          Prompty<Name>Control, Prompty<Name>Trait and
                                Prompty<Name>StepTrait. Select/ also has
