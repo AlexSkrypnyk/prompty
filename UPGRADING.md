@@ -56,9 +56,12 @@ A closure of a step can run a flow of its own, such as in the action of a task. 
 
 A condition or a closure can read the answer of an earlier step that its own condition skipped. In 2.x, it reads `NULL`. In 1.x, the key could be missing, which gave an `Undefined array key` warning. A check such as `$results['sauce'] ?? NULL` works in both versions.
 
-## Check classes that extend a flow
+## Check classes that extend Prompty
 
-`PromptyFlow` is final in 2.x, so a class can't extend it. To reuse steps in several flows, implement [`PromptyStepInterface`](README.md#step-providers) and add the step with `add()`.
+`Prompty` and `PromptyFlow` are final in 2.x, so a class can't extend them. Replace each kind of class you have:
+
+- For a class that extends `Prompty` to add helpers, remove the `extends` part and call `Prompty` by name from its methods.
+- For a class that extends `PromptyFlow` to reuse steps, implement [`PromptyStepInterface`](README.md#step-providers) and add the step with `add()`.
 
 ## Check nested flows with a custom indent
 
@@ -69,3 +72,9 @@ In 2.x, the `indent` that you set with `spacing` applies to every level of a flo
 In 2.x, a task that you start with `Prompty::task()` inside a callback runs on its own. The callback can be the action of another task, or a `transform` or `validate` closure of a flow step. In 1.x, the outcome of the inner task could reach the conditions of the steps that follow. In 2.x, those conditions get only the answer of the step itself. A task inside the action of a streamed task still draws its lines in that stream.
 
 `Prompty::task()` no longer has a `ctx` argument, which flows used internally. If your script passes `ctx`, remove it.
+
+## Check your tests
+
+If your tests use `PromptyTestTrait` from a downloaded file, replace `PromptyTestTrait.php` with the file from the same release as `Prompty.php`. The file from 1.x fails with the 2.x class. The methods and `KEY_*` constants that your tests call stay the same.
+
+A test that reads or changes the internals of `Prompty` has to change. The protected methods and properties of 1.x, such as `isInFlow` and those that start with `cfg`, aren't in the 2.x class. This covers calls to `promptyCallProtected()`, `promptyGetProperty()`, `promptySetProperty()`, `promptyGetStatic()` and `promptySetStatic()` with one of those names. To set an option, pass it to `promptyRun()` or call `Prompty::configure()`.

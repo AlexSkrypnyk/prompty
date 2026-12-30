@@ -59,13 +59,13 @@ Consumers get the library as 1 file with no dependencies, by design. A change th
 
 ## Library source
 
-The source lives in `src/`, with 1 class or interface per file. `src/Prompty.php` is the main class, and every other file is in the folder of its module. 5 more folders hold what the modules share. `src/Base/` has the base classes, and `src/Core/` has the configuration and the objects that hold it. `src/Terminal/` has raw mode and output, `src/Text/` has wrapping and styling, and `src/Display/` has the classes that render rows. The build reads every folder, so it accepts a file in any of them. All the files share 1 namespace. `composer build` assembles it into the root `Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from `src/` at the tag.
+The source lives in `src/`, with 1 class or interface per file. `src/Prompty.php` is the main class, and every other file is in the folder of its module. 4 more folders hold what the modules share. `src/Core/` has the configuration and the objects that hold it. `src/Terminal/` has raw mode and output, `src/Text/` has wrapping and styling, and `src/Display/` has the classes that render rows. The build reads every folder, so it accepts a file in any of them. All the files share 1 namespace. `composer build` assembles it into the root `Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from `src/` at the tag.
 
-`PromptyBase` holds what every build needs, and `Prompty` extends it with the methods of the modules. `PromptyFlow` holds the methods that build a flow. Each method of a module names that module in its docblock:
+Scripts call 2 classes. `Prompty` holds the static methods, and `PromptyFlow` the methods that build a flow. Both are final and extend nothing, so a script can call Prompty above the code that `embed.php` adds. Each method of a module names that module in its docblock:
 
 | Module        | Folder         | In `Prompty`          | In `PromptyFlow`                 |
 |---------------|----------------|-----------------------|----------------------------------|
-| `input`       | `src/Control/` | None                  | None                             |
+| `input`       | `src/Control/` | No public method      | None                             |
 | `text`        | `src/Control/` | `text()`              | `text()`                         |
 | `select`      | `src/Control/` | `select()`            | `select()`                       |
 | `multiselect` | `src/Control/` | `multiselect()`       | `multiselect()`                  |
@@ -76,7 +76,7 @@ The source lives in `src/`, with 1 class or interface per file. `src/Prompty.php
 | `tasks`       | `src/Task/`    | `task()`              | `task()`                         |
 | `table-box`   | `src/Display/` | `table()` and `box()` | None                             |
 
-A control is a widget that waits for a key: `text`, `select`, `multiselect`, `suggest`, `confirm` and `pause`. Each control has its own class in `src/Control/`, such as `PromptyTextControl`. Every control extends the abstract `PromptyControl`, which checks the answer, reads the keys and draws the lines around the input. `select`, `multiselect` and `suggest` extend it through `PromptyOptionsControl`, which adds the scrolling list. `PromptyKeyReader` turns the bytes of the input into key names, and `PromptyInputBuffer` holds the text typed into `text` and `suggest`. The widget method in `Prompty` creates the control with its own arguments, in the same order, and calls the `ask()` method of the control. A control lists its keys for the legend in `legendKeys()`.
+A control is a widget that waits for a key: `text`, `select`, `multiselect`, `suggest`, `confirm` and `pause`. Each control has its own class in `src/Control/`, such as `PromptyTextControl`. Every control extends the abstract `PromptyControl`, which checks the answer, reads the keys and draws the lines around the input. `select`, `multiselect` and `suggest` extend it through `PromptyOptionsControl`, which adds the scrolling list. `PromptyKeyReader` turns the bytes of the input into key names, and `PromptyInputBuffer` holds the text typed into `text` and `suggest`. The widget method in `Prompty` passes its arguments by name to `Prompty::ask()`, which creates the control and calls its `ask()` method. A control declares the parameters that only its widget has, and passes the others on to `PromptyControl` through `...$shared`. A control lists its keys for the legend in `legendKeys()`.
 
 A control asks a `PromptyStepContext` about the step it runs in: its depth, its number, the earlier answers and stepping back. A flow passes a subclass, `PromptyFlowStep`, that knows the step. A widget method passes the neutral `PromptyStepContext`, so a widget that a callback calls leaves the step around it alone.
 
@@ -86,17 +86,17 @@ The classes in `src/Display/` turn values into rows and print nothing. `PromptyL
 
 The classes in `src/Task/` run a task. `PromptyTask` runs 1 action and draws its label, output and result. It takes the runtime and a step context, then the arguments of `Prompty::task()` in the same order. `PromptyRunningTasks` holds what nested tasks share: the open streams in `PromptyTaskStreams`, the spinner in `PromptySpinner` and the cursor. It ends the tasks when the process exits.
 
-The methods in `src/Prompty.php` and `src/Flow/PromptyFlow.php` hold their own documentation. 2 interfaces in `src/Base/` declare the methods of `PromptyBase`: `PromptyInterface` for the methods every build has, and `PromptyManifestInterface` for `version()` and `has()`. Applications implement 1 interface, `PromptyStepInterface` in `src/Flow/`.
+The methods in `src/Prompty.php` and `src/Flow/PromptyFlow.php` hold their own documentation. The library has 1 interface, `PromptyStepInterface` in `src/Flow/`, which applications implement. It has no traits.
 
-`PromptyBase` calls no module, because a build can leave out any of them.
+Code without a module tag is in every build. It calls no module, because a build can leave out any of them.
 
-Each class and each interface of a module names the module in its docblock with `@prompty-module`. A module that calls another one lists it with `@prompty-requires` in its class. `Prompty::MODULES` lists every module in order.
+Each class of a module names the module in its docblock with `@prompty-module`. A module that calls another one lists it with `@prompty-requires` in its class. `Prompty::MODULES` lists every module in order.
 
-A class that scripts never call has the `@prompty-internal` tag in its docblock, as `PromptyFlowRunner`, `PromptyFlowTree`, `PromptyFlowStep`, `PromptyStepBack`, every control and every class in `src/Core/`, `src/Task/`, `src/Terminal/`, `src/Text/` and `src/Display/` do. `embed.php --compact` shortens the names of its public methods and properties, and of the parameters that no call passes by name. The parameters of its constructor keep their names. A name stays as it is when a class without the tag makes it public. A class without the tag counts as public API, so a forgotten tag makes compact files larger but breaks no script.
+A class that scripts never call has the `@prompty-internal` tag in its docblock, as `PromptyFlowRunner`, `PromptyFlowTree`, `PromptyFlowStep`, `PromptyStepBack`, every control and every class in `src/Core/`, `src/Task/`, `src/Terminal/`, `src/Text/` and `src/Display/` do. `embed.php --compact` shortens the names of its public methods, properties and constants, and of the parameters that no call passes by name. A name stays as it is when a class without the tag makes it public. A class without the tag counts as public API, so a forgotten tag makes compact files larger but breaks no script.
 
 A method can have a module of its own. When its docblock has `@prompty-module`, a build without that module leaves out the method, its docblock and its attributes. The class keeps its other methods. `Prompty::text()` and `Prompty::table()` are 2 examples.
 
-A call to a method that the build leaves out throws an exception that names the module. The names come from the `MISSING` constant in `PromptyBase` and `PromptyFlow`. It's empty in `src/`, and `embed.php` fills it when it reduces a build, so don't edit it.
+A call to a method that the build leaves out throws an exception that names the module. The names come from the `MISSING` constant in `Prompty` and `PromptyFlow`. It's empty in `src/`, and `embed.php` fills it when it reduces a build, so don't edit it.
 
 To change the library:
 

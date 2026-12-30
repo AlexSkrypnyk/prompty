@@ -13,7 +13,7 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 
 ## Architecture
 
-- **Source layout** - `src/Prompty.php` is the composed class. Every other file
+- **Source layout** - `src/Prompty.php` is the static API. Every other file
   is in the folder of its module, such as `src/Task/` for `tasks`, or in a
   folder named after what it does, such as `src/Display/`. The build reads
   every folder and takes a module from the tag alone. Folders are not
@@ -21,9 +21,7 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   `AlexSkrypnyk\Prompty`, because `embed.php` handles 1 namespace.
 
   ```text
-  src/Prompty.php              The composed class.
-  src/Base/                    PromptyBase, PromptyInterface and
-                               PromptyManifestInterface.
+  src/Prompty.php              The static API, MODULES and VERSION.
   src/Core/                    PromptyConfig, PromptySettings and
                                PromptyRuntime.
   src/Terminal/                PromptyTerminal, PromptyOutput and
@@ -47,72 +45,70 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 
 - **Controls** - `text`, `select`, `multiselect`, `suggest`, `confirm` and
   `pause` are controls: 1 class each, extending the abstract `PromptyControl`.
-  It owns the lifecycle in `ask()` and `readAnswer()`: transform, required
-  and validate checks, key loop, frame, cancel, step back and tty. The
-  constructor of a control takes the runtime, the step context and the
-  parameters of its widget, in the same order, and sets `$given` from the
-  discovered value. A control overrides the
-  hooks (`input()`, `press()`, `transformed()`, `display()`, `inputLines()`, ...).
-  `PromptyOptionsControl` adds the scrolling list for the 3 list controls. The
-  widget method in `Prompty` creates the control with a neutral context and
-  calls `ask()`, and a flow step creates it with the context of the step when the
-  step is reached, because the constructor reads the answers and can run a closure
-  of the application. A task reads no input, so it is not a control.
+  It owns the lifecycle in `ask()` and `readAnswer()`: transform, required and
+  validate checks, key loop, frame, cancel, step back and tty. The constructor
+  of a control takes the runtime, the step context and the parameters of its
+  widget by name, passes the ones every control has to its parent through
+  `...$shared`, and sets `$given` from the discovered value. A control overrides
+  the hooks (`input()`, `press()`, `transformed()`, `display()`, `inputLines()`,
+  ...). `PromptyOptionsControl` adds the scrolling list for the 3 list controls.
+  The widget method in `Prompty` passes `get_defined_vars()` to
+  `Prompty::ask()`, which creates the control with a neutral context and calls
+  its `ask()`, and a flow step creates it with the context of the step when the
+  step is reached, because the constructor reads the answers and can run a
+  closure of the application. A task reads no input, so it is not a control.
 - **Legend** - `legendKeys()` of a control lists its keys, and
   `PromptyControl::legendLines()` draws them. It adds the back key when
   `canStepBack()` of the context is true.
-- **Instance methods** - a control writes, wraps, styles and renders through the
-  runtime, and never gets the `Prompty` instance. The API of an application is
-  static, and `instance()` stays protected, so `Prompty` has no public instance
-  method.
+- **Public API** - `Prompty` and `PromptyFlow` are final, with no parent, no
+  interface and no trait, and hold the documentation of their methods. PHP
+  declares such a class before it runs the file, so a script can call Prompty
+  above the code it embeds. Every method of `Prompty` is static and reads
+  `runtime()`, which creates the only instance on the first call. No other class
+  names `Prompty` in its code: a control, a task and a flow get the runtime.
+  `PromptyModulesTest` checks these rules, and that `src/` has no trait.
 - **Internal classes** - `@prompty-internal` in a class docblock says that no
   script calls the class, and `--compact` then shortens its public methods and
   properties too. Without the tag, a class is public API, which costs bytes but
   breaks nothing. The compactor renames by name alone, so it keeps a name in
-  every class when 1 public API class declares it public. Constructor
-  parameters keep their names. Never give a renamed method the name of a method
+  every class when 1 public API class declares it public. Constants of an
+  internal class get short names too. The parameters of a constructor keep
+  theirs only when a call in the file can pass them by name, as with `new
+  $control(...$arguments)`. A method that calls `get_defined_vars()` keeps the
+  names of all its variables. Never give a renamed method the name of a method
   of a PHP class that `src/` names, such as `getMessage()`: `EmbedCompactTest`
   fails when one does.
-- **Interfaces** - a method that `Prompty` or `PromptyFlow` declares itself has
-  none, and holds its documentation. A method of `PromptyBase` is declared by
-  exactly 1 interface, `PromptyInterface` or `PromptyManifestInterface`.
-  `PromptyModulesTest` checks both, along with the parameter names. `Prompty`
-  implements the 2 interfaces and `PromptyBase` keeps its full docblocks: PHP
-  must be able to declare `PromptyBase` before it runs the file, which rules
-  out an interface or a trait on it. `PromptyStepInterface` is the only
-  interface an application implements.
-- **Interfaces in payloads** - `embed_payload()` drops an interface that only
-  the library's own classes name (`embed_source_without_contracts()`), because
-  a payload runs the same without them. An interface used as a type stays.
-- **Modules** - `Prompty` is `PromptyBase` plus the tagged methods of the
-  modules. Each widget module is a method of `Prompty`, a method of `PromptyFlow`
-  and its control class. `tasks` is `task()` in both classes and the classes in
-  `src/Task/`. `table-box` is `table()` and `box()`, and `flow` is `flow()` and the
-  classes in `src/Flow/`. `input` holds only classes.
-- **Module manifest** - the docblock of each class and each interface of a
-  module names the module with `@prompty-module`, and a class names the modules it
-  calls with `@prompty-requires`, which a method can't have. A declaration with no
-  tag is in every build. `Prompty::MODULES` lists the modules of the build in
-  order, `base` first. Minifying strips the tags.
+- **Interfaces** - `PromptyStepInterface` is the only one, because applications
+  implement it. It belongs to `flow`.
+- **Modules** - each widget module is a method of `Prompty`, a method of
+  `PromptyFlow` and its control class. `tasks` is `task()` in both classes and
+  the classes in `src/Task/`. `table-box` is `table()` and `box()`, and `flow` is
+  `flow()` and the classes in `src/Flow/`. `input` is `Prompty::ask()` and the
+  classes that read keys.
+- **Module manifest** - the docblock of each class of a module, and of
+  `PromptyStepInterface`, names the module with `@prompty-module`, and a class
+  names the modules it calls with `@prompty-requires`, which a method can't
+  have. A declaration with no tag is in every build. `Prompty::MODULES` lists
+  the modules of the build in order, `base` first. Minifying strips the tags.
 - **Tagged methods** - a method with `@prompty-module` in its docblock is in
   that module, whatever the module of its class. A build without the module
   loses the method with its docblock and attributes. `embed.php` and the build
   reject a tag with a name that `MODULES` doesn't list.
 - **Left-out modules** - `Prompty::has()` reads `MODULES`.
-  `PromptyBase::__callStatic()` and `PromptyFlow::__call()` throw a
-  `BadMethodCallException` that names the module of a missing method, from the
-  `MISSING` constant of their class. It's empty in `src/` and in a full build.
-  `embed.php` writes the methods a reduced build lost into it, and keeps the
-  ones it already lists, so never fill it by hand. A class that has `MISSING`
-  or inherits it is a public API class. `configure()` accepts the options of
-  every module in every build.
-- **Base** - `PromptyBase` never calls a method of a module; PHPStan fails when it
-  does. A module overrides no method of it.
+  `Prompty::__callStatic()` and `PromptyFlow::__call()` pass the `MISSING`
+  constant of their class to `PromptyRuntime::rejectCall()`, which throws a
+  `BadMethodCallException` that names the module of a missing method. It's empty
+  in `src/` and in a full build. `embed.php` writes the methods a reduced build
+  lost into it, and keeps the ones it already lists, so never fill it by hand. A
+  class that has `MISSING` is a public API class. `configure()` accepts the
+  options of every module in every build.
+- **Untagged code** - code with no module tag never calls a method of a module,
+  because a build can leave it out. `composer test-builds` fails when it does.
 - **Step back** - `PromptyStepBack` holds the journal, the previous answers and
   inputs, the replay and the requested step, and mutes the output while it
   replays. `PromptyFlowRunner` starts each step on it and reopens the requested
   one, and `PromptyFlowStep` passes it the keys and inputs of a control.
-- **Singleton** - `static::$instance`, never `new Prompty()`.
+- **Singleton** - `Prompty::runtime()`, never `new Prompty()`.
 - **Widgets** - `text`, `select`, `multiselect`, `suggest`, `confirm`,
   `pause` and `task` always run and return their answer.
 - **Tasks** - `PromptyTask` runs 1 task. It takes the runtime and a
@@ -264,13 +260,11 @@ output of `composer build`: never commit it, and never tell a consumer to fetch
 it from the repository. `release.yml` builds it from `src/` at the tag.
 `scripts/build.php` joins every file in `src/`: `Prompty.php` first, then the
 others by path, with each class after the class it extends. It fails when a file
-doesn't hold exactly 1 declaration, when a declaration names a trait, an
-interface or a parent that `src/` doesn't have, or when `MODULES` and the tags
-differ.
-`Prompty` comes first, because `embed.php` takes the license header from the
-first class. A parent comes before its child, because PHP declares a class early
-only after its parent. Run `composer dump-autoload` after you add or
-move a file.
+doesn't hold exactly 1 declaration, when a class extends one that `src/` doesn't
+have, or when `MODULES` and the tags differ. `Prompty` comes first, because
+`embed.php` takes the license header from the first class. A parent comes before
+its child, because PHP declares a class early only after its parent. Run
+`composer dump-autoload` after you add or move a file.
 
 `composer build` also writes every release file to the git-ignored `build/`,
 through `scripts/build-release.php`, which empties the directory first. The
@@ -299,9 +293,9 @@ running the embedder. Never copy that logic.
 
 A re-embed keeps the modules the marker lists. When a public API class in the
 script has a method that is now in a module the marker does not list,
-`embed_modules_dropped()` finds it
-and `embed.php` stops until `--with` or `--without` names that module. Moving
-code into a new module therefore needs no change to `embed.php`.
+`embed_modules_dropped()` finds it, also in a parent or a trait of the embedded
+class, and `embed.php` stops until `--with` or `--without` names that module.
+Moving code into a new module therefore needs no change to `embed.php`.
 
 `embed.php --check --sums` compares `embed.php` and `Prompty.php` with
 `SHA256SUMS`, then rebuilds the payload from the marker's mode and modules and
@@ -346,9 +340,10 @@ which accept `--no-unicode` / `--no-ansi`.
 
 ### Method order
 
-`PromptyBase` groups its methods by concern: lifecycle, then the public API
-(configuration, output, text helpers). A class holds its public methods first,
-then its helpers. Add a method to its group. A boolean method about state is named `is*`.
+`Prompty` groups its methods by concern: the instance, then the public API
+(configuration, output, text helpers, widgets, flows, tasks, tables and boxes),
+then `ask()`. Every other class holds its public methods first, then its
+helpers. Add a method to its group. A boolean method about state is named `is*`.
 
 ### Where new code goes
 
@@ -363,8 +358,7 @@ then its helpers. Add a method to its group. A boolean method about state is nam
   name in `Prompty::MODULES`.
 - **A configuration option** - a property, a constructor parameter, a `with()`
   parameter and a `toArray()` entry in `PromptyConfig`, then a parameter in the
-  same place in `configure()` and `run()` and in the interfaces that declare
-  them.
+  same place in `configure()` and `run()`.
 
 ## Demo content
 
