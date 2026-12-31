@@ -161,14 +161,16 @@ HEADER;
    *   The command to execute.
    * @param string $keystrokes
    *   Raw keystroke bytes.
+   * @param array<string, string> $variables
+   *   Environment variables to add to the inherited ones.
    *
    * @return array{stdout: string, stderr: string, exit_code: int}
    *   Process output.
    */
-  protected function runWithKeystrokes(string $command, string $keystrokes): array {
+  protected function runWithKeystrokes(string $command, string $keystrokes, array $variables = []): array {
     $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
 
-    $process = proc_open($command, $descriptors, $pipes);
+    $process = proc_open($command, $descriptors, $pipes, NULL, $variables + getenv());
     $this->assertIsResource($process);
 
     fwrite($pipes[0], $keystrokes);

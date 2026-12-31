@@ -63,7 +63,7 @@ final class PlainTerminalTest extends FunctionalTestCase {
    * Tests that the environment turns the mode on in an unchanged script.
    */
   public function testEnvironmentVariable(): void {
-    $r = $this->runWithKeystrokes('PLAIN_PROMPTS=1 php ' . escapeshellarg(self::$root . '/tests/phpunit/Fixtures/select.php'), "2\n");
+    $r = $this->runWithKeystrokes('php ' . escapeshellarg(self::$root . '/tests/phpunit/Fixtures/select.php'), "2\n", ['PLAIN_PROMPTS' => '1']);
 
     $this->assertSame(['', 0], [$r['stderr'], $r['exit_code']]);
     $this->assertStringNotContainsString("\033", $r['stdout']);

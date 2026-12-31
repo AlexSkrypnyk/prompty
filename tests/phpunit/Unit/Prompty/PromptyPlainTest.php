@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyBox;
 use AlexSkrypnyk\Prompty\PromptyConfig;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlowRunner;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptyKeyReader;
 use AlexSkrypnyk\Prompty\PromptyOutput;
+use AlexSkrypnyk\Prompty\PromptyTable;
 use AlexSkrypnyk\Prompty\PromptyTask;
 use AlexSkrypnyk\Prompty\PromptyValidationException;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -22,12 +24,14 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests plain mode, which prints a question once and reads a line.
  */
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyBox::class)]
 #[CoversClass(PromptyConfig::class)]
 #[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyFlowRunner::class)]
 #[CoversClass(PromptyInputBuffer::class)]
 #[CoversClass(PromptyKeyReader::class)]
 #[CoversClass(PromptyOutput::class)]
+#[CoversClass(PromptyTable::class)]
 #[CoversClass(PromptyTask::class)]
 #[CoversClassesThatExtendClass(PromptyControl::class)]
 #[Group('unit')]
