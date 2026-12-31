@@ -18,8 +18,9 @@ namespace AlexSkrypnyk\Prompty;
 class PromptyTextareaBuffer extends PromptyInputBuffer {
 
   /**
-   * The column that moving between rows returns to, or NULL to take the
-   * column of the cursor.
+   * The column that moving between rows returns to.
+   *
+   * NULL takes the column of the cursor.
    */
   protected ?int $column = NULL;
 

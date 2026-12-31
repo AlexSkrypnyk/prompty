@@ -267,7 +267,7 @@ final class PromptyWidgetTextareaTest extends PromptyTestCase {
     $this->assertCount(5, $r['frames']);
 
     foreach ($r['frames'] as $frame) {
-      $this->assertSame(1, preg_match('//u', $frame));
+      $this->assertMatchesRegularExpression('//u', $frame);
     }
   }
 
@@ -467,7 +467,7 @@ final class PromptyWidgetTextareaTest extends PromptyTestCase {
     $r = $this->promptyRun(static fn(): mixed => Prompty::flow()
       ->textarea('note', 'Kitchen note')
       ->textarea('extra', 'Extra note')
-      ->run(back_key: 'ctrl-d', legend: TRUE), 'a' . self::KEY_CTRL_D . 'b' . self::KEY_CTRL_D);
+      ->run(legend: TRUE, back_key: 'ctrl-d'), 'a' . self::KEY_CTRL_D . 'b' . self::KEY_CTRL_D);
 
     $this->assertSame(['note' => 'a', 'extra' => 'b'], $r['result']);
     $this->assertStringNotContainsString('back', $r['output']);
@@ -479,7 +479,7 @@ final class PromptyWidgetTextareaTest extends PromptyTestCase {
     $r = $this->promptyRun(static fn(): mixed => Prompty::flow()
       ->textarea('note', 'Kitchen note')
       ->text('dish', 'Dish')
-      ->run(back_key: 'ctrl-d', legend: TRUE), 'a' . self::KEY_CTRL_D . self::KEY_CTRL_D . 'b' . self::KEY_CTRL_D . 'tart' . self::KEY_ENTER);
+      ->run(legend: TRUE, back_key: 'ctrl-d'), 'a' . self::KEY_CTRL_D . self::KEY_CTRL_D . 'b' . self::KEY_CTRL_D . 'tart' . self::KEY_ENTER);
 
     $this->assertSame(['note' => 'ab', 'dish' => 'tart'], $r['result']);
     $this->assertStringContainsString('enter confirm - ctrl+d back', $r['output']);

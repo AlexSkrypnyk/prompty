@@ -298,7 +298,7 @@ final class EmbedCompactTest extends EmbedTestCase {
     // A rejected answer, then the cursor moved into the text of a valid one.
     $text = 'stew' . $enter . "\177\177\177\177" . 'art' . "\033[D\033[D\033[D" . 't' . $enter;
     // A rejected answer, then the cursor moved to the row above and back.
-    $textarea = "burnt\x04" . "\177\177\177\177\177" . 'nuts' . $enter . 'no' . $enter . 'cream' . "\033[A\033[A" . '!' . $down . '?' . "\x04";
+    $textarea = "burnt\x04\177\177\177\177\177" . 'nuts' . $enter . 'no' . $enter . 'cream' . "\033[A\033[A" . '!' . $down . '?' . "\x04";
     // A rejected answer, then the cursor moved into the text of a valid one.
     $password = 'salt' . $enter . "\177\177\177\177" . 'pice' . "\033[H" . 's' . $enter;
     $select = $down . $down . $down . $enter;
