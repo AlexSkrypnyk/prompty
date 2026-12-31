@@ -319,15 +319,33 @@ class PromptyKeyReader {
    *   The most microseconds to wait.
    *
    * @return bool
-   *   FALSE when nothing arrived in time. A failed poll returns TRUE, so the
-   *   caller goes on to read.
+   *   FALSE when nothing arrived in time. A poll that a signal interrupts
+   *   starts again for the time left. Any other failed poll returns TRUE, so
+   *   the caller goes on to read.
    */
   protected function isReadable($stream, int $microseconds): bool {
-    $read = [$stream];
-    $write = NULL;
-    $except = NULL;
+    $end = hrtime(TRUE) / 1e3 + $microseconds;
+    $is_interrupted = FALSE;
 
-    return stream_select($read, $write, $except, 0, $microseconds) !== 0;
+    // The error number of stream_select() is only in its warning. 4 is EINTR.
+    set_error_handler(static function (int $level, string $message) use (&$is_interrupted): bool {
+      return $is_interrupted = str_contains($message, 'select [4]');
+    });
+
+    try {
+      do {
+        $is_interrupted = FALSE;
+        $read = [$stream];
+        $write = NULL;
+        $except = NULL;
+        $count = stream_select($read, $write, $except, 0, (int) max(0, $end - hrtime(TRUE) / 1e3));
+      } while ($is_interrupted);
+    }
+    finally {
+      restore_error_handler();
+    }
+
+    return $count !== 0;
   }
 
   /**

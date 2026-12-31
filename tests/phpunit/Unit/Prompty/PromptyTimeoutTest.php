@@ -14,6 +14,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 
 /**
  * Tests a widget that answers from its default when its time is up.
@@ -417,6 +418,38 @@ final class PromptyTimeoutTest extends PromptyTestCase {
     yield 'cursor key' => [self::KEY_DOWN, FALSE, TRUE, [2], 'down'];
     yield 'nul byte is a key' => ["\0", FALSE, TRUE, [2], "\0"];
     yield 'stream that has ended' => ['', TRUE, TRUE, [2], 'eof'];
+  }
+
+  #[RequiresPhpExtension('pcntl')]
+  public function testSignalKeepsCountdown(): void {
+    $sockets = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+    $this->assertIsArray($sockets);
+    $runtime = new PromptyRuntime();
+    $runtime->readFrom($sockets[0]);
+    $reader = new PromptyKeyReader($runtime);
+    $seen = [];
+    $signals = 0;
+    $was_async = pcntl_async_signals(TRUE);
+    pcntl_signal(SIGUSR1, static function () use (&$signals): void {
+      $signals++;
+    });
+    $process = proc_open(['sh', '-c', 'sleep 0.3; kill -USR1 ' . getmypid()], [], $pipes);
+    $this->assertIsResource($process);
+
+    try {
+      $has_key = $reader->waitForKey(2, static function (int $seconds) use (&$seen): void {
+        $seen[] = $seconds;
+      });
+    }
+    finally {
+      proc_close($process);
+      pcntl_signal(SIGUSR1, SIG_DFL);
+      pcntl_async_signals($was_async);
+    }
+
+    $this->assertSame(1, $signals);
+    $this->assertFalse($has_key);
+    $this->assertSame([2, 1], $seen);
   }
 
   public function testUnreadByteIsReady(): void {
