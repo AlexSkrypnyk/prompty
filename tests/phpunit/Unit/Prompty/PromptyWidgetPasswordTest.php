@@ -127,6 +127,8 @@ final class PromptyWidgetPasswordTest extends PromptyTestCase {
 
     yield 'insert at the cursor' => ['ac' . self::KEY_LEFT . 'b', 'abc', '***'];
 
+    yield 'delete a word' => ["ab cd\x17", 'ab ', '***█'];
+
     yield 'emptied again' => ['a' . self::KEY_BACKSPACE, '', '█'];
   }
 
