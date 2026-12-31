@@ -60,11 +60,12 @@ Step "dish" appears more than once in the flow. Each answer is stored under its 
 
 ### Default values
 
-Every widget takes a `default` that sets its starting state:
+Every widget except `password` takes a `default` that sets its starting state:
 
 | Widget        | `default` type             | Effect                                     |
 |---------------|----------------------------|--------------------------------------------|
 | `text`        | `string`                   | Pre-fills the editable input buffer.       |
+| `password`    | Takes no `default`         | Starts empty.                              |
 | `select`      | `string` (option key)      | Focuses that option instead of the first enabled one. |
 | `multiselect` | `list<int\|string>` (keys) | Pre-checks those options.                  |
 | `suggest`     | `string`                   | Pre-fills the editable input buffer.       |
@@ -110,6 +111,7 @@ The following table lists the answer each widget gives when its `default` is lef
 | Widget        | Answer                   |
 |---------------|--------------------------|
 | `text`        | An empty string, `''`    |
+| `password`    | An empty string, `''`    |
 | `select`      | The first enabled option |
 | `multiselect` | An empty selection, `[]` |
 | `suggest`     | An empty string, `''`    |
@@ -119,7 +121,7 @@ Pressing only <kbd>Enter</kbd> in a terminal gives the same answers. For `text` 
 
 The checks in [Discovered and default values must be valid answers](#discovered-and-default-values-must-be-valid-answers) still run, so an invalid `default` throws an `InvalidArgumentException`.
 
-Each widget still draws its completed lines, so the output logs every answer. To write that log elsewhere, set the [output target](configuration.md#output-target). The help is left out, and Prompty leaves the terminal settings as they are.
+Each widget still draws its completed lines, so the output logs every answer. A [`password`](widgets.md#password) logs a mask instead. To write that log elsewhere, set the [output target](configuration.md#output-target). The help is left out, and Prompty leaves the terminal settings as they are.
 
 The default is `interactive: TRUE`. A flow then cancels at its first prompt when it has no input to read.
 
@@ -160,6 +162,7 @@ A blank value is empty or holds only whitespace. An exported variable that was n
 | Widget        | A blank value resolves to                                       |
 |---------------|-----------------------------------------------------------------|
 | `text`        | The [`default`](widgets.md#text), or `''` without one                     |
+| `password`    | An empty string, `''`                                           |
 | `suggest`     | The [`default`](widgets.md#suggest), or `''` without one                     |
 | `multiselect` | An empty selection, `[]`                                        |
 | `select`      | Rejected - one choice has no answer that means "nothing chosen" |
@@ -195,6 +198,7 @@ The callback returns the type its widget answers with:
 | Widget        | Receives and returns       | Completed line shows                                                  |
 |---------------|----------------------------|-----------------------------------------------------------------------|
 | `text`        | `string`                   | The returned text, with control characters removed.                   |
+| `password`    | `string`                   | A mask of 8 symbols, or nothing for an empty string.                  |
 | `select`      | `string` (option key)      | The option's label for a key of `options`, otherwise the string.      |
 | `multiselect` | `list<string>` (keys)      | Each entry as for `select`, joined by commas. `None` for no entries.  |
 | `suggest`     | `string`                   | The returned text, with control characters removed.                   |
@@ -244,6 +248,7 @@ The answer has the type the widget returns:
 | Widget        | `validate` receives                                                     |
 |---------------|-------------------------------------------------------------------------|
 | `text`        | The string, including a `default` accepted with <kbd>Enter</kbd>       |
+| `password`    | The string                                                              |
 | `select`      | The option key                                                          |
 | `multiselect` | The list of option keys                                                 |
 | `suggest`     | The focused suggestion, or the string as for `text`                     |
@@ -287,4 +292,4 @@ Discovered value "pear" for "Dish name" is not valid. Name the whole dish, such 
 
 In [non-interactive mode](#non-interactive-mode), the `default` that answers a widget goes through `validate` the same way, and the message opens with `Default value`.
 
-The exception message shows a `multiselect` answer comma-separated and a `confirm` answer as `true` or `false`. The checks against `options` and the `truthy` and `falsy` lists run first, so `validate` receives only answers the widget accepts.
+The exception message shows a `multiselect` answer comma-separated, a `confirm` answer as `true` or `false` and a `password` answer as its mask. The checks against `options` and the `truthy` and `falsy` lists run first, so `validate` receives only answers the widget accepts.

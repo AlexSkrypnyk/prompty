@@ -30,7 +30,7 @@ Prompty asks questions in the terminal for PHP command-line scripts, from a sing
 ## Features
 
 - 📦 [**Zero dependencies**](docs/installation.md) - 1 file for PHP 8.3 or later
-- 🧩 [**Widgets**](docs/widgets.md) - `text`, `select`, `multiselect`, `suggest`, `confirm` and `pause`, with descriptions, hints and help
+- 🧩 [**Widgets**](docs/widgets.md) - `text`, `password`, `select`, `multiselect`, `suggest`, `confirm` and `pause`, with descriptions, hints and help
 - 📣 [**Output**](docs/output.md) - notes, tables, boxes and tasks that run work behind a spinner or stream its output
 - 🔀 [**Flows**](docs/flows.md) - wizards with nested conditional steps, step numbers, sections and step back
 - 🌍 [**Answers**](docs/answers.md) - answers from environment variables, script values or defaults for CI, transformed and validated
