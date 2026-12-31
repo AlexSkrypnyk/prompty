@@ -29,9 +29,11 @@ class PromptySelectControl extends PromptyOptionsControl {
    * @param array<int|string, string> $options
    *   Map of option key to display label.
    * @param string $default
-   *   The key of the option to focus, or '' for the first one.
+   *   The key of the option to focus, or '' for the first enabled one.
    * @param array<int|string, string> $hints
    *   Map of option key to hint.
+   * @param array<int|string, string> $disabled
+   *   Map of option key to the reason the option can't be chosen.
    * @param int|null $scroll
    *   The options to draw at once, or NULL for the configured number.
    * @param mixed ...$shared
@@ -44,6 +46,7 @@ class PromptySelectControl extends PromptyOptionsControl {
     array $options = [],
     string $default = '',
     array $hints = [],
+    array $disabled = [],
     ?int $scroll = NULL,
     mixed ...$shared,
   ) {
@@ -52,14 +55,15 @@ class PromptySelectControl extends PromptyOptionsControl {
 
     $this->assertDeclaredOptions($options);
     $this->options = $options;
+    $this->setDisabled($disabled);
     /** @var string $default */
-    $default = $context->previous($default, static fn(mixed $answer): bool => is_string($answer) && array_key_exists($answer, $options));
-    $default_key = $default === '' ? $this->optionKeys()[0] : $this->assertOptionKey('Default', $default);
+    $default = $context->previous($default, $this->isEnabledKey(...));
+    $default_key = $default === '' ? $this->enabledKeys()[0] : $this->assertOptionKey('Default', $default);
     $this->given = $this->discovered === NULL ? NULL : $this->assertOptionKey('Discovered', $this->discovered);
     $this->setOptions($options, $hints, $scroll);
 
     // The default was checked against the same keys, so it is always found.
-    $this->focused = (int) array_search($default_key, $this->optionKeys(), TRUE);
+    $this->focused = (int) $this->optionIndex($default_key);
     $this->scrollToFocus();
   }
 

@@ -303,12 +303,12 @@ final class EmbedCompactTest extends EmbedTestCase {
 
     yield 'full' => [
       'full', $text . $select . $multiselect . 'pea' . $down . $down . $enter . $enter . $enter . $enter . $down . $enter . $enter,
-      '{"text":"tart","discovered":"tart","select":"main","multiselect":["olives","bread"],"suggest":"Pear sorbet","confirm":true,"pause":true,"flow":{"dish":"soup","course":"main","warm":true},"task":"pear","stream":false}',
+      '{"text":"tart","discovered":"tart","select":"dessert","multiselect":["olives","bread"],"suggest":"Pear sorbet","confirm":true,"pause":true,"flow":{"dish":"soup","course":"main","warm":true},"task":"pear","stream":false}',
     ];
 
     yield 'slim' => [
       'slim', $text . $select . $multiselect . $enter . $enter . $down . $enter . $enter,
-      '{"text":"tart","discovered":"tart","select":"main","multiselect":["olives","bread"],"confirm":true,"flow":{"dish":"soup","course":"main","warm":true}}',
+      '{"text":"tart","discovered":"tart","select":"dessert","multiselect":["olives","bread"],"confirm":true,"flow":{"dish":"soup","course":"main","warm":true}}',
     ];
 
     yield 'output' => ['output', '', '{"task":"pear","stream":false}'];

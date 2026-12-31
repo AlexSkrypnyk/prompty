@@ -102,6 +102,8 @@ Use these exact labels, keys, values, hints and help lines. Keys are lowercase s
   - `starter`: `Served first, in a small portion.`
   - `main`: `The centre of the meal.`
   - `dessert`: `Sweet, served last.`
+- Disabled options:
+  - `dessert`: `The pastry oven is off`
 
 ### Extras (multiselect)
 
@@ -114,6 +116,8 @@ Use these exact labels, keys, values, hints and help lines. Keys are lowercase s
   - `bread`: `Warm, cut at the table.`
   - `olives`: `Marinated, served in oil.`
   - `herbs`: `Picked the same morning.`
+- Disabled options:
+  - `olives`: `Not served with dessert`
 - Longer demos extend the options with `lemon` => `Lemon` and `honey` => `Honey`:
   - `lemon`: `Sharpens rich dishes.`
   - `honey`: `Runny, spooned over to finish.`

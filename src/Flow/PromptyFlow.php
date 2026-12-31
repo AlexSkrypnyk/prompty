@@ -159,6 +159,8 @@ final class PromptyFlow {
    *   Optional description rendered below the label.
    * @param array<int|string, string>|\Closure $hints
    *   Map of option key to hint text.
+   * @param array<int|string, string>|\Closure $disabled
+   *   Map of option key to the reason the option can't be chosen.
    * @param int|\Closure|null $scroll
    *   Options drawn at once. NULL uses the configured value.
    * @param string|\Closure $help
@@ -186,6 +188,7 @@ final class PromptyFlow {
     string|\Closure $default = '',
     string|\Closure $description = '',
     array|\Closure $hints = [],
+    array|\Closure $disabled = [],
     int|\Closure|null $scroll = NULL,
     string|\Closure $help = '',
     mixed $discovered = NULL,
@@ -211,6 +214,8 @@ final class PromptyFlow {
    *   Optional description rendered below the label.
    * @param array<int|string, string>|\Closure $hints
    *   Map of option key to hint text.
+   * @param array<int|string, string>|\Closure $disabled
+   *   Map of option key to the reason the option can't be chosen.
    * @param int|\Closure|null $scroll
    *   Options drawn at once. NULL uses the configured value.
    * @param string|\Closure $order
@@ -240,6 +245,7 @@ final class PromptyFlow {
     array|\Closure $default = [],
     string|\Closure $description = '',
     array|\Closure $hints = [],
+    array|\Closure $disabled = [],
     int|\Closure|null $scroll = NULL,
     string|\Closure $order = 'options',
     string|\Closure $help = '',

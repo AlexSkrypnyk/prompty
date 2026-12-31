@@ -47,4 +47,11 @@ expect "Drinks" {
     wait_and_enter
 }
 
+# Multiselect: Extras with a disabled option - select first, press enter.
+expect "Extras" {
+    sleep $prompt_delay
+    toggle_space
+    wait_and_enter
+}
+
 expect eof

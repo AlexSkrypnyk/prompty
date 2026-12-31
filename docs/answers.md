@@ -65,14 +65,14 @@ Every widget takes a `default` that sets its starting state:
 | Widget        | `default` type             | Effect                                     |
 |---------------|----------------------------|--------------------------------------------|
 | `text`        | `string`                   | Pre-fills the editable input buffer.       |
-| `select`      | `string` (option key)      | Focuses that option instead of the first.  |
+| `select`      | `string` (option key)      | Focuses that option instead of the first enabled one. |
 | `multiselect` | `list<int\|string>` (keys) | Pre-checks those options.                  |
 | `suggest`     | `string`                   | Pre-fills the editable input buffer.       |
 | `confirm`     | `bool`                     | Starts on Yes (`true`) or No (`false`).    |
 
 A `discovered:` value or a `PROMPTY_*` variable wins over `default` and skips the prompt. The exception is a blank value for `text` or `suggest`, which takes the default. In [non-interactive mode](#non-interactive-mode), `default` is the answer when neither is set.
 
-For `select` and `multiselect`, every key in `default` must be a key of `options`. See [Discovered and default values must be valid answers](#discovered-and-default-values-must-be-valid-answers).
+For `select` and `multiselect`, every key in `default` must be the key of an enabled option. See [Discovered and default values must be valid answers](#discovered-and-default-values-must-be-valid-answers).
 
 ### Non-interactive mode
 
@@ -110,7 +110,7 @@ The following table lists the answer each widget gives when its `default` is lef
 | Widget        | Answer                   |
 |---------------|--------------------------|
 | `text`        | An empty string, `''`    |
-| `select`      | The first option         |
+| `select`      | The first enabled option |
 | `multiselect` | An empty selection, `[]` |
 | `suggest`     | An empty string, `''`    |
 | `confirm`     | Yes, `true`              |
@@ -127,7 +127,7 @@ The default is `interactive: TRUE`. A flow then cancels at its first prompt when
 
 A discovered value must be an answer the widget accepts interactively:
 
-- For `select` and `multiselect`, a key of `options`
+- For `select` and `multiselect`, a key of `options` that isn't [disabled](widgets.md#disabled-options)
 - For `confirm`, a value in the `truthy` or `falsy` list
 - For any widget with a [`validate`](#validation) callback, an answer the callback accepts
 
@@ -145,7 +145,13 @@ The check covers both the `discovered:` argument and the `PROMPTY_*` variable, w
 Default value "pudding" for "Course" is not a valid option. Available options: starter, main, dessert.
 ```
 
-An empty default is always valid. `''` makes `select` focus the first option, and `[]` makes `multiselect` pre-check nothing. The check against `options` runs before the widget draws.
+For a disabled option, the message includes the reason:
+
+```text
+Discovered value "dessert" for "Course" is disabled (The pastry oven is off). Available options: starter, main.
+```
+
+An empty default is always valid. `''` makes `select` focus the first enabled option, and `[]` makes `multiselect` pre-check nothing. The check against `options` runs before the widget draws.
 
 ### A blank value means no answer was supplied
 

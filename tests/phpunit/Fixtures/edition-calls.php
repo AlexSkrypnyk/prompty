@@ -29,7 +29,7 @@ if (Prompty::has('text')) {
 }
 
 if (Prompty::has('select')) {
-  $answers['select'] = Prompty::select('Course', options: $options, default: 'main', hints: ['dessert' => 'Served last.'], scroll: 2);
+  $answers['select'] = Prompty::select('Course', options: $options, default: 'main', hints: ['dessert' => 'Served last.'], disabled: ['starter' => 'Sold out'], scroll: 2);
 }
 
 if (Prompty::has('multiselect')) {

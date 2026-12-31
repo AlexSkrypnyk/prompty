@@ -33,6 +33,13 @@ abstract class PromptyOptionsControl extends PromptyControl {
   protected ?array $keys = NULL;
 
   /**
+   * The index of each option by its key, or NULL until optionIndex() needs it.
+   *
+   * @var array<int|string, int>|null
+   */
+  protected ?array $indexes = NULL;
+
+  /**
    * The option labels as drawn, in order.
    *
    * @var list<string>
@@ -45,6 +52,15 @@ abstract class PromptyOptionsControl extends PromptyControl {
    * @var list<string>
    */
   protected array $hints = [];
+
+  /**
+   * The text after the label of each disabled option, keyed by its index.
+   *
+   * It is the reason in parentheses, or '' for a blank reason.
+   *
+   * @var array<int, string>
+   */
+  protected array $disabled = [];
 
   /**
    * The options drawn at once, or 0 for every one.
@@ -72,8 +88,8 @@ abstract class PromptyOptionsControl extends PromptyControl {
     $rows = [];
 
     foreach (array_slice($this->optionLabels, $this->first, $visible, TRUE) as $index => $label) {
-      $marker = $this->marker($index);
-      $text = $this->isHighlighted($index) ? $label : $this->style->color($label, 'dim');
+      $marker = isset($this->disabled[$index]) ? $this->style->mark('disabled', 'dim') . ' ' : $this->marker($index);
+      $text = $this->isHighlighted($index) ? $label : $this->style->color($label . ($this->disabled[$index] ?? ''), 'dim');
       $gutter = $prefix . $this->pointer($index === $this->focused) . $marker;
       $continuation = $prefix . $this->text->pad($this->pointer(FALSE) . $marker);
       array_push($rows, ...$this->text->wrap($gutter, $text, $continuation));
@@ -174,15 +190,31 @@ abstract class PromptyOptionsControl extends PromptyControl {
   /**
    * Moves the window of options so that it contains the focused one.
    *
-   * The window moves only when the focused option is outside it.
+   * The window moves only when the focused option, or a disabled one beside it,
+   * is outside it. Disabled options take no focus, so those at the ends of the
+   * list would otherwise stay hidden.
    */
   protected function scrollToFocus(): void {
     $focused = (int) $this->focused;
-    $this->first = max(min($this->first, $focused), $focused - $this->visibleCount() + 1);
+    $start = $focused;
+    $end = $focused;
+
+    while (isset($this->disabled[$start - 1])) {
+      $start--;
+    }
+
+    while (isset($this->disabled[$end + 1])) {
+      $end++;
+    }
+
+    $offset = $this->visibleCount() - 1;
+    $this->first = max(min($this->first, $start), $end - $offset);
+    // The disabled options can take more rows than the window has.
+    $this->first = max(min($this->first, $focused), $focused - $offset);
   }
 
   /**
-   * Moves the focus to the next or the previous option, around the ends.
+   * Moves the focus to the next or previous enabled option, around the ends.
    *
    * @param string $key
    *   A key name returned by readKey(). A key that is not an arrow does
@@ -200,7 +232,11 @@ abstract class PromptyOptionsControl extends PromptyControl {
 
     $previous = $this->focused;
     $count = count($this->optionLabels);
-    $this->focused = ((int) $previous + $step + $count) % $count;
+
+    do {
+      $this->focused = ((int) $this->focused + $step + $count) % $count;
+    } while (isset($this->disabled[$this->focused]));
+
     $this->scrollToFocus();
 
     return $this->focused !== $previous;
@@ -258,7 +294,77 @@ abstract class PromptyOptionsControl extends PromptyControl {
   }
 
   /**
-   * Validates a supplied value against the declared options.
+   * Takes the reasons of the options that can't be chosen.
+   *
+   * @param array<int|string, string> $disabled
+   *   Map of option key to reason.
+   *
+   * @throws \InvalidArgumentException
+   *   When a key is not a key of the options, or no option stays enabled.
+   */
+  protected function setDisabled(array $disabled): void {
+    $reasons = [];
+
+    foreach ($disabled as $key => $reason) {
+      $index = $this->optionIndex((string) $key);
+
+      if ($index === NULL) {
+        $this->rejectOptionKey('Disabled', (string) $key, 'not a valid option');
+      }
+
+      $reason = trim($this->text->printable($reason));
+      $reasons[$index] = $reason === '' ? '' : ' (' . $reason . ')';
+    }
+
+    $this->disabled = $reasons;
+
+    if ($this->enabledKeys() === []) {
+      throw new \InvalidArgumentException($this->text->printable(sprintf('Every option for "%s" is disabled. Provide at least one enabled option.', $this->label)));
+    }
+  }
+
+  /**
+   * Lists the keys of the options that can be chosen.
+   *
+   * @return list<string>
+   *   The option keys in declaration order.
+   */
+  protected function enabledKeys(): array {
+    return array_values(array_diff_key($this->optionKeys(), $this->disabled));
+  }
+
+  /**
+   * Checks whether a value is the key of an option that can be chosen.
+   *
+   * @param mixed $key
+   *   The value.
+   *
+   * @return bool
+   *   TRUE when it is.
+   */
+  protected function isEnabledKey(mixed $key): bool {
+    $index = is_string($key) ? $this->optionIndex($key) : NULL;
+
+    return $index !== NULL && !isset($this->disabled[$index]);
+  }
+
+  /**
+   * Returns the index of an option.
+   *
+   * @param string $key
+   *   The option key.
+   *
+   * @return int|null
+   *   The index, or NULL when there is no such option.
+   */
+  protected function optionIndex(string $key): ?int {
+    $this->indexes ??= array_flip($this->optionKeys());
+
+    return $this->indexes[$key] ?? NULL;
+  }
+
+  /**
+   * Validates a supplied value against the enabled options.
    *
    * @param string $parameter
    *   The parameter that supplied the value, capitalized, opening the error
@@ -270,16 +376,38 @@ abstract class PromptyOptionsControl extends PromptyControl {
    *   The supplied value as a trimmed option key.
    *
    * @throws \InvalidArgumentException
-   *   When the value is not a key of the options.
+   *   When the value is not the key of an enabled option.
    */
   protected function assertOptionKey(string $parameter, mixed $value): string {
     $key = is_scalar($value) ? trim((string) $value) : get_debug_type($value);
+    $index = $this->optionIndex($key);
 
-    if (!array_key_exists($key, $this->options)) {
-      throw new \InvalidArgumentException($this->text->printable(sprintf('%s value "%s" for "%s" is not a valid option. Available options: %s.', $parameter, $key, $this->label, implode(', ', $this->optionKeys()))));
+    if ($index === NULL) {
+      $this->rejectOptionKey($parameter, $key, 'not a valid option');
+    }
+
+    if (isset($this->disabled[$index])) {
+      $this->rejectOptionKey($parameter, $key, 'disabled' . $this->disabled[$index]);
     }
 
     return $key;
+  }
+
+  /**
+   * Rejects a supplied option key.
+   *
+   * @param string $parameter
+   *   The parameter that supplied the key, capitalized.
+   * @param string $key
+   *   The key.
+   * @param string $problem
+   *   What the key is, after the word 'is'.
+   *
+   * @throws \InvalidArgumentException
+   *   Always.
+   */
+  protected function rejectOptionKey(string $parameter, string $key, string $problem): never {
+    throw new \InvalidArgumentException($this->text->printable(sprintf('%s value "%s" for "%s" is %s. Available options: %s.', $parameter, $key, $this->label, $problem, implode(', ', $this->enabledKeys()))));
   }
 
   /**

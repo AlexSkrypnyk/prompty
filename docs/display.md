@@ -84,7 +84,7 @@ $dish = Prompty::select('Menu',
 );
 ```
 
-The window opens with the focused option in view. Moving the focus past the top or bottom row shifts the window by 1 option. The rows above and below the window count the options hidden on each side:
+The window opens with the focused option in view. Moving the focus past the top or bottom row shifts the window by 1 option, and further to show the [disabled options](widgets.md#disabled-options) beside the focused one. The focused option always stays in view, so a long run of disabled options shows only as many as fit beside it. The rows above and below the window count the options hidden on each side:
 
 ```text
 ◇  Menu

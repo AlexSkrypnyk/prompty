@@ -80,3 +80,11 @@ $r = Prompty::multiselect('Drinks',
 );
 $selection = is_array($r) ? array_filter($r, is_string(...)) : NULL;
 echo '  Result: ' . ($selection === NULL ? 'cancelled' : ($selection === [] ? 'none' : implode(', ', $selection))) . "\n";
+
+echo "\n--- Multiselect: disabled option with a reason ---\n";
+$r = Prompty::multiselect('Extras',
+  options: ['bread' => 'Bread', 'olives' => 'Olives', 'herbs' => 'Herbs'],
+  disabled: ['olives' => 'Not served with dessert'],
+);
+$selection = is_array($r) ? array_filter($r, is_string(...)) : NULL;
+echo '  Result: ' . ($selection === NULL ? 'cancelled' : ($selection === [] ? 'none' : implode(', ', $selection))) . "\n";

@@ -395,6 +395,7 @@ The question widgets are `text`, `select`, `multiselect`, `suggest` and `confirm
 |-----------------------------------|---------------------------|---------------------------------------------------|
 | `description`                     | Question widgets, `pause` | Draws text under the label.                       |
 | `hints`                           | `select`, `multiselect`   | Draws text under the focused option.              |
+| [`disabled`](#disabled-options)   | `select`, `multiselect`   | Shows options that can't be picked, and why.      |
 | `help`                            | Question widgets, `pause` | Draws a usage tip under the input.                |
 | [`default`](answers.md#default-values)      | Question widgets          | Sets the starting answer.                         |
 | [`transform`](answers.md#transform-answers) | Question widgets          | Rewrites the answer before the widget returns it. |
@@ -483,3 +484,55 @@ The help shows only while the widget waits for an answer. The line drawn after a
 ```
 
 Like a description, the help can span several lines.
+
+### Disabled options
+
+To show an option that can't be picked right now, pass `disabled` to `select` or `multiselect`. It takes a reason for each option, keyed by option:
+
+```php
+Prompty::select('Course',
+  options: [
+    'starter' => 'Starter',
+    'main' => 'Main',
+    'dessert' => 'Dessert',
+  ],
+  disabled: ['dessert' => 'The pastry oven is off'],
+);
+```
+
+A disabled option draws dim, with its own mark and the reason after the label. The focus skips it in both directions:
+
+```text
+◇  Course
+│
+│❯ ● Starter
+│  ○ Main
+│  ⊘ Dessert (The pastry oven is off)
+│
+```
+
+A blank reason leaves out the parentheses. To change the mark, override the `disabled` [symbol](configuration.md#option-keys).
+
+In a [flow](flows.md), pass a closure to disable an option based on an earlier answer:
+
+```php
+Prompty::flow()
+  ->select('course', 'Course',
+    options: ['main' => 'Main', 'dessert' => 'Dessert'],
+  )
+  ->multiselect('extras', 'Extras',
+    options: ['bread' => 'Bread', 'olives' => 'Olives'],
+    disabled: fn(array $r): array => $r['course'] === 'dessert'
+      ? ['olives' => 'Not served with dessert']
+      : [],
+  )
+  ->run();
+```
+
+A `disabled` key that isn't in `options` throws an `InvalidArgumentException` before the widget draws anything. So does a list in which every option is disabled:
+
+```text
+Every option for "Course" is disabled. Provide at least one enabled option.
+```
+
+A disabled option can't be the answer from a [discovered or default value](answers.md#discovered-and-default-values-must-be-valid-answers) either.

@@ -58,6 +58,8 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    *   The keys to check first.
    * @param array<int|string, string> $hints
    *   Map of option key to hint.
+   * @param array<int|string, string> $disabled
+   *   Map of option key to the reason the option can't be chosen.
    * @param int|null $scroll
    *   The options to draw at once, or NULL for the configured number.
    * @param string|\Closure $order
@@ -72,6 +74,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
     array $options = [],
     array $default = [],
     array $hints = [],
+    array $disabled = [],
     ?int $scroll = NULL,
     string|\Closure $order = 'options',
     mixed ...$shared,
@@ -90,21 +93,20 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
 
     $this->assertDeclaredOptions($options);
     $this->options = $options;
-    $default = $context->previous($default, static fn(mixed $answer): bool => is_array($answer) && array_is_list($answer) && $answer === array_values(array_filter($answer, static fn(mixed $key): bool => is_string($key) && array_key_exists($key, $options))));
+    $this->setDisabled($disabled);
+    $default = $context->previous($default, fn(mixed $answer): bool => is_array($answer) && array_is_list($answer) && $answer === array_values(array_filter($answer, $this->isEnabledKey(...))));
     $this->defaultKeys = $this->assertOptionKeys('Default', $default);
     $this->selection = $this->defaultKeys;
     $given_keys = $given === NULL ? NULL : $this->assertOptionKeys('Discovered', $given);
     $this->setOptions($options, $hints, $scroll);
     $this->assertOrder($order);
     $this->order = $order;
-    $this->focused = 0;
 
     // A window that opened at the top could hide every pre-checked option, so
     // it opens on the first one. A list drawn in full keeps focus at the top.
-    if ($this->visibleCount() < count($options) && $this->defaultKeys !== []) {
-      $this->focused = (int) array_search($this->inOptionOrder($this->defaultKeys)[0], $this->optionKeys(), TRUE);
-    }
-
+    $is_windowed = $this->visibleCount() < count($options);
+    $focused_key = $is_windowed && $this->defaultKeys !== [] ? $this->inOptionOrder($this->defaultKeys)[0] : $this->enabledKeys()[0];
+    $this->focused = (int) $this->optionIndex($focused_key);
     $this->scrollToFocus();
     $this->given = $given_keys === NULL ? NULL : $this->ordered($given_keys);
   }
