@@ -346,6 +346,8 @@ Messages a demo waits on with `Prompty::pause()`:
 - `Press any key to start the order...` - description `The kitchen opens at noon.`, help `Escape to leave.`
 - `Press Enter to send the order to the kitchen` - continues only on Enter.
 
+A demo that shows a `timeout` waits 5 seconds. Its flow rewords the countdown as `The kitchen picks in %d s.`
+
 ### Tasks
 
 Work a demo runs with `Prompty::task()`, between its questions:

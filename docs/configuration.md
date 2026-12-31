@@ -41,15 +41,16 @@ The following table lists every option:
 | `width`           | `int`                   | Columns that lines wrap to. Default `0` detects the terminal width.            |
 | `legend`          | `bool`                  | If true, each widget draws the keys it accepts. Default `false`.              |
 | `back_key`        | `string`                | Key that steps back in a flow. Takes `ctrl-a` to `ctrl-z` except `ctrl-c`, `ctrl-h`, `ctrl-i`, `ctrl-j` and `ctrl-m`. Default `ctrl-u`; `''` turns it off. |
+| `timeout`         | `int`                   | Seconds a widget waits for a key before it answers from its default. Default `0` waits forever. |
 | `symbols_unicode` | `array<string, string>` | Unicode symbol overrides.                                                     |
 | `symbols_ascii`   | `array<string, string>` | ASCII symbol overrides.                                                       |
 | `colors`          | `array<string, string>` | ANSI color escape overrides.                                                  |
 | `spacing`         | `array<string, string>` | Indentation strings.                                                          |
 | `output`          | `resource\|callable`    | Where Prompty writes: a writable stream or a callable. Default `echo`.        |
 
-A build can [leave out modules](embedding.md#modules). It still accepts the options of the modules it leaves out, and they have no effect: `legend` without the `input` module, `back_key` without `flow` and `scroll` without `select`.
+A build can [leave out modules](embedding.md#modules). It still accepts the options of the modules it leaves out, and they have no effect: `legend` and `timeout` without the `input` module, `back_key` without `flow` and `scroll` without `select`.
 
-The following links explain some options in full: [`interactive`](answers.md#non-interactive-mode), [`scroll`](display.md#long-option-lists), [`width`](display.md#long-lines), [`legend`](display.md#key-legend), [`back_key`](flows.md#step-back-to-an-earlier-step) and [`output`](#output-target).
+The following links explain some options in full: [`interactive`](answers.md#non-interactive-mode), [`scroll`](display.md#long-option-lists), [`width`](display.md#long-lines), [`legend`](display.md#key-legend), [`back_key`](flows.md#step-back-to-an-earlier-step), [`timeout`](answers.md#answer-after-a-timeout) and [`output`](#output-target).
 
 ### Option keys
 
@@ -58,14 +59,14 @@ The map-valued options take these keys:
 - `symbols_unicode`, `symbols_ascii`: `bar`, `completed`, `active`, `intro`, `outro`, `section`, `pointer`, `radio_on`, `radio_off`, `check_on`, `check_off`, `disabled`, `hint_arrow`, `error`, `scroll_up`, `scroll_down`, `success`, `spinner`, `progress_filled`, `progress_empty`, `ellipsis`, `box_top_left`, `box_top_right`, `box_bottom_left`, `box_bottom_right`, `box_horizontal`, `box_vertical`, `box_cross`, `box_top_tee`, `box_bottom_tee`, `box_left_tee`, `box_right_tee`, `legend_vertical`, `legend_horizontal`, `legend_separator`, `note_info`, `note_success`, `note_warning`, `note_error`, `mask`. Each character of `spinner` is 1 frame.
 - `colors`: `reset`, `dim`, `dim_italic`, `cyan`, `green`, `red`, `gray`, `bold`, `white`, `yellow`, `blue`, `italic`, `underline`, `note_info`, `note_success`, `note_warning`, `note_error`, `input_default`, `input_cursor`
 - `spacing`: `indent`, `hint_indent`, `hint_cont`
-- `labels`: `yes`, `no`, `cancelled`, `none`, `separator`, `more`, `required`, `limit_min`, `limit_max`, `limit_range`, `limit_exact`, `number`, `number_min`, `number_max`, `number_range`, `done`, `failed`, `line`, `lines`, `step_total`, `legend_move`, `legend_toggle`, `legend_change`, `legend_enter`, `legend_newline`, `legend_submit`, `legend_space`, `legend_all`, `legend_invert`, `legend_type`, `legend_yes_no`, `legend_any_key`, `legend_continue`, `legend_back`
+- `labels`: `yes`, `no`, `cancelled`, `none`, `separator`, `more`, `required`, `limit_min`, `limit_max`, `limit_range`, `limit_exact`, `number`, `number_min`, `number_max`, `number_range`, `timeout`, `done`, `failed`, `line`, `lines`, `step_total`, `legend_move`, `legend_toggle`, `legend_change`, `legend_enter`, `legend_newline`, `legend_submit`, `legend_space`, `legend_all`, `legend_invert`, `legend_type`, `legend_yes_no`, `legend_any_key`, `legend_continue`, `legend_back`
 
 ### Unknown keys are rejected
 
 The map-valued options accept only the keys in the preceding list. `Prompty::config()` returns the same keys. An unknown key throws an `InvalidArgumentException` that lists the valid keys, so a misspelling fails at the call:
 
 ```text
-Configuration key "bogus" for "labels" is not valid. Available keys: yes, no, cancelled, none, separator, more, required, limit_min, limit_max, limit_range, limit_exact, number, number_min, number_max, number_range, done, failed, line, lines, step_total, legend_move, legend_toggle, legend_change, legend_enter, legend_newline, legend_submit, legend_space, legend_all, legend_invert, legend_type, legend_yes_no, legend_any_key, legend_continue, legend_back.
+Configuration key "bogus" for "labels" is not valid. Available keys: yes, no, cancelled, none, separator, more, required, limit_min, limit_max, limit_range, limit_exact, number, number_min, number_max, number_range, timeout, done, failed, line, lines, step_total, legend_move, legend_toggle, legend_change, legend_enter, legend_newline, legend_submit, legend_space, legend_all, legend_invert, legend_type, legend_yes_no, legend_any_key, legend_continue, legend_back.
 ```
 
 `truthy` and `falsy` must each hold at least 1 value, and neither accepts a blank value. Values match after trimming, so a blank entry would turn an unfilled variable into a yes or a no.

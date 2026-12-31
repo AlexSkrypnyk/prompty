@@ -162,6 +162,7 @@ class PromptyConfig {
     'number_min' => 'Enter a whole number, %d or more.',
     'number_max' => 'Enter a whole number, %d or less.',
     'number_range' => 'Enter a whole number from %d to %d.',
+    'timeout' => 'Continuing in %d s.',
     'done' => 'Done',
     'failed' => 'Failed',
     'line' => 'line',
@@ -195,6 +196,7 @@ class PromptyConfig {
     'number_min' => 'the minimum',
     'number_max' => 'the maximum',
     'number_range' => 'the minimum and the maximum',
+    'timeout' => 'the seconds left',
   ];
 
   /**
@@ -318,6 +320,11 @@ class PromptyConfig {
   public readonly string $backKey;
 
   /**
+   * Seconds a widget waits for a key before its default answers (0 = forever).
+   */
+  public readonly int $timeout;
+
+  /**
    * Constructs a configuration from whole values, without checking them.
    *
    * @param array<string, string> $symbols_unicode
@@ -353,6 +360,8 @@ class PromptyConfig {
    *   Whether to draw the keys each widget accepts.
    * @param string $back_key
    *   The key that steps back in a flow ('' = none).
+   * @param int $timeout
+   *   Seconds a widget waits for a key (0 = forever).
    */
   public function __construct(
     array $symbols_unicode = self::SYMBOLS_UNICODE,
@@ -371,6 +380,7 @@ class PromptyConfig {
     int $width = 0,
     bool $legend = FALSE,
     string $back_key = 'ctrl-u',
+    int $timeout = 0,
   ) {
     $this->symbolsUnicode = $symbols_unicode;
     $this->symbolsAscii = $symbols_ascii;
@@ -388,6 +398,7 @@ class PromptyConfig {
     $this->width = $width;
     $this->showLegend = $legend;
     $this->backKey = $back_key;
+    $this->timeout = $timeout;
     $this->symbols = $this->useUnicode ? $symbols_unicode : $symbols_ascii;
     $this->colors = $this->useAnsi ? $colors : array_fill_keys(array_keys($colors), '');
   }
@@ -431,6 +442,8 @@ class PromptyConfig {
    *   Whether to draw the keys each widget accepts.
    * @param string|null $back_key
    *   The key that steps back in a flow ('' = none).
+   * @param int|null $timeout
+   *   Seconds a widget waits for a key (0 = forever).
    * @param resource|null $input
    *   The stream that keys are read from, or NULL for STDIN.
    *
@@ -457,6 +470,7 @@ class PromptyConfig {
     ?int $width = NULL,
     ?bool $legend = NULL,
     ?string $back_key = NULL,
+    ?int $timeout = NULL,
     mixed $input = NULL,
   ): self {
     $symbols_unicode = $this->merged('symbols_unicode', $symbols_unicode, $this->symbolsUnicode);
@@ -489,6 +503,7 @@ class PromptyConfig {
     }
 
     $this->assertBackKey($back_key ?? '');
+    static::assertTimeout($timeout ?? 0, 'timeout');
 
     return new self(
       $symbols_unicode,
@@ -507,6 +522,7 @@ class PromptyConfig {
       $width ?? $this->width,
       $legend ?? $this->showLegend,
       $back_key ?? $this->backKey,
+      $timeout ?? $this->timeout,
     );
   }
 
@@ -536,6 +552,7 @@ class PromptyConfig {
       'width' => $this->width,
       'legend' => $this->showLegend,
       'back_key' => $this->backKey,
+      'timeout' => $this->timeout,
     ];
   }
 
@@ -553,6 +570,23 @@ class PromptyConfig {
   public static function assertScroll(int $scroll, string $subject): void {
     if ($scroll < 0) {
       throw new \InvalidArgumentException(sprintf('Scroll size %d for "%s" is not valid. Use 0 to show every option, or the number of options to show at once.', $scroll, $subject));
+    }
+  }
+
+  /**
+   * Rejects a timeout that cannot be waited for.
+   *
+   * @param int $timeout
+   *   The supplied number of seconds.
+   * @param string $subject
+   *   What the timeout is for, as printable text.
+   *
+   * @throws \InvalidArgumentException
+   *   When the timeout is negative.
+   */
+  public static function assertTimeout(int $timeout, string $subject): void {
+    if ($timeout < 0) {
+      throw new \InvalidArgumentException(sprintf('Timeout %d for "%s" is not valid. Use 0 to wait forever, or the number of seconds to wait for a key.', $timeout, $subject));
     }
   }
 

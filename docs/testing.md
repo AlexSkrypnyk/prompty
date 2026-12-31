@@ -161,3 +161,17 @@ Pass these constants to `promptyKeys()`:
 | `KEY_ALT_BACKSPACE` | <kbd>Alt+Backspace</kbd> |
 
 A terminal sends <kbd>Alt</kbd> with a key as an escape byte followed by that key. In a test, `KEY_ESCAPE` followed by another key therefore reads as an <kbd>Alt</kbd> combination, so make it the last key.
+
+## Test a timeout
+
+To let the time of a widget with a [`timeout`](answers.md#answer-after-a-timeout) run out, pass `KEY_TIMEOUT` in place of a key. The test doesn't wait for the seconds to pass:
+
+```php
+public function testSendsOrderWhenNobodyAnswers(): void {
+  $r = $this->promptyRun(fn(): mixed => Prompty::confirm('Send order?', timeout: 30), self::KEY_TIMEOUT);
+
+  $this->assertTrue($r['result']);
+}
+```
+
+The output holds every second of the countdown. A widget reads `KEY_TIMEOUT` as a key when it has no `timeout`, or after another key stopped the countdown.

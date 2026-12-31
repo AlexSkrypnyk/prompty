@@ -657,6 +657,12 @@ Prompty::pause('Press any key to start the order...',
 
 To continue only on <kbd>Enter</kbd> and ignore every other key, pass `enter_only: TRUE`. After the key press, Prompty draws the message as completed. To erase the message, pass `erase: TRUE`.
 
+To continue without a key after some seconds, pass [`timeout`](answers.md#answer-after-a-timeout). The pause draws `Continuing in 5 s.` and counts down:
+
+```php
+Prompty::pause('Press any key to start the order...', timeout: 5);
+```
+
 In [non-interactive mode](answers.md#non-interactive-mode), `pause()` returns `true` without reading a key. Inside a [flow](flows.md), a pause is a keyed step that stores `true`.
 
 <details>
@@ -698,8 +704,9 @@ The question widgets are `text`, `textarea`, `password`, `number`, `select`, `mu
 | [`transform`](answers.md#transform-answers) | Question widgets          | Rewrites the answer before the widget returns it. |
 | [`required`](answers.md#required-answers)   | Question widgets          | Rejects an empty answer.                          |
 | [`validate`](answers.md#validation)         | Question widgets          | Rejects an answer with a message and asks again.  |
+| [`timeout`](answers.md#answer-after-a-timeout) | Question widgets, `pause` | Answers from the default when no key arrives in time. |
 
-[Answers](answers.md) covers `default`, `transform`, `required` and `validate`.
+[Answers](answers.md) covers `default`, `transform`, `required`, `validate` and `timeout`.
 
 ### Descriptions, hints and help
 

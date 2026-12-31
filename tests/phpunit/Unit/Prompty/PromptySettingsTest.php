@@ -27,7 +27,7 @@ final class PromptySettingsTest extends PromptyTestCase {
   /**
    * The keys of config(), in order.
    */
-  protected const array KEYS = ['symbols_unicode', 'symbols_ascii', 'symbols', 'colors', 'spacing', 'labels', 'unicode', 'ansi', 'env_prefix', 'truthy', 'falsy', 'output', 'interactive', 'scroll', 'width', 'legend', 'back_key'];
+  protected const array KEYS = ['symbols_unicode', 'symbols_ascii', 'symbols', 'colors', 'spacing', 'labels', 'unicode', 'ansi', 'env_prefix', 'truthy', 'falsy', 'output', 'interactive', 'scroll', 'width', 'legend', 'back_key', 'timeout'];
 
   public function testConfigKeysAndDefaults(): void {
     $this->createAndSetInstance(['unicode' => TRUE, 'width' => 0]);
@@ -49,6 +49,7 @@ final class PromptySettingsTest extends PromptyTestCase {
       'width' => 0,
       'legend' => FALSE,
       'back_key' => 'ctrl-u',
+      'timeout' => 0,
     ], array_diff_key($config, array_flip(['symbols_unicode', 'symbols_ascii', 'symbols', 'colors', 'labels'])));
   }
 
@@ -117,6 +118,8 @@ final class PromptySettingsTest extends PromptyTestCase {
     yield 'back_key' => ['back_key', 'ctrl-b', ['back_key' => 'ctrl-b']];
 
     yield 'back_key off' => ['back_key', '', ['back_key' => '']];
+
+    yield 'timeout' => ['timeout', 30, ['timeout' => 30]];
   }
 
   public function testEveryOptionIsTested(): void {
@@ -174,6 +177,8 @@ final class PromptySettingsTest extends PromptyTestCase {
     yield 'width' => [['width' => -1]];
 
     yield 'back_key' => [['back_key' => 'ctrl-c']];
+
+    yield 'timeout' => [['timeout' => -1]];
   }
 
   /**

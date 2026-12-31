@@ -219,6 +219,7 @@ The [`playground/`](playground) directory holds runnable demos. Each filename st
 | `06-answers-values.php`        | Where an answer comes from, and what each source is held to.                               |
 | `06-answers-validate.php`      | `validate` and `required` rejecting answers, in widgets and a flow.                        |
 | `06-answers-transform.php`     | A transform rewriting each widget's answer, and a wrong return type.                       |
+| `06-answers-timeout.php`       | Prompts that count down and take their default, alone and in a flow.                       |
 | `06-answers-control-chars.php` | What a control character in a value draws as.                                              |
 | `07-display.php`               | Long lists shown a few options at a time, 1 with headings, then the key legend.            |
 | `08-config.php`                | What `configure()` accepts, how a flow adds to it, what it turns down.                     |

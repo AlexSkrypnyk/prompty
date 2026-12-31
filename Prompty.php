@@ -134,14 +134,17 @@ final class Prompty {
    *   The key that steps back to the previous step in a flow, from 'ctrl-a'
    *   to 'ctrl-z'. '' turns stepping back off. NULL keeps the current key,
    *   which is 'ctrl-u' until set.
+   * @param int|null $timeout
+   *   Seconds each widget waits for a key before it answers from its default.
+   *   0 waits forever, and is the setting until set.
    *
    * @throws \InvalidArgumentException
    *   When a map holds an unknown key, a list is empty or holds a blank value,
    *   $output is not a writable stream or a callable, $interactive is a
-   *   string other than 'auto', $scroll or $width is negative, $back_key
-   *   is not a Ctrl key free for stepping back, or the 'step_total' label or
-   *   a 'limit_*' or 'number_*' label is a format sprintf() cannot fill with
-   *   its values.
+   *   string other than 'auto', $scroll, $width or $timeout is negative,
+   *   $back_key is not a Ctrl key free for stepping back, or the 'step_total'
+   *   or 'timeout' label or a 'limit_*' or 'number_*' label is a format
+   *   sprintf() cannot fill with its values.
    */
   public static function configure(
     ?array $symbols_unicode = NULL,
@@ -160,6 +163,7 @@ final class Prompty {
     ?int $width = NULL,
     ?bool $legend = NULL,
     ?string $back_key = NULL,
+    ?int $timeout = NULL,
   ): void {
     $r = self::runtime();
     // PromptyConfig::with() takes the same options in the same order.
@@ -399,13 +403,18 @@ final class Prompty {
    *   Optional validator. Receives the answer string and the flow results
    *   collected so far, and returns NULL when the answer is valid or an error
    *   message when it is not.
+   * @param int|null $timeout
+   *   Seconds to wait for a key before the widget answers as it does when no
+   *   input is read. They are counted down below the input, and any key stops
+   *   the countdown. 0 waits forever, and NULL uses the configured value.
    *
    * @return string|null
    *   The entered string, or NULL when the widget is cancelled.
    *
    * @throws \InvalidArgumentException
-   *   When a discovered value, or the default answered without input, is
-   *   blank while $required is set, or fails $validate.
+   *   When a discovered value, or the default answered without input, is blank
+   *   while $required is set, or fails $validate. Also when $timeout is
+   *   negative.
    * @throws \UnexpectedValueException
    *   When $transform returns anything other than a string, or $validate
    *   returns neither NULL nor a string.
@@ -422,6 +431,7 @@ final class Prompty {
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
+    ?int $timeout = NULL,
   ): ?string {
     return self::ask(PromptyTextControl::class, get_defined_vars());
   }
@@ -459,6 +469,10 @@ final class Prompty {
    *   Optional validator. Receives the answer string and the flow results
    *   collected so far, and returns NULL when the answer is valid or an error
    *   message when it is not.
+   * @param int|null $timeout
+   *   Seconds to wait for a key before the widget answers as it does when no
+   *   input is read. They are counted down below the input, and any key stops
+   *   the countdown. 0 waits forever, and NULL uses the configured value.
    *
    * @return string|null
    *   The entered string with its newlines as "\n", or NULL when the widget is
@@ -466,7 +480,8 @@ final class Prompty {
    *
    * @throws \InvalidArgumentException
    *   When $rows is below 1. When a discovered value, or the default answered
-   *   without input, is blank while $required is set, or fails $validate.
+   *   without input, is blank while $required is set, or fails $validate. Also
+   *   when $timeout is negative.
    * @throws \UnexpectedValueException
    *   When $transform returns anything other than a string, or $validate
    *   returns neither NULL nor a string.
@@ -484,6 +499,7 @@ final class Prompty {
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
+    ?int $timeout = NULL,
   ): ?string {
     return self::ask(PromptyTextareaControl::class, get_defined_vars());
   }
@@ -514,13 +530,18 @@ final class Prompty {
    *   collected so far, and returns NULL when the answer is valid or an error
    *   message when it is not. The message is drawn as given, so it must not
    *   hold the answer.
+   * @param int|null $timeout
+   *   Seconds to wait for a key before the widget answers as it does when no
+   *   input is read. They are counted down below the input, and any key stops
+   *   the countdown. 0 waits forever, and NULL uses the configured value.
    *
    * @return string|null
    *   The entered string, or NULL when the widget is cancelled.
    *
    * @throws \InvalidArgumentException
    *   When a discovered value, or the empty answer given without input, is
-   *   blank while $required is set, or fails $validate.
+   *   blank while $required is set, or fails $validate. Also when $timeout is
+   *   negative.
    * @throws \UnexpectedValueException
    *   When $transform returns anything other than a string, or $validate
    *   returns neither NULL nor a string.
@@ -535,6 +556,7 @@ final class Prompty {
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
+    ?int $timeout = NULL,
   ): ?string {
     return self::ask(PromptyPasswordControl::class, get_defined_vars());
   }
@@ -574,15 +596,19 @@ final class Prompty {
    *   Optional validator. Receives the number and the flow results collected
    *   so far, and returns NULL when the answer is valid or an error message
    *   when it is not.
+   * @param int|null $timeout
+   *   Seconds to wait for a key before the widget answers as it does when no
+   *   input is read. They are counted down below the input, and any key stops
+   *   the countdown. 0 waits forever, and NULL uses the configured value.
    *
    * @return int|null
    *   The number, or NULL when the widget is cancelled.
    *
    * @throws \InvalidArgumentException
-   *   When $min is above $max, $step is below 1, $default or a discovered
-   *   value is not a whole number within the limits, there is no $default to
-   *   answer with when no input is read, or an answer given without input
-   *   fails $validate.
+   *   When $min is above $max, $step is below 1, $default or a discovered value
+   *   is not a whole number within the limits, there is no $default to answer
+   *   with when no input is read, or an answer given without input fails
+   *   $validate. Also when $timeout is negative.
    * @throws \UnexpectedValueException
    *   When $transform returns anything other than an integer, or $validate
    *   returns neither NULL nor a string.
@@ -601,6 +627,7 @@ final class Prompty {
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
+    ?int $timeout = NULL,
   ): ?int {
     return self::ask(PromptyNumberControl::class, get_defined_vars());
   }
@@ -646,6 +673,10 @@ final class Prompty {
    *   Optional validator. Receives the selected option key and the flow
    *   results collected so far, and returns NULL when the answer is valid or
    *   an error message when it is not.
+   * @param int|null $timeout
+   *   Seconds to wait for a key before the widget answers as it does when no
+   *   input is read. They are counted down below the input, and any key stops
+   *   the countdown. 0 waits forever, and NULL uses the configured value.
    *
    * @return string|null
    *   The selected option key, or NULL when the widget is cancelled.
@@ -655,7 +686,7 @@ final class Prompty {
    *   twice, every option is disabled, a key of $disabled is not an option
    *   key, a default or discovered value is not the key of an enabled option,
    *   $scroll is negative, or the answer resolved without input is blank while
-   *   $required is set, or fails $validate.
+   *   $required is set, or fails $validate. Also when $timeout is negative.
    * @throws \UnexpectedValueException
    *   When $transform returns anything other than a string, or $validate
    *   returns neither NULL nor a string.
@@ -675,6 +706,7 @@ final class Prompty {
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
+    ?int $timeout = NULL,
   ): ?string {
     return self::ask(PromptySelectControl::class, get_defined_vars());
   }
@@ -735,6 +767,10 @@ final class Prompty {
    *   Optional validator. Receives the list of selected option keys and the
    *   flow results collected so far, and returns NULL when the answer is valid
    *   or an error message when it is not.
+   * @param int|null $timeout
+   *   Seconds to wait for a key before the widget answers as it does when no
+   *   input is read. They are counted down below the input, and any key stops
+   *   the countdown. 0 waits forever, and NULL uses the configured value.
    *
    * @return list<string>|null
    *   The selected option keys, deduplicated and in $order, or NULL when the
@@ -747,7 +783,7 @@ final class Prompty {
    *   $scroll is negative, $order is not a known order, $min or $max is
    *   negative, $min is above $max or the number of enabled options, or the
    *   answer resolved without input is empty while $required is set, is
-   *   outside the limits, or fails $validate.
+   *   outside the limits, or fails $validate. Also when $timeout is negative.
    * @throws \UnexpectedValueException
    *   When $transform returns anything other than a list of strings, an
    *   $order closure returns anything other than an int, or $validate returns
@@ -771,6 +807,7 @@ final class Prompty {
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
+    ?int $timeout = NULL,
   ): ?array {
     return self::ask(PromptyMultiselectControl::class, get_defined_vars());
   }
@@ -813,6 +850,10 @@ final class Prompty {
    *   Optional validator. Receives the answer string and the flow results
    *   collected so far, and returns NULL when the answer is valid or an error
    *   message when it is not.
+   * @param int|null $timeout
+   *   Seconds to wait for a key before the widget answers as it does when no
+   *   input is read. They are counted down below the input, and any key stops
+   *   the countdown. 0 waits forever, and NULL uses the configured value.
    *
    * @return string|null
    *   The focused suggestion, or the typed text when no suggestion is focused,
@@ -821,7 +862,7 @@ final class Prompty {
    * @throws \InvalidArgumentException
    *   When $options is an empty list, $scroll is negative, or the answer
    *   resolved without input is blank while $required is set or fails
-   *   $validate.
+   *   $validate. Also when $timeout is negative.
    * @throws \UnexpectedValueException
    *   When $transform returns anything other than a string, or $validate
    *   returns neither NULL nor a string.
@@ -840,6 +881,7 @@ final class Prompty {
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
+    ?int $timeout = NULL,
   ): ?string {
     return self::ask(PromptySuggestControl::class, get_defined_vars());
   }
@@ -873,14 +915,19 @@ final class Prompty {
    *   Optional validator. Receives the boolean answer and the flow results
    *   collected so far, and returns NULL when the answer is valid or an error
    *   message when it is not.
+   * @param int|null $timeout
+   *   Seconds to wait for a key before the widget answers as it does when no
+   *   input is read. They are counted down below the input, and any key stops
+   *   the countdown. 0 waits forever, and NULL uses the configured value.
    *
    * @return bool|null
    *   TRUE for yes and FALSE for no, or NULL when the widget is cancelled or
    *   answered no with $cancel_on_no.
    *
    * @throws \InvalidArgumentException
-   *   When a discovered value appears in neither the truthy nor falsy list,
-   *   or the answer resolved without input fails $validate.
+   *   When a discovered value appears in neither the truthy nor falsy list, or
+   *   the answer resolved without input fails $validate. Also when $timeout is
+   *   negative.
    * @throws \UnexpectedValueException
    *   When $transform returns anything other than a boolean, or $validate
    *   returns neither NULL nor a string.
@@ -897,6 +944,7 @@ final class Prompty {
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
+    ?int $timeout = NULL,
   ): ?bool {
     return self::ask(PromptyConfirmControl::class, get_defined_vars());
   }
@@ -918,9 +966,17 @@ final class Prompty {
    * @param bool $erase
    *   Erase the message once a key continues, instead of replacing it with a
    *   completed line.
+   * @param int|null $timeout
+   *   Seconds to wait for a key before the widget answers as it does when no
+   *   input is read. They are counted down below the input, and any key stops
+   *   the countdown. 0 waits forever, and NULL uses the configured value.
    *
    * @return bool|null
-   *   TRUE once a key continues, or NULL when the widget is cancelled.
+   *   TRUE once a key continues or the time is up, or NULL when the widget is
+   *   cancelled.
+   *
+   * @throws \InvalidArgumentException
+   *   When $timeout is negative.
    *
    * @prompty-module pause
    */
@@ -930,6 +986,7 @@ final class Prompty {
     string $help = '',
     bool $enter_only = FALSE,
     bool $erase = FALSE,
+    ?int $timeout = NULL,
   ): ?bool {
     return self::ask(PromptyPauseControl::class, get_defined_vars());
   }
