@@ -10,4 +10,5 @@
 /PromptyTestTrait.php -export-ignore
 /README.md            -export-ignore
 /composer.json        -export-ignore
+/embed.php            -export-ignore
 /src                  -export-ignore

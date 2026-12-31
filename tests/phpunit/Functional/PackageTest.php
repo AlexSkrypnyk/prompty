@@ -25,6 +25,7 @@ final class PackageTest extends FunctionalTestCase {
     'PromptyTestTrait.php',
     'README.md',
     'composer.json',
+    'embed.php',
   ];
 
   public function testArchiveHoldsOnlyPackageFiles(): void {

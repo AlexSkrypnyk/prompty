@@ -562,7 +562,7 @@ final class EmbedScriptTest extends EmbedTestCase {
 
     yield '--payload and --check' => [['--payload', '--check', '<target>'], ['Use only 1 of --stdout, --payload and --check.']];
 
-    yield '--source with missing class' => [['--source', '/nonexistent/Prompty.php', '<target>'], ['Source class not found']];
+    yield '--source with missing class' => [['--source', '/nonexistent/Prompty.php', '<target>'], ['Source class not found: /nonexistent/Prompty.php. Download Prompty.php from a release']];
 
     yield '--no-payload-file and --stdout' => [['--no-payload-file', '--stdout', '<tmp>/out.php'], ['--no-payload-file is only used when embedding into a script.']];
 

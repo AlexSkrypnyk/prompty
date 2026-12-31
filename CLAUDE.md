@@ -327,8 +327,10 @@ it declares the same classes.
 
 `.gitattributes` is an allowlist: `/* export-ignore` leaves every root path out
 of the Composer package and source archives, and a `-export-ignore` line keeps 1.
-The package has no root `Prompty.php`, so never add `embed.php`, `starter.php` or
-`playground/`, which need it. `PackageTest` checks the exact file list.
+The package has no root `Prompty.php`, so never add `starter.php` or
+`playground/`, which need it. It has `embed.php`, because the ZIP file that
+GitHub offers is the same archive, and its error says where to download
+`Prompty.php`. `PackageTest` checks the exact file list.
 
 ### Scripts
 
