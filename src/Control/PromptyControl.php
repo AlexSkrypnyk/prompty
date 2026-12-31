@@ -624,7 +624,7 @@ abstract class PromptyControl {
           $this->error = $this->style->label('plain_no_back');
         }
         else {
-          $input = $line === '' ? NULL : $this->typed($line);
+          $input = $line === '' ? NULL : $this->parseLine($line);
           $answer = $line === '' || $input !== NULL ? $this->submitted($input) : NULL;
 
           if ($answer !== NULL) {
@@ -734,7 +734,7 @@ abstract class PromptyControl {
    *   The input, or NULL after setting the error. By default it is the line, or
    *   '' for a line of spaces, which is how a default is cleared.
    */
-  protected function typed(#[\SensitiveParameter] string $line): string|int|bool|array|null {
+  protected function parseLine(#[\SensitiveParameter] string $line): string|int|bool|array|null {
     // @phpstan-ignore return.type
     return trim($line) === '' ? '' : $line;
   }

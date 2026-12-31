@@ -94,6 +94,7 @@ final class PromptyPlainTest extends PromptyTestCase {
       yield 'select, out of range' => ['select', ['options' => self::COURSES], "0\n4\n99999999999999999999\nMain\n2\n", 'main'];
       yield 'select, disabled' => ['select', ['options' => self::COURSES, 'disabled' => ['main' => '']], "2\n3\n", 'dessert'];
       yield 'select, headings' => ['select', ['options' => self::DISHES, 'scroll' => 1], "4\n", 'soup'];
+      yield 'select, filter' => ['select', ['options' => self::COURSES, 'disabled' => ['starter' => ''], 'filter' => TRUE], "main\n1\n2\n", 'main'];
       yield 'select, numeric keys' => ['select', ['options' => ['4' => 'Table 4', '7' => 'Table 7']], "2\n", '7'];
     }
 
@@ -106,6 +107,7 @@ final class PromptyPlainTest extends PromptyTestCase {
       yield 'multiselect, none' => ['multiselect', $options + ['default' => ['main']], "0\n", []];
       yield 'multiselect, 1 wrong number' => ['multiselect', $options, "1,4\n0,1\n2\n", ['main']];
       yield 'multiselect, disabled' => ['multiselect', $options + ['disabled' => ['main' => 'Sold out']], "1,2\n1\n", ['starter']];
+      yield 'multiselect, filter' => ['multiselect', $options + ['filter' => TRUE], "main\n3,2\n", ['main', 'dessert']];
       yield 'multiselect, limits' => ['multiselect', $options + ['min' => 1, 'max' => 2], "\n1,2,3\n1,2\n", ['starter', 'main']];
     }
 

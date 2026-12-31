@@ -159,13 +159,13 @@ abstract class PromptyOptionsControl extends PromptyControl {
   protected function choiceLines(): array {
     $lines = [];
 
-    foreach (array_keys($this->optionLabels) as $index) {
-      $indent = ($this->groups[$index] ?? 0) === 0 ? '  ' : '    ';
+    foreach ($this->listedKeys as $index => $key) {
+      $indent = $this->groupOf($index) === 0 ? '  ' : '    ';
       $gutter = $indent . ($index + 1) . '. ';
       $continuation = $this->text->pad($gutter);
       array_push($lines, ...$this->headingLines($index, FALSE), ...$this->text->wrap($gutter, $this->optionText($index), $continuation));
 
-      foreach (($this->hints[$index] ?? '') === '' ? [] : explode("\n", $this->hints[$index]) as $hint) {
+      foreach (($this->hints[$key] ?? '') === '' ? [] : explode("\n", $this->hints[$key]) as $hint) {
         array_push($lines, ...$this->text->wrapIndented($continuation, $this->text->printable($hint), $continuation));
       }
     }
@@ -184,7 +184,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
    *   parentheses.
    */
   protected function optionText(int $index): string {
-    $disabled = $this->disabled[$index] ?? NULL;
+    $disabled = $this->disabled[$this->listedKeys[$index]] ?? NULL;
 
     if ($disabled === NULL) {
       return $this->optionLabels[$index];
@@ -210,11 +210,11 @@ abstract class PromptyOptionsControl extends PromptyControl {
 
     $this->error = match (TRUE) {
       $index < 0 || $index >= $count => $this->rejectInput($number, sprintf($this->style->label('number_range'), 1, $count)),
-      isset($this->disabled[$index]) => $this->rejectInput($number, $this->optionText($index)),
+      $this->isDisabled($index) => $this->rejectInput($number, $this->optionText($index)),
       default => NULL,
     };
 
-    return $this->error === NULL ? $this->optionKeys()[$index] : NULL;
+    return $this->error === NULL ? $this->listedKeys[$index] : NULL;
   }
 
   /**

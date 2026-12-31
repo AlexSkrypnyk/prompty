@@ -97,6 +97,6 @@ Plain mode differs from normal mode in these ways:
 - Prompty drops everything typed or pasted before a question appears, so the rest of a paste doesn't answer the next question. Type each answer after its question. A `textarea` takes all the lines of a paste.
 - A [`timeout`](answers.md#answer-after-a-timeout) prints the number of seconds once, without counting down. It applies until the first <kbd>Enter</kbd>. Text typed without <kbd>Enter</kbd> is dropped.
 - Where `stty` isn't available, such as in a Windows console, the terminal shows a `password` as you type it. The prompt then says so.
-- A `suggest` lists its suggestions once, before you type. `scroll` limits how many it lists. A `select` or `multiselect` ignores `scroll` and lists every option.
+- A `suggest` lists its suggestions once, before you type. `scroll` limits how many it lists. A `select` or `multiselect` ignores `scroll` and `filter`, and lists every option.
 
 To see every widget in plain mode, run [`playground/07-display-plain.php`](../playground/07-display-plain.php) in a clone of the repository.

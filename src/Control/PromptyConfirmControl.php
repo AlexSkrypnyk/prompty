@@ -134,7 +134,7 @@ class PromptyConfirmControl extends PromptyControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function typed(#[\SensitiveParameter] string $line): ?bool {
+  protected function parseLine(#[\SensitiveParameter] string $line): ?bool {
     $line = trim($line);
     $is_named = fn(string $name): bool => preg_match('/^' . preg_quote($this->style->label($name), '/') . '$/iuD', $line) === 1;
     $answer = match (TRUE) {

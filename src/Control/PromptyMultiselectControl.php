@@ -241,7 +241,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function typed(#[\SensitiveParameter] string $line): ?array {
+  protected function parseLine(#[\SensitiveParameter] string $line): ?array {
     $numbers = preg_split('/[\s,]+/', $line, -1, PREG_SPLIT_NO_EMPTY) ?: [];
     $keys = [];
 
@@ -271,7 +271,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    */
   #[\Override]
   protected function defaultText(): string {
-    return implode(',', array_map(fn(string $key): int => (int) $this->optionIndex($key) + 1, $this->input()));
+    return implode(',', array_map(fn(string $key): int => (int) array_search($key, $this->listedKeys, TRUE) + 1, $this->input()));
   }
 
   /**

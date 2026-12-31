@@ -101,7 +101,7 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   The configuration then has no colors, spacing or symbols, except the ones that
   are words, so renderers draw without a gutter. `readAnswer()` calls
   `readTyped()`, which prints `questionLines()` once and reads lines in the
-  cooked mode of the terminal. A control overrides `typed()`, `promptText()`,
+  cooked mode of the terminal. A control overrides `parseLine()`, `promptText()`,
   `defaultText()` and `choiceLines()`. `submitted()` runs the checks in both
   modes. `clearRows()` does nothing, so no code may depend on a redraw.
 - **Legend** - `legendKeys()` of a control lists its keys, and
