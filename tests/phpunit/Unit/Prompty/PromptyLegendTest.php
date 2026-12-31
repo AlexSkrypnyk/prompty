@@ -36,6 +36,7 @@ final class PromptyLegendTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderLegendLines')]
   #[Group('module:text')]
+  #[Group('module:password')]
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
