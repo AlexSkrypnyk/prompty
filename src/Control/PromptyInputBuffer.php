@@ -78,8 +78,8 @@ class PromptyInputBuffer {
    *
    * Moving and deleting step over 1 character, as firstCluster() and
    * lastCluster() measure it, or over 1 word and the spaces between it and the
-   * cursor. Words are separated by spaces. A key that does not edit changes
-   * nothing.
+   * cursor. Spaces and newlines separate words. The keys that act on a line
+   * stop at a newline. A key that does not edit changes nothing.
    *
    * @param string $key
    *   A key name returned by readKey().
@@ -101,23 +101,26 @@ class PromptyInputBuffer {
     $shortened = substr($this->before, 0, strlen($this->before) - strlen($last));
     $remaining = substr($this->after, strlen($next));
 
-    // The space added in front makes the position that of the word's first
-    // byte, and 0 for the first word.
-    $word_start = (int) strrpos(' ' . rtrim($this->before, ' '), ' ');
-    $spaces = strspn($this->after, ' ');
-    $word_end = $spaces + strcspn($this->after, ' ', $spaces);
+    // The separator added in front makes the position that of the first byte
+    // after the last separator, and 0 when there is none.
+    $words = rtrim($this->before, " \n");
+    $word_start = (int) max(strrpos(' ' . $words, ' '), strrpos("\n" . $words, "\n"));
+    $line_start = (int) strrpos("\n" . $this->before, "\n");
+    $spaces = strspn($this->after, " \n");
+    $word_end = $spaces + strcspn($this->after, " \n", $spaces);
+    $line_end = strcspn($this->after, "\n");
 
     $edited = match ($key) {
       'left' => [$shortened, $last . $this->after],
       'right' => [$this->before . $next, $remaining],
-      'home', 'ctrl-a' => ['', $this->contents()],
-      'end', 'ctrl-e' => [$this->contents(), ''],
+      'home', 'ctrl-a' => [substr($this->before, 0, $line_start), substr($this->before, $line_start) . $this->after],
+      'end', 'ctrl-e' => [$this->before . substr($this->after, 0, $line_end), substr($this->after, $line_end)],
       'backspace' => [$shortened, $this->after],
       'delete' => [$this->before, $remaining],
       'word-left' => [substr($this->before, 0, $word_start), substr($this->before, $word_start) . $this->after],
       'word-right' => [$this->before . substr($this->after, 0, $word_end), substr($this->after, $word_end)],
       'word-backspace', 'ctrl-w' => [substr($this->before, 0, $word_start), $this->after],
-      'ctrl-k' => [$this->before, ''],
+      'ctrl-k' => [$this->before, substr($this->after, $line_end)],
       default => NULL,
     };
 
@@ -175,16 +178,37 @@ class PromptyInputBuffer {
    *   The styled text, without a gutter.
    */
   public function rendered(): string {
-    $block = $this->style->color('█', 'cyan');
-
     if ($this->contents() === '') {
-      return $this->style->color($this->placeholder, 'gray') . $block;
+      return $this->style->color($this->placeholder, 'gray') . $this->style->color('█', 'cyan');
     }
 
-    $style = $this->isDefaultUntouched ? 'input_default' : 'white';
+    return $this->withCursor($this->before, $this->after);
+  }
 
-    $before = $this->style->color($this->drawn($this->before), $style);
-    $after = $this->drawn($this->after);
+  /**
+   * Returns the color that the text is drawn in.
+   */
+  protected function textStyle(): string {
+    return $this->isDefaultUntouched ? 'input_default' : 'white';
+  }
+
+  /**
+   * Renders text with the cursor in it.
+   *
+   * @param string $before
+   *   The text before the cursor, as typed.
+   * @param string $after
+   *   The text from the cursor on, as typed.
+   *
+   * @return string
+   *   The styled text.
+   */
+  protected function withCursor(#[\SensitiveParameter] string $before, #[\SensitiveParameter] string $after): string {
+    $block = $this->style->color('█', 'cyan');
+    $style = $this->textStyle();
+
+    $before = $this->style->color($this->drawn($before), $style);
+    $after = $this->drawn($after);
 
     if ($after === '') {
       return $before . $block;

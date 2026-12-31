@@ -1,0 +1,43 @@
+# Answers playground/02-widgets-textarea.php.
+
+source [file join [file dirname [info script]] common.exp]
+
+spawn php {*}$argv
+
+proc type_note {} {
+    global prompt_delay
+    sleep $prompt_delay
+    type_text "No nuts, please."
+    wait_and_enter
+    type_text "Cream on the side."
+}
+
+proc submit {} {
+    global prompt_delay
+    sleep $prompt_delay
+    safe_send "\x04"
+}
+
+# Textarea: Kitchen note - type 2 lines and press ctrl+d.
+expect "basic ---" {
+    type_note
+    submit
+}
+
+# Textarea: Kitchen note with editable default - press ctrl+d.
+expect "default ---" {
+    submit
+}
+
+# Textarea: Kitchen note, 3 rows - press ctrl+d.
+expect "at a time ---" {
+    submit
+}
+
+# Textarea: Kitchen note, required - type 2 lines and press ctrl+d.
+expect "required ---" {
+    type_note
+    submit
+}
+
+expect eof

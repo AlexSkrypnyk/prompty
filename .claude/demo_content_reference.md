@@ -85,6 +85,15 @@ Use these exact labels, keys, values, hints and help lines. Keys are lowercase s
 - Placeholder: `no onions`
 - Key: `note`
 
+### Kitchen note (textarea)
+
+- Label: `Kitchen note`
+- Key: `note`
+- Placeholder: `No onions, please.`
+- Description: `Read out before the order is cooked.`
+- Default: `No nuts, please.` and `Cream on the side.` on 2 lines.
+- Longer demos add the lines `Warm the bread.`, `Ring the bell.` and `Call the table.`
+
 ### Pantry code (password)
 
 - Label: `Pantry code`
@@ -436,5 +445,6 @@ Values typed into text and confirm widgets by the asset recordings and functiona
 - `05-flows.php` dish: `plum compote`
 - `01-widgets.php` dish: `apple crumble`
 - `02-widgets-text.php`: `onion soup`, `Jane Doe`, `no nuts`
+- `02-widgets-textarea.php`: `No nuts, please.`, then `Cream on the side.`
 - `02-widgets-password.php`: `quince73`
 - Functional tests type `plum compote`, `walnut loaf` and `onion soup` as dish names.

@@ -300,7 +300,7 @@ abstract class PromptyControl {
     $keys = $this->legendKeys();
     $back = $this->style->label('legend_back');
 
-    if ($back !== '' && $this->context->canStepBack()) {
+    if ($back !== '' && $this->canStepBack()) {
       $keys[] = str_replace('-', '+', $config->backKey) . ' ' . $back;
     }
 
@@ -380,7 +380,7 @@ abstract class PromptyControl {
 
       $key = $this->reader->readKey();
 
-      if ($this->context->requestBack($key)) {
+      if ($this->canStepBack() && $this->context->requestBack($key)) {
         return NULL;
       }
 
@@ -446,6 +446,13 @@ abstract class PromptyControl {
    */
   protected function isAsking(): bool {
     return TRUE;
+  }
+
+  /**
+   * Checks whether the back key reopens an earlier step.
+   */
+  protected function canStepBack(): bool {
+    return $this->context->canStepBack();
   }
 
   /**

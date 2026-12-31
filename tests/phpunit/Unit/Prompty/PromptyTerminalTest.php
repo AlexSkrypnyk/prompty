@@ -24,7 +24,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('module:input')]
 final class PromptyTerminalTest extends PromptyTestCase {
 
-  protected const string RAW = 'stty -echo -icanon -isig -ixon -iexten min 1 time 0';
+  protected const string RAW = 'stty -echo -icanon -isig -icrnl -ixon -iexten min 1 time 0';
 
   protected const string SHOW = "\033[?25h";
 

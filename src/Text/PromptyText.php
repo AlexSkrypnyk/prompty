@@ -124,6 +124,21 @@ class PromptyText {
   }
 
   /**
+   * Makes each line of text printable and keeps the newlines between them.
+   *
+   * @param string $text
+   *   The text. A carriage return, alone or before a newline, ends a line too.
+   *
+   * @return string
+   *   The lines as printable() returns them, joined by "\n".
+   *
+   * @prompty-module textarea
+   */
+  public function printableLines(string $text): string {
+    return implode("\n", array_map($this->printable(...), explode("\n", str_replace(["\r\n", "\r"], "\n", $text))));
+  }
+
+  /**
    * Removes escape sequences, such as colors, cursor moves and window titles.
    *
    * @param string $text
@@ -364,7 +379,7 @@ class PromptyText {
    * @return list<string>
    *   The clusters in order. Text that is not valid UTF-8 splits into bytes.
    */
-  protected function clusters(string $text): array {
+  public function clusters(string $text): array {
     if (preg_match_all('/./su', $text, $matches) === FALSE) {
       return str_split($text);
     }
@@ -423,7 +438,7 @@ class PromptyText {
    *   character. A cluster holding a wide character is 2, and 1 more for each
    *   spacing mark.
    */
-  protected function clusterWidth(string $cluster): int {
+  public function clusterWidth(string $cluster): int {
     $is_wide = preg_match(static::WIDE_PATTERN, $cluster) === 1;
     $columns = preg_match_all($is_wide ? '/\p{Mc}/u' : '/[^\p{Mn}\p{Me}\p{Cf}]/u', $cluster);
 

@@ -87,6 +87,9 @@ $create = fn(): PromptyFlow => match ($scenario) {
   'paste' => Prompty::flow()
     ->text('note', 'Kitchen note', description: $asked)
     ->confirm('send', 'Send order?', default: FALSE, description: $asked),
+  'textarea' => Prompty::flow()
+    ->textarea('note', 'Kitchen note', description: $asked)
+    ->confirm('send', 'Send order?', default: FALSE, description: $asked),
   default => throw new \InvalidArgumentException('Pass a known --scenario.'),
 };
 

@@ -32,6 +32,7 @@ final class Prompty {
     'base',
     'input',
     'text',
+    'textarea',
     'password',
     'select',
     'multiselect',
@@ -421,6 +422,68 @@ final class Prompty {
     ?callable $validate = NULL,
   ): ?string {
     return self::ask(PromptyTextControl::class, get_defined_vars());
+  }
+
+  /**
+   * Renders a text input for several lines.
+   *
+   * Enter starts a new line and Ctrl+D submits, also when Ctrl+D is the back
+   * key of the flow. The submit key is drawn below the input.
+   *
+   * @param string $label
+   *   The widget label shown to the user.
+   * @param string $default
+   *   Pre-filled value that the first printable key replaces. Any other key
+   *   edits it, and Enter adds a line to it. Also the answer when no input is
+   *   read.
+   * @param string $placeholder
+   *   Placeholder text shown while the input is empty. It is never the answer.
+   * @param string $description
+   *   Optional description rendered below the label.
+   * @param int $rows
+   *   The rows of text shown at once. A longer text scrolls.
+   * @param string $help
+   *   Optional help rendered below the input while the widget is active.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input. It keeps its newlines
+   *   and is not trimmed. A blank value resolves to $default.
+   * @param callable|null $transform
+   *   Optional transform. Receives the answer string and returns the string
+   *   the widget answers with.
+   * @param bool|string $required
+   *   TRUE to reject a blank answer with the 'required' label, or the message
+   *   to reject it with. Checked after $transform and before $validate.
+   * @param callable|null $validate
+   *   Optional validator. Receives the answer string and the flow results
+   *   collected so far, and returns NULL when the answer is valid or an error
+   *   message when it is not.
+   *
+   * @return string|null
+   *   The entered string with its newlines as "\n", or NULL when the widget is
+   *   cancelled.
+   *
+   * @throws \InvalidArgumentException
+   *   When $rows is below 1. When a discovered value, or the default answered
+   *   without input, is blank while $required is set, or fails $validate.
+   * @throws \UnexpectedValueException
+   *   When $transform returns anything other than a string, or $validate
+   *   returns neither NULL nor a string.
+   *
+   * @prompty-module textarea
+   */
+  public static function textarea(
+    string $label,
+    string $default = '',
+    string $placeholder = '',
+    string $description = '',
+    int $rows = 5,
+    string $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+  ): ?string {
+    return self::ask(PromptyTextareaControl::class, get_defined_vars());
   }
 
   /**

@@ -366,7 +366,7 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
       '|  |     ! Too salty.',
       '|  |     ',
     ]];
-    yield 'control characters are neutralized' => ["Dish\033[2J name", "pe\nar", ['ansi' => FALSE], 0, [], ['o  Dish name', '|  pe ar', '|  ! Too salty.', '|']];
+    yield 'control characters are neutralized' => ["Dish\033[2J name", "pe\nar", ['ansi' => FALSE], 0, [], ['o  Dish name', '|  pe', '|  ar', '|  ! Too salty.', '|']];
   }
 
   #[Group('module:text')]

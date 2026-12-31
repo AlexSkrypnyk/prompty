@@ -260,7 +260,7 @@ class PromptyLayout {
    * @param string $label
    *   The label. Its styling is removed.
    * @param string $value
-   *   The text that shows the answer.
+   *   The text that shows the answer. A newline starts another row.
    * @param int $depth
    *   The nesting depth.
    * @param array<int, bool> $open
@@ -270,7 +270,7 @@ class PromptyLayout {
    *   The rows, closed with a blank one.
    */
   public function completed(string $label, string $value, int $depth = 0, array $open = []): array {
-    return $this->settled($label, 'completed', 'cyan', $this->style->color($this->text->printable($value), 'dim'), $depth, $open);
+    return $this->settled($label, 'completed', 'cyan', $this->valueLines($value), $depth, $open);
   }
 
   /**
@@ -279,7 +279,8 @@ class PromptyLayout {
    * @param string $label
    *   The label. Its styling is removed.
    * @param string $value
-   *   The text that shows the input at the time, or '' for none.
+   *   The text that shows the input at the time, or '' for none. A newline
+   *   starts another row.
    * @param int $depth
    *   The nesting depth.
    * @param array<int, bool> $open
@@ -289,10 +290,12 @@ class PromptyLayout {
    *   The rows, closed with a blank one.
    */
   public function cancelled(string $label, string $value, int $depth = 0, array $open = []): array {
-    $value = $this->text->printable($value);
+    $lines = $this->valueLines($value);
+    $last = array_pop($lines);
+    $is_blank = $this->text->stripAnsi($last) === '';
     $cancelled = $this->style->color($this->style->label('cancelled'), 'red');
 
-    return $this->settled($label, 'active', 'red', $value === '' ? $cancelled : $this->style->color($value, 'dim') . ' ' . $cancelled, $depth, $open);
+    return $this->settled($label, 'active', 'red', [...$lines, $is_blank ? $cancelled : $last . ' ' . $cancelled], $depth, $open);
   }
 
   /**
@@ -301,7 +304,8 @@ class PromptyLayout {
    * @param string $label
    *   The label. Its styling is removed.
    * @param string $value
-   *   The text that shows the rejected answer, or '' to draw no row for it.
+   *   The text that shows the rejected answer, or '' to draw no row for it. A
+   *   newline starts another row.
    * @param string $error
    *   The error message.
    * @param int $depth
@@ -313,9 +317,20 @@ class PromptyLayout {
    *   The rows, closed with a blank one.
    */
   public function failed(string $label, string $value, string $error, int $depth = 0, array $open = []): array {
-    $value = $this->text->printable($value);
+    return $this->settled($label, 'active', 'red', $this->text->printable($value) === '' ? [] : $this->valueLines($value), $depth, $open, $error);
+  }
 
-    return $this->settled($label, 'active', 'red', $value === '' ? NULL : $this->style->color($value, 'dim'), $depth, $open, $error);
+  /**
+   * Styles each line of the text that shows an answer.
+   *
+   * @param string $value
+   *   The text.
+   *
+   * @return non-empty-list<string>
+   *   The printable lines, drawn dim.
+   */
+  protected function valueLines(string $value): array {
+    return array_map(fn(string $line): string => $this->style->color($this->text->printable($line), 'dim'), explode("\n", $value));
   }
 
   /**
@@ -327,8 +342,8 @@ class PromptyLayout {
    *   The key of the symbol drawn before the label.
    * @param string $color
    *   The color of the symbol.
-   * @param string|null $content
-   *   The styled text below the label, or NULL for none.
+   * @param list<string> $lines
+   *   The styled lines below the label.
    * @param int $depth
    *   The nesting depth.
    * @param array<int, bool> $open
@@ -339,12 +354,17 @@ class PromptyLayout {
    * @return array<int, string>
    *   The rows, closed with a blank one.
    */
-  protected function settled(string $label, string $symbol, string $color, ?string $content, int $depth, array $open, ?string $error = NULL): array {
+  protected function settled(string $label, string $symbol, string $color, array $lines, int $depth, array $open, ?string $error = NULL): array {
     $gutter = $this->gutter($depth, $open);
+    $rows = [];
+
+    foreach ($lines as $line) {
+      array_push($rows, ...$this->text->wrap($gutter, $line, $gutter));
+    }
 
     return [
       ...$this->label($this->text->printable($label), $symbol, $color, $depth, $open),
-      ...($content === NULL ? [] : $this->text->wrap($gutter, $content, $gutter)),
+      ...$rows,
       ...$this->error($error, $depth, $open),
       $this->blank($depth, $open),
     ];
