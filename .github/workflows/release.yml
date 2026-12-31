@@ -316,7 +316,7 @@ jobs:
 
           # Write access is enough to change the assets of a draft, so only the
           # files that this run built and signed are published.
-          expected="$(cd build && sha256sum -- * | sed 's/^/sha256:/' | sort)"
+          expected="$(cd dist && sha256sum -- * | sed 's/^/sha256:/' | sort)"
           attached="$(gh release view "${TAG}" --json assets --jq '.assets[] | "\(.digest)  \(.name)"' | sort)"
           if [ "${attached}" != "${expected}" ]; then
             diff <(echo "${expected}") <(echo "${attached}") || true
