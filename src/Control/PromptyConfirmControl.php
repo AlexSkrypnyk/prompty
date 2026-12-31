@@ -134,6 +134,31 @@ class PromptyConfirmControl extends PromptyControl {
    * {@inheritdoc}
    */
   #[\Override]
+  protected function parseLine(#[\SensitiveParameter] string $line): ?bool {
+    $line = trim($line);
+    $is_named = fn(string $name): bool => preg_match('/^' . preg_quote($this->style->label($name), '/') . '$/iuD', $line) === 1;
+    $answer = match (TRUE) {
+      $is_named('yes') => TRUE,
+      $is_named('no') => FALSE,
+      default => $this->coerced($line) ?? ['y' => TRUE, 'n' => FALSE][strtolower($line)] ?? NULL,
+    };
+    $this->error = $answer === NULL ? $this->rejectInput($line, $this->promptText() . '.') : NULL;
+
+    return $answer;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function promptText(): string {
+    return sprintf($this->style->label('plain_confirm'), $this->style->label('yes'), $this->style->label('no'));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
   protected function inputLines(): array {
     $choices = $this->choice('yes', $this->isYes) . ' ' . $this->style->color($this->style->label('separator'), 'dim') . ' ' . $this->choice('no', !$this->isYes);
 
@@ -186,19 +211,29 @@ class PromptyConfirmControl extends PromptyControl {
 
     $config = $this->runtime->settings->current();
     $display = is_scalar($value) ? trim((string) $value) : get_debug_type($value);
-    $normalize = static fn(string $token): string => strtolower(trim($token));
-
-    if (in_array($normalize($display), array_map($normalize, $config->truthy), TRUE)) {
-      return TRUE;
-    }
-
-    if (in_array($normalize($display), array_map($normalize, $config->falsy), TRUE)) {
-      return FALSE;
-    }
-
     $accepted = implode(', ', [...$config->truthy, ...$config->falsy]);
 
-    throw new \InvalidArgumentException($this->text->printable(sprintf('Discovered value "%s" for "%s" is not a valid answer. Accepted values: %s.', $display, $this->label, $accepted)));
+    return $this->coerced($display) ?? throw new \InvalidArgumentException($this->text->printable(sprintf('Discovered value "%s" for "%s" is not a valid answer. Accepted values: %s.', $display, $this->label, $accepted)));
+  }
+
+  /**
+   * Looks a text up in the truthy and falsy lists, ignoring case.
+   *
+   * @param string $text
+   *   The text.
+   *
+   * @return bool|null
+   *   The boolean, or NULL when the text is in neither list.
+   */
+  protected function coerced(#[\SensitiveParameter] string $text): ?bool {
+    $config = $this->runtime->settings->current();
+    $normalize = static fn(string $token): string => strtolower(trim($token));
+
+    return match (TRUE) {
+      in_array($normalize($text), array_map($normalize, $config->truthy), TRUE) => TRUE,
+      in_array($normalize($text), array_map($normalize, $config->falsy), TRUE) => FALSE,
+      default => NULL,
+    };
   }
 
 }

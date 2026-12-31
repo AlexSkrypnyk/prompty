@@ -13,6 +13,9 @@
          displayDetailsOnTestsThatTriggerNotices="true"
          displayDetailsOnTestsThatTriggerDeprecations="true"
          displayDetailsOnPhpunitDeprecations="true">
+    <php>
+        <env name="PLAIN_PROMPTS" value="" force="true"/>
+    </php>
     <testsuites>
         <testsuite name="default">
             <directory>tests/phpunit</directory>

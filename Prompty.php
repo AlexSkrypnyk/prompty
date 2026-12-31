@@ -137,6 +137,10 @@ final class Prompty {
    * @param int|null $timeout
    *   Seconds each widget waits for a key before it answers from its default.
    *   0 waits forever, and is the setting until set.
+   * @param bool|null $plain
+   *   Print each question once and read a typed line for the answer (TRUE), or
+   *   draw widgets that redraw in place (FALSE). NULL keeps the current
+   *   setting, which the PLAIN_PROMPTS environment variable decides until set.
    *
    * @throws \InvalidArgumentException
    *   When a map holds an unknown key, a list is empty or holds a blank value,
@@ -164,6 +168,7 @@ final class Prompty {
     ?bool $legend = NULL,
     ?string $back_key = NULL,
     ?int $timeout = NULL,
+    ?bool $plain = NULL,
   ): void {
     $r = self::runtime();
     // PromptyConfig::with() takes the same options in the same order.

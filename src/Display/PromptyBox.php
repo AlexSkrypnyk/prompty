@@ -24,6 +24,12 @@ class PromptyBox extends PromptyFrame {
    *   The lines, closed with a bar.
    */
   public function lines(string $content, string $title): array {
+    if ($this->settings->current()->isPlain) {
+      $title_lines = $title === '' ? [] : $this->layout->body($title, '', 0, []);
+
+      return [...$title_lines, ...$this->layout->body($content, '', 0, []), ''];
+    }
+
     $width = max(1, min($this->availableWidth(1), max($this->contentWidth($content, ''), $this->contentWidth($title, 'bold'))));
 
     $lines = [$this->rule([$width], FALSE, FALSE, 'top')];

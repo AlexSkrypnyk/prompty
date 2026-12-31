@@ -186,10 +186,10 @@ class PromptyStyle {
    *   The number of hidden rows.
    *
    * @return string
-   *   The dimmed arrow, count and label.
+   *   The dimmed arrow, count and label. Plain mode has no arrow.
    */
   public function more(string $symbol, int $hidden): string {
-    return $this->color($this->symbol($symbol) . ' ' . $hidden . ' ' . $this->label('more'), 'dim');
+    return $this->color(ltrim($this->symbol($symbol) . ' ') . $hidden . ' ' . $this->label('more'), 'dim');
   }
 
   /**

@@ -18,6 +18,7 @@ These pages are for PHP developers who write command-line scripts with Prompty. 
 
 - [Configuration](configuration.md): every option of `Prompty::configure()`, the keys they accept and the output target
 - [Display](display.md): Unicode and ASCII, ANSI colors, long lists, long lines and the key legend
+- [Plain mode](plain-mode.md): questions answered line by line, for screen readers and basic terminals
 - [Methods](methods.md): results, version, banners, text helpers and other static methods
 
 ## Ship and test

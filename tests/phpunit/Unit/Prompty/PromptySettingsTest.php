@@ -27,7 +27,7 @@ final class PromptySettingsTest extends PromptyTestCase {
   /**
    * The keys of config(), in order.
    */
-  protected const array KEYS = ['symbols_unicode', 'symbols_ascii', 'symbols', 'colors', 'spacing', 'labels', 'unicode', 'ansi', 'env_prefix', 'truthy', 'falsy', 'output', 'interactive', 'scroll', 'width', 'legend', 'back_key', 'timeout'];
+  protected const array KEYS = ['symbols_unicode', 'symbols_ascii', 'symbols', 'colors', 'spacing', 'labels', 'unicode', 'ansi', 'env_prefix', 'truthy', 'falsy', 'output', 'interactive', 'scroll', 'width', 'legend', 'back_key', 'timeout', 'plain'];
 
   public function testConfigKeysAndDefaults(): void {
     $this->createAndSetInstance(['unicode' => TRUE, 'width' => 0]);
@@ -50,6 +50,7 @@ final class PromptySettingsTest extends PromptyTestCase {
       'legend' => FALSE,
       'back_key' => 'ctrl-u',
       'timeout' => 0,
+      'plain' => FALSE,
     ], array_diff_key($config, array_flip(['symbols_unicode', 'symbols_ascii', 'symbols', 'colors', 'labels'])));
   }
 
@@ -65,7 +66,7 @@ final class PromptySettingsTest extends PromptyTestCase {
    */
   #[DataProvider('dataProviderWith')]
   public function testWith(string $option, mixed $value, array $expected): void {
-    $config = new PromptyConfig(unicode: FALSE, ansi: TRUE);
+    $config = new PromptyConfig(unicode: FALSE, ansi: TRUE, plain: FALSE);
     $before = $config->toArray();
 
     $settings = new PromptySettings($config);
@@ -120,6 +121,10 @@ final class PromptySettingsTest extends PromptyTestCase {
     yield 'back_key off' => ['back_key', '', ['back_key' => '']];
 
     yield 'timeout' => ['timeout', 30, ['timeout' => 30]];
+
+    $plain = new PromptyConfig(plain: TRUE);
+
+    yield 'plain' => ['plain', TRUE, ['plain' => TRUE, 'ansi' => FALSE, 'symbols' => $plain->symbols, 'colors' => $plain->colors, 'spacing' => $plain->spacing]];
   }
 
   public function testEveryOptionIsTested(): void {
@@ -175,6 +180,8 @@ final class PromptySettingsTest extends PromptyTestCase {
     yield 'scroll' => [['scroll' => -1]];
 
     yield 'width' => [['width' => -1]];
+
+    yield 'plain confirm' => [['labels' => ['plain_confirm' => '%s%s%s']]];
 
     yield 'back_key' => [['back_key' => 'ctrl-c']];
 
@@ -247,6 +254,41 @@ final class PromptySettingsTest extends PromptyTestCase {
 
     Prompty::configure(ansi: TRUE);
     $this->assertSame("\033[96mSoup\033[0m", Prompty::style('Soup', 'cyan'));
+  }
+
+  /**
+   * Tests that the values of the other mode return with plain mode off.
+   */
+  public function testPlainKeepsTheOtherValues(): void {
+    $config = new PromptyConfig(unicode: FALSE, ansi: TRUE, plain: FALSE);
+
+    $plain = $config->with(spacing: ['indent' => '    '], plain: TRUE);
+    $this->assertSame('', $plain->spacing['indent']);
+    $this->assertSame('', $plain->colors['cyan']);
+    $this->assertSame('', $plain->symbols['bar']);
+    $this->assertSame('Error:', $plain->symbols['error']);
+
+    $restored = $plain->with(plain: FALSE);
+    $this->assertSame('    ', $restored->spacing['indent']);
+    $this->assertSame(['cyan' => "\033[36m", 'bar' => '|', 'ansi' => TRUE], ['cyan' => $restored->colors['cyan'], 'bar' => $restored->symbols['bar'], 'ansi' => $restored->useAnsi]);
+  }
+
+  #[DataProvider('dataProviderPlainEnvironment')]
+  public function testPlainEnvironment(string|false $value, ?bool $plain, bool $expected): void {
+    $this->setRawEnvironment(['PLAIN_PROMPTS' => $value], function () use ($plain, $expected): void {
+      $this->assertSame($expected, (new PromptyConfig(plain: $plain))->isPlain);
+      $this->assertSame($expected, (new PromptyConfig())->with(plain: $plain)->isPlain);
+    });
+  }
+
+  public static function dataProviderPlainEnvironment(): \Iterator {
+    yield 'not set' => [FALSE, NULL, FALSE];
+    yield 'empty' => ['', NULL, FALSE];
+    yield 'one' => ['1', NULL, TRUE];
+    yield 'word' => ['yes', NULL, TRUE];
+    yield 'zero' => ['0', NULL, FALSE];
+    yield 'off, forced on' => ['0', TRUE, TRUE];
+    yield 'on, forced off' => ['1', FALSE, FALSE];
   }
 
   /**

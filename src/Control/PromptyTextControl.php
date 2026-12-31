@@ -121,6 +121,14 @@ class PromptyTextControl extends PromptyControl {
    * {@inheritdoc}
    */
   #[\Override]
+  protected function choiceLines(): array {
+    return $this->textLines($this->buffer->visiblePlaceholder());
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
   protected function inputLines(): array {
     return $this->text->wrap($this->gutter(), $this->buffer->rendered(), $this->gutter());
   }

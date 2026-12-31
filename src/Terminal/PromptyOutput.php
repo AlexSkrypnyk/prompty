@@ -158,11 +158,13 @@ class PromptyOutput {
   /**
    * Erases previously printed rows and leaves the cursor where they began.
    *
+   * Plain mode erases nothing, so a redraw prints below the earlier rows.
+   *
    * @param int $rows
    *   The number of terminal rows to erase.
    */
   public function clearRows(int $rows): void {
-    if ($rows <= 0) {
+    if ($rows <= 0 || $this->settings->current()->isPlain) {
       return;
     }
 

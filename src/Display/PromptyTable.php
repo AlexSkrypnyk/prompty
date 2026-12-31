@@ -44,6 +44,10 @@ class PromptyTable extends PromptyFrame {
         : ['cells' => $this->cells($row, sprintf('row %d', $index)), 'text' => '', 'base' => ''];
     }
 
+    if ($this->settings->current()->isPlain) {
+      return $this->plainLines($items, $headers !== []);
+    }
+
     $widths = $this->columnWidths($items);
     $span = [array_sum($widths) + 3 * (count($widths) - 1)];
 
@@ -73,6 +77,37 @@ class PromptyTable extends PromptyFrame {
     $lines[] = $this->layout->bar();
 
     return $lines;
+  }
+
+  /**
+   * Renders the rows as sentences, with the header before each cell.
+   *
+   * @param list<array{cells: list<string>|null, text: string, base: string}> $items
+   *   The cell rows and section rows of the table.
+   * @param bool $has_headers
+   *   Whether the first item holds the headers.
+   *
+   * @return list<string>
+   *   The lines, closed with an empty one.
+   */
+  protected function plainLines(array $items, bool $has_headers): array {
+    // Without a row of cells to name, the headers are a line of their own.
+    $has_cells = array_filter(array_slice($items, 1), static fn(array $item): bool => $item['cells'] !== NULL) !== [];
+    $headers = $has_headers && $has_cells ? array_shift($items)['cells'] ?? [] : [];
+    $lines = [];
+
+    foreach ($items as $item) {
+      $cells = $item['cells'] ?? [$item['text']];
+
+      foreach ($item['cells'] ?? [] as $column => $cell) {
+        $header = $headers[$column] ?? '';
+        $cells[$column] = $header === '' ? $cell : $header . ': ' . $cell;
+      }
+
+      array_push($lines, ...$this->layout->body(str_replace("\n", ' ', implode('; ', $cells)), '', 0, []));
+    }
+
+    return [...$lines, ''];
   }
 
   /**

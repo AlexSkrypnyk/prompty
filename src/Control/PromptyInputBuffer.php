@@ -74,6 +74,13 @@ class PromptyInputBuffer {
   }
 
   /**
+   * Returns the placeholder while the buffer is empty, or ''.
+   */
+  public function visiblePlaceholder(): string {
+    return $this->contents() === '' ? $this->placeholder : '';
+  }
+
+  /**
    * Applies a key to the buffer.
    *
    * Moving and deleting step over 1 character, as firstCluster() and

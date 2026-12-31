@@ -76,7 +76,10 @@ class PromptySuggestControl extends PromptyOptionsControl {
    */
   #[\Override]
   protected function readAnswer(): ?string {
-    $this->refreshMatches();
+    // Plain mode lists the suggestions once, whatever the default is.
+    if (!$this->runtime->settings->current()->isPlain) {
+      $this->refreshMatches();
+    }
 
     return parent::readAnswer();
   }
@@ -157,6 +160,25 @@ class PromptySuggestControl extends PromptyOptionsControl {
   #[\Override]
   protected function transformed(mixed $input): string {
     return $this->text->printable($this->transformString($input));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function choiceLines(): array {
+    $matches = $this->matches('');
+    $shown = $this->scroll === 0 ? $matches : array_slice($matches, 0, $this->scroll);
+    $hidden = count($matches) - count($shown);
+
+    if ($hidden > 0) {
+      $shown[] = $this->style->more('scroll_down', $hidden);
+    }
+
+    return [
+      ...$this->textLines((string) $this->buffer?->visiblePlaceholder()),
+      ...($shown === [] ? [] : $this->textLines(ltrim($this->style->label('plain_suggestions') . ' ') . implode(', ', $shown))),
+    ];
   }
 
   /**

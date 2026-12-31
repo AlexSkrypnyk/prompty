@@ -309,7 +309,7 @@ trait PromptyTestTrait {
    *   A new instance.
    */
   protected function promptyCreateInstance(array $config = []): Prompty {
-    $config = array_merge(['unicode' => FALSE, 'ansi' => TRUE, 'width' => 80], $config);
+    $config = array_merge(['unicode' => FALSE, 'ansi' => TRUE, 'width' => 80, 'plain' => FALSE], $config);
     $config_class = new \ReflectionClass(PromptyConfig::class);
     $options = array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), $config_class->getConstructor()?->getParameters() ?? []);
     $values = array_intersect_key($config, array_flip($options));

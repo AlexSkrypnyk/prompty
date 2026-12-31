@@ -212,6 +212,68 @@ class PromptyTerminal {
   }
 
   /**
+   * Drops what was typed or pasted before a question is asked.
+   *
+   * A terminal hands over only whole lines until canonical mode is off, so an
+   * unfinished line is read there too.
+   *
+   * @prompty-module input
+   */
+  public function discardInput(): void {
+    $saved = $this->stty('-g');
+
+    if ($saved === '') {
+      return;
+    }
+
+    $this->stty('-echo -isig -icanon min 1 time 0');
+    $write = NULL;
+    $except = NULL;
+
+    do {
+      $read = [STDIN];
+      $has_input = stream_select($read, $write, $except, 0) > 0 && !in_array(fread(STDIN, 8192), ['', FALSE], TRUE);
+    } while ($has_input);
+
+    $this->stty($saved);
+  }
+
+  /**
+   * Stops the terminal from showing what is typed on a line.
+   *
+   * Ctrl+C ends the line as a byte. As SIGINT it would end the process and
+   * leave the terminal without echo.
+   *
+   * @return string
+   *   The settings to hand to showInput(), or '' when nothing was changed.
+   *
+   * @prompty-module password
+   */
+  public function hideInput(): string {
+    $saved = $this->stty('-g');
+
+    if ($saved !== '') {
+      $this->stty("-echo -isig eol '^C'");
+    }
+
+    return $saved;
+  }
+
+  /**
+   * Restores the settings that hideInput() replaced.
+   *
+   * @param string $saved
+   *   The value hideInput() returned.
+   *
+   * @prompty-module password
+   */
+  public function showInput(string $saved): void {
+    if ($saved !== '') {
+      $this->stty($saved);
+    }
+  }
+
+  /**
    * Shows the terminal cursor.
    */
   public function showCursor(): void {

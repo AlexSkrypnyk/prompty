@@ -241,11 +241,55 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    * {@inheritdoc}
    */
   #[\Override]
+  protected function parseLine(#[\SensitiveParameter] string $line): ?array {
+    $numbers = preg_split('/[\s,]+/', $line, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $keys = [];
+
+    foreach ($numbers === ['0'] ? [] : $numbers as $number) {
+      $key = $this->numberedKey($number);
+
+      if ($key === NULL) {
+        return NULL;
+      }
+
+      $keys[] = $key;
+    }
+
+    return $this->ordered(array_values(array_unique($keys)));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function promptText(): string {
+    return $this->style->label('plain_multiselect');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function defaultText(): string {
+    return implode(',', array_map(fn(string $key): int => (int) array_search($key, $this->listedKeys, TRUE) + 1, $this->input()));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function choiceLines(): array {
+    return [...parent::choiceLines(), ...$this->textLines($this->limitsText())];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
   protected function inputLines(): array {
     $this->checked = array_fill_keys($this->selection, TRUE);
-    $limits = $this->min === 0 && $this->max === NULL ? '' : $this->limitLabel($this->min, $this->max);
 
-    return [...parent::inputLines(), ...$this->runtime->layout->help($limits, $this->depth, $this->open)];
+    return [...parent::inputLines(), ...$this->runtime->layout->help($this->limitsText(), $this->depth, $this->open)];
   }
 
   /**
@@ -293,6 +337,13 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
     }
 
     return $this->max !== NULL && $count > $this->max ? $this->limitLabel(0, $this->max) : NULL;
+  }
+
+  /**
+   * Returns the text that states the limits, or '' when there are none.
+   */
+  protected function limitsText(): string {
+    return $this->min === 0 && $this->max === NULL ? '' : $this->limitLabel($this->min, $this->max);
   }
 
   /**

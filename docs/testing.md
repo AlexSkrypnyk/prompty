@@ -163,6 +163,21 @@ Pass these constants to `promptyKeys()`:
 
 A terminal sends <kbd>Alt</kbd> with a key as an escape byte followed by that key. In a test, `KEY_ESCAPE` followed by another key therefore reads as an <kbd>Alt</kbd> combination, so make it the last key.
 
+## Test plain mode
+
+The helpers keep [plain mode](plain-mode.md) off, whatever `PLAIN_PROMPTS` holds. To test it, pass `plain` in the configuration array and end each typed line with `KEY_ENTER`:
+
+```php
+public function testChoosesCourseByNumber(): void {
+  $r = $this->promptyRun(fn(): mixed => Prompty::select('Course', options: [
+    'starter' => 'Starter',
+    'main' => 'Main',
+  ]), $this->promptyKeys('2', self::KEY_ENTER), ['plain' => TRUE]);
+
+  $this->assertSame('main', $r['result']);
+}
+```
+
 ## Test a timeout
 
 To let the time of a widget with a [`timeout`](answers.md#answer-after-a-timeout) run out, pass `KEY_TIMEOUT` in place of a key. The test doesn't wait for the seconds to pass:

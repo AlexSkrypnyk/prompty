@@ -6,10 +6,13 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyConfig;
+use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyRuntime;
 use AlexSkrypnyk\Prompty\PromptySettings;
+use AlexSkrypnyk\Prompty\PromptyStepContext;
 use AlexSkrypnyk\Prompty\PromptyTask;
 use AlexSkrypnyk\Prompty\PromptyTerminal;
+use AlexSkrypnyk\Prompty\PromptyTextControl;
 use AlexSkrypnyk\Prompty\PromptyValidationException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -20,6 +23,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(PromptyTerminal::class)]
 #[CoversClass(Prompty::class)]
+#[CoversClass(PromptyControl::class)]
 #[CoversClass(PromptyRuntime::class)]
 #[CoversClass(PromptyTask::class)]
 #[Group('module:input')]
@@ -187,6 +191,84 @@ final class PromptyTerminalTest extends PromptyTestCase {
     }
 
     $this->setProperty($p, 'runtime', $runtime);
+  }
+
+  #[DataProvider('dataProviderDiscardInput')]
+  #[Group('module:input')]
+  public function testDiscardInput(string $settings, array $expected): void {
+    $this->createTerminal($settings)->discardInput();
+
+    $this->assertSame($expected, $this->log->getArrayCopy());
+  }
+
+  public static function dataProviderDiscardInput(): \Iterator {
+    yield 'terminal' => ['cooked', ['stty -g', 'stty -echo -isig -icanon min 1 time 0', 'stty cooked']];
+    yield 'no terminal' => ['', ['stty -g']];
+  }
+
+  /**
+   * Tests that a control drops the input of a terminal, and never of a stream.
+   */
+  #[DataProvider('dataProviderControlDiscardsInput')]
+  #[Group('module:text')]
+  public function testControlDiscardsInput(bool $has_stream, array $expected): void {
+    $p = $this->createAndSetInstance();
+    $this->replaceTerminal($p, $this->createTerminal(''));
+    $runtime = $this->promptyRuntime($p);
+    $stream = fopen('php://memory', 'r+');
+    $this->assertIsResource($stream);
+    $runtime->readFrom($has_stream ? $stream : NULL);
+
+    $this->callProtected(new PromptyTextControl($runtime, new PromptyStepContext($runtime->text), 'Dish name'), 'discardInput');
+
+    $this->assertSame($expected, $this->log->getArrayCopy());
+    fclose($stream);
+  }
+
+  public static function dataProviderControlDiscardsInput(): \Iterator {
+    yield 'terminal' => [FALSE, ['stty -g']];
+    yield 'stream' => [TRUE, []];
+  }
+
+  #[DataProvider('dataProviderHideInput')]
+  #[Group('module:password')]
+  public function testHideInput(string $settings, array $expected): void {
+    $terminal = $this->createTerminal($settings);
+
+    $saved = $terminal->hideInput();
+    $terminal->showInput($saved);
+
+    $this->assertSame($settings, $saved);
+    $this->assertSame($expected, $this->log->getArrayCopy());
+  }
+
+  public static function dataProviderHideInput(): \Iterator {
+    yield 'terminal' => ['cooked', ['stty -g', "stty -echo -isig eol '^C'", 'stty cooked']];
+    yield 'no terminal' => ['', ['stty -g']];
+  }
+
+  /**
+   * Tests a plain question that a callback asks while keys are read.
+   */
+  #[Group('module:text')]
+  public function testPlainQuestionLeavesRawMode(): void {
+    $stream = $this->installKeystrokes("pear tart\n");
+    $p = $this->getStaticProperty('instance');
+    $this->assertInstanceOf(Prompty::class, $p);
+    $terminal = $this->createTerminal('cooked');
+    $this->replaceTerminal($p, $terminal);
+    $terminal->begin(TRUE);
+    $this->log->exchangeArray([]);
+    Prompty::configure(plain: TRUE);
+
+    $this->captureOutput(fn(): mixed => Prompty::text('Dish name', validate: function (): null {
+      $this->log->append('validate');
+
+      return NULL;
+    }));
+
+    $this->assertSame(['stty cooked', self::PASTE_OFF, 'validate', self::PASTE_ON, self::RAW], $this->log->getArrayCopy());
+    fclose($stream);
   }
 
   public function testReleaseWhileSuspendedRestoresTheTerminal(): void {

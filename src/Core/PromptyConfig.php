@@ -184,6 +184,25 @@ class PromptyConfig {
     'legend_any_key' => 'any key continue',
     'legend_continue' => 'enter continue',
     'legend_back' => 'back',
+    'plain_text' => 'Enter text',
+    'plain_textarea' => 'Enter lines of text, then a line with only a period (.)',
+    'plain_password' => 'Enter text, which stays hidden',
+    'plain_password_shown' => 'Enter text, which shows as you type',
+    'plain_select' => 'Enter a number',
+    'plain_multiselect' => 'Enter numbers separated by commas, or 0 for none',
+    'plain_suggestions' => 'Suggestions:',
+    'plain_confirm' => 'Enter %s or %s',
+    'plain_pause' => 'Press Enter to continue',
+    'plain_disabled' => 'not available',
+    'plain_cancel' => ':cancel',
+    'plain_cancel_hint' => 'Enter %s to cancel.',
+    'plain_back' => ':back',
+    'plain_back_hint' => 'Enter %s to go back.',
+    'plain_no_back' => 'There is no earlier step.',
+    'plain_info' => 'Note:',
+    'plain_success' => 'Success:',
+    'plain_warning' => 'Warning:',
+    'plain_error' => 'Error:',
   ];
 
   /**
@@ -199,6 +218,9 @@ class PromptyConfig {
     'number_max' => 'the maximum',
     'number_range' => 'the minimum and the maximum',
     'timeout' => 'the seconds left',
+    'plain_confirm' => 'the yes and the no label',
+    'plain_cancel_hint' => 'the command',
+    'plain_back_hint' => 'the command',
   ];
 
   /**
@@ -210,14 +232,14 @@ class PromptyConfig {
   protected const array RESERVED_CTRL_KEYS = ['ctrl-c', 'ctrl-h', 'ctrl-i', 'ctrl-j', 'ctrl-m'];
 
   /**
-   * The symbols in use: the unicode or the ASCII set.
+   * The symbols in use: the unicode, the ASCII or the plain set.
    *
    * @var array<string, string>
    */
   public readonly array $symbols;
 
   /**
-   * The colors in use: every one is '' when ANSI is off.
+   * The colors in use: every one is '' without ANSI and in plain mode.
    *
    * @var array<string, string>
    */
@@ -245,11 +267,18 @@ class PromptyConfig {
   protected readonly array $palette;
 
   /**
-   * Spacing strings for indentation.
+   * The spacing in use: every string is '' in plain mode.
    *
    * @var array<string, string>
    */
   public readonly array $spacing;
+
+  /**
+   * The spacing strings, kept while plain mode is on.
+   *
+   * @var array<string, string>
+   */
+  protected readonly array $indentation;
 
   /**
    * UI labels.
@@ -264,9 +293,14 @@ class PromptyConfig {
   public readonly bool $useUnicode;
 
   /**
-   * Whether to emit ANSI color codes.
+   * Whether to emit ANSI color codes, which plain mode never does.
    */
   public readonly bool $useAnsi;
+
+  /**
+   * Whether ANSI color codes are allowed outside plain mode.
+   */
+  protected readonly bool $isAnsiAllowed;
 
   /**
    * Environment variable prefix for auto-discovery.
@@ -327,6 +361,11 @@ class PromptyConfig {
   public readonly int $timeout;
 
   /**
+   * Whether widgets print a question once and read a line for the answer.
+   */
+  public readonly bool $isPlain;
+
+  /**
    * Constructs a configuration from whole values, without checking them.
    *
    * @param array<string, string> $symbols_unicode
@@ -364,6 +403,9 @@ class PromptyConfig {
    *   The key that steps back in a flow ('' = none).
    * @param int $timeout
    *   Seconds a widget waits for a key (0 = forever).
+   * @param bool|null $plain
+   *   Whether widgets print a question once and read a line, or NULL to detect
+   *   it from the environment.
    */
   public function __construct(
     array $symbols_unicode = self::SYMBOLS_UNICODE,
@@ -383,14 +425,17 @@ class PromptyConfig {
     bool $legend = FALSE,
     string $back_key = 'ctrl-u',
     int $timeout = 0,
+    ?bool $plain = NULL,
   ) {
     $this->symbolsUnicode = $symbols_unicode;
     $this->symbolsAscii = $symbols_ascii;
     $this->palette = $colors;
-    $this->spacing = $spacing;
+    $this->indentation = $spacing;
     $this->labels = $labels;
+    $this->isPlain = $plain ?? static::detectPlain();
     $this->useUnicode = $unicode ?? static::detectUnicode();
-    $this->useAnsi = $ansi ?? static::detectAnsi();
+    $this->isAnsiAllowed = $ansi ?? static::detectAnsi();
+    $this->useAnsi = $this->isAnsiAllowed && !$this->isPlain;
     $this->envPrefix = $env_prefix;
     $this->truthy = $truthy;
     $this->falsy = $falsy;
@@ -401,7 +446,12 @@ class PromptyConfig {
     $this->showLegend = $legend;
     $this->backKey = $back_key;
     $this->timeout = $timeout;
-    $this->symbols = $this->useUnicode ? $symbols_unicode : $symbols_ascii;
+    $this->spacing = $this->isPlain ? array_fill_keys(array_keys($spacing), '') : $spacing;
+    $this->symbols = match (TRUE) {
+      $this->isPlain => static::plainSymbols($labels),
+      $this->useUnicode => $symbols_unicode,
+      default => $symbols_ascii,
+    };
     $this->colors = $this->useAnsi ? $colors : array_fill_keys(array_keys($colors), '');
   }
 
@@ -446,6 +496,8 @@ class PromptyConfig {
    *   The key that steps back in a flow ('' = none).
    * @param int|null $timeout
    *   Seconds a widget waits for a key (0 = forever).
+   * @param bool|null $plain
+   *   Whether widgets print a question once and read a line for the answer.
    * @param resource|null $input
    *   The stream that keys are read from, or NULL for STDIN.
    *
@@ -473,12 +525,13 @@ class PromptyConfig {
     ?bool $legend = NULL,
     ?string $back_key = NULL,
     ?int $timeout = NULL,
+    ?bool $plain = NULL,
     mixed $input = NULL,
   ): self {
     $symbols_unicode = $this->merged('symbols_unicode', $symbols_unicode, $this->symbolsUnicode);
     $symbols_ascii = $this->merged('symbols_ascii', $symbols_ascii, $this->symbolsAscii);
     $colors = $this->merged('colors', $colors, $this->palette);
-    $spacing = $this->merged('spacing', $spacing, $this->spacing);
+    $spacing = $this->merged('spacing', $spacing, $this->indentation);
 
     $merged_labels = $this->merged('labels', $labels, $this->labels);
 
@@ -514,7 +567,7 @@ class PromptyConfig {
       $spacing,
       $merged_labels,
       $unicode ?? $this->useUnicode,
-      $ansi ?? $this->useAnsi,
+      $ansi ?? $this->isAnsiAllowed,
       $env_prefix ?? $this->envPrefix,
       $truthy ?? $this->truthy,
       $falsy ?? $this->falsy,
@@ -525,6 +578,7 @@ class PromptyConfig {
       $legend ?? $this->showLegend,
       $back_key ?? $this->backKey,
       $timeout ?? $this->timeout,
+      $plain ?? $this->isPlain,
     );
   }
 
@@ -532,8 +586,8 @@ class PromptyConfig {
    * Returns the values keyed by option name.
    *
    * @return array<string, mixed>
-   *   The values, with the symbols in use under 'symbols'. The colors are the
-   *   ones in use.
+   *   The values, with the symbols in use under 'symbols'. The colors, the
+   *   spacing and 'ansi' are the ones in use.
    */
   public function toArray(): array {
     return [
@@ -555,6 +609,7 @@ class PromptyConfig {
       'legend' => $this->showLegend,
       'back_key' => $this->backKey,
       'timeout' => $this->timeout,
+      'plain' => $this->isPlain,
     ];
   }
 
@@ -606,6 +661,39 @@ class PromptyConfig {
    */
   protected static function detectAnsi(): bool {
     return in_array(getenv('NO_COLOR'), [FALSE, ''], TRUE) && getenv('TERM') !== 'dumb';
+  }
+
+  /**
+   * Detects whether the environment asks for plain mode.
+   *
+   * The name does not start with the default environment prefix, because
+   * PROMPTY_PLAIN answers a step with the key 'plain'.
+   */
+  protected static function detectPlain(): bool {
+    return filter_var(getenv('PLAIN_PROMPTS'), FILTER_VALIDATE_BOOL);
+  }
+
+  /**
+   * Returns the symbols of plain mode.
+   *
+   * A symbol that carries a meaning is a word there, and any other is ''.
+   *
+   * @param array<string, string> $labels
+   *   The UI labels, which hold the words.
+   *
+   * @return array<string, string>
+   *   The symbols.
+   */
+  protected static function plainSymbols(array $labels): array {
+    $symbols = array_fill_keys(array_keys(self::SYMBOLS_ASCII), '');
+
+    foreach (['info', 'success', 'warning', 'error'] as $type) {
+      $word = $labels['plain_' . $type] ?? '';
+      // The text of a note follows its symbol and the indentation, which is ''.
+      $symbols['note_' . $type] = $word === '' ? '' : $word . ' ';
+    }
+
+    return array_replace($symbols, ['error' => $labels['plain_error'] ?? '', 'ellipsis' => '...', 'mask' => '*']);
   }
 
   /**
@@ -677,7 +765,7 @@ class PromptyConfig {
     $default = static::LABELS[$name];
 
     try {
-      sprintf($format, ...array_fill(0, substr_count($default, '%d'), 1));
+      sprintf($format, ...array_fill(0, substr_count($default, '%'), 1));
     }
     catch (\ValueError | \ArgumentCountError $error) {
       throw new \InvalidArgumentException(sprintf('Format "%s" for the "%s" label is not valid (%s). Use a format that takes %s, such as "%s".', $format, $name, $error->getMessage(), static::LABEL_FORMATS[$name], $default), 0, $error);

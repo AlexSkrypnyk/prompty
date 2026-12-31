@@ -28,6 +28,11 @@ class PromptyPasswordControl extends PromptyControl {
   protected PromptyMaskedBuffer $buffer;
 
   /**
+   * The terminal settings to restore after a hidden line, or '' for none.
+   */
+  protected string $shownSettings = '';
+
+  /**
    * Constructs a password control.
    *
    * @param PromptyRuntime $runtime
@@ -129,6 +134,37 @@ class PromptyPasswordControl extends PromptyControl {
   #[\Override]
   protected function reported(#[\SensitiveParameter] mixed $answer): string {
     return $this->display($answer);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function readLine(int $timeout): string|false|null {
+    $this->shownSettings = $this->runtime->input() === NULL ? $this->runtime->terminal->hideInput() : '';
+
+    try {
+      return parent::readLine($timeout);
+    }
+    finally {
+      $this->runtime->terminal->showInput($this->shownSettings);
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function isEchoed(): bool {
+    return $this->shownSettings === '' && parent::isEchoed();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function promptText(): string {
+    return $this->style->label($this->isEchoed() ? 'plain_password_shown' : 'plain_password');
   }
 
   /**

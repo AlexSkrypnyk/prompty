@@ -387,4 +387,6 @@ To use another key, pass `back_key` to [`Prompty::configure()`](configuration.md
 Prompty::configure(back_key: 'ctrl-b');
 ```
 
+In [plain mode](plain-mode.md#cancel-or-go-back), type `:back` in place of the key.
+
 The flow erases the rows it drew since the reopened step. Rows that scrolled off the top of the terminal stay in the scrollback, so on a very long flow the reopened step draws at the top of the screen.

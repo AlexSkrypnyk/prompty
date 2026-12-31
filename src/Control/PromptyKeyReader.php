@@ -84,6 +84,25 @@ class PromptyKeyReader {
   }
 
   /**
+   * Reads a line up to its newline.
+   *
+   * @return string|null
+   *   The line without its line ending, or NULL when the stream has ended or
+   *   the line holds a Ctrl+C byte.
+   */
+  public function readLine(): ?string {
+    $stream = $this->runtime->input() ?? STDIN;
+    $line = '';
+
+    do {
+      $byte = $this->readByte($stream);
+      $line .= $byte;
+    } while (!in_array($byte, ['', "\n", "\x03"], TRUE));
+
+    return $line === '' || $byte === "\x03" ? NULL : preg_replace('/\r?\n$|\r$/D', '', $line);
+  }
+
+  /**
    * Waits for the first byte of a key, which stays unread.
    *
    * A seekable stream holds all its keys from the start, so nothing is waited

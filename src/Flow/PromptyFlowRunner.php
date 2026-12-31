@@ -251,7 +251,9 @@ class PromptyFlowRunner {
       return 'done';
     }
 
-    $this->runtime->output->printLines([$this->tree->branch($depth)]);
+    if (!$this->runtime->settings->current()->isPlain) {
+      $this->runtime->output->printLines([$this->tree->branch($depth)]);
+    }
 
     return $this->walk($children, $depth + 1, $numbering, $number);
   }
