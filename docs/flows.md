@@ -203,7 +203,7 @@ An app that already describes its questions as objects can pass them into the ch
 | Method                          | Returns                                                                 |
 |---------------------------------|-------------------------------------------------------------------------|
 | `key(): string`                 | The step key the answer is stored under.                                |
-| `widget(): string`              | `'text'`, `'select'`, `'multiselect'`, `'suggest'` or `'confirm'`.      |
+| `widget(): string`              | `'text'`, `'password'`, `'select'`, `'multiselect'`, `'suggest'` or `'confirm'`. |
 | `arguments(array $results): array` | The widget's named arguments for the answers so far, including `label`. |
 | `condition(array $results): bool`  | `false` to skip the step and its children.                           |
 

@@ -32,6 +32,7 @@ final class Prompty {
     'base',
     'input',
     'text',
+    'password',
     'select',
     'multiselect',
     'suggest',
@@ -420,6 +421,57 @@ final class Prompty {
     ?callable $validate = NULL,
   ): ?string {
     return self::ask(PromptyTextControl::class, get_defined_vars());
+  }
+
+  /**
+   * Renders a text input that never shows what is typed.
+   *
+   * The input draws 1 mask symbol for each typed character. An answered,
+   * cancelled or rejected widget draws a mask of a fixed length instead, and
+   * an exception message quotes that mask. An empty answer draws no mask.
+   *
+   * @param string $label
+   *   The widget label shown to the user.
+   * @param string $description
+   *   Optional description rendered below the label.
+   * @param string $help
+   *   Optional help rendered below the input while the widget is active.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input. It is trimmed.
+   * @param callable|null $transform
+   *   Optional transform. Receives the answer string and returns the string
+   *   the widget answers with.
+   * @param bool|string $required
+   *   TRUE to reject a blank answer with the 'required' label, or the message
+   *   to reject it with. Checked after $transform and before $validate.
+   * @param callable|null $validate
+   *   Optional validator. Receives the answer string and the flow results
+   *   collected so far, and returns NULL when the answer is valid or an error
+   *   message when it is not. The message is drawn as given, so it must not
+   *   hold the answer.
+   *
+   * @return string|null
+   *   The entered string, or NULL when the widget is cancelled.
+   *
+   * @throws \InvalidArgumentException
+   *   When a discovered value, or the empty answer given without input, is
+   *   blank while $required is set, or fails $validate.
+   * @throws \UnexpectedValueException
+   *   When $transform returns anything other than a string, or $validate
+   *   returns neither NULL nor a string.
+   *
+   * @prompty-module password
+   */
+  public static function password(
+    string $label,
+    string $description = '',
+    string $help = '',
+    #[\SensitiveParameter] mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+  ): ?string {
+    return self::ask(PromptyPasswordControl::class, get_defined_vars());
   }
 
   /**
@@ -875,7 +927,7 @@ final class Prompty {
    *
    * @prompty-module input
    */
-  protected static function ask(string $control, array $arguments): string|bool|array|null {
+  protected static function ask(string $control, #[\SensitiveParameter] array $arguments): string|bool|array|null {
     $r = self::runtime();
 
     return (new $control($r, new PromptyStepContext($r->text), ...$arguments))->ask();

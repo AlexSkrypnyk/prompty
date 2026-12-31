@@ -147,7 +147,7 @@ abstract class PromptyControl {
     string $label,
     string $description = '',
     string $help = '',
-    mixed $discovered = NULL,
+    #[\SensitiveParameter] mixed $discovered = NULL,
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
@@ -198,7 +198,7 @@ abstract class PromptyControl {
    *   Whether the control has to be drawn again. FALSE by default, since only
    *   a control that takes text accepts a paste.
    */
-  protected function paste(string $text): bool {
+  protected function paste(#[\SensitiveParameter] string $text): bool {
     return FALSE;
   }
 
@@ -211,7 +211,7 @@ abstract class PromptyControl {
    * @return T
    *   The answer.
    */
-  abstract protected function transformed(mixed $input): string|bool|array;
+  abstract protected function transformed(#[\SensitiveParameter] mixed $input): string|bool|array;
 
   /**
    * Returns the text that shows an answer.
@@ -222,8 +222,21 @@ abstract class PromptyControl {
    * @return string
    *   The answer when it is text, or ''.
    */
-  protected function display(mixed $answer): string {
+  protected function display(#[\SensitiveParameter] mixed $answer): string {
     return is_string($answer) ? $answer : '';
+  }
+
+  /**
+   * Returns what a rejection reports as the answer.
+   *
+   * @param T $answer
+   *   The rejected answer.
+   *
+   * @return string|bool|list<string>
+   *   The value that exception messages quote.
+   */
+  protected function reported(#[\SensitiveParameter] mixed $answer): string|bool|array {
+    return $answer;
   }
 
   /**
@@ -414,7 +427,7 @@ abstract class PromptyControl {
    * @return T|null
    *   The answer, or NULL when it cancels.
    */
-  protected function accept(mixed $answer, int $rows): string|bool|array|null {
+  protected function accept(#[\SensitiveParameter] mixed $answer, int $rows): string|bool|array|null {
     $is_cancelling = $this->isCancelling($answer);
 
     // A cancelling answer ends the flow, so later steps' conditions stay
@@ -457,7 +470,7 @@ abstract class PromptyControl {
    * @return bool
    *   FALSE, since an answer does not cancel by default.
    */
-  protected function isCancelling(mixed $answer): bool {
+  protected function isCancelling(#[\SensitiveParameter] mixed $answer): bool {
     return FALSE;
   }
 
@@ -512,7 +525,7 @@ abstract class PromptyControl {
    * @return array<int, string>
    *   The lines.
    */
-  protected function completedLines(mixed $answer): array {
+  protected function completedLines(#[\SensitiveParameter] mixed $answer): array {
     return $this->runtime->layout->completed($this->drawnLabel, $this->display($answer), $this->depth, $this->open);
   }
 
@@ -538,7 +551,7 @@ abstract class PromptyControl {
    * @return mixed
    *   What the transform returns, or $input when there is no transform.
    */
-  protected function runTransform(mixed $input): mixed {
+  protected function runTransform(#[\SensitiveParameter] mixed $input): mixed {
     if (!$this->transform instanceof \Closure) {
       return $input;
     }
@@ -565,7 +578,7 @@ abstract class PromptyControl {
    * @throws \UnexpectedValueException
    *   When the transform returns anything other than a string.
    */
-  protected function transformString(mixed $input): string {
+  protected function transformString(#[\SensitiveParameter] mixed $input): string {
     $answer = $this->runTransform($input);
 
     if (!is_string($answer)) {
@@ -611,7 +624,7 @@ abstract class PromptyControl {
    * @throws \UnexpectedValueException
    *   When the validator returns neither NULL nor a string.
    */
-  protected function check(mixed $answer): ?string {
+  protected function check(#[\SensitiveParameter] mixed $answer): ?string {
     $is_empty = is_array($answer) ? $answer === [] : is_string($answer) && trim($answer) === '';
     $error = NULL;
 
@@ -631,7 +644,7 @@ abstract class PromptyControl {
       }
 
       if ($error !== NULL) {
-        $this->runtime->reportInvalid($this->label, $answer, $error);
+        $this->runtime->reportInvalid($this->label, $this->reported($answer), $error);
       }
     }
     catch (\Throwable $throwable) {
@@ -656,18 +669,19 @@ abstract class PromptyControl {
    *   When the answer is required and empty, or the validator returns an
    *   error message.
    */
-  protected function assertAnswer(mixed $answer): void {
+  protected function assertAnswer(#[\SensitiveParameter] mixed $answer): void {
     $error = $this->check($answer);
 
     if ($error === NULL) {
       return;
     }
 
+    $value = $this->reported($answer);
     // A list is shown in the comma-separated form a variable supplies it in.
     $value = match (TRUE) {
-      is_bool($answer) => $answer ? 'true' : 'false',
-      is_array($answer) => implode(',', $answer),
-      default => $answer,
+      is_bool($value) => $value ? 'true' : 'false',
+      is_array($value) => implode(',', $value),
+      default => $value,
     };
 
     $this->runtime->output->printLines($this->runtime->layout->failed($this->drawnLabel, $this->display($answer), $error, $this->depth, $this->open));

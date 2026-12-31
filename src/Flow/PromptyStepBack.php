@@ -121,7 +121,7 @@ class PromptyStepBack {
    *   The input before the widget's transform: the typed text, the focused
    *   option key, the checked option keys or the focused answer.
    */
-  public function keepInput(string $key, mixed $input): void {
+  public function keepInput(string $key, #[\SensitiveParameter] mixed $input): void {
     $this->inputs[$key] = $input;
   }
 
@@ -212,7 +212,7 @@ class PromptyStepBack {
    * @return bool
    *   TRUE when request() chose a step to reopen.
    */
-  public function reopen(array $results): bool {
+  public function reopen(#[\SensitiveParameter] array $results): bool {
     if ($this->requested === NULL) {
       return FALSE;
     }

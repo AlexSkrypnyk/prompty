@@ -124,7 +124,7 @@ class PromptyStepContext {
    * @return array<int, bool>
    *   What open() returns from now on.
    */
-  public function settle(mixed $answer): array {
+  public function settle(#[\SensitiveParameter] mixed $answer): array {
     return $this->open();
   }
 
@@ -185,7 +185,7 @@ class PromptyStepContext {
    *   The input before the transform: the typed text, the key of the focused
    *   option, the keys of the checked options or the focused boolean.
    */
-  public function recordInput(mixed $input): void {
+  public function recordInput(#[\SensitiveParameter] mixed $input): void {
   }
 
   /**

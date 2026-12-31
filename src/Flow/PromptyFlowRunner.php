@@ -316,7 +316,7 @@ class PromptyFlowRunner {
    * @param PromptyAnswers $results
    *   The answers.
    */
-  protected function store(array $results): void {
+  protected function store(#[\SensitiveParameter] array $results): void {
     $this->results = $results;
     $this->runtime->results = $results;
   }

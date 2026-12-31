@@ -9,7 +9,7 @@ These pages are for PHP developers who write command-line scripts with Prompty. 
 
 ## Build a script
 
-- [Widgets](widgets.md): `text`, `select`, `multiselect`, `suggest`, `confirm`, `pause` and the arguments they share
+- [Widgets](widgets.md): `text`, `password`, `select`, `multiselect`, `suggest`, `confirm`, `pause` and the arguments they share
 - [Output](output.md): notes, tables, boxes, your own styled lines and tasks
 - [Flows](flows.md): wizards with nested steps, conditions, step numbers, sections and step back
 - [Answers](answers.md): environment variables, defaults, non-interactive mode, transforms and validation

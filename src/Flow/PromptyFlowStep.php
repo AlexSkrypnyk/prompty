@@ -87,7 +87,7 @@ class PromptyFlowStep extends PromptyStepContext {
    * @param PromptyAnswers $results
    *   The answers given before the step.
    */
-  public function __construct(PromptyRuntime $runtime, PromptyFlowTree $tree, PromptyStepBack $step_back, array $step, array $rest, int $depth, array $place, array $results) {
+  public function __construct(PromptyRuntime $runtime, PromptyFlowTree $tree, PromptyStepBack $step_back, array $step, array $rest, int $depth, array $place, #[\SensitiveParameter] array $results) {
     parent::__construct($runtime->text);
 
     $this->tree = $tree;
@@ -150,7 +150,7 @@ class PromptyFlowStep extends PromptyStepContext {
    * {@inheritdoc}
    */
   #[\Override]
-  public function settle(mixed $answer): array {
+  public function settle(#[\SensitiveParameter] mixed $answer): array {
     return $this->tree->settle($this->step, $this->rest, $this->depth, $answer, $this->results);
   }
 
@@ -184,7 +184,7 @@ class PromptyFlowStep extends PromptyStepContext {
    * {@inheritdoc}
    */
   #[\Override]
-  public function recordInput(mixed $input): void {
+  public function recordInput(#[\SensitiveParameter] mixed $input): void {
     $this->stepBack->keepInput($this->key, $input);
   }
 

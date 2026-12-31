@@ -43,9 +43,9 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
                                `tasks` module.
   ```
 
-- **Controls** - `text`, `select`, `multiselect`, `suggest`, `confirm` and
-  `pause` are controls: 1 class each, extending the abstract `PromptyControl`.
-  It owns the lifecycle in `ask()` and `readAnswer()`: transform, required and
+- **Controls** - `text`, `password`, `select`, `multiselect`, `suggest`,
+  `confirm` and `pause` are controls: 1 class each, extending the abstract
+  `PromptyControl`. It owns the lifecycle in `ask()` and `readAnswer()`: transform, required and
   validate checks, key loop, frame, cancel, step back and tty. The constructor
   of a control takes the runtime, the step context and the parameters of its
   widget by name, passes the ones every control has to its parent through
@@ -57,6 +57,13 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   its `ask()`, and a flow step creates it with the context of the step when the
   step is reached, because the constructor reads the answers and can run a
   closure of the application. A task reads no input, so it is not a control.
+- **Hidden answers** - `password` draws a mask for its input, and a mask of a
+  fixed length for its answer. `display()` returns the drawn form of an answer,
+  and `reported()` the form that exception messages and the handler for rejected
+  answers get. Never pass an answer to either in another way. A parameter that
+  holds an answer, or an array of answers or widget arguments, has
+  `#[\SensitiveParameter]`, because a stack trace holds the arguments of each
+  call.
 - **Legend** - `legendKeys()` of a control lists its keys, and
   `PromptyControl::legendLines()` draws them. It adds the back key when
   `canStepBack()` of the context is true.
@@ -109,8 +116,8 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   replays. `PromptyFlowRunner` starts each step on it and reopens the requested
   one, and `PromptyFlowStep` passes it the keys and inputs of a control.
 - **Singleton** - `Prompty::runtime()`, never `new Prompty()`.
-- **Widgets** - `text`, `select`, `multiselect`, `suggest`, `confirm`,
-  `pause` and `task` always run and return their answer.
+- **Widgets** - `text`, `password`, `select`, `multiselect`, `suggest`,
+  `confirm`, `pause` and `task` always run and return their answer.
 - **Tasks** - `PromptyTask` runs 1 task. It takes the runtime and a
   `PromptyStepContext`, then the arguments of `Prompty::task()` in the same
   order. A flow passes the context of the step. `Prompty::task()` passes a
@@ -245,7 +252,7 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   checks only a string type up front.
 - **Tree rendering** - nested children use bar connectors; `open` array
   tracks continuing siblings.
-- **Widget signatures** - all 5 widgets share one parameter order, and any
+- **Widget signatures** - all 6 widgets share one parameter order, and any
   new widget follows it:
 
   ```
@@ -258,9 +265,9 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   on `select`/`multiselect`/`suggest`, `hints` and `disabled` on
   `select`/`multiselect`,
   `placeholder` on `text`/`suggest`, `order` on `multiselect`,
-  `cancel_on_no` on `confirm`. `help`,
-  `discovered`, `transform`, `required` and `validate` are common to
-  every widget.
+  `cancel_on_no` on `confirm`. `password` has no `default`, because a default
+  secret would be in the source. `help`, `discovered`, `transform`, `required`
+  and `validate` are common to every widget.
   `required` sits between `transform` and `validate` because it runs between
   them. `pause` has no answer to resolve, so it takes only `label`,
   `description`, `help` and its own `enter_only` and `erase`.

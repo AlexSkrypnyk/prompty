@@ -170,7 +170,7 @@ class PromptyRuntime {
    * @param string $label
    *   The control's label.
    * @param string|bool|list<string> $answer
-   *   The rejected answer.
+   *   The rejected answer, or the mask that stands for it.
    * @param string $error
    *   The error message.
    */

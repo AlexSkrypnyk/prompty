@@ -145,6 +145,46 @@ final class PromptyFlow {
   }
 
   /**
+   * Adds a text input step that never shows what is typed.
+   *
+   * @param string $key
+   *   The step key the answer is stored under.
+   * @param string|\Closure $label
+   *   The widget label.
+   * @param string|\Closure $description
+   *   Optional description rendered below the label.
+   * @param string|\Closure $help
+   *   Optional help rendered below the input.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input.
+   * @param callable|null $transform
+   *   Optional transform of the answer.
+   * @param bool|string|\Closure $required
+   *   TRUE or a message to reject a blank answer.
+   * @param callable|null $validate
+   *   Optional validator of the answer.
+   *
+   * @return static
+   *   The flow.
+   *
+   * @see \AlexSkrypnyk\Prompty\Prompty::password()
+   *
+   * @prompty-module password
+   */
+  public function password(
+    string $key,
+    string|\Closure $label,
+    string|\Closure $description = '',
+    string|\Closure $help = '',
+    #[\SensitiveParameter] mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string|\Closure $required = FALSE,
+    ?callable $validate = NULL,
+  ): static {
+    return $this->addWidget($key, PromptyPasswordControl::class, get_defined_vars());
+  }
+
+  /**
    * Adds a single-select step.
    *
    * @param string $key
@@ -466,6 +506,7 @@ final class PromptyFlow {
     $call = static function (PromptyRuntime $runtime, PromptyStepContext $context) use ($step, $key): mixed {
       $widgets = [
         'text' => PromptyTextControl::class,
+        'password' => PromptyPasswordControl::class,
         'select' => PromptySelectControl::class,
         'multiselect' => PromptyMultiselectControl::class,
         'suggest' => PromptySuggestControl::class,
@@ -802,7 +843,7 @@ final class PromptyFlow {
   protected function addWidget(
     string $key,
     string|\Closure $widget,
-    array $arguments,
+    #[\SensitiveParameter] array $arguments,
     array $fixed = ['order', 'transform', 'validate'],
     ?\Closure $outcome = NULL,
   ): static {
@@ -842,7 +883,7 @@ final class PromptyFlow {
    * @return mixed
    *   The answer, or NULL.
    */
-  protected static function callWidget(string|\Closure $widget, array $arguments, PromptyRuntime $runtime, PromptyStepContext $context): mixed {
+  protected static function callWidget(string|\Closure $widget, #[\SensitiveParameter] array $arguments, PromptyRuntime $runtime, PromptyStepContext $context): mixed {
     return $widget instanceof \Closure ? $widget($runtime, $context, $arguments) : (new $widget($runtime, $context, ...$arguments))->ask();
   }
 

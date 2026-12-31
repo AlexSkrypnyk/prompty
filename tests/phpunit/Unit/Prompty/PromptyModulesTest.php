@@ -253,6 +253,7 @@ final class PromptyModulesTest extends PromptyTestCase {
    */
   protected const array WIDGETS = [
     'text' => 'text',
+    'password' => 'password',
     'select' => 'select',
     'multiselect' => 'multiselect',
     'suggest' => 'suggest',

@@ -1,10 +1,10 @@
 # Widgets
 
-Prompty has 5 widgets that ask a question, and `pause`, which waits for a key. Use this page to pick a widget for each question in your script and to look up its arguments. Each question widget returns the answer, and `pause` returns `true`. Every widget returns `null` after <kbd>Escape</kbd> or <kbd>Ctrl+C</kbd>.
+Prompty has 6 widgets that ask a question, and `pause`, which waits for a key. Use this page to pick a widget for each question in your script and to look up its arguments. Each question widget returns the answer, and `pause` returns `true`. Every widget returns `null` after <kbd>Escape</kbd> or <kbd>Ctrl+C</kbd>.
 
 To ask several questions in 1 wizard, add the same widgets to a [flow](flows.md).
 
-Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Prompty removes escape sequences such as colors, cursor moves and window titles, and drops every other control character, so a value can't break the tree or control the terminal. `text` and `suggest` return the same printable text they drew. The exception is a [description](#descriptions-hints-and-help), which keeps its text styling.
+Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Prompty removes escape sequences such as colors, cursor moves and window titles, and drops every other control character, so a value can't break the tree or control the terminal. `text` and `suggest` return the same printable text they drew, and `password` returns printable text too. The exception is a [description](#descriptions-hints-and-help), which keeps its text styling.
 
 <p align="center">
   <img src="../scripts/assets/widgets.svg" width="100%" alt="Text, select, multiselect and confirm widgets in sequence">
@@ -44,7 +44,7 @@ The same keys edit the input of [`suggest`](#suggest). Words are separated by sp
 
 Prompty ignores any other <kbd>Alt</kbd> combination. <kbd>Escape</kbd> cancels only when you press it on its own.
 
-Text you paste goes in at the cursor as 1 line, or replaces an untouched default. Each newline or tab becomes a space, and trailing newlines are dropped, so a paste never submits the answer. `suggest` takes a paste the same way, and every other widget ignores it.
+Text you paste goes in at the cursor as 1 line, or replaces an untouched default. Each newline or tab becomes a space, and trailing newlines are dropped, so a paste never submits the answer. `password` and `suggest` take a paste the same way, and every other widget ignores it.
 
 Prompty recognizes a paste when the terminal supports bracketed paste, a mode that marks where pasted text starts and ends. In a terminal without that mode, pasted text arrives as key presses, and a newline submits the answer.
 
@@ -89,6 +89,65 @@ In a flow with a `dish` step, an empty `PROMPTY_DISH=` takes the default without
     <td align="right"><strong>ASCII</strong></td>
     <td><img src="../scripts/assets/widget-text-ascii.svg" alt="Text: ASCII + ANSI"></td>
     <td><img src="../scripts/assets/widget-text-ascii-no-ansi.svg" alt="Text: ASCII + No ANSI"></td>
+  </tr>
+</table>
+
+</details>
+
+## Password
+
+<img src="../scripts/assets/widget-password.svg" alt="Password: Unicode + ANSI">
+
+Free-form text input that draws a mask in place of the typed text. Use it for a secret that must stay out of the scrollback and CI logs:
+
+```php
+$code = Prompty::password('Pantry code',
+  description: 'Opens the pantry door.',
+  required: TRUE,
+);
+```
+
+The input draws 1 mask symbol for each typed character, and the editing keys and pasting work as they do for [text](#text). After you answer or cancel, the widget draws 8 mask symbols, so the line doesn't show how long the answer is. An empty answer draws no mask.
+
+`password` takes no `default`, because a default secret would be in your source code. It takes no `placeholder` either. To answer it in CI, set its [environment variable](answers.md#environment-variable-discovery) in a flow or pass `discovered`. Prompty trims that value, as it does for `text`.
+
+The exception message of a rejected answer holds the mask too, such as `Discovered value "••••••••" for "Pantry code" is not valid.` When you [step back](flows.md#step-back-to-an-earlier-step) to a `password` step, its input is empty, so type the answer again.
+
+To change the mask, override the `mask` symbol. An empty symbol draws nothing while you type:
+
+```php
+Prompty::configure(
+  symbols_unicode: ['mask' => '●'],
+  symbols_ascii: ['mask' => '#'],
+);
+```
+
+Prompty hides the answer only in what it draws and throws. Keep these limits in mind:
+
+- `password()`, `run()` and `Prompty::results()` return the answer as plain text. Your script must not print it.
+- Prompty draws the message of your `validate` callback, and doesn't change an exception that your callback throws. Leave the answer out of both.
+- `getTraceAsString()` hides the answer in the calls of Prompty. A dump that expands the objects in a trace, such as `print_r($exception->getTrace())`, can show it when `zend.exception_ignore_args` is off. Don't log such a dump.
+- Other processes of the same user can often read an environment variable, and child processes inherit it.
+- Prompty turns off the echo of the terminal with `stty`. Where `stty` isn't available, such as in a Windows console, the terminal itself can show the typed characters.
+
+<details>
+<summary><strong>Display modes:</strong> Unicode and ASCII, with and without ANSI</summary>
+
+<table>
+  <tr>
+    <td></td>
+    <td align="center"><strong>ANSI</strong></td>
+    <td align="center"><strong>No ANSI</strong></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>Unicode</strong></td>
+    <td><img src="../scripts/assets/widget-password.svg" alt="Password: Unicode + ANSI"></td>
+    <td><img src="../scripts/assets/widget-password-no-ansi.svg" alt="Password: Unicode + No ANSI"></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>ASCII</strong></td>
+    <td><img src="../scripts/assets/widget-password-ascii.svg" alt="Password: ASCII + ANSI"></td>
+    <td><img src="../scripts/assets/widget-password-ascii-no-ansi.svg" alt="Password: ASCII + No ANSI"></td>
   </tr>
 </table>
 
@@ -414,7 +473,7 @@ In [non-interactive mode](answers.md#non-interactive-mode), `pause()` returns `t
 
 ## Common arguments
 
-The question widgets are `text`, `select`, `multiselect`, `suggest` and `confirm`. The **Widgets** column lists which widgets take each argument:
+The question widgets are `text`, `password`, `select`, `multiselect`, `suggest` and `confirm`. The **Widgets** column lists which widgets take each argument:
 
 | Argument                          | Widgets                   | Effect                                            |
 |-----------------------------------|---------------------------|---------------------------------------------------|
@@ -422,7 +481,7 @@ The question widgets are `text`, `select`, `multiselect`, `suggest` and `confirm
 | `hints`                           | `select`, `multiselect`   | Draws text under the focused option.              |
 | [`disabled`](#disabled-options)   | `select`, `multiselect`   | Shows options that can't be picked, and why.      |
 | `help`                            | Question widgets, `pause` | Draws a usage tip under the input.                |
-| [`default`](answers.md#default-values)      | Question widgets          | Sets the starting answer.                         |
+| [`default`](answers.md#default-values)      | Question widgets except `password` | Sets the starting answer.                         |
 | [`transform`](answers.md#transform-answers) | Question widgets          | Rewrites the answer before the widget returns it. |
 | [`required`](answers.md#required-answers)   | Question widgets          | Rejects an empty answer.                          |
 | [`validate`](answers.md#validation)         | Question widgets          | Rejects an answer with a message and asks again.  |

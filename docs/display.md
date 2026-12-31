@@ -154,6 +154,7 @@ Each widget type lists its own keys:
 | Widget        | Legend                                     |
 |---------------|--------------------------------------------|
 | `text`        | `enter confirm`                            |
+| `password`    | `enter confirm`                            |
 | `select`      | `↑↓ move · enter confirm`                  |
 | `multiselect` | `↑↓ move · space toggle · ctrl+a all · ctrl+r invert · enter confirm`   |
 | `suggest`     | `type to filter · ↑↓ move · enter confirm` |

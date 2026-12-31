@@ -115,7 +115,7 @@ class PromptyFlowTree {
    * @return bool
    *   TRUE when the entry is due.
    */
-  public function isDue(array $entry, array $results): bool {
+  public function isDue(array $entry, #[\SensitiveParameter] array $results): bool {
     $condition = $entry['__condition'] ?? NULL;
 
     return !is_callable($condition) || $condition($results);
@@ -138,7 +138,7 @@ class PromptyFlowTree {
    * @return bool
    *   TRUE when at least 1 step is unconditional or its condition passes.
    */
-  public function isAnyDue(array $steps, array $results, bool $is_early = FALSE): bool {
+  public function isAnyDue(array $steps, #[\SensitiveParameter] array $results, bool $is_early = FALSE): bool {
     foreach ($steps as $step) {
       if ($is_early ? $this->predict($step, $results) !== FALSE : $this->isDue($step, $results)) {
         return TRUE;
@@ -163,7 +163,7 @@ class PromptyFlowTree {
    *
    * @template T
    */
-  public function withSkipped(array $results, array $steps): array {
+  public function withSkipped(#[\SensitiveParameter] array $results, array $steps): array {
     foreach ($steps as $step) {
       if (!isset($step['__key'])) {
         continue;
@@ -203,7 +203,7 @@ class PromptyFlowTree {
    *   The step's number, or NULL when it takes none, and the number of steps
    *   due at the top level, or NULL when it is not drawn.
    */
-  public function place(array $step, array $rest, int $depth, bool|string $numbering, string $prefix, int $numbered, array $results): array {
+  public function place(array $step, array $rest, int $depth, bool|string $numbering, string $prefix, int $numbered, #[\SensitiveParameter] array $results): array {
     // A later sibling's condition cannot be decided until this step is
     // answered, so every remaining step counts as one that may render. The
     // widget settles the connector from its answer before it draws.
@@ -266,7 +266,7 @@ class PromptyFlowTree {
    * @return array<int, bool>
    *   What open() returns from now on.
    */
-  public function settle(array $step, array $rest, int $depth, mixed $answer, array $results): array {
+  public function settle(array $step, array $rest, int $depth, #[\SensitiveParameter] mixed $answer, #[\SensitiveParameter] array $results): array {
     /** @var string $key */
     $key = $step['__key'];
     /** @var list<array<string, mixed>> $children */
@@ -317,7 +317,7 @@ class PromptyFlowTree {
    * @throws \InvalidArgumentException
    *   When a closure type returns a type that is not one of PromptyNote::TYPES.
    */
-  public function entryLines(array $entry, array $rest, int $depth, array $results, bool $is_first, bool $is_replaying): ?array {
+  public function entryLines(array $entry, array $rest, int $depth, #[\SensitiveParameter] array $results, bool $is_first, bool $is_replaying): ?array {
     if (!$this->isDue($entry, $results)) {
       return NULL;
     }
@@ -383,7 +383,7 @@ class PromptyFlowTree {
    * @return int
    *   The number of numbered steps whose condition is absent or passes.
    */
-  protected function dueCount(array $steps, array $results): int {
+  protected function dueCount(array $steps, #[\SensitiveParameter] array $results): int {
     return count(array_filter($steps, fn(array $step): bool => $this->isNumbered($step) && $this->predict($step, $results)));
   }
 
@@ -401,7 +401,7 @@ class PromptyFlowTree {
    *   TRUE when the step is due, or NULL when its condition raises a warning
    *   or an exception.
    */
-  protected function predict(array $step, array $results): ?bool {
+  protected function predict(array $step, #[\SensitiveParameter] array $results): ?bool {
     set_error_handler(static function (int $severity, string $message): never {
       throw new \ErrorException($message, 0, $severity);
     });
@@ -515,7 +515,7 @@ class PromptyFlowTree {
    * @throws \UnexpectedValueException
    *   When the closure returns anything other than a string.
    */
-  protected function noteText(string $parameter, mixed $value, string $expected, array $results): string {
+  protected function noteText(string $parameter, mixed $value, string $expected, #[\SensitiveParameter] array $results): string {
     if (!$value instanceof \Closure) {
       /** @var string $value */
       return $value;

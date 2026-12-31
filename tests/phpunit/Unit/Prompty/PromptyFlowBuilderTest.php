@@ -701,7 +701,7 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
   }
 
   public static function dataProviderProviderErrors(): \Iterator {
-    yield 'unknown widget' => ['task', [], 'Step "dessert" names the widget "task". A step provider names 1 of: text, select, multiselect, suggest, confirm.'];
+    yield 'unknown widget' => ['task', [], 'Step "dessert" names the widget "task". A step provider names 1 of: text, password, select, multiselect, suggest, confirm.'];
     yield 'runtime among the arguments' => ['select', ['label' => 'Dessert', 'runtime' => NULL], 'The arguments of step "dessert" include "runtime". The flow passes it to the widget itself.'];
     yield 'context among the arguments' => ['select', ['label' => 'Dessert', 'context' => NULL], 'The arguments of step "dessert" include "context". The flow passes it to the widget itself.'];
     $no_label = 'The arguments of step "dessert" have no string "label".';

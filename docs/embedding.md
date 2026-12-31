@@ -65,8 +65,8 @@ Prompty is made of modules, and a first embed takes all of them. To make the emb
 
 | Edition  | Modules                                                                 | Size    | With `--compact` |
 |----------|-------------------------------------------------------------------------|---------|------------------|
-| `full`   | Every module                                                            | 130 KB  | 88 KB            |
-| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 99 KB   | 68 KB            |
+| `full`   | Every module                                                            | 135 KB  | 92 KB            |
+| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 101 KB  | 70 KB            |
 | `output` | `base`, `tasks`, `table-box`                                            | 63 KB   | 42 KB            |
 
 For example, [`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) runs on `slim`:
@@ -89,6 +89,7 @@ The following table lists the modules:
 | `base`        | Configuration, notes, banners and the text methods            | None              |
 | `input`       | Key reading, the checks on an answer and the [key legend](display.md#key-legend) | None     |
 | `text`        | [`text`](widgets.md#text)                                               | `input`           |
+| `password`    | [`password`](widgets.md#password)                                       | `input`           |
 | `select`      | [`select`](widgets.md#select)                                           | `input`           |
 | `multiselect` | [`multiselect`](widgets.md#multiselect)                                 | `input`, `select` |
 | `suggest`     | [`suggest`](widgets.md#suggest)                                         | `input`, `select` |

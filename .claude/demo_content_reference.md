@@ -85,6 +85,14 @@ Use these exact labels, keys, values, hints and help lines. Keys are lowercase s
 - Placeholder: `no onions`
 - Key: `note`
 
+### Pantry code (password)
+
+- Label: `Pantry code`
+- Key: `code`
+- Description: `Opens the pantry door.`
+- Help: `Ask the head chef.`
+- A demo never prints the answer. Its result line gives the length, such as `Result: 8 characters`.
+
 ### Dish (select)
 
 - Label: `Dish`
@@ -344,6 +352,7 @@ Messages a `validate` callback returns in demos and documentation snippets:
 
 - Dish name rejects a single word: `Name the whole dish, such as "pear tart".`
 - Guest name rejects an empty answer: `Enter a name for the ticket.`
+- Pantry code rejects a short answer: `The code has at least 8 characters.`
 - Dish (suggest) rejects a dish that is not on the menu: `Pick a dish from the menu.`
 - Course rejects `starter`: `The kitchen has stopped serving starters.`
 - Seats rejects an empty selection: `Pick at least one seat.`
@@ -420,4 +429,5 @@ Values typed into text and confirm widgets by the asset recordings and functiona
 - `05-flows.php` dish: `plum compote`
 - `01-widgets.php` dish: `apple crumble`
 - `02-widgets-text.php`: `onion soup`, `Jane Doe`, `no nuts`
+- `02-widgets-password.php`: `quince73`
 - Functional tests type `plum compote`, `walnut loaf` and `onion soup` as dish names.

@@ -118,7 +118,7 @@ public function testRejectsSingleWord(): void {
 }
 ```
 
-The first rejected answer throws `AlexSkrypnyk\Prompty\PromptyValidationException`, which `PromptyTestTrait.php` defines. Its `label`, `value` and `reason` properties hold the widget label, the rejected answer and the callback's message. Its message reads `Value "pear" for "Dish name" is not valid.`, followed by the callback's message.
+The first rejected answer throws `AlexSkrypnyk\Prompty\PromptyValidationException`, which `PromptyTestTrait.php` defines. Its `label`, `value` and `reason` properties hold the widget label, the rejected answer and the callback's message. Its message reads `Value "pear" for "Dish name" is not valid.`, followed by the callback's message. For a [`password`](widgets.md#password), `value` and the message hold the mask instead of the answer.
 
 A rejected `discovered:` value or [non-interactive](answers.md#non-interactive-mode) default throws the same class. Without `promptyThrowOnInvalid()`, those rejections throw an `InvalidArgumentException`, the parent of this class.
 

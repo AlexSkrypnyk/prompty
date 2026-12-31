@@ -28,6 +28,10 @@ if (Prompty::has('text')) {
   $answers['discovered'] = Prompty::text('Dish', discovered: ' tart ');
 }
 
+if (Prompty::has('password')) {
+  $answers['password'] = Prompty::password('Pantry code', description: 'On the pantry door.', help: 'Ask the head chef.', transform: trim(...), required: TRUE, validate: fn(string $code): ?string => $code === 'salt' ? 'Not this one' : NULL);
+}
+
 if (Prompty::has('select')) {
   $answers['select'] = Prompty::select('Course', options: $options, default: 'main', hints: ['dessert' => 'Served last.'], disabled: ['starter' => 'Sold out'], scroll: 2);
 }

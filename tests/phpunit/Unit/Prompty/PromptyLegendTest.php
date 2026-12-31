@@ -36,6 +36,7 @@ final class PromptyLegendTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderLegendLines')]
   #[Group('module:text')]
+  #[Group('module:password')]
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
@@ -53,6 +54,7 @@ final class PromptyLegendTest extends PromptyTestCase {
 
   public static function dataProviderLegendLines(): \Iterator {
     yield 'text ascii' => ['text', FALSE, [], 0, [], ['|', '|  enter confirm']];
+    yield 'password ascii' => ['password', FALSE, [], 0, [], ['|', '|  enter confirm']];
     yield 'select ascii' => ['select', FALSE, [], 0, [], ['|', '|  up/down move - enter confirm']];
     yield 'multiselect ascii' => ['multiselect', FALSE, [], 0, [], ['|', '|  up/down move - space toggle - ctrl+a all - ctrl+r invert - enter confirm']];
     yield 'suggest ascii' => ['suggest', FALSE, [], 0, [], ['|', '|  type to filter - up/down move - enter confirm']];
