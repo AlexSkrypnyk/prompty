@@ -206,6 +206,11 @@ function assemble(string $source_dir): string {
       throw new \RuntimeException(sprintf('%s/%s does not open with the preamble that scripts/build.php removes.', $source_dir, $path));
     }
 
+    // embed_declarations() does not list enums, so a reduced build loses one.
+    if (in_array(T_ENUM, array_column(array_filter(token_get_all($content), is_array(...)), 0), TRUE)) {
+      throw new \RuntimeException(sprintf('%s/%s holds an enum, and a source file has to hold a class, a trait or an interface.', $source_dir, $path));
+    }
+
     $declarations = embed_declarations($content);
 
     if (count($declarations) !== 1) {

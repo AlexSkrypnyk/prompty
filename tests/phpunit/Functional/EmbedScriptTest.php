@@ -623,6 +623,12 @@ final class EmbedScriptTest extends EmbedTestCase {
 
     yield 'import in a group' => ['use Kitchen\{Soup, Stew as PromptyConfig};', '', 'PromptyConfig'];
 
+    yield 'comment before the name' => ['', 'class /* order */ PromptyConfig {}', 'PromptyConfig'];
+
+    yield 'class after a block with a colon' => ['', "if (strlen('soup') > 3):\n  \$dish = 'soup';\nelse:\n  \$dish = 'stew';\nendif;\nclass PromptyConfig {}", 'PromptyConfig'];
+
+    yield 'class in another block of the namespace' => ["namespace Kitchen;\nclass PromptyConfig {}\nnamespace Kitchen;", '', 'PromptyConfig'];
+
     yield 'class in the namespace of the markers' => ['namespace Kitchen;', 'class PromptyConfig {}', 'PromptyConfig'];
   }
 
@@ -653,6 +659,10 @@ final class EmbedScriptTest extends EmbedTestCase {
     yield 'class in another namespace' => ['namespace Kitchen;', "namespace Pantry;\nclass PromptyConfig {}"];
 
     yield 'guarded class' => ['', "if (!class_exists('PromptyConfig')) {\n  class PromptyConfig {}\n}"];
+
+    yield 'guarded class, block with a colon' => ['', "if (!class_exists('PromptyConfig')):\n  class PromptyConfig {}\nendif;"];
+
+    yield 'import in another block of the namespace' => ["namespace Kitchen;\nuse Pantry\PromptyConfig;\nnamespace Kitchen;", ''];
 
     yield 'alias of a class with the same name' => ['use Kitchen\PromptyConfig as Config;', ''];
 

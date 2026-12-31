@@ -120,6 +120,10 @@ define('EMBED_HEADER_WORDS', ['abstract', 'final', 'readonly', 'class', 'trait',
 
 define('EMBED_AMPERSAND_TOKENS', [T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG, T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG]);
 
+// The keywords that open and close a block written with ':' in place of '{'.
+define('EMBED_BLOCK_TOKENS', [T_IF, T_FOR, T_FOREACH, T_WHILE, T_SWITCH]);
+define('EMBED_BLOCK_END_TOKENS', [T_ENDIF, T_ENDFOR, T_ENDFOREACH, T_ENDWHILE, T_ENDSWITCH]);
+
 // Tokens before a name that make it a member or a declaration.
 define('EMBED_MEMBER_TOKENS', [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION]);
 
@@ -2275,33 +2279,39 @@ function embed_region_find(string $content): array {
  * @param string $code
  *   The code, with its open tag.
  *
- * @return array{names: array<string, list<string>>, namespace: string}
- *   The names, keyed by their namespace in lowercase, with '' for the global
- *   one, and the namespace in force at the end of the code.
+ * @return array{declared: array<string, list<string>>, imported: array<int, list<string>>, namespace: string, block: int}
+ *   The declared names, keyed by their namespace in lowercase, with '' for the
+ *   global one. The imported names, keyed by the number of their namespace
+ *   block, because an import ends with its block. The namespace and the block
+ *   at the end of the code.
  */
 function embed_names_taken(string $code): array {
-  $tokens = token_get_all($code);
+  $is_comment = static fn(array|string $token): bool => is_array($token) && in_array($token[0], [T_COMMENT, T_DOC_COMMENT], TRUE);
+  $tokens = array_map(static fn(array|string $token): array|string => $is_comment($token) ? [T_WHITESPACE, ' ', $token[2]] : $token, token_get_all($code));
   $token_count = count($tokens);
-  $names = [];
+  $declared = [];
+  $imported = [];
   $namespace = '';
+  $block = 0;
   $depth = 0;
   $top_depth = 0;
 
   for ($i = 0; $i < $token_count; $i++) {
     $type = is_array($tokens[$i]) ? $tokens[$i][0] : $tokens[$i];
 
-    if (in_array($type, ['{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], TRUE)) {
+    if (in_array($type, ['{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], TRUE) || (in_array($type, EMBED_BLOCK_TOKENS, TRUE) && embed_opens_colon_block($tokens, $i))) {
       $depth++;
       continue;
     }
 
-    if ($type === '}') {
+    if ($type === '}' || in_array($type, EMBED_BLOCK_END_TOKENS, TRUE)) {
       $depth--;
       continue;
     }
 
     if ($type === T_NAMESPACE) {
       $namespace = strtolower(embed_name_after($tokens, $i));
+      $block++;
 
       while ($i + 1 < $token_count && !in_array($tokens[$i + 1], [';', '{'], TRUE)) {
         $i++;
@@ -2320,7 +2330,7 @@ function embed_names_taken(string $code): array {
 
       // An anonymous class and Name::class have no name after the keyword.
       if ($next !== NULL && is_array($tokens[$next]) && $tokens[$next][0] === T_STRING) {
-        $names[$namespace][] = $tokens[$next][1];
+        $declared[$namespace][] = $tokens[$next][1];
       }
 
       continue;
@@ -2340,14 +2350,42 @@ function embed_names_taken(string $code): array {
     $import = '';
 
     for ($i++; $i < $token_count && $tokens[$i] !== ';'; $i++) {
-      $is_comment = is_array($tokens[$i]) && in_array($tokens[$i][0], [T_COMMENT, T_DOC_COMMENT], TRUE);
-      $import .= $is_comment ? ' ' : (is_array($tokens[$i]) ? $tokens[$i][1] : $tokens[$i]);
+      $import .= is_array($tokens[$i]) ? $tokens[$i][1] : $tokens[$i];
     }
 
-    $names[$namespace] = [...$names[$namespace] ?? [], ...embed_import_names($import, $namespace)];
+    $imported[$block] = [...$imported[$block] ?? [], ...embed_import_names($import, $namespace)];
   }
 
-  return ['names' => $names, 'namespace' => $namespace];
+  return ['declared' => $declared, 'imported' => $imported, 'namespace' => $namespace, 'block' => $block];
+}
+
+/**
+ * Tells whether a control structure opens its block with ':'.
+ *
+ * @param array<int, array{int, string, int}|string> $tokens
+ *   Tokens from token_get_all().
+ * @param int $index
+ *   The index of the keyword.
+ *
+ * @return bool
+ *   TRUE when a ':' follows the condition.
+ */
+function embed_opens_colon_block(array $tokens, int $index): bool {
+  $token_count = count($tokens);
+  $depth = 0;
+
+  for ($i = $index + 1; $i < $token_count; $i++) {
+    if ($tokens[$i] === '(') {
+      $depth++;
+    }
+    elseif ($tokens[$i] === ')' && --$depth === 0) {
+      $next = find_significant_token($tokens, $i + 1, 1);
+
+      return $next !== NULL && $tokens[$next] === ':';
+    }
+  }
+
+  return FALSE;
 }
 
 /**
@@ -2407,9 +2445,10 @@ function embed_import_names(string $import, string $namespace): array {
  */
 function embed_names_clashing(string $script, string $payload): array {
   [$before, $after] = (preg_split(EMBED_REGION_PATTERN, $script, 2) ?: []) + ['', ''];
-  $namespace = embed_names_taken($before)['namespace'];
-  $taken = array_map(strtolower(...), embed_names_taken($before . $after)['names'][$namespace] ?? []);
-  $embedded = embed_names_taken("<?php\n" . $payload)['names'][''] ?? [];
+  ['namespace' => $namespace, 'block' => $block] = embed_names_taken($before);
+  $names = embed_names_taken($before . $after);
+  $taken = array_map(strtolower(...), [...$names['declared'][$namespace] ?? [], ...$names['imported'][$block] ?? []]);
+  $embedded = embed_names_taken("<?php\n" . $payload)['declared'][''] ?? [];
 
   return array_values(array_filter($embedded, static fn(string $name): bool => in_array(strtolower($name), $taken, TRUE)));
 }
