@@ -115,7 +115,9 @@ abstract class PromptyOptionsControl extends PromptyControl {
     if ($count === 0 && $this->options !== []) {
       $gutter = $prefix . $this->pointer(FALSE);
 
-      return [...$typed, ...$this->text->wrap($gutter, $this->style->color($this->style->label('no_matches'), 'dim'), $gutter)];
+      $message = $this->style->color($this->style->label('no_matches'), 'dim');
+
+      return [...$typed, ...$this->text->wrap($gutter, $message, $gutter)];
     }
 
     foreach (array_slice($this->optionLabels, $this->first, $visible, TRUE) as $index => $label) {
@@ -155,7 +157,9 @@ abstract class PromptyOptionsControl extends PromptyControl {
    */
   #[\Override]
   protected function legendKeys(): array {
-    return [$this->buffer instanceof PromptyInputBuffer ? $this->style->label('legend_type') : '', $this->legendKey('move', 'vertical'), ...parent::legendKeys()];
+    $type = $this->buffer instanceof PromptyInputBuffer ? $this->style->label('legend_type') : '';
+
+    return [$type, $this->legendKey('move', 'vertical'), ...parent::legendKeys()];
   }
 
   /**

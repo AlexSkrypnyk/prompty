@@ -63,7 +63,7 @@ final class PromptyWidgetFilterTest extends PromptyTestCase {
    * @param string $output
    *   ANSI-stripped widget output.
    * @param int $from_end
-   *   1 for the last frame, or 2 for the last one before the answer.
+   *   Use 1 for the last frame, or 2 for the last one before the answer.
    *
    * @return list<string>
    *   The lines of the frame.
