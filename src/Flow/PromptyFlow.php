@@ -234,6 +234,58 @@ final class PromptyFlow {
   }
 
   /**
+   * Adds a whole number step.
+   *
+   * @param string $key
+   *   The step key the answer is stored under.
+   * @param string|\Closure $label
+   *   The widget label.
+   * @param int|\Closure|null $default
+   *   Pre-filled number that the first typed digit replaces.
+   * @param string|\Closure $description
+   *   Optional description rendered below the label.
+   * @param int|\Closure|null $min
+   *   The lowest answer. NULL sets no limit.
+   * @param int|\Closure|null $max
+   *   The highest answer. NULL sets no limit.
+   * @param int|\Closure $step
+   *   How much an arrow key changes the number.
+   * @param string|\Closure $help
+   *   Optional help rendered below the input.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input.
+   * @param callable|null $transform
+   *   Optional transform of the answer.
+   * @param bool|string|\Closure $required
+   *   TRUE or a message to show for an empty input, which is always rejected.
+   * @param callable|null $validate
+   *   Optional validator of the answer.
+   *
+   * @return static
+   *   The flow.
+   *
+   * @see \AlexSkrypnyk\Prompty\Prompty::number()
+   *
+   * @prompty-module number
+   */
+  public function number(
+    string $key,
+    string|\Closure $label,
+    int|\Closure|null $default = NULL,
+    string|\Closure $description = '',
+    int|\Closure|null $min = NULL,
+    int|\Closure|null $max = NULL,
+    int|\Closure $step = 1,
+    string|\Closure $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string|\Closure $required = FALSE,
+    ?callable $validate = NULL,
+  ): static {
+    return $this->addWidget($key, PromptyNumberControl::class, get_defined_vars());
+  }
+
+  /**
    * Adds a single-select step.
    *
    * @param string $key
@@ -608,6 +660,7 @@ final class PromptyFlow {
         'text' => PromptyTextControl::class,
         'textarea' => PromptyTextareaControl::class,
         'password' => PromptyPasswordControl::class,
+        'number' => PromptyNumberControl::class,
         'select' => PromptySelectControl::class,
         'multiselect' => PromptyMultiselectControl::class,
         'suggest' => PromptySuggestControl::class,
@@ -926,7 +979,7 @@ final class PromptyFlow {
    *
    * @param string $key
    *   The step key.
-   * @param class-string<\AlexSkrypnyk\Prompty\PromptyControl<covariant string|bool|list<string>>>|\Closure $widget
+   * @param class-string<\AlexSkrypnyk\Prompty\PromptyControl<covariant string|int|bool|list<string>>>|\Closure $widget
    *   The control or the closure to start, as callWidget() describes.
    * @param array<string, mixed> $arguments
    *   The arguments of the step method, keyed by name. The key is left out of
@@ -994,7 +1047,7 @@ final class PromptyFlow {
   /**
    * Starts the widget or the task of a step that is reached.
    *
-   * @param class-string<\AlexSkrypnyk\Prompty\PromptyControl<covariant string|bool|list<string>>>|\Closure $widget
+   * @param class-string<\AlexSkrypnyk\Prompty\PromptyControl<covariant string|int|bool|list<string>>>|\Closure $widget
    *   The class of a control, or a closure. The closure receives the runtime,
    *   the context of the step and the named arguments, in this order, and
    *   returns the answer or NULL.

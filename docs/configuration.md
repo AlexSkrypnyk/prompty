@@ -58,14 +58,14 @@ The map-valued options take these keys:
 - `symbols_unicode`, `symbols_ascii`: `bar`, `completed`, `active`, `intro`, `outro`, `section`, `pointer`, `radio_on`, `radio_off`, `check_on`, `check_off`, `disabled`, `hint_arrow`, `error`, `scroll_up`, `scroll_down`, `success`, `spinner`, `progress_filled`, `progress_empty`, `ellipsis`, `box_top_left`, `box_top_right`, `box_bottom_left`, `box_bottom_right`, `box_horizontal`, `box_vertical`, `box_cross`, `box_top_tee`, `box_bottom_tee`, `box_left_tee`, `box_right_tee`, `legend_vertical`, `legend_horizontal`, `legend_separator`, `note_info`, `note_success`, `note_warning`, `note_error`, `mask`. Each character of `spinner` is 1 frame.
 - `colors`: `reset`, `dim`, `dim_italic`, `cyan`, `green`, `red`, `gray`, `bold`, `white`, `yellow`, `blue`, `italic`, `underline`, `note_info`, `note_success`, `note_warning`, `note_error`, `input_default`, `input_cursor`
 - `spacing`: `indent`, `hint_indent`, `hint_cont`
-- `labels`: `yes`, `no`, `cancelled`, `none`, `separator`, `more`, `required`, `limit_min`, `limit_max`, `limit_range`, `limit_exact`, `done`, `failed`, `line`, `lines`, `step_total`, `legend_move`, `legend_toggle`, `legend_enter`, `legend_newline`, `legend_submit`, `legend_space`, `legend_all`, `legend_invert`, `legend_type`, `legend_yes_no`, `legend_any_key`, `legend_continue`, `legend_back`
+- `labels`: `yes`, `no`, `cancelled`, `none`, `separator`, `more`, `required`, `limit_min`, `limit_max`, `limit_range`, `limit_exact`, `number`, `number_min`, `number_max`, `number_range`, `done`, `failed`, `line`, `lines`, `step_total`, `legend_move`, `legend_toggle`, `legend_change`, `legend_enter`, `legend_newline`, `legend_submit`, `legend_space`, `legend_all`, `legend_invert`, `legend_type`, `legend_yes_no`, `legend_any_key`, `legend_continue`, `legend_back`
 
 ### Unknown keys are rejected
 
 The map-valued options accept only the keys in the preceding list. `Prompty::config()` returns the same keys. An unknown key throws an `InvalidArgumentException` that lists the valid keys, so a misspelling fails at the call:
 
 ```text
-Configuration key "bogus" for "labels" is not valid. Available keys: yes, no, cancelled, none, separator, more, required, limit_min, limit_max, limit_range, limit_exact, done, failed, line, lines, step_total, legend_move, legend_toggle, legend_enter, legend_newline, legend_submit, legend_space, legend_all, legend_invert, legend_type, legend_yes_no, legend_any_key, legend_continue, legend_back.
+Configuration key "bogus" for "labels" is not valid. Available keys: yes, no, cancelled, none, separator, more, required, limit_min, limit_max, limit_range, limit_exact, number, number_min, number_max, number_range, done, failed, line, lines, step_total, legend_move, legend_toggle, legend_change, legend_enter, legend_newline, legend_submit, legend_space, legend_all, legend_invert, legend_type, legend_yes_no, legend_any_key, legend_continue, legend_back.
 ```
 
 `truthy` and `falsy` must each hold at least 1 value, and neither accepts a blank value. Values match after trimming, so a blank entry would turn an unfilled variable into a yes or a no.

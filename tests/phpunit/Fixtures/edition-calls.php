@@ -36,6 +36,10 @@ if (Prompty::has('password')) {
   $answers['password'] = Prompty::password('Pantry code', description: 'On the pantry door.', help: 'Ask the head chef.', transform: trim(...), required: TRUE, validate: fn(string $code): ?string => $code === 'salt' ? 'Not this one' : NULL);
 }
 
+if (Prompty::has('number')) {
+  $answers['number'] = Prompty::number('Guests', default: 2, description: 'How many places to lay.', min: 1, max: 12, step: 2, help: 'Up and down to change.', transform: abs(...), required: TRUE, validate: fn(int $guests): ?string => $guests === 4 ? 'Not this one' : NULL);
+}
+
 if (Prompty::has('select')) {
   $answers['select'] = Prompty::select('Course', options: $options, default: 'main', hints: ['dessert' => 'Served last.'], disabled: ['starter' => 'Sold out'], scroll: 2);
 }

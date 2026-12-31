@@ -38,6 +38,7 @@ final class PromptyLegendTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:textarea')]
   #[Group('module:password')]
+  #[Group('module:number')]
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
@@ -57,6 +58,7 @@ final class PromptyLegendTest extends PromptyTestCase {
     yield 'text ascii' => ['text', FALSE, [], 0, [], ['|', '|  enter confirm']];
     yield 'textarea ascii' => ['textarea', FALSE, [], 0, [], ['|', '|  enter new line - ctrl+d submit']];
     yield 'password ascii' => ['password', FALSE, [], 0, [], ['|', '|  enter confirm']];
+    yield 'number ascii' => ['number', FALSE, [], 0, [], ['|', '|  up/down change - enter confirm']];
     yield 'select ascii' => ['select', FALSE, [], 0, [], ['|', '|  up/down move - enter confirm']];
     yield 'multiselect ascii' => ['multiselect', FALSE, [], 0, [], ['|', '|  up/down move - space toggle - ctrl+a all - ctrl+r invert - enter confirm']];
     yield 'suggest ascii' => ['suggest', FALSE, [], 0, [], ['|', '|  type to filter - up/down move - enter confirm']];

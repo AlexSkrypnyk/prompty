@@ -38,7 +38,7 @@ class PromptyStepBack {
   /**
    * Answers from before the user stepped back, which replayed steps take.
    *
-   * @var array<string, string|bool|list<string>>
+   * @var array<string, string|int|bool|list<string>>
    */
   protected array $previous = [];
 
@@ -84,10 +84,10 @@ class PromptyStepBack {
    * @param int $depth
    *   The nesting depth of the step.
    *
-   * @return string|bool|list<string>|null
+   * @return string|int|bool|list<string>|null
    *   The answer of a step to replay, or NULL when the step runs.
    */
-  public function startStep(string $key, int $depth): string|bool|array|null {
+  public function startStep(string $key, int $depth): string|int|bool|array|null {
     // A step before the reopened one takes its previous answer without
     // being drawn or built again. A step with no previous answer, which a
     // condition that changes on its own can produce, ends the replay.
@@ -118,8 +118,8 @@ class PromptyStepBack {
    * @param string $key
    *   The step key.
    * @param mixed $input
-   *   The input before the widget's transform: the typed text, the focused
-   *   option key, the checked option keys or the focused answer.
+   *   The input before the widget's transform: the typed text or number, the
+   *   focused option key, the checked option keys or the focused answer.
    */
   public function keepInput(string $key, #[\SensitiveParameter] mixed $input): void {
     $this->inputs[$key] = $input;
@@ -206,7 +206,7 @@ class PromptyStepBack {
    * The answers so far are kept, and the walk that follows replays the steps
    * before the reopened one without drawing them.
    *
-   * @param array<string, string|bool|list<string>|null> $results
+   * @param array<string, string|int|bool|list<string>|null> $results
    *   The answers so far, with NULL for a skipped step.
    *
    * @return bool

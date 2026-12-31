@@ -37,6 +37,12 @@ proc type_text {text} {
     }
 }
 
+proc arrow_up {} {
+    global step_delay
+    sleep $step_delay
+    safe_send "\033\[A"
+}
+
 proc arrow_down {} {
     global step_delay
     sleep $step_delay

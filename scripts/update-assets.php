@@ -5,7 +5,7 @@
  * @file
  * Record the documentation assets from the playground scripts.
  *
- * Records terminal sessions for 14 playground scripts in 4 flag variants
+ * Records terminal sessions for 15 playground scripts in 4 flag variants
  * each, plus the embedded copy of the flow. The widgets, flow, flow-nested
  * and flow-embed recordings render as animated SVGs; the widget-* recordings
  * render as static single-frame SVGs.
@@ -57,6 +57,7 @@ define('STATIC_FRAMES', [
   'widget-text' => ['script' => '02-widgets-text.php', 'at' => 500, 'rows' => 8, 'cols' => 40],
   'widget-textarea' => ['script' => '02-widgets-textarea.php', 'at' => 4550, 'rows' => 11, 'cols' => 40],
   'widget-password' => ['script' => '02-widgets-password.php', 'at' => 1500, 'rows' => 10, 'cols' => 40],
+  'widget-number' => ['script' => '02-widgets-number.php', 'at' => 500, 'rows' => 10, 'cols' => 40],
   'widget-select' => ['script' => '02-widgets-select.php', 'at' => 500, 'rows' => 10, 'cols' => 40],
   'widget-multiselect' => ['script' => '02-widgets-multiselect.php', 'at' => 500, 'rows' => 10, 'cols' => 40],
   'widget-confirm' => ['script' => '02-widgets-confirm.php', 'at' => 500, 'rows' => 7, 'cols' => 40],

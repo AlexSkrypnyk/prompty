@@ -7,7 +7,7 @@ namespace AlexSkrypnyk\Prompty;
 /**
  * The static API of the library.
  *
- * @phpstan-type PromptyAnswers array<string, string|bool|list<string>|null>
+ * @phpstan-type PromptyAnswers array<string, string|int|bool|list<string>|null>
  *
  * @phpstan-type PromptyFlowOptions array{
  *   intro: string|callable|null,
@@ -34,6 +34,7 @@ final class Prompty {
     'text',
     'textarea',
     'password',
+    'number',
     'select',
     'multiselect',
     'suggest',
@@ -535,6 +536,72 @@ final class Prompty {
     ?callable $validate = NULL,
   ): ?string {
     return self::ask(PromptyPasswordControl::class, get_defined_vars());
+  }
+
+  /**
+   * Renders an input that accepts only a whole number.
+   *
+   * A key that can't be part of a number does nothing. The up and down keys
+   * change the number by $step and stop at the limits. An empty input is
+   * rejected, since NULL means that the widget is cancelled.
+   *
+   * @param string $label
+   *   The widget label shown to the user.
+   * @param int|null $default
+   *   Pre-filled number. The first typed digit replaces it.
+   * @param string $description
+   *   Optional description rendered below the label.
+   * @param int|null $min
+   *   The lowest answer. NULL sets no limit.
+   * @param int|null $max
+   *   The highest answer. NULL sets no limit.
+   * @param int $step
+   *   How much an arrow key changes the number. A typed number does not have
+   *   to be a multiple of it.
+   * @param string $help
+   *   Optional help rendered below the input while the widget is active.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input. A blank value takes
+   *   the default.
+   * @param callable|null $transform
+   *   Optional transform. Receives the number and returns the integer the
+   *   widget answers with, which is not checked against the limits.
+   * @param bool|string $required
+   *   TRUE to reject an empty input with the 'required' label, or the message
+   *   to reject it with. FALSE rejects it with the message for the limits.
+   * @param callable|null $validate
+   *   Optional validator. Receives the number and the flow results collected
+   *   so far, and returns NULL when the answer is valid or an error message
+   *   when it is not.
+   *
+   * @return int|null
+   *   The number, or NULL when the widget is cancelled.
+   *
+   * @throws \InvalidArgumentException
+   *   When $min is above $max, $step is below 1, $default or a discovered
+   *   value is not a whole number within the limits, there is no $default to
+   *   answer with when no input is read, or an answer given without input
+   *   fails $validate.
+   * @throws \UnexpectedValueException
+   *   When $transform returns anything other than an integer, or $validate
+   *   returns neither NULL nor a string.
+   *
+   * @prompty-module number
+   */
+  public static function number(
+    string $label,
+    ?int $default = NULL,
+    string $description = '',
+    ?int $min = NULL,
+    ?int $max = NULL,
+    int $step = 1,
+    string $help = '',
+    mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+  ): ?int {
+    return self::ask(PromptyNumberControl::class, get_defined_vars());
   }
 
   /**
@@ -1050,11 +1117,11 @@ final class Prompty {
    * @return T|null
    *   The answer, or NULL when the control is cancelled.
    *
-   * @template T of string|bool|list<string>
+   * @template T of string|int|bool|list<string>
    *
    * @prompty-module input
    */
-  protected static function ask(string $control, #[\SensitiveParameter] array $arguments): string|bool|array|null {
+  protected static function ask(string $control, #[\SensitiveParameter] array $arguments): string|int|bool|array|null {
     $r = self::runtime();
 
     return (new $control($r, new PromptyStepContext($r->text), ...$arguments))->ask();

@@ -91,6 +91,7 @@ The following table lists the modules:
 | `text`        | [`text`](widgets.md#text)                                               | `input`           |
 | `textarea`    | [`textarea`](widgets.md#textarea)                                       | `input`           |
 | `password`    | [`password`](widgets.md#password)                                       | `input`           |
+| `number`      | [`number`](widgets.md#number)                                           | `input`           |
 | `select`      | [`select`](widgets.md#select)                                           | `input`           |
 | `multiselect` | [`multiselect`](widgets.md#multiselect)                                 | `input`, `select` |
 | `suggest`     | [`suggest`](widgets.md#suggest)                                         | `input`, `select` |

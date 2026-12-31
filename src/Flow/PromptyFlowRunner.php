@@ -268,10 +268,10 @@ class PromptyFlowRunner {
    * @param array{number: string|null, total: int|null} $place
    *   The number of the step and the total, from PromptyFlowTree::place().
    *
-   * @return string|bool|list<string>|null
+   * @return string|int|bool|list<string>|null
    *   The answer, or NULL when the widget was cancelled or stepped back.
    */
-  protected function answer(array $step, array $rest, int $depth, array $place): string|bool|array|null {
+  protected function answer(array $step, array $rest, int $depth, array $place): string|int|bool|array|null {
     /** @var string $key */
     $key = $step['__key'];
     $replayed = $this->stepBack->startStep($key, $depth);
@@ -280,7 +280,7 @@ class PromptyFlowRunner {
       return $replayed;
     }
 
-    /** @var callable(PromptyRuntime, PromptyStepContext): (string|bool|list<string>|null) $call */
+    /** @var callable(PromptyRuntime, PromptyStepContext): (string|int|bool|list<string>|null) $call */
     $call = $step['__call'];
 
     return $call($this->runtime, new PromptyFlowStep($this->runtime, $this->tree, $this->stepBack, $step, $rest, $depth, $place, $this->results));

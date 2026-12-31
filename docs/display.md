@@ -156,6 +156,7 @@ Each widget type lists its own keys:
 | `text`        | `enter confirm`                            |
 | `textarea`    | `enter new line · ctrl+d submit`           |
 | `password`    | `enter confirm`                            |
+| `number`      | `↑↓ change · enter confirm`                |
 | `select`      | `↑↓ move · enter confirm`                  |
 | `multiselect` | `↑↓ move · space toggle · ctrl+a all · ctrl+r invert · enter confirm`   |
 | `suggest`     | `type to filter · ↑↓ move · enter confirm` |

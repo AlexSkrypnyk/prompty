@@ -102,6 +102,23 @@ Use these exact labels, keys, values, hints and help lines. Keys are lowercase s
 - Help: `Ask the head chef.`
 - A demo never prints the answer. Its result line gives the length, such as `Result: 8 characters`.
 
+### Guests (number)
+
+- Label: `Guests`
+- Key: `guests`
+- Description: `How many places to lay.`
+- Help: `Up and down to change.`
+- Default: `2`
+- Limits: `1` to `12`
+
+### Resting time (number, with a step)
+
+- Label: `Resting time`
+- Key: `resting`
+- Description: `Minutes before serving.`
+- Default: `20`
+- Limits: `0` to `60`, with a step of `5`
+
 ### Dish (select)
 
 - Label: `Dish`

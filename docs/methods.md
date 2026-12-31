@@ -2,7 +2,7 @@
 
 Use this page to look up the static methods of `Prompty` that read results, print text and describe the build. These methods have pages of their own:
 
-- `text()`, `textarea()`, `password()`, `select()`, `multiselect()`, `suggest()`, `confirm()` and `pause()`: [Widgets](widgets.md)
+- `text()`, `textarea()`, `password()`, `number()`, `select()`, `multiselect()`, `suggest()`, `confirm()` and `pause()`: [Widgets](widgets.md)
 - `note()`, `task()` and `progress()`: [Output](output.md)
 - `flow()`: [Flows](flows.md)
 - `configure()`: [Configuration](configuration.md)

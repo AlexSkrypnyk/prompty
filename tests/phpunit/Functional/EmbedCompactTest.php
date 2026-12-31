@@ -301,13 +301,15 @@ final class EmbedCompactTest extends EmbedTestCase {
     $textarea = "burnt\x04\177\177\177\177\177" . 'nuts' . $enter . 'no' . $enter . 'cream' . "\033[A\033[A" . '!' . $down . '?' . "\x04";
     // A rejected answer, then the cursor moved into the text of a valid one.
     $password = 'salt' . $enter . "\177\177\177\177" . 'pice' . "\033[H" . 's' . $enter;
+    // A rejected answer, then a typed letter that does nothing.
+    $number = "\033[A" . $enter . "\033[A" . 'x' . $enter;
     $select = $down . $down . $down . $enter;
     // The list opens on 'Herbs', which is checked. Clearing it is rejected.
     $multiselect = ' ' . $enter . $down . ' ' . $down . ' ' . $enter;
 
     yield 'full' => [
-      'full', $text . $textarea . $password . $select . $multiselect . 'pea' . $down . $down . $enter . $enter . $enter . $enter . $down . $enter . $enter,
-      '{"text":"tart","discovered":"tart","textarea":"nuts!\\nno?\\ncream","password":"spice","select":"dessert","multiselect":["olives","bread"],"suggest":"Pear sorbet","confirm":true,"pause":true,"flow":{"dish":"soup","course":"main","warm":true},"task":"pear","stream":false,"progress":{"main":"STEW","dessert":"TART"}}',
+      'full', $text . $textarea . $password . $number . $select . $multiselect . 'pea' . $down . $down . $enter . $enter . $enter . $enter . $down . $enter . $enter,
+      '{"text":"tart","discovered":"tart","textarea":"nuts!\\nno?\\ncream","password":"spice","number":6,"select":"dessert","multiselect":["olives","bread"],"suggest":"Pear sorbet","confirm":true,"pause":true,"flow":{"dish":"soup","course":"main","warm":true},"task":"pear","stream":false,"progress":{"main":"STEW","dessert":"TART"}}',
     ];
 
     yield 'slim' => [

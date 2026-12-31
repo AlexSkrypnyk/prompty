@@ -182,8 +182,9 @@ class PromptyStepContext {
    * without reading a key is not recorded.
    *
    * @param mixed $input
-   *   The input before the transform: the typed text, the key of the focused
-   *   option, the keys of the checked options or the focused boolean.
+   *   The input before the transform: the typed text or number, the key of
+   *   the focused option, the keys of the checked options or the focused
+   *   boolean.
    */
   public function recordInput(#[\SensitiveParameter] mixed $input): void {
   }
