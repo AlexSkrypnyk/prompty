@@ -88,7 +88,7 @@ final class BundleTest extends EmbedTestCase {
 
     yield 'output without a module' => [['--edition=output', '--without=tasks'], 'custom modules, min. Modules: base,table-box. Rebuild: php embed.php --edition=output --without=tasks --stdout Prompty.custom.min.php'];
 
-    yield 'full without a module' => [['--without=suggest'], 'custom modules, min. Modules: base,input,text,select,multiselect,confirm,pause,flow,tasks,table-box. Rebuild: php embed.php --edition=slim --with=pause,tasks,table-box --stdout Prompty.custom.min.php'];
+    yield 'full without a module' => [['--without=suggest'], 'custom modules, min. Modules: base,input,text,password,select,multiselect,confirm,pause,flow,tasks,table-box. Rebuild: php embed.php --edition=slim --with=password,pause,tasks,table-box --stdout Prompty.custom.min.php'];
   }
 
   public function testReducedClassFileWritesSameCode(): void {
