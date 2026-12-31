@@ -927,8 +927,8 @@ final class PromptyFlow {
    *
    * @prompty-module tasks
    */
-  protected function addTask(string $key, string $task, array $arguments): static {
-    $start = static fn(PromptyRuntime $runtime, PromptyStepContext $context, array $arguments): mixed => (new $task($runtime, $context, ...$arguments))->run();
+  protected function addTask(string $key, string $task, #[\SensitiveParameter] array $arguments): static {
+    $start = static fn(PromptyRuntime $runtime, PromptyStepContext $context, #[\SensitiveParameter] array $arguments): mixed => (new $task($runtime, $context, ...$arguments))->run();
 
     // A flow stores the outcome rather than the return value, which can be
     // NULL, the value a cancelled step answers with.
