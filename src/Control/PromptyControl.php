@@ -615,7 +615,7 @@ abstract class PromptyControl {
    *   The error message, or NULL when the control sets no limit or the answer
    *   is within it.
    */
-  protected function limitError(mixed $answer): ?string {
+  protected function limitError(#[\SensitiveParameter] mixed $answer): ?string {
     return NULL;
   }
 
