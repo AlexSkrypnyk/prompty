@@ -150,7 +150,7 @@ class PromptyFlowStep extends PromptyStepContext {
    * {@inheritdoc}
    */
   #[\Override]
-  public function settle(mixed $answer): array {
+  public function settle(#[\SensitiveParameter] mixed $answer): array {
     return $this->tree->settle($this->step, $this->rest, $this->depth, $answer, $this->results);
   }
 

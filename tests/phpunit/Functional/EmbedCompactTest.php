@@ -297,13 +297,15 @@ final class EmbedCompactTest extends EmbedTestCase {
     $down = self::KEYS['DOWN'];
     // A rejected answer, then the cursor moved into the text of a valid one.
     $text = 'stew' . $enter . "\177\177\177\177" . 'art' . "\033[D\033[D\033[D" . 't' . $enter;
+    // A rejected answer, then the cursor moved into the text of a valid one.
+    $password = 'salt' . $enter . "\177\177\177\177" . 'pice' . "\033[H" . 's' . $enter;
     $select = $down . $down . $down . $enter;
     // The list opens on 'Herbs', which is checked. Clearing it is rejected.
     $multiselect = ' ' . $enter . $down . ' ' . $down . ' ' . $enter;
 
     yield 'full' => [
-      'full', $text . $select . $multiselect . 'pea' . $down . $down . $enter . $enter . $enter . $enter . $down . $enter . $enter,
-      '{"text":"tart","discovered":"tart","select":"dessert","multiselect":["olives","bread"],"suggest":"Pear sorbet","confirm":true,"pause":true,"flow":{"dish":"soup","course":"main","warm":true},"task":"pear","stream":false}',
+      'full', $text . $password . $select . $multiselect . 'pea' . $down . $down . $enter . $enter . $enter . $enter . $down . $enter . $enter,
+      '{"text":"tart","discovered":"tart","password":"spice","select":"dessert","multiselect":["olives","bread"],"suggest":"Pear sorbet","confirm":true,"pause":true,"flow":{"dish":"soup","course":"main","warm":true},"task":"pear","stream":false}',
     ];
 
     yield 'slim' => [
@@ -338,8 +340,8 @@ final class EmbedCompactTest extends EmbedTestCase {
   }
 
   public function testClassesAreInternal(): void {
-    $paths = array_filter($this->listSources(), fn(string $path): bool => preg_match('/^src\/(?:Control\/(?:.*Control|PromptyInputBuffer|PromptyKeyReader)|(?:Core|Task|Terminal|Text|Display)\/.*|Flow\/Prompty(?:Flow(?:Runner|Step|Tree)|StepBack|StepContext))\.php$/', $path) === 1);
-    $this->assertCount(33, $paths);
+    $paths = array_filter($this->listSources(), fn(string $path): bool => preg_match('/^src\/(?:Control\/(?:.*Control|PromptyInputBuffer|PromptyMaskedBuffer|PromptyKeyReader)|(?:Core|Task|Terminal|Text|Display)\/.*|Flow\/Prompty(?:Flow(?:Runner|Step|Tree)|StepBack|StepContext))\.php$/', $path) === 1);
+    $this->assertCount(35, $paths);
 
     foreach ($paths as $path) {
       $this->assertStringContainsString("\n * @prompty-internal\n", $this->readFile(self::$root . '/' . $path), $path);

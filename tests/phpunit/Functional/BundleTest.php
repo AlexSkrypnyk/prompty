@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('functional')]
 final class BundleTest extends EmbedTestCase {
 
-  protected const string ALL_MODULES = 'base,input,text,select,multiselect,suggest,confirm,pause,flow,tasks,table-box';
+  protected const string ALL_MODULES = 'base,input,text,password,select,multiselect,suggest,confirm,pause,flow,tasks,table-box';
 
   /**
    * Tests the line of a class file with comments, and the command in it.

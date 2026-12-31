@@ -58,6 +58,7 @@ class PromptyConfig {
     'note_success' => '✓',
     'note_warning' => '▲',
     'note_error' => '✕',
+    'mask' => '•',
   ];
 
   /**
@@ -101,6 +102,7 @@ class PromptyConfig {
     'note_success' => '+',
     'note_warning' => '!',
     'note_error' => 'x',
+    'mask' => '*',
   ];
 
   /**

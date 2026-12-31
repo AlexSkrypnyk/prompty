@@ -183,10 +183,8 @@ class PromptyInputBuffer {
 
     $style = $this->isDefaultUntouched ? 'input_default' : 'white';
 
-    // The buffer holds bytes as typed, and a paste can put a control
-    // character among them.
-    $before = $this->style->color($this->text->printable($this->before), $style);
-    $after = $this->text->printable($this->after);
+    $before = $this->style->color($this->drawn($this->before), $style);
+    $after = $this->drawn($this->after);
 
     if ($after === '') {
       return $before . $block;
@@ -196,6 +194,19 @@ class PromptyInputBuffer {
     $rest = $this->style->color(substr($after, strlen($next)), $style);
 
     return $before . ($this->style->code('input_cursor') === '' ? $block . $next : $this->style->color($next, 'input_cursor')) . $rest;
+  }
+
+  /**
+   * Returns the text that shows a part of the buffer.
+   *
+   * @param string $text
+   *   The part, as typed. A paste can put a control character in it.
+   *
+   * @return string
+   *   The printable text.
+   */
+  protected function drawn(string $text): string {
+    return $this->text->printable($text);
   }
 
   /**

@@ -124,7 +124,7 @@ class PromptyStepContext {
    * @return array<int, bool>
    *   What open() returns from now on.
    */
-  public function settle(mixed $answer): array {
+  public function settle(#[\SensitiveParameter] mixed $answer): array {
     return $this->open();
   }
 

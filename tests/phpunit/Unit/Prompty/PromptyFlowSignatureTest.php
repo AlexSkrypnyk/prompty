@@ -10,6 +10,7 @@ use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptyMultiselectControl;
+use AlexSkrypnyk\Prompty\PromptyPasswordControl;
 use AlexSkrypnyk\Prompty\PromptyPauseControl;
 use AlexSkrypnyk\Prompty\PromptySelectControl;
 use AlexSkrypnyk\Prompty\PromptySuggestControl;
@@ -32,10 +33,11 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('module:base')]
 final class PromptyFlowSignatureTest extends PromptyTestCase {
 
-  protected const array WIDGETS = ['text', 'select', 'multiselect', 'suggest', 'confirm', 'pause', 'task'];
+  protected const array WIDGETS = ['text', 'password', 'select', 'multiselect', 'suggest', 'confirm', 'pause', 'task'];
 
   #[DataProvider('dataProviderStepMatchesWidget')]
   #[Group('module:text')]
+  #[Group('module:password')]
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
@@ -80,6 +82,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
   }
 
   #[Group('module:text')]
+  #[Group('module:password')]
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
@@ -112,6 +115,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
    */
   #[DataProvider('dataProviderControlMatchesWidget')]
   #[Group('module:text')]
+  #[Group('module:password')]
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
@@ -143,6 +147,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
 
   public static function dataProviderControlMatchesWidget(): \Iterator {
     yield 'text' => ['text', PromptyTextControl::class];
+    yield 'password' => ['password', PromptyPasswordControl::class];
     yield 'select' => ['select', PromptySelectControl::class];
     yield 'multiselect' => ['multiselect', PromptyMultiselectControl::class];
     yield 'suggest' => ['suggest', PromptySuggestControl::class];

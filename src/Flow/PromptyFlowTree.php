@@ -266,7 +266,7 @@ class PromptyFlowTree {
    * @return array<int, bool>
    *   What open() returns from now on.
    */
-  public function settle(array $step, array $rest, int $depth, mixed $answer, array $results): array {
+  public function settle(array $step, array $rest, int $depth, #[\SensitiveParameter] mixed $answer, array $results): array {
     /** @var string $key */
     $key = $step['__key'];
     /** @var list<array<string, mixed>> $children */
