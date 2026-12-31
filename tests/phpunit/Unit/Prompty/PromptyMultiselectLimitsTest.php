@@ -41,7 +41,7 @@ final class PromptyMultiselectLimitsTest extends PromptyTestCase {
    */
   #[DataProvider('dataProviderFrame')]
   public function testFrame(array $arguments, string $keystrokes, array $expected_lines, array $expected, array $config = []): void {
-    $r = $this->promptyRun(static fn(): mixed => Prompty::multiselect('Extras', ...['options' => self::EXTRAS] + $arguments), $keystrokes . self::KEY_ENTER, $config);
+    $r = $this->promptyRun(static fn(): mixed => self::askStep([], 'multiselect', 'Extras', ...['options' => self::EXTRAS] + $arguments), $keystrokes . self::KEY_ENTER, $config);
 
     $this->assertSame($expected, $r['result']);
 
@@ -107,7 +107,7 @@ final class PromptyMultiselectLimitsTest extends PromptyTestCase {
    */
   #[DataProvider('dataProviderEnterRejects')]
   public function testEnterRejects(array $arguments, string $keystrokes, string $message, array $expected): void {
-    $r = $this->promptyRun(static fn(): mixed => Prompty::multiselect('Extras', ...['options' => self::EXTRAS] + $arguments), $keystrokes . self::KEY_ENTER);
+    $r = $this->promptyRun(static fn(): mixed => self::askStep([], 'multiselect', 'Extras', ...['options' => self::EXTRAS] + $arguments), $keystrokes . self::KEY_ENTER);
 
     $this->assertSame($expected, $r['result']);
     $this->assertStringContainsString('|  ! ' . $message . "\n", $r['output']);
@@ -224,7 +224,7 @@ final class PromptyMultiselectLimitsTest extends PromptyTestCase {
    */
   #[DataProvider('dataProviderRejectsLimits')]
   public function testRejectsLimits(array $arguments, string $message): void {
-    $this->assertWidgetRejects(static fn(): mixed => Prompty::multiselect("Ex\e[31mtras", ...['options' => self::EXTRAS] + $arguments), $message);
+    $this->assertWidgetRejects(static fn(): mixed => self::askStep([], 'multiselect', "Ex\e[31mtras", ...['options' => self::EXTRAS] + $arguments), $message);
   }
 
   public static function dataProviderRejectsLimits(): \Iterator {
