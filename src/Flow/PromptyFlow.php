@@ -843,7 +843,7 @@ final class PromptyFlow {
   protected function addWidget(
     string $key,
     string|\Closure $widget,
-    array $arguments,
+    #[\SensitiveParameter] array $arguments,
     array $fixed = ['order', 'transform', 'validate'],
     ?\Closure $outcome = NULL,
   ): static {

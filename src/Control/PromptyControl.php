@@ -211,7 +211,7 @@ abstract class PromptyControl {
    * @return T
    *   The answer.
    */
-  abstract protected function transformed(mixed $input): string|bool|array;
+  abstract protected function transformed(#[\SensitiveParameter] mixed $input): string|bool|array;
 
   /**
    * Returns the text that shows an answer.
@@ -222,7 +222,7 @@ abstract class PromptyControl {
    * @return string
    *   The answer when it is text, or ''.
    */
-  protected function display(mixed $answer): string {
+  protected function display(#[\SensitiveParameter] mixed $answer): string {
     return is_string($answer) ? $answer : '';
   }
 
@@ -235,7 +235,7 @@ abstract class PromptyControl {
    * @return string|bool|list<string>
    *   The value that exception messages quote.
    */
-  protected function reported(mixed $answer): string|bool|array {
+  protected function reported(#[\SensitiveParameter] mixed $answer): string|bool|array {
     return $answer;
   }
 
@@ -470,7 +470,7 @@ abstract class PromptyControl {
    * @return bool
    *   FALSE, since an answer does not cancel by default.
    */
-  protected function isCancelling(mixed $answer): bool {
+  protected function isCancelling(#[\SensitiveParameter] mixed $answer): bool {
     return FALSE;
   }
 
@@ -525,7 +525,7 @@ abstract class PromptyControl {
    * @return array<int, string>
    *   The lines.
    */
-  protected function completedLines(mixed $answer): array {
+  protected function completedLines(#[\SensitiveParameter] mixed $answer): array {
     return $this->runtime->layout->completed($this->drawnLabel, $this->display($answer), $this->depth, $this->open);
   }
 

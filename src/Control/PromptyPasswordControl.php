@@ -36,16 +36,20 @@ class PromptyPasswordControl extends PromptyControl {
    *   The context of the step, or a neutral one outside a flow.
    * @param string $label
    *   The label.
+   * @param mixed $discovered
+   *   The value that answers without input. NULL takes the one of the step.
    * @param mixed ...$shared
-   *   The arguments after the label that PromptyControl takes, by name.
+   *   The other arguments that PromptyControl takes, by name.
    */
   public function __construct(
     PromptyRuntime $runtime,
     PromptyStepContext $context,
     string $label,
+    #[\SensitiveParameter] mixed $discovered = NULL,
     #[\SensitiveParameter] mixed ...$shared,
   ) {
     /** @var PromptySharedArguments $shared */
+    $shared['discovered'] = $discovered;
     parent::__construct($runtime, $context, $label, ...$shared);
 
     // The input of an earlier visit is not restored, because its mask would

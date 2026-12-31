@@ -61,8 +61,9 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   fixed length for its answer. `display()` returns the drawn form of an answer,
   and `reported()` the form that exception messages and the handler for rejected
   answers get. Never pass an answer to either in another way. A parameter that
-  holds 1 answer has `#[\SensitiveParameter]`, because PHP prints the arguments
-  of a stack trace.
+  holds an answer, or an array of answers or widget arguments, has
+  `#[\SensitiveParameter]`, because a stack trace holds the arguments of each
+  call.
 - **Legend** - `legendKeys()` of a control lists its keys, and
   `PromptyControl::legendLines()` draws them. It adds the back key when
   `canStepBack()` of the context is true.

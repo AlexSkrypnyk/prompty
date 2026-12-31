@@ -7,9 +7,14 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 use AlexSkrypnyk\Prompty\Prompty;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
+use AlexSkrypnyk\Prompty\PromptyFlowRunner;
+use AlexSkrypnyk\Prompty\PromptyFlowStep;
+use AlexSkrypnyk\Prompty\PromptyFlowTree;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptyMaskedBuffer;
 use AlexSkrypnyk\Prompty\PromptyPasswordControl;
+use AlexSkrypnyk\Prompty\PromptyStepBack;
+use AlexSkrypnyk\Prompty\PromptyStepContext;
 use AlexSkrypnyk\Prompty\PromptyValidationException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -77,6 +82,24 @@ final class PromptyWidgetPasswordTest extends PromptyTestCase {
       // A test and its helpers take the answer as an argument.
       $frames = array_filter(explode("\n", $throwable->getTraceAsString()), static fn(string $frame): bool => preg_match('/->(?:promptyRun|capture|test\w+)\(/', $frame) !== 1);
       $this->assertStringNotContainsString(self::CODE, implode("\n", $frames));
+      $this->assertArgumentsHidden($throwable);
+    }
+  }
+
+  /**
+   * Assert that no argument of a library frame holds the answer.
+   */
+  protected function assertArgumentsHidden(\Throwable $throwable): void {
+    foreach ($throwable->getTrace() as $frame) {
+      // The closures of an application receive the answers.
+      if (str_contains($frame['function'], __NAMESPACE__) || !str_starts_with($frame['class'] ?? '', 'AlexSkrypnyk\Prompty\Prompty')) {
+        continue;
+      }
+
+      $arguments = $frame['args'] ?? [];
+      array_walk_recursive($arguments, function (mixed $argument) use ($frame): void {
+        $this->assertNotSame(self::CODE, $argument, $frame['function']);
+      });
     }
   }
 
@@ -308,6 +331,57 @@ final class PromptyWidgetPasswordTest extends PromptyTestCase {
 
     $this->assertSame('The pantry is shut.', $r['throwable']?->getMessage());
     $this->assertHidden($r['output'], $r['throwable']);
+  }
+
+  #[Group('module:flow')]
+  public function testTraceOfReusedKeyHidesAnswer(): void {
+    $r = $this->capture(static fn(): mixed => Prompty::flow()->password('code', 'Pantry code')->password('code', 'Spare code', discovered: self::CODE), '');
+
+    $this->assertStringStartsWith('Step "code" appears more than once', (string) $r['throwable']?->getMessage());
+    $this->assertHidden($r['output'], $r['throwable']);
+  }
+
+  /**
+   * Tests that a trace redacts each parameter that takes an answer.
+   *
+   * @param class-string $class
+   *   The class.
+   * @param list<string> $names
+   *   The names of the parameters that hold an answer.
+   */
+  #[DataProvider('dataProviderParametersAreSensitive')]
+  #[Group('module:flow')]
+  public function testParametersAreSensitive(string $class, array $names): void {
+    $checked = 0;
+
+    foreach ((new \ReflectionClass($class))->getMethods() as $method) {
+      foreach ($method->getParameters() as $parameter) {
+        if (in_array($parameter->getName(), $names, TRUE) && $method->getName() !== '__call') {
+          $this->assertCount(1, $parameter->getAttributes(\SensitiveParameter::class), $method->getName() . '() $' . $parameter->getName());
+          $checked++;
+        }
+      }
+    }
+
+    $this->assertGreaterThan(0, $checked);
+  }
+
+  public static function dataProviderParametersAreSensitive(): \Iterator {
+    yield 'control' => [PromptyPasswordControl::class, ['answer', 'input', 'discovered', 'shared']];
+
+    yield 'step context' => [PromptyStepContext::class, ['answer', 'input']];
+
+    if (Prompty::has('flow')) {
+      yield 'flow' => [PromptyFlow::class, ['arguments']];
+
+      yield 'flow step' => [PromptyFlowStep::class, ['answer', 'input', 'results']];
+
+      yield 'flow tree' => [PromptyFlowTree::class, ['answer', 'results']];
+
+      yield 'flow runner' => [PromptyFlowRunner::class, ['results']];
+
+      yield 'step back' => [PromptyStepBack::class, ['input', 'results']];
+    }
   }
 
   #[Group('module:flow')]
