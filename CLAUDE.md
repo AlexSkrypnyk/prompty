@@ -231,6 +231,9 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   other <kbd>Alt</kbd> key `unknown`. `PromptyInputBuffer::edit()` applies them
   and the Ctrl keys. `readAnswer()` drops the back key when no step can reopen,
   so it never edits.
+- **List keys** - `PromptyOptionsControl::jumpTarget()` finds the option that Home,
+  End and the page keys focus. It never wraps, and skips disabled options.
+  `moveFocus()` handles all 4 keys, and `suggest` calls it for the page keys only.
 - **Step providers** - `PromptyFlow::add()` takes a `PromptyStepInterface`;
   its `widget()` and `arguments()` are asked when the step is reached.
 - **Sections** - `drawEntry()` draws a section only when a step in its group

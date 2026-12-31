@@ -71,6 +71,8 @@ trait PromptyTestTrait {
   public const KEY_LEFT = "\x1b[D";
   public const KEY_HOME = "\x1b[H";
   public const KEY_END = "\x1b[F";
+  public const KEY_PAGE_UP = "\x1b[5~";
+  public const KEY_PAGE_DOWN = "\x1b[6~";
   public const KEY_DELETE = "\x1b[3~";
   public const KEY_CTRL_LEFT = "\x1b[1;5D";
   public const KEY_CTRL_RIGHT = "\x1b[1;5C";

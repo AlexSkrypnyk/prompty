@@ -128,6 +128,12 @@ final class PromptyWidgetSuggestTest extends PromptyTestCase {
     yield 'down past the last match returns to the typed text' => ['tart' . self::KEY_DOWN . self::KEY_DOWN, [], 'tart'];
     yield 'up past the first match returns to the typed text' => ['tart' . self::KEY_DOWN . self::KEY_UP, [], 'tart'];
     yield 'up from none and back down returns to the typed text' => ['tart' . self::KEY_UP . self::KEY_DOWN, [], 'tart'];
+    yield 'page down takes the last match of a full list' => ['a' . self::KEY_PAGE_DOWN, [], 'Walnut Loaf'];
+    yield 'page down stops at the last match' => ['a' . self::KEY_PAGE_DOWN . self::KEY_PAGE_DOWN, [], 'Walnut Loaf'];
+    yield 'page up stops at the first match' => ['a' . self::KEY_UP . self::KEY_PAGE_UP . self::KEY_PAGE_UP, [], 'Pear Tart'];
+    yield 'page up from none keeps the typed text' => ['tart' . self::KEY_PAGE_UP, [], 'tart'];
+    yield 'page keys without matches do nothing' => ['zz' . self::KEY_PAGE_DOWN . self::KEY_PAGE_UP, [], 'zz'];
+    yield 'home and end move the text cursor' => ['tart' . self::KEY_HOME . 'x' . self::KEY_END . 'y', [], 'xtarty'];
     yield 'typing clears the focus' => ['l' . self::KEY_DOWN . 'o', [], 'lo'];
     yield 'backspace clears the focus' => ['lo' . self::KEY_DOWN . self::KEY_BACKSPACE, [], 'l'];
     yield 'navigation without matches does nothing' => ['zz' . self::KEY_DOWN . self::KEY_UP, [], 'zz'];
@@ -215,6 +221,24 @@ final class PromptyWidgetSuggestTest extends PromptyTestCase {
       ['scroll' => 3],
       [],
       ['o  Dish', '|', '|  █', '|  ^ 5 more', '|  Barley Salad', '|  Plum Compote', '|> Walnut Loaf', '|', '|'],
+    ];
+    yield 'page down from none focuses the last row of the window' => [
+      self::KEY_PAGE_DOWN,
+      ['scroll' => 3],
+      [],
+      ['o  Dish', '|', '|  █', '|', '|  Pear Tart', '|  Apple Crumble', '|> Onion Soup', '|  v 5 more', '|'],
+    ];
+    yield 'page down moves by the window size' => [
+      self::KEY_PAGE_DOWN . self::KEY_PAGE_DOWN,
+      ['scroll' => 3],
+      [],
+      ['o  Dish', '|', '|  █', '|  ^ 3 more', '|  Lentil Stew', '|  Herb Omelette', '|> Barley Salad', '|  v 2 more', '|'],
+    ];
+    yield 'page up moves by the window size' => [
+      self::KEY_UP . self::KEY_PAGE_UP,
+      ['scroll' => 3],
+      [],
+      ['o  Dish', '|', '|  █', '|  ^ 4 more', '|> Herb Omelette', '|  Barley Salad', '|  Plum Compote', '|  v 1 more', '|'],
     ];
     yield 'typing resets the window' => [
       self::KEY_UP . 'a',

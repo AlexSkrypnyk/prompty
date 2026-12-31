@@ -117,6 +117,16 @@ $course = Prompty::select('Course',
 );
 ```
 
+The following keys move the focus:
+
+| Key                                                      | Effect                                                               |
+|----------------------------------------------------------|----------------------------------------------------------------------|
+| <kbd>↑</kbd> / <kbd>↓</kbd>, <kbd>←</kbd> / <kbd>→</kbd> | Moves 1 option, and wraps around at the ends.                        |
+| <kbd>Page Up</kbd> / <kbd>Page Down</kbd>                | Moves by the number of options shown at once, and stops at the ends. |
+| <kbd>Home</kbd> / <kbd>End</kbd>                         | Moves to the first or last option.                                   |
+
+In a list drawn in full, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> move to the first and last option. To show a long list a few options at a time, pass `scroll`, as described in [Long option lists](display.md#long-option-lists).
+
 `options` must hold at least 1 option. An empty `options` throws an `InvalidArgumentException` before the widget draws anything, even when the answer comes from `discovered` or an environment variable:
 
 ```text
@@ -150,7 +160,7 @@ No options declared for "Course". Provide at least one option.
 
 <img src="../scripts/assets/widget-multiselect.svg" alt="Multiselect: Unicode + ANSI">
 
-Pick any number of options from a list. Press <kbd>Space</kbd> to toggle an option and <kbd>Enter</kbd> to confirm. To pre-check options, pass a list of their keys as `default`. Pre-checking every option makes an opt-out list:
+Pick any number of options from a list. Press <kbd>Space</kbd> to toggle an option and <kbd>Enter</kbd> to confirm. The keys that move the focus are the same as in [select](#select). To pre-check options, pass a list of their keys as `default`. Pre-checking every option makes an opt-out list:
 
 ```php
 $extras = Prompty::multiselect('Extras',
@@ -270,7 +280,7 @@ After typing `a` and pressing <kbd>↓</kbd>:
 │
 ```
 
-Pressing <kbd>↓</kbd> on the last suggestion, or <kbd>↑</kbd> on the first, unfocuses it and leaves the typed text as the answer. Typing or deleting a character also clears the focus.
+Pressing <kbd>↓</kbd> on the last suggestion, or <kbd>↑</kbd> on the first, unfocuses it and leaves the typed text as the answer. <kbd>Page Up</kbd> and <kbd>Page Down</kbd> move the focus by the number of suggestions shown at once, and stop at the first and last. <kbd>Home</kbd> and <kbd>End</kbd> move the text cursor. Typing or deleting a character also clears the focus.
 
 `default`, `placeholder` and [discovered](answers.md#environment-variable-discovery) values work as they do for [text](#text). A discovered value can be any text, in `options` or not. To show a long list a few suggestions at a time, pass `scroll`, as described in [Long option lists](display.md#long-option-lists).
 
@@ -504,7 +514,7 @@ Prompty::select('Course',
 );
 ```
 
-A disabled option draws dim, with its own mark and the reason after the label. The focus skips it in both directions:
+A disabled option draws dim, with its own mark and the reason after the label. The focus skips it, whichever key moves the focus:
 
 ```text
 ◇  Course

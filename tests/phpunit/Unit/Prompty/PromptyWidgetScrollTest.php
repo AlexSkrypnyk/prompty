@@ -198,6 +198,72 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
   }
 
   /**
+   * Tests the keys that jump, in a scrolled list and in one drawn in full.
+   *
+   * @param string $keystrokes
+   *   Keystrokes fed before the final Enter.
+   * @param int $scroll
+   *   The widget's scroll size.
+   * @param string $default
+   *   The key of the option focused first.
+   * @param string $expected
+   *   The key of the option focused last.
+   * @param list<string>|null $expected_window
+   *   The rows of the window in the last active frame, or NULL for a list
+   *   drawn in full.
+   */
+  #[DataProvider('dataProviderJump')]
+  #[Group('module:select')]
+  public function testSelectJump(string $keystrokes, int $scroll, string $default, string $expected, ?array $expected_window): void {
+    $r = $this->runSelect($keystrokes . self::KEY_ENTER, $scroll, $default);
+
+    $this->assertSame($expected, $r['result']);
+
+    $frame = $this->lastActiveFrame($r['output']);
+    $this->assertContains('|> (*) ' . self::MENU[$expected], $frame);
+
+    if ($expected_window !== NULL) {
+      $this->assertSame($expected_window, array_slice($frame, 2, -1));
+    }
+  }
+
+  public static function dataProviderJump(): \Iterator {
+    $top = ['|', '|> (*) Pear Tart', '|  ( ) Apple Crumble', '|  ( ) Onion Soup', '|  v 5 more'];
+    $bottom = ['|  ^ 5 more', '|  ( ) Barley Salad', '|  ( ) Plum Compote', '|> (*) Walnut Loaf', '|'];
+
+    yield 'end' => [self::KEY_END, 3, '', 'loaf', $bottom];
+    yield 'end on the last option' => [self::KEY_END . self::KEY_END, 3, '', 'loaf', $bottom];
+    yield 'home' => [self::KEY_HOME, 3, 'compote', 'tart', $top];
+    yield 'home on the first option' => [self::KEY_HOME, 3, '', 'tart', $top];
+    yield 'page down' => [self::KEY_PAGE_DOWN, 3, '', 'stew', ['|  ^ 1 more', '|  ( ) Apple Crumble', '|  ( ) Onion Soup', '|> (*) Lentil Stew', '|  v 4 more']];
+    yield 'page down twice' => [str_repeat(self::KEY_PAGE_DOWN, 2), 3, '', 'compote', ['|  ^ 4 more', '|  ( ) Herb Omelette', '|  ( ) Barley Salad', '|> (*) Plum Compote', '|  v 1 more']];
+    yield 'page down stops at the last option' => [str_repeat(self::KEY_PAGE_DOWN, 4), 3, '', 'loaf', $bottom];
+    yield 'page up' => [self::KEY_PAGE_UP, 3, 'compote', 'stew', ['|  ^ 3 more', '|> (*) Lentil Stew', '|  ( ) Herb Omelette', '|  ( ) Barley Salad', '|  v 2 more']];
+    yield 'page up stops at the first option' => [str_repeat(self::KEY_PAGE_UP, 3), 3, 'compote', 'tart', $top];
+    yield 'arrow still wraps after a jump' => [self::KEY_END . self::KEY_DOWN, 3, '', 'tart', $top];
+    yield 'end, drawn in full' => [self::KEY_END, 0, '', 'loaf', NULL];
+    yield 'home, drawn in full' => [self::KEY_HOME, 0, 'stew', 'tart', NULL];
+    yield 'page down, drawn in full' => [self::KEY_PAGE_DOWN, 0, 'stew', 'loaf', NULL];
+    yield 'page up, drawn in full' => [self::KEY_PAGE_UP, 0, 'stew', 'tart', NULL];
+    yield 'page down with a scroll above the option count' => [self::KEY_PAGE_DOWN, 20, 'stew', 'loaf', NULL];
+  }
+
+  #[DataProvider('dataProviderMultiselectJump')]
+  #[Group('module:multiselect')]
+  public function testMultiselectJump(int $scroll, array $expected): void {
+    $keys = [self::KEY_END, self::KEY_PAGE_UP, self::KEY_HOME, self::KEY_PAGE_DOWN];
+    $r = $this->runMultiselect(implode(self::KEY_SPACE, $keys) . self::KEY_SPACE . self::KEY_ENTER, $scroll);
+
+    $this->assertSame($expected, $r['result']);
+  }
+
+  public static function dataProviderMultiselectJump(): \Iterator {
+    yield 'scrolled' => [3, ['tart', 'stew', 'omelette', 'loaf']];
+    // Each end is toggled twice, so neither stays checked.
+    yield 'drawn in full' => [0, []];
+  }
+
+  /**
    * Tests the multiselect window.
    *
    * @param string $keystrokes
@@ -328,7 +394,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
   }
 
   public static function dataProviderWindowKeepsItsHeight(): \Iterator {
-    $keys = str_repeat(self::KEY_DOWN, count(self::MENU)) . self::KEY_UP . self::KEY_ENTER;
+    $keys = str_repeat(self::KEY_DOWN, count(self::MENU)) . self::KEY_UP . self::KEY_HOME . self::KEY_PAGE_DOWN . self::KEY_END . self::KEY_PAGE_UP . self::KEY_ENTER;
 
     yield 'select' => [static fn(self $test): array => $test->runSelect($keys)];
     yield 'multiselect' => [static fn(self $test): array => $test->runMultiselect($keys)];

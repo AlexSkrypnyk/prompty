@@ -158,6 +158,27 @@ final class PromptyWidgetDisabledTest extends PromptyTestCase {
       'tart',
       ['|', '|> (*) Pear Tart', '|   -  Apple Crumble (Sold out)', '|   -  Onion Soup (Sold out)', '|  v 5 more'],
     ];
+    yield 'home stops at the first enabled one' => [['tart'], self::KEY_UP . self::KEY_HOME, 'crumble', $top];
+    yield 'page up stops at the first enabled one' => [['tart'], self::KEY_DOWN . self::KEY_PAGE_UP, 'crumble', $top];
+    yield 'end stops at the last enabled one' => [['loaf'], self::KEY_END, 'compote', ['|  ^ 5 more', '|  ( ) Barley Salad', '|> (*) Plum Compote', '|   -  Walnut Loaf (Sold out)', '|']];
+    yield 'page down stops at the last enabled one' => [
+      ['loaf'],
+      str_repeat(self::KEY_PAGE_DOWN, 3),
+      'compote',
+      ['|  ^ 5 more', '|  ( ) Barley Salad', '|> (*) Plum Compote', '|   -  Walnut Loaf (Sold out)', '|'],
+    ];
+    yield 'page down goes on past a disabled one' => [
+      ['stew'],
+      self::KEY_PAGE_DOWN,
+      'omelette',
+      ['|  ^ 2 more', '|  ( ) Onion Soup', '|   -  Lentil Stew (Sold out)', '|> (*) Herb Omelette', '|  v 3 more'],
+    ];
+    yield 'page up goes on past a disabled one' => [
+      ['omelette'],
+      self::KEY_END . self::KEY_PAGE_UP,
+      'stew',
+      ['|  ^ 3 more', '|> (*) Lentil Stew', '|   -  Herb Omelette (Sold out)', '|  ( ) Barley Salad', '|  v 2 more'],
+    ];
     yield 'keeps focus in view past more than fit' => [
       ['crumble', 'soup', 'stew', 'omelette'],
       self::KEY_DOWN,

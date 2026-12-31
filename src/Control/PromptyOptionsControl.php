@@ -214,10 +214,13 @@ abstract class PromptyOptionsControl extends PromptyControl {
   }
 
   /**
-   * Moves the focus to the next or previous enabled option, around the ends.
+   * Moves the focus to another enabled option.
+   *
+   * The arrow keys go around the ends of the list, and the other keys stop at
+   * them.
    *
    * @param string $key
-   *   A key name returned by readKey(). A key that is not an arrow does
+   *   A key name returned by readKey(). A key that does not move the focus does
    *   nothing.
    *
    * @return bool
@@ -232,6 +235,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
 
     $previous = $this->focused;
     $count = count($this->optionLabels);
+    $this->focused = $this->jumpTarget($key) ?? $previous;
 
     do {
       $this->focused = ((int) $this->focused + $step + $count) % $count;
@@ -240,6 +244,40 @@ abstract class PromptyOptionsControl extends PromptyControl {
     $this->scrollToFocus();
 
     return $this->focused !== $previous;
+  }
+
+  /**
+   * Finds the option that a key jumps to.
+   *
+   * A page is the number of options drawn at once. A page that ends on a
+   * disabled option extends to the next enabled one. Past the last enabled
+   * option on that side, the jump ends there.
+   *
+   * @param string $key
+   *   A key name returned by readKey().
+   *
+   * @return int|null
+   *   The index of an enabled option, or NULL when the key does not jump or
+   *   the list has no enabled option.
+   */
+  protected function jumpTarget(string $key): ?int {
+    $enabled = array_keys(array_diff_key($this->optionLabels, $this->disabled));
+
+    if ($enabled === []) {
+      return NULL;
+    }
+
+    // With no option focused, a page down starts above the first one.
+    $focused = $this->focused ?? -1;
+    $page = $this->visibleCount();
+
+    return match ($key) {
+      'home' => min($enabled),
+      'end' => max($enabled),
+      'page-up' => max(array_filter($enabled, static fn(int $index): bool => $index <= $focused - $page) ?: [min($enabled)]),
+      'page-down' => min(array_filter($enabled, static fn(int $index): bool => $index >= $focused + $page) ?: [max($enabled)]),
+      default => NULL,
+    };
   }
 
   /**

@@ -114,6 +114,9 @@ class PromptySuggestControl extends PromptyOptionsControl {
       $next = ($focused ?? $count) - 1;
       $this->focused = $next >= 0 ? $next : NULL;
     }
+    elseif ($key === 'page-down' || ($key === 'page-up' && $focused !== NULL)) {
+      $this->focused = $this->jumpTarget($key);
+    }
     else {
       $is_typed = $this->buffer->edit($key);
     }
