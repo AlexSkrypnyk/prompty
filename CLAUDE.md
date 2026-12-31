@@ -53,6 +53,12 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   `...$shared`, and sets `$given` from the discovered value. A control overrides
   the hooks (`input()`, `press()`, `transformed()`, `display()`, `inputLines()`,
   ...). `PromptyOptionsControl` adds the scrolling list for the 3 list controls.
+  Its `$optionLabels` and `$listedKeys` hold the listed options, which are the
+  matches when a list has a filter. `$buffer` is `NULL` in a list that takes no
+  text. `$disabled` is keyed by option key, because the filter changes the
+  index of an option. Ctrl+A and Ctrl+R change the listed options only.
+  <kbd>Space</kbd> always toggles in `multiselect`, so its filter never
+  gets one.
   The widget method in `Prompty` passes `get_defined_vars()` to
   `Prompty::ask()`, which creates the control with a neutral context and calls
   its `ask()`, and a flow step creates it with the context of the step when the
@@ -264,10 +270,13 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
 - **List keys** - `PromptyOptionsControl::jumpTarget()` finds the option that Home,
   End and the page keys focus. It never wraps, and skips disabled options.
   `moveFocus()` handles all 4 keys, and `suggest` calls it for the page keys only.
+  With a filter, `navigate()` leaves Home and End to the typed text.
 - **Option groups** - `PromptyOptionsControl::setOptions()` flattens the groups
-  of `select` and `multiselect` into `$options`, and keeps the heading of each
-  option in `$headings` and the number of its group in `$groups`. Every index,
-  count and page is one of options, so a heading is never one. `headingLines()`
+  of `select` and `multiselect` into `$options`, and keeps the number of the
+  group of each option in `$groups`, by option key, and the headings in
+  `$headings`, by group number. Every index, count and page is of listed
+  options, so a heading is never one. A filter matches labels only, and a
+  heading is drawn while an option of its group is listed. `headingLines()`
   draws the rows above an option, and `headingPadding()` counts the blank rows
   that keep the height of a window. `suggest` takes no groups.
 - **Step providers** - `PromptyFlow::add()` takes a `PromptyStepInterface`;
@@ -286,12 +295,12 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
 
   ```
   label, [options], default, [placeholder], description, [hints], [disabled],
-  [scroll], [rows], [order], [min], [max], [step], [cancel_on_no], help,
-  discovered, transform, required, validate, timeout
+  [scroll], [filter], [rows], [order], [min], [max], [step], [cancel_on_no],
+  help, discovered, transform, required, validate, timeout
   ```
 
   Bracketed parameters appear only where they apply: `options` and `scroll`
-  on `select`/`multiselect`/`suggest`, `hints` and `disabled` on
+  on `select`/`multiselect`/`suggest`, `hints`, `disabled` and `filter` on
   `select`/`multiselect`, `placeholder` on `text`/`textarea`/`suggest`, `rows`
   on `textarea`, `order` on `multiselect`, `min` and `max` on
   `multiselect`/`number`, `step` on `number`, `cancel_on_no` on `confirm`.

@@ -7,7 +7,7 @@ namespace AlexSkrypnyk\Prompty;
 /**
  * Asks for an answer with a list of options.
  *
- * Holds the option checks, the focus and the scrolling of the list.
+ * Holds the option checks, the focus, the scrolling and the filter of the list.
  *
  * @template T of string|list<string>
  *
@@ -33,48 +33,53 @@ abstract class PromptyOptionsControl extends PromptyControl {
   protected ?array $keys = NULL;
 
   /**
-   * The index of each option by its key, or NULL until optionIndex() needs it.
-   *
-   * @var array<int|string, int>|null
-   */
-  protected ?array $indexes = NULL;
-
-  /**
-   * The option labels as drawn, in order.
+   * The labels of the listed options as drawn, in order.
    *
    * @var list<string>
    */
   protected array $optionLabels = [];
 
   /**
-   * The heading of each option as drawn, or '' for none, in order.
+   * The headings as drawn, by the number of their group.
    *
-   * @var list<string>
+   * @var array<int, string>
    */
   protected array $headings = [];
 
   /**
-   * The number of the group of each option, or 0 for none, in order.
+   * The number of the group of each grouped option, by option key.
    *
-   * @var list<int>
+   * @var array<int|string, int>
    */
   protected array $groups = [];
 
   /**
-   * The hint of each option, or '' for none, in order.
+   * The keys of the listed options, in the order of $optionLabels.
    *
    * @var list<string>
+   */
+  protected array $listedKeys = [];
+
+  /**
+   * Map of option key to hint.
+   *
+   * @var array<int|string, string>
    */
   protected array $hints = [];
 
   /**
-   * The text after the label of each disabled option, keyed by its index.
+   * The text after the label of each disabled option, by its key.
    *
    * It is the reason in parentheses, or '' for a blank reason.
    *
-   * @var array<int, string>
+   * @var array<int|string, string>
    */
   protected array $disabled = [];
+
+  /**
+   * The text typed above the list, or NULL when the list takes none.
+   */
+  protected ?PromptyInputBuffer $buffer = NULL;
 
   /**
    * The options drawn at once, or 0 for every one.
@@ -85,6 +90,11 @@ abstract class PromptyOptionsControl extends PromptyControl {
    * The index of the focused option, or NULL when none has focus.
    */
   protected ?int $focused = NULL;
+
+  /**
+   * The key of the option that has focus whenever the filter lists it.
+   */
+  protected string $preferredKey = '';
 
   /**
    * The index of the first option drawn.
@@ -99,30 +109,42 @@ abstract class PromptyOptionsControl extends PromptyControl {
     $count = count($this->optionLabels);
     $visible = $this->visibleCount();
     $prefix = $this->prefix();
+    $typed = $this->buffer instanceof PromptyInputBuffer ? $this->text->wrap($this->gutter(), $this->buffer->rendered(), $this->gutter()) : [];
     $rows = [];
+
+    if ($count === 0 && $this->options !== []) {
+      $gutter = $prefix . $this->pointer(FALSE);
+
+      $message = $this->style->color($this->style->label('no_matches'), 'dim');
+
+      return [...$typed, ...$this->text->wrap($gutter, $message, $gutter)];
+    }
 
     foreach (array_slice($this->optionLabels, $this->first, $visible, TRUE) as $index => $label) {
       array_push($rows, ...$this->headingLines($index, $index === $this->first));
 
-      $marker = isset($this->disabled[$index]) ? $this->style->mark('disabled', 'dim') . ' ' : $this->marker($index);
-      $text = $this->isHighlighted($index) ? $label : $this->style->color($label . ($this->disabled[$index] ?? ''), 'dim');
+      $marker = $this->isDisabled($index) ? $this->style->mark('disabled', 'dim') . ' ' : $this->marker($index);
+      $text = $this->isHighlighted($index) ? $label : $this->style->color($label . ($this->isDisabled($index) ? $this->disabled[$this->listedKeys[$index]] : ''), 'dim');
       $gutter = $prefix . $this->pointer($index === $this->focused) . $marker;
       $continuation = $prefix . $this->text->pad($this->pointer(FALSE) . $marker);
       array_push($rows, ...$this->text->wrap($gutter, $text, $continuation));
 
-      if ($index === $this->focused && ($this->hints[$index] ?? '') !== '') {
-        array_push($rows, ...$this->runtime->layout->hint($this->hints[$index], $this->depth, $this->open));
+      $hint = $index === $this->focused ? $this->hints[$this->listedKeys[$index] ?? ''] ?? '' : '';
+
+      if ($hint !== '') {
+        array_push($rows, ...$this->runtime->layout->hint($hint, $this->depth, $this->open));
       }
     }
 
     if ($visible >= $count) {
-      return $rows;
+      return [...$typed, ...$rows];
     }
 
     // Both rows are drawn while the list is windowed, blank on a side with
     // nothing hidden, and blank rows take the place of headings outside the
     // window, so the control keeps its height as the window moves.
     return [
+      ...$typed,
       $this->hiddenLine('scroll_up', $this->first),
       ...$rows,
       ...array_fill(0, $this->headingPadding(), $prefix),
@@ -135,7 +157,19 @@ abstract class PromptyOptionsControl extends PromptyControl {
    */
   #[\Override]
   protected function legendKeys(): array {
-    return [$this->legendKey('move', 'vertical'), ...parent::legendKeys()];
+    $type = $this->buffer instanceof PromptyInputBuffer ? $this->style->label('legend_type') : '';
+
+    return [$type, $this->legendKey('move', 'vertical'), ...parent::legendKeys()];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function isSubmitted(string $key): bool {
+    // A declared option always has focus, unless the filter hides every one
+    // that can be chosen.
+    return parent::isSubmitted($key) && ($this->focused !== NULL || $this->options === []);
   }
 
   /**
@@ -211,14 +245,31 @@ abstract class PromptyOptionsControl extends PromptyControl {
    *   The rows, or an empty list when the option has none above it.
    */
   protected function headingLines(int $index, bool $is_first): array {
-    if (($this->groups[$index] ?? 0) === ($is_first ? 0 : $this->groups[$index - 1] ?? 0)) {
+    $group = $this->groupOf($index);
+
+    if ($group === ($is_first ? 0 : $this->groupOf($index - 1))) {
       return [];
     }
 
     $prefix = $this->prefix();
     $gutter = $prefix . $this->pointer(FALSE);
+    $heading = $this->headings[$group] ?? '';
 
-    return $this->headings[$index] === '' ? [$prefix] : $this->text->wrap($gutter, $this->style->color($this->headings[$index], 'bold'), $gutter);
+    return $heading === '' ? [$prefix] : $this->text->wrap($gutter, $this->style->color($heading, 'bold'), $gutter);
+  }
+
+  /**
+   * Returns the number of the group of a listed option.
+   *
+   * @param int $index
+   *   The index of the option.
+   *
+   * @return int
+   *   The number, or 0 for an option outside a group and an index outside the
+   *   list.
+   */
+  protected function groupOf(int $index): int {
+    return isset($this->listedKeys[$index]) ? $this->groups[$this->listedKeys[$index]] ?? 0 : 0;
   }
 
   /**
@@ -236,7 +287,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
       $rows = count($this->headingLines($index, FALSE));
       $sums[] = ($sums[$index - 1] ?? 0) + $rows;
       // An option without a heading of its own repeats the one before it.
-      $tops[] = ($this->groups[$index] ?? 0) === 0 ? 0 : ($rows ?: $tops[$index - 1]);
+      $tops[] = $this->groupOf($index) === 0 ? 0 : ($rows ?: $tops[$index - 1]);
     }
 
     $totals = array_map(static fn(int $first): int => $tops[$first] + $sums[$first + $offset] - $sums[$first], range(0, count($tops) - $offset - 1));
@@ -265,11 +316,11 @@ abstract class PromptyOptionsControl extends PromptyControl {
     $start = $focused;
     $end = $focused;
 
-    while (isset($this->disabled[$start - 1])) {
+    while ($this->isDisabled($start - 1)) {
       $start--;
     }
 
-    while (isset($this->disabled[$end + 1])) {
+    while ($this->isDisabled($end + 1)) {
       $end++;
     }
 
@@ -277,6 +328,75 @@ abstract class PromptyOptionsControl extends PromptyControl {
     $this->first = max(min($this->first, $start), $end - $offset);
     // The disabled options can take more rows than the window has.
     $this->first = max(min($this->first, $focused), $focused - $offset);
+  }
+
+  /**
+   * Moves the focus, or edits the filter with a key that does not move it.
+   *
+   * The left and right arrows, Home and End move the cursor of a filter.
+   *
+   * @param string $key
+   *   A key name returned by readKey().
+   */
+  protected function navigate(string $key): void {
+    if (!$this->buffer instanceof PromptyInputBuffer || in_array($key, ['up', 'down', 'page-up', 'page-down'], TRUE)) {
+      $this->moveFocus($key);
+
+      return;
+    }
+
+    $typed = $this->typed();
+    $this->buffer->edit($key);
+
+    if ($this->typed() !== $typed) {
+      $this->refreshMatches();
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function paste(string $text): bool {
+    if (!$this->buffer instanceof PromptyInputBuffer || !$this->buffer->paste($text)) {
+      return FALSE;
+    }
+
+    $this->refreshMatches();
+
+    return TRUE;
+  }
+
+  /**
+   * Lists the options for the typed text, and focuses 1 of them.
+   */
+  protected function refreshMatches(): void {
+    $this->listOptions();
+    $this->focusOption($this->preferredKey);
+  }
+
+  /**
+   * Returns the key of the focused option, or NULL when none has focus.
+   */
+  protected function focusedKey(): ?string {
+    return $this->focused === NULL ? NULL : $this->listedKeys[$this->focused];
+  }
+
+  /**
+   * Focuses an option, or the first enabled one while the filter hides it.
+   *
+   * No option has focus when the filter lists none that can be chosen.
+   *
+   * @param string $key
+   *   The key of an enabled option.
+   */
+  protected function focusOption(string $key): void {
+    $this->preferredKey = $key;
+    $enabled = array_filter($this->listedKeys, $this->isEnabledKey(...));
+    $index = array_search($key, $enabled, TRUE);
+    $this->focused = $index === FALSE ? array_key_first($enabled) : $index;
+    $this->first = 0;
+    $this->scrollToFocus();
   }
 
   /**
@@ -288,28 +408,30 @@ abstract class PromptyOptionsControl extends PromptyControl {
    * @param string $key
    *   A key name returned by readKey(). A key that does not move the focus does
    *   nothing.
-   *
-   * @return bool
-   *   TRUE when the focus moved to another option.
    */
-  protected function moveFocus(string $key): bool {
+  protected function moveFocus(string $key): void {
     $step = match ($key) {
       'up', 'left' => -1,
       'down', 'right' => 1,
       default => 0,
     };
 
-    $previous = $this->focused;
+    $target = $this->jumpTarget($key);
+
+    if ($this->focused === NULL || ($step === 0 && $target === NULL)) {
+      return;
+    }
+
     $count = count($this->optionLabels);
-    $this->focused = $this->jumpTarget($key) ?? $previous;
+    $focused = $target ?? $this->focused;
 
     do {
-      $this->focused = ((int) $this->focused + $step + $count) % $count;
-    } while (isset($this->disabled[$this->focused]));
+      $focused = ($focused + $step + $count) % $count;
+    } while ($this->isDisabled($focused));
 
+    $this->focused = $focused;
+    $this->preferredKey = $this->listedKeys[$focused];
     $this->scrollToFocus();
-
-    return $this->focused !== $previous;
   }
 
   /**
@@ -327,7 +449,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
    *   the list has no enabled option.
    */
   protected function jumpTarget(string $key): ?int {
-    $enabled = array_keys(array_diff_key($this->optionLabels, $this->disabled));
+    $enabled = array_filter(array_keys($this->optionLabels), fn(int $index): bool => !$this->isDisabled($index));
 
     if ($enabled === []) {
       return NULL;
@@ -347,29 +469,32 @@ abstract class PromptyOptionsControl extends PromptyControl {
   }
 
   /**
-   * Takes the options and their hints.
+   * Takes the options, their hints and the filter setting.
    *
    * @param array<int|string, string|array<int|string, string>> $options
    *   Map of option key to display label, or of heading to such a map.
    * @param array<int|string, string> $hints
    *   Map of option key to hint.
+   * @param bool $filter
+   *   Whether typing filters the options.
    *
    * @throws \InvalidArgumentException
    *   When $options or a group is empty, or a key is declared twice.
    */
-  protected function setOptions(array $options, array $hints): void {
+  protected function setOptions(array $options, array $hints, bool $filter): void {
     $this->assertDeclaredOptions($options);
     $group = 0;
 
     foreach ($options as $key => $entry) {
       $is_group = is_array($entry);
-      $heading = $is_group ? $this->text->printable((string) $key) : '';
 
       if ($entry === []) {
         throw new \InvalidArgumentException($this->text->printable(sprintf('Group "%s" for "%s" has no options. Provide at least one option in each group.', $key, $this->label)));
       }
 
-      $group += (int) $is_group;
+      if ($is_group) {
+        $this->headings[++$group] = $this->text->printable((string) $key);
+      }
 
       foreach ($is_group ? $entry : [$key => $entry] as $option => $label) {
         if (isset($this->options[$option])) {
@@ -377,13 +502,61 @@ abstract class PromptyOptionsControl extends PromptyControl {
         }
 
         $this->options[$option] = $label;
-        $this->optionLabels[] = $this->text->printable($label);
-        $this->headings[] = $heading;
-        $this->groups[] = $is_group ? $group : 0;
+
+        if ($is_group) {
+          $this->groups[$option] = $group;
+        }
       }
     }
 
-    $this->hints = array_map(static fn(string $key): string => $hints[$key] ?? '', $this->optionKeys());
+    $this->hints = $hints;
+    $this->buffer = $filter ? new PromptyInputBuffer($this->text, $this->style, '', '', FALSE) : NULL;
+    $this->listOptions();
+  }
+
+  /**
+   * Returns the text typed above the list, or '' when the list takes none.
+   */
+  protected function typed(): string {
+    return (string) $this->buffer?->contents();
+  }
+
+  /**
+   * Lists the declared options that match the typed text.
+   */
+  protected function listOptions(): void {
+    $labels = $this->matching(array_map($this->text->printable(...), array_values($this->options)), $this->text->printable($this->typed()));
+    $this->optionLabels = array_values($labels);
+    $this->listedKeys = array_values(array_intersect_key($this->optionKeys(), $labels));
+  }
+
+  /**
+   * Finds the labels that contain a text, ignoring case.
+   *
+   * @param list<string> $labels
+   *   The printable labels.
+   * @param string $typed
+   *   The printable text.
+   *
+   * @return array<int, string>
+   *   The matching labels, each at its index in $labels.
+   */
+  protected function matching(array $labels, string $typed): array {
+    if ($typed === '') {
+      return $labels;
+    }
+
+    // A UTF-8 character typed 1 byte at a time leaves the buffer invalid until
+    // its last byte arrives, and a /u pattern cannot be built from it.
+    $pattern = preg_match('//u', $typed) === 1 ? '/' . preg_quote($typed, '/') . '/iu' : NULL;
+
+    // Text that is not valid UTF-8 is compared byte by byte, folding ASCII
+    // case only.
+    return array_filter($labels, static function (string $label) use ($pattern, $typed): bool {
+      $matched = $pattern === NULL ? FALSE : preg_match($pattern, $label);
+
+      return $matched === FALSE ? stripos($label, $typed) !== FALSE : $matched === 1;
+    });
   }
 
   /**
@@ -433,14 +606,12 @@ abstract class PromptyOptionsControl extends PromptyControl {
     $reasons = [];
 
     foreach ($disabled as $key => $reason) {
-      $index = $this->optionIndex((string) $key);
-
-      if ($index === NULL) {
+      if (!array_key_exists($key, $this->options)) {
         $this->rejectOptionKey('Disabled', (string) $key, 'not a valid option');
       }
 
       $reason = trim($this->text->printable($reason));
-      $reasons[$index] = $reason === '' ? '' : ' (' . $reason . ')';
+      $reasons[$key] = $reason === '' ? '' : ' (' . $reason . ')';
     }
 
     $this->disabled = $reasons;
@@ -457,7 +628,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
    *   The option keys in declaration order.
    */
   protected function enabledKeys(): array {
-    return array_values(array_diff_key($this->optionKeys(), $this->disabled));
+    return array_values(array_filter($this->optionKeys(), $this->isEnabledKey(...)));
   }
 
   /**
@@ -470,24 +641,20 @@ abstract class PromptyOptionsControl extends PromptyControl {
    *   TRUE when it is.
    */
   protected function isEnabledKey(mixed $key): bool {
-    $index = is_string($key) ? $this->optionIndex($key) : NULL;
-
-    return $index !== NULL && !isset($this->disabled[$index]);
+    return is_string($key) && array_key_exists($key, $this->options) && !isset($this->disabled[$key]);
   }
 
   /**
-   * Returns the index of an option.
+   * Checks whether a listed option can't be chosen.
    *
-   * @param string $key
-   *   The option key.
+   * @param int $index
+   *   The index of the option. One outside the list is not disabled.
    *
-   * @return int|null
-   *   The index, or NULL when there is no such option.
+   * @return bool
+   *   TRUE when it can't.
    */
-  protected function optionIndex(string $key): ?int {
-    $this->indexes ??= array_flip($this->optionKeys());
-
-    return $this->indexes[$key] ?? NULL;
+  protected function isDisabled(int $index): bool {
+    return isset($this->listedKeys[$index], $this->disabled[$this->listedKeys[$index]]);
   }
 
   /**
@@ -507,14 +674,13 @@ abstract class PromptyOptionsControl extends PromptyControl {
    */
   protected function assertOptionKey(string $parameter, mixed $value): string {
     $key = is_scalar($value) ? trim((string) $value) : get_debug_type($value);
-    $index = $this->optionIndex($key);
 
-    if ($index === NULL) {
+    if (!array_key_exists($key, $this->options)) {
       $this->rejectOptionKey($parameter, $key, 'not a valid option');
     }
 
-    if (isset($this->disabled[$index])) {
-      $this->rejectOptionKey($parameter, $key, 'disabled' . $this->disabled[$index]);
+    if (isset($this->disabled[$key])) {
+      $this->rejectOptionKey($parameter, $key, 'disabled' . $this->disabled[$key]);
     }
 
     return $key;

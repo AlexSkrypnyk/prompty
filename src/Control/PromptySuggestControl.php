@@ -18,11 +18,6 @@ namespace AlexSkrypnyk\Prompty;
 class PromptySuggestControl extends PromptyOptionsControl {
 
   /**
-   * The text typed so far.
-   */
-  protected PromptyInputBuffer $buffer;
-
-  /**
    * The suggestions, or a closure returning them for the typed text.
    *
    * @var array<int|string, string>|\Closure
@@ -91,7 +86,7 @@ class PromptySuggestControl extends PromptyOptionsControl {
    */
   #[\Override]
   protected function input(): string {
-    return $this->focused === NULL ? $this->text->printable($this->buffer->contents()) : $this->optionLabels[$this->focused];
+    return $this->focused === NULL ? $this->text->printable($this->typed()) : $this->optionLabels[$this->focused];
   }
 
   /**
@@ -99,7 +94,7 @@ class PromptySuggestControl extends PromptyOptionsControl {
    */
   #[\Override]
   protected function press(string $key): bool {
-    $contents = $this->buffer->contents();
+    $contents = $this->typed();
     $focused = $this->focused;
     $count = count($this->optionLabels);
     $is_typed = FALSE;
@@ -118,10 +113,10 @@ class PromptySuggestControl extends PromptyOptionsControl {
       $this->focused = $this->jumpTarget($key);
     }
     else {
-      $is_typed = $this->buffer->edit($key);
+      $is_typed = (bool) $this->buffer?->edit($key);
     }
 
-    $is_changed = $this->buffer->contents() !== $contents;
+    $is_changed = $this->typed() !== $contents;
 
     // A typed character can replace a default with the same text, so it counts
     // as a change even when the text is the same.
@@ -144,11 +139,10 @@ class PromptySuggestControl extends PromptyOptionsControl {
    */
   #[\Override]
   protected function paste(string $text): bool {
-    if (!$this->buffer->paste($text)) {
+    if (!parent::paste($text)) {
       return FALSE;
     }
 
-    $this->refreshMatches();
     $this->error = NULL;
 
     return TRUE;
@@ -167,27 +161,12 @@ class PromptySuggestControl extends PromptyOptionsControl {
 
   /**
    * {@inheritdoc}
+   *
+   * None of the suggestions has focus.
    */
   #[\Override]
-  protected function inputLines(): array {
-    $typed = $this->text->wrap($this->gutter(), $this->buffer->rendered(), $this->gutter());
-
-    return [...$typed, ...parent::inputLines()];
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  #[\Override]
-  protected function legendKeys(): array {
-    return [$this->style->label('legend_type'), ...parent::legendKeys()];
-  }
-
-  /**
-   * Lists the suggestions for the typed text, with none of them focused.
-   */
   protected function refreshMatches(): void {
-    $this->optionLabels = $this->matches($this->text->printable($this->buffer->contents()));
+    $this->optionLabels = $this->matches($this->text->printable($this->typed()));
     $this->focused = NULL;
     $this->first = 0;
   }
@@ -208,23 +187,7 @@ class PromptySuggestControl extends PromptyOptionsControl {
       return is_array($found) ? array_values(array_map(fn(string|int|float|bool $entry): string => $this->text->printable((string) $entry), array_filter($found, is_scalar(...)))) : [];
     }
 
-    $candidates = array_values(array_map($this->text->printable(...), $this->source));
-
-    if ($typed === '') {
-      return $candidates;
-    }
-
-    // A UTF-8 character typed 1 byte at a time leaves the buffer invalid until
-    // its last byte arrives, and a /u pattern cannot be built from it.
-    $pattern = preg_match('//u', $typed) === 1 ? '/' . preg_quote($typed, '/') . '/iu' : NULL;
-
-    // Text that is not valid UTF-8 is compared byte by byte, folding ASCII
-    // case only.
-    return array_values(array_filter($candidates, static function (string $candidate) use ($pattern, $typed): bool {
-      $matched = $pattern === NULL ? FALSE : preg_match($pattern, $candidate);
-
-      return $matched === FALSE ? stripos($candidate, $typed) !== FALSE : $matched === 1;
-    }));
+    return array_values($this->matching(array_values(array_map($this->text->printable(...), $this->source)), $typed));
   }
 
 }

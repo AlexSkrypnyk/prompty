@@ -77,6 +77,8 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    *   Map of option key to the reason the option can't be chosen.
    * @param int|null $scroll
    *   The options to draw at once, or NULL for the configured number.
+   * @param bool $filter
+   *   Whether typing filters the options.
    * @param string|\Closure $order
    *   One of 'options', 'default' or 'selection', or a comparator closure.
    * @param int|null $min
@@ -95,6 +97,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
     array $hints = [],
     array $disabled = [],
     ?int $scroll = NULL,
+    bool $filter = FALSE,
     string|\Closure $order = 'options',
     ?int $min = NULL,
     ?int $max = NULL,
@@ -112,7 +115,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
       $given = explode(',', (string) $given);
     }
 
-    $this->setOptions($options, $hints);
+    $this->setOptions($options, $hints, $filter);
     $this->setDisabled($disabled);
     $default = $context->previous($default, fn(mixed $answer): bool => is_array($answer) && array_is_list($answer) && $answer === array_values(array_filter($answer, $this->isEnabledKey(...))));
     $this->defaultKeys = $this->assertOptionKeys('Default', $default);
@@ -128,9 +131,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
     // A window that opened at the top could hide every pre-checked option, so
     // it opens on the first one. A list drawn in full keeps focus at the top.
     $is_windowed = $this->visibleCount() < count($this->options);
-    $focused_key = $is_windowed && $this->defaultKeys !== [] ? $this->inOptionOrder($this->defaultKeys)[0] : $this->enabledKeys()[0];
-    $this->focused = (int) $this->optionIndex($focused_key);
-    $this->scrollToFocus();
+    $this->focusOption($is_windowed && $this->defaultKeys !== [] ? $this->inOptionOrder($this->defaultKeys)[0] : $this->enabledKeys()[0]);
     $this->given = $given_keys === NULL ? NULL : $this->ordered($given_keys);
   }
 
@@ -147,19 +148,29 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    */
   #[\Override]
   protected function press(string $key): bool {
-    $enabled = $this->enabledKeys();
+    $focused_key = $this->focusedKey();
+    // The keys that change every option leave the ones the filter hides alone.
+    $enabled = array_filter($this->listedKeys, $this->isEnabledKey(...));
 
     $toggled = match ($key) {
-      'space' => [$this->optionKeys()[(int) $this->focused]],
+      'space' => $focused_key === NULL ? [] : [$focused_key],
       'ctrl-a' => array_diff($enabled, $this->selection) ?: $enabled,
       'ctrl-r' => $enabled,
-      default => [],
+      default => NULL,
     };
 
-    if ($toggled === []) {
-      $this->moveFocus($key);
+    if ($toggled === NULL) {
+      $this->navigate($key);
 
       return TRUE;
+    }
+
+    if ($toggled === []) {
+      return TRUE;
+    }
+
+    if ($key === 'space') {
+      $this->preferredKey = (string) $focused_key;
     }
 
     $added = array_diff($toggled, $this->selection);
@@ -258,13 +269,13 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    */
   #[\Override]
   protected function legendKeys(): array {
-    [$move, $enter] = parent::legendKeys();
+    [$type, $move, $enter] = parent::legendKeys();
 
     // The back key never reaches press().
     $labels = array_diff_key(static::BULK_KEYS, [$this->runtime->settings->current()->backKey => '']);
     $bulk = array_values(array_map($this->style->label(...), $labels));
 
-    return [$move, $this->style->label('legend_space'), ...$bulk, $enter];
+    return [$type, $move, $this->style->label('legend_space'), ...$bulk, $enter];
   }
 
   /**
@@ -341,7 +352,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    *   TRUE when it is.
    */
   protected function isChecked(int $index): bool {
-    return isset($this->checked[$this->optionKeys()[$index]]);
+    return isset($this->checked[$this->listedKeys[$index]]);
   }
 
   /**

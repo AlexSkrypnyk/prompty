@@ -185,6 +185,7 @@ Use these exact labels, keys, values, hints and help lines. Keys are lowercase s
 - Description: `The whole menu, 3 dishes at a time.`
 - Default: `compote`
 - Scroll: `3`
+- Filter demos start on the first dish, with the description `Type part of a dish to narrow the menu.` and scroll `5`
 
 ### Pantry (multiselect, long list)
 
@@ -195,6 +196,7 @@ Use these exact labels, keys, values, hints and help lines. Keys are lowercase s
 - Default: `['honey', 'pear']`
 - Scroll: `4`
 - Under headings: `Extras` => `bread`, `olives`, `herbs`, and `Fruits` => `apple`, `pear`
+- Filter demos use the description `Checked items stay checked while they are hidden.`
 
 ### Dish (suggest)
 

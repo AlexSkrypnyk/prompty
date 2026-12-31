@@ -320,6 +320,8 @@ final class PromptyFlow {
    *   Map of option key to the reason the option can't be chosen.
    * @param int|\Closure|null $scroll
    *   Options drawn at once. NULL uses the configured value.
+   * @param bool|\Closure $filter
+   *   TRUE to narrow the options to the ones that match the typed text.
    * @param string|\Closure $help
    *   Optional help rendered below the options.
    * @param mixed $discovered
@@ -350,6 +352,7 @@ final class PromptyFlow {
     array|\Closure $hints = [],
     array|\Closure $disabled = [],
     int|\Closure|null $scroll = NULL,
+    bool|\Closure $filter = FALSE,
     string|\Closure $help = '',
     mixed $discovered = NULL,
     ?callable $transform = NULL,
@@ -379,6 +382,8 @@ final class PromptyFlow {
    *   Map of option key to the reason the option can't be chosen.
    * @param int|\Closure|null $scroll
    *   Options drawn at once. NULL uses the configured value.
+   * @param bool|\Closure $filter
+   *   TRUE to narrow the options to the ones that match the typed text.
    * @param string|\Closure $order
    *   The order of the answer's keys, or a comparator.
    * @param int|\Closure|null $min
@@ -415,6 +420,7 @@ final class PromptyFlow {
     array|\Closure $hints = [],
     array|\Closure $disabled = [],
     int|\Closure|null $scroll = NULL,
+    bool|\Closure $filter = FALSE,
     string|\Closure $order = 'options',
     int|\Closure|null $min = NULL,
     int|\Closure|null $max = NULL,
