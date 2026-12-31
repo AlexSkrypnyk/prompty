@@ -18,6 +18,11 @@ namespace AlexSkrypnyk\Prompty;
 class PromptyMultiselectControl extends PromptyOptionsControl {
 
   /**
+   * The keys that change every option, with the legend label of each.
+   */
+  protected const array BULK_KEYS = ['ctrl-a' => 'legend_all', 'ctrl-r' => 'legend_invert'];
+
+  /**
    * The order of the answer.
    */
   protected string|\Closure $order;
@@ -124,21 +129,22 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    */
   #[\Override]
   protected function press(string $key): bool {
-    if ($key !== 'space') {
+    $enabled = $this->enabledKeys();
+
+    $toggled = match ($key) {
+      'space' => [$this->optionKeys()[(int) $this->focused]],
+      'ctrl-a' => array_diff($enabled, $this->selection) ?: $enabled,
+      'ctrl-r' => $enabled,
+      default => [],
+    };
+
+    if ($toggled === []) {
       $this->moveFocus($key);
 
       return TRUE;
     }
 
-    $focused_key = $this->optionKeys()[(int) $this->focused];
-
-    if (in_array($focused_key, $this->selection, TRUE)) {
-      $this->selection = array_values(array_diff($this->selection, [$focused_key]));
-    }
-    else {
-      $this->selection[] = $focused_key;
-    }
-
+    $this->selection = [...array_diff($this->selection, $toggled), ...array_diff($toggled, $this->selection)];
     $this->error = NULL;
 
     return TRUE;
@@ -226,7 +232,11 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
   protected function legendKeys(): array {
     [$move, $enter] = parent::legendKeys();
 
-    return [$move, $this->style->label('legend_space'), $enter];
+    // The back key never reaches press().
+    $labels = array_diff_key(static::BULK_KEYS, [$this->runtime->settings->current()->backKey => '']);
+    $bulk = array_values(array_map($this->style->label(...), $labels));
+
+    return [$move, $this->style->label('legend_space'), ...$bulk, $enter];
   }
 
   /**

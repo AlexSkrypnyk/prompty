@@ -54,14 +54,14 @@ final class PromptyLegendTest extends PromptyTestCase {
   public static function dataProviderLegendLines(): \Iterator {
     yield 'text ascii' => ['text', FALSE, [], 0, [], ['|', '|  enter confirm']];
     yield 'select ascii' => ['select', FALSE, [], 0, [], ['|', '|  up/down move - enter confirm']];
-    yield 'multiselect ascii' => ['multiselect', FALSE, [], 0, [], ['|', '|  up/down move - space toggle - enter confirm']];
+    yield 'multiselect ascii' => ['multiselect', FALSE, [], 0, [], ['|', '|  up/down move - space toggle - ctrl+a all - ctrl+r invert - enter confirm']];
     yield 'suggest ascii' => ['suggest', FALSE, [], 0, [], ['|', '|  type to filter - up/down move - enter confirm']];
     yield 'confirm ascii' => ['confirm', FALSE, [], 0, [], ['|', '|  left/right toggle - y/n choose - enter confirm']];
     yield 'pause ascii' => ['pause', FALSE, [], 0, [], ['|', '|  any key continue']];
     yield 'pause enter only ascii' => ['pause_enter', FALSE, [], 0, [], ['|', '|  enter continue']];
     yield 'text unicode' => ['text', TRUE, [], 0, [], ['│', '│  enter confirm']];
     yield 'select unicode' => ['select', TRUE, [], 0, [], ['│', '│  ↑↓ move · enter confirm']];
-    yield 'multiselect unicode' => ['multiselect', TRUE, [], 0, [], ['│', '│  ↑↓ move · space toggle · enter confirm']];
+    yield 'multiselect unicode' => ['multiselect', TRUE, [], 0, [], ['│', '│  ↑↓ move · space toggle · ctrl+a all · ctrl+r invert · enter confirm']];
     yield 'suggest unicode' => ['suggest', TRUE, [], 0, [], ['│', '│  type to filter · ↑↓ move · enter confirm']];
     yield 'confirm unicode' => ['confirm', TRUE, [], 0, [], ['│', '│  ←→ toggle · y/n choose · enter confirm']];
     yield 'nested' => ['select', FALSE, [], 2, [1 => TRUE], ['|  |     ', '|  |     up/down move - enter confirm']];
@@ -70,11 +70,16 @@ final class PromptyLegendTest extends PromptyTestCase {
     yield 'blank label drops its segment' => ['suggest', FALSE, ['labels' => ['legend_type' => '']], 0, [], ['|', '|  up/down move - enter confirm']];
     yield 'blank move label drops the arrows' => ['select', FALSE, ['labels' => ['legend_move' => '']], 0, [], ['|', '|  enter confirm']];
     yield 'blank toggle label drops the arrows' => ['confirm', FALSE, ['labels' => ['legend_toggle' => '']], 0, [], ['|', '|  y/n choose - enter confirm']];
-    yield 'whitespace label drops its segment' => ['multiselect', FALSE, ['labels' => ['legend_space' => '  ']], 0, [], ['|', '|  up/down move - enter confirm']];
+    yield 'whitespace label drops its segment' => ['multiselect', FALSE, ['labels' => ['legend_space' => '  ']], 0, [], ['|', '|  up/down move - ctrl+a all - ctrl+r invert - enter confirm']];
+    yield 'multiselect labels reword' => ['multiselect', FALSE, ['labels' => ['legend_all' => 'ctrl+a everything', 'legend_invert' => 'ctrl+r swap']], 0, [], ['|', '|  up/down move - space toggle - ctrl+a everything - ctrl+r swap - enter confirm']];
+    yield 'blank all and invert labels drop their segments' => ['multiselect', FALSE, ['labels' => ['legend_all' => '', 'legend_invert' => '']], 0, [], ['|', '|  up/down move - space toggle - enter confirm']];
+    yield 'back key replaces all' => ['multiselect', FALSE, ['back_key' => 'ctrl-a'], 0, [], ['|', '|  up/down move - space toggle - ctrl+r invert - enter confirm']];
+    yield 'back key replaces invert' => ['multiselect', FALSE, ['back_key' => 'ctrl-r'], 0, [], ['|', '|  up/down move - space toggle - ctrl+a all - enter confirm']];
+    yield 'back key turned off' => ['multiselect', FALSE, ['back_key' => ''], 0, [], ['|', '|  up/down move - space toggle - ctrl+a all - ctrl+r invert - enter confirm']];
     yield 'every label blank draws nothing' => ['text', FALSE, ['labels' => ['legend_enter' => '']], 0, [], []];
     yield 'symbols override' => ['select', FALSE, ['symbols_ascii' => ['legend_vertical' => 'j/k', 'legend_separator' => '/']], 0, [], ['|', '|  j/k move / enter confirm']];
     yield 'control characters are neutralized' => ['text', FALSE, ['labels' => ['legend_enter' => "enter\033[31m\tconfirm"]], 0, [], ['|', '|  enter confirm']];
-    yield 'wraps to the width' => ['multiselect', FALSE, ['width' => 24], 0, [], ['|', '|  up/down move - space', '|  toggle - enter', '|  confirm']];
+    yield 'wraps to the width' => ['multiselect', FALSE, ['width' => 24], 0, [], ['|', '|  up/down move - space', '|  toggle - ctrl+a all -', '|  ctrl+r invert - enter', '|  confirm']];
   }
 
   /**
@@ -135,8 +140,8 @@ final class PromptyLegendTest extends PromptyTestCase {
     yield 'text nested' => [$text, self::STEP_AT_DEPTH, "|  |  pear tart█\n|  |  \n|  |  enter confirm\n|  |  \n"];
     yield 'select' => [$select, [], "|  ( ) Dessert\n|\n|  up/down move - enter confirm\n|\n"];
     yield 'select nested' => [$select, self::STEP_AT_DEPTH, "|  |    ( ) Dessert\n|  |  \n|  |  up/down move - enter confirm\n|  |  \n"];
-    yield 'multiselect' => [$multiselect, [], "|  [ ] Herbs\n|\n|  up/down move - space toggle - enter confirm\n|\n"];
-    yield 'multiselect nested' => [$multiselect, self::STEP_AT_DEPTH, "|  |    [ ] Herbs\n|  |  \n|  |  up/down move - space toggle - enter confirm\n|  |  \n"];
+    yield 'multiselect' => [$multiselect, [], "|  [ ] Herbs\n|\n|  up/down move - space toggle - ctrl+a all - ctrl+r invert - enter confirm\n|\n"];
+    yield 'multiselect nested' => [$multiselect, self::STEP_AT_DEPTH, "|  |    [ ] Herbs\n|  |  \n|  |  up/down move - space toggle - ctrl+a all - ctrl+r invert - enter confirm\n|  |  \n"];
     yield 'suggest' => [$suggest, [], "|  Onion Soup\n|\n|  type to filter - up/down move - enter confirm\n|\n"];
     yield 'suggest nested' => [$suggest, self::STEP_AT_DEPTH, "|  |    Onion Soup\n|  |  \n|  |  type to filter - up/down move - enter confirm\n|  |  \n"];
     yield 'confirm' => [$confirm, [], "|  (*) Yes / ( ) No\n|\n|  left/right toggle - y/n choose - enter confirm\n|\n"];

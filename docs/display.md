@@ -145,7 +145,7 @@ To show the keys each widget accepts, pass `legend: TRUE` to [`Prompty::configur
 │  ◻ Olives
 │  ◻ Herbs
 │
-│  ↑↓ move · space toggle · enter confirm
+│  ↑↓ move · space toggle · ctrl+a all · ctrl+r invert · enter confirm
 │
 ```
 
@@ -155,7 +155,7 @@ Each widget type lists its own keys:
 |---------------|--------------------------------------------|
 | `text`        | `enter confirm`                            |
 | `select`      | `↑↓ move · enter confirm`                  |
-| `multiselect` | `↑↓ move · space toggle · enter confirm`   |
+| `multiselect` | `↑↓ move · space toggle · ctrl+a all · ctrl+r invert · enter confirm`   |
 | `suggest`     | `type to filter · ↑↓ move · enter confirm` |
 | `confirm`     | `←→ toggle · y/n choose · enter confirm`   |
 | `pause`       | `any key continue`                         |
@@ -163,7 +163,7 @@ Each widget type lists its own keys:
 
 In ASCII mode, the arrows read `up/down` and `left/right`, and a `-` separates the keys. Like the help, the legend shows only while the widget waits for an answer.
 
-In a flow, a step that can [step back](flows.md#step-back-to-an-earlier-step) adds the back key at the end, such as `↑↓ move · enter confirm · ctrl+u back`. The first step that asks a question leaves it out.
+In a flow, a step that can [step back](flows.md#step-back-to-an-earlier-step) adds the back key at the end, such as `↑↓ move · enter confirm · ctrl+u back`. The first step that asks a question leaves it out. When `back_key` is `ctrl-a` or `ctrl-r`, the `multiselect` legend leaves out `ctrl+a all` or `ctrl+r invert`.
 
 To reword the legend, override its `legend_*` [labels](configuration.md#available-options). The arrows come from the `legend_vertical` and `legend_horizontal` symbols, and the separator from `legend_separator`. A label set to `''` removes its key from the legend:
 
