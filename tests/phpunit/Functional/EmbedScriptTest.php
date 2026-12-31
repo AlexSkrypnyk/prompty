@@ -588,7 +588,7 @@ final class EmbedScriptTest extends EmbedTestCase {
     $output = self::$tmp . '/output.php';
 
     foreach ([[$target], [$target, $output]] as $paths) {
-      $this->processRun('php', [self::$root . '/embed.php', ...$paths]);
+      $this->processRun('php', [self::$root . '/dist/embed.php', ...$paths]);
 
       $this->assertProcessFailed();
       $this->assertProcessErrorOutputContains('Error: The script outside the markers declares or imports "' . $expected . '", and the embedded code declares the same name.');

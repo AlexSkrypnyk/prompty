@@ -5,11 +5,12 @@
  * @file
  * Assemble Prompty.php and the files in src/ into a single file.
  *
- * Prompty.php and each file in src/ and its folders open with the same preamble: the
- * strict types declaration and the namespace. The assembled file holds the
- * preamble once, then the declaration of each file: Prompty.php first, then the
- * others by path, with each class after the class it extends. The file header,
- * which no source file holds, replaces the summary of the first class.
+ * Prompty.php and each file in src/ and its folders open with the same
+ * preamble: the strict types declaration and the namespace. The assembled file
+ * holds the preamble once, then the declaration of each file: Prompty.php
+ * first, then the others by path, with each class after the class it extends.
+ * The file header, which no source file holds, replaces the summary of the
+ * first class.
  *
  * A build holds every module, or the ones --edition or --modules names. A
  * class or a method names its module in its docblock, and a class also names
