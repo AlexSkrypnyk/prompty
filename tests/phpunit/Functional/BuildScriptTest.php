@@ -202,6 +202,10 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     yield 'name in 2 folders' => ['Control/PromptyText.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyText {}\n", 'holds more than 1 PromptyText.php'];
 
+    yield 'name without the prefix' => ['Core/Soup.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Soup {}\n", 'Core/Soup.php declares Soup, and a source file has to declare a name that starts with Prompty and matches the name of the file.'];
+
+    yield 'name that differs from the file' => ['Core/PromptySoup.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyStew {}\n", 'Core/PromptySoup.php declares PromptyStew, and a source file has to declare a name'];
+
     yield 'no strict types' => ['Flow/PromptyFlow.php', "<?php\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyFlow {}\n", 'does not open with the preamble'];
 
     yield 'other namespace' => ['Flow/PromptyFlow.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace Other;\n\nclass PromptyFlow {}\n", 'does not open with the preamble'];

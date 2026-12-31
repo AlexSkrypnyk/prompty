@@ -25,7 +25,7 @@ use AlexSkrypnyk\Prompty\Prompty;
 $dish = Prompty::text('Dish name');
 ```
 
-Keep the `use` import inside the markers. The embedded class has no namespace, so an import left outside them collides with the class name and the embedded script fails to compile. The `phpcs` comments silence coding-standard warnings on the minified code.
+Keep the `use` import inside the markers. The embedded classes have no namespace of their own, so your script can't declare or import the same names outside the markers. `embed.php` names each clash and stops before it writes anything. It reads only your script, so check the files your script loads yourself. The `phpcs` comments silence coding-standard warnings on the minified code.
 
 ## Run the embedder
 

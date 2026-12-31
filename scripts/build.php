@@ -49,6 +49,9 @@ define('ENTRY_FILE', 'Prompty.php');
 
 define('VERSION_TOKEN', '__PROMPTY_VERSION__');
 
+// The start of the name of every class in the sources.
+define('NAME_PREFIX', 'Prompty');
+
 define('PREAMBLE', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n");
 
 // The title and the license notice, which open the docblock of the first class.
@@ -183,9 +186,9 @@ function name_bundle(string $assembled): string {
  *
  * @throws \RuntimeException
  *   When a file that has to exist does not, 2 files have the same name, a file
- *   does not open with the preamble, a file does not hold 1 declaration, the
- *   file header has no place, or MODULES does not list the modules the
- *   docblocks name.
+ *   does not open with the preamble, a file does not hold 1 declaration, a
+ *   declaration has a name the build does not accept, the file header has no
+ *   place, or MODULES does not list the modules the docblocks name.
  */
 function assemble(string $source_dir): string {
   $code = [];
@@ -207,6 +210,14 @@ function assemble(string $source_dir): string {
 
     if (count($declarations) !== 1) {
       throw new \RuntimeException(sprintf('%s/%s holds %d declarations, and a source file has to hold 1.', $source_dir, $path, count($declarations)));
+    }
+
+    $name = $declarations[0]['name'];
+
+    // The embedded code has no namespace, so the prefix alone keeps a class
+    // apart from the classes of the script around it.
+    if (!str_starts_with($name, NAME_PREFIX) || $name . '.php' !== $file) {
+      throw new \RuntimeException(sprintf('%s/%s declares %s, and a source file has to declare a name that starts with %s and matches the name of the file.', $source_dir, $path, $name, NAME_PREFIX));
     }
 
     // A name with a backslash is a class of PHP, not of a source file.
