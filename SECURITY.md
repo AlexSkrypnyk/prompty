@@ -107,7 +107,7 @@ The library opens no network connections and runs no input as code. It writes a 
 - Prompty removes the file after the editor exits. It also removes the file when the script exits or fails with a fatal error. A signal that ends PHP, such as `SIGKILL` or `SIGHUP`, leaves the file behind.
 - The saved text goes through the same filter as typed text.
 
-The `path` widget lists the directory of a typed path. When that directory is on a network drive, or the path goes through a link to one, the operating system contacts that server.
+The `path` widget lists the directory of a typed path. The operating system contacts a server when the path is on a network drive or goes through a link to one. On macOS and Linux, it can also do so when the listed directory holds such a link.
 
 `embed.php` is a build-time tool that does more. It reads a class file, minifies it and embeds it in the script you name. Then it runs these commands:
 
