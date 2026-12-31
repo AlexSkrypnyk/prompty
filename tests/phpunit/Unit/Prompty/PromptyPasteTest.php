@@ -243,10 +243,11 @@ final class PromptyPasteTest extends PromptyTestCase {
     // Windows has no Unix domain sockets, and PHP pairs loopback sockets there.
     $sockets = stream_socket_pair(PHP_OS_FAMILY === 'Windows' ? STREAM_PF_INET : STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
     $this->assertIsArray($sockets);
+    [$stream, $sender] = $sockets;
     // A read that waits for a byte the test never sends gives up after this.
-    stream_set_timeout($sockets[0], 5);
+    stream_set_timeout($stream, 5);
 
-    return $sockets;
+    return [$stream, $sender];
   }
 
 }
