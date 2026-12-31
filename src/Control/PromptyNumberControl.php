@@ -76,7 +76,7 @@ class PromptyNumberControl extends PromptyControl {
     $this->step = $step;
 
     if ($this->min > $this->max) {
-      throw new \InvalidArgumentException($this->text->printable(sprintf('Minimum %d for "%s" is above the maximum %d. Use a minimum that is not above the maximum.', $this->min, $label, $this->max)));
+      throw new \InvalidArgumentException($this->text->printable(sprintf('Minimum %d for "%s" is above the maximum of %d.', $this->min, $label, $this->max)));
     }
 
     if ($step < 1) {
@@ -301,14 +301,12 @@ class PromptyNumberControl extends PromptyControl {
       return $this->requiredError();
     }
 
-    $label = match (TRUE) {
-      $this->min === PHP_INT_MIN && $this->max === PHP_INT_MAX => 'number',
-      $this->max === PHP_INT_MAX => 'number_min',
-      $this->min === PHP_INT_MIN => 'number_max',
-      default => 'number_range',
+    return match (TRUE) {
+      $this->min === PHP_INT_MIN && $this->max === PHP_INT_MAX => $this->style->label('number'),
+      $this->max === PHP_INT_MAX => sprintf($this->style->label('number_min'), $this->min),
+      $this->min === PHP_INT_MIN => sprintf($this->style->label('number_max'), $this->max),
+      default => sprintf($this->style->label('number_range'), $this->min, $this->max),
     };
-
-    return strtr($this->style->label($label), ['{min}' => (string) $this->min, '{max}' => (string) $this->max]);
   }
 
   /**

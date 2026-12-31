@@ -140,7 +140,8 @@ final class Prompty {
    *   $output is not a writable stream or a callable, $interactive is a
    *   string other than 'auto', $scroll or $width is negative, $back_key
    *   is not a Ctrl key free for stepping back, or the 'step_total' label or
-   *   a 'limit_*' label is a format sprintf() cannot fill with its values.
+   *   a 'limit_*' or 'number_*' label is a format sprintf() cannot fill with
+   *   its values.
    */
   public static function configure(
     ?array $symbols_unicode = NULL,

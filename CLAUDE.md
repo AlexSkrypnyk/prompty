@@ -127,8 +127,8 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   replays. `PromptyFlowRunner` starts each step on it and reopens the requested
   one, and `PromptyFlowStep` passes it the keys and inputs of a control.
 - **Singleton** - `Prompty::runtime()`, never `new Prompty()`.
-- **Widgets** - `text`, `textarea`, `password`, `number`, `select`, `multiselect`,
-  `suggest`, `confirm`, `pause` and `task` always run and return their answer.
+- **Widgets** - `text`, `textarea`, `password`, `number`, `select`,
+  `multiselect`, `suggest`, `confirm`, `pause` and `task` always run and return their answer.
 - **Tasks** - `PromptyTask` runs 1 task. It takes the runtime and a
   `PromptyStepContext`, then the arguments of `Prompty::task()` in the same
   order. A flow passes the context of the step. `Prompty::task()` passes a
@@ -274,8 +274,7 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   ```
   label, [options], default, [placeholder], description, [hints], [disabled],
   [scroll], [rows], [order], [min], [max], [step], [cancel_on_no], help,
-  discovered,
-  transform, required, validate
+  discovered, transform, required, validate
   ```
 
   Bracketed parameters appear only where they apply: `options` and `scroll`

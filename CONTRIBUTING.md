@@ -298,7 +298,7 @@ The SVGs under `scripts/assets/` are recorded from the playground scripts. Regen
 php scripts/update-assets.php
 ```
 
-The command builds the files in `dist/`, then records 14 scripts in 4 flag variants each, plus the embedded copy of the flow. It runs a few recordings at a time. To record 1 asset again, run `composer build` and pass the asset's filename without `.svg`:
+The command builds the files in `dist/`, then records 15 scripts in 4 flag variants each, plus the embedded copy of the flow. It runs a few recordings at a time. To record 1 asset again, run `composer build` and pass the asset's filename without `.svg`:
 
 ```bash
 composer build

@@ -159,9 +159,9 @@ class PromptyConfig {
     'limit_range' => 'Choose %d to %d.',
     'limit_exact' => 'Choose exactly %d.',
     'number' => 'Enter a whole number.',
-    'number_min' => 'Enter a whole number, {min} or more.',
-    'number_max' => 'Enter a whole number, {max} or less.',
-    'number_range' => 'Enter a whole number from {min} to {max}.',
+    'number_min' => 'Enter a whole number, %d or more.',
+    'number_max' => 'Enter a whole number, %d or less.',
+    'number_range' => 'Enter a whole number from %d to %d.',
     'done' => 'Done',
     'failed' => 'Failed',
     'line' => 'line',
@@ -192,6 +192,9 @@ class PromptyConfig {
     'limit_max' => 'the maximum',
     'limit_range' => 'the minimum and the maximum',
     'limit_exact' => 'the number of options',
+    'number_min' => 'the minimum',
+    'number_max' => 'the maximum',
+    'number_range' => 'the minimum and the maximum',
   ];
 
   /**

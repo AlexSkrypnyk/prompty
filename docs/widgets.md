@@ -272,11 +272,11 @@ When a typed number is outside the limits, the widget stays open and shows a mes
 │
 ```
 
-`number` rejects an empty input too, because `null` already means that the widget was canceled. To show your own message for it, pass [`required`](answers.md#required-answers). To reword the message about the limits, override the `number`, `number_min`, `number_max` and `number_range` [labels](configuration.md#option-keys). Prompty replaces `{min}` and `{max}` in them with the limits:
+`number` rejects an empty input too, because `null` already means that the widget was canceled. To show your own message for it, pass [`required`](answers.md#required-answers). To reword the message about the limits, override the `number`, `number_min`, `number_max` and `number_range` [labels](configuration.md#option-keys). The last 3 are `sprintf()` formats that receive the limits, the minimum first:
 
 ```php
 Prompty::configure(labels: [
-  'number_range' => 'We seat {min} to {max} guests.',
+  'number_range' => 'We seat %d to %d guests.',
 ]);
 ```
 
@@ -692,6 +692,7 @@ The question widgets are `text`, `textarea`, `password`, `number`, `select`, `mu
 | `hints`                           | `select`, `multiselect`   | Draws text under the focused option.              |
 | [`disabled`](#disabled-options)   | `select`, `multiselect`   | Shows options that can't be picked, and why.      |
 | [`min`, `max`](#limit-how-many-options-to-choose) | `multiselect` | Limits how many options the answer has. |
+| [`min`, `max`, `step`](#number)   | `number`                  | Limits the number, and sets the arrow key step.   |
 | `help`                            | Question widgets, `pause` | Draws a usage tip under the input.                |
 | [`default`](answers.md#default-values)      | Question widgets except `password` | Sets the starting answer.                         |
 | [`transform`](answers.md#transform-answers) | Question widgets          | Rewrites the answer before the widget returns it. |

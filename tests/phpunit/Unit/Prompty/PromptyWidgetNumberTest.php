@@ -169,7 +169,7 @@ final class PromptyWidgetNumberTest extends PromptyTestCase {
 
   public function testLabels(): void {
     $r = $this->promptyRun(static function (): mixed {
-      Prompty::configure(labels: ['number_range' => 'Up to {max}, at least {min}!']);
+      Prompty::configure(labels: ['number_range' => 'Up to %2$d, at least %1$d!']);
 
       return Prompty::number('Guests', min: 1, max: 12);
     }, '13' . self::KEY_ENTER . self::KEY_CTRL_C);
@@ -233,7 +233,7 @@ final class PromptyWidgetNumberTest extends PromptyTestCase {
     $range = ['min' => 1, 'max' => 12];
     $discovered = static fn(string $value): string => 'Discovered value "' . $value . '" for "Guests" is not valid. ' . self::RANGE;
 
-    yield 'minimum above maximum' => [['min' => 5, 'max' => 2], 'Minimum 5 for "Guests" is above the maximum 2. Use a minimum that is not above the maximum.'];
+    yield 'minimum above maximum' => [['min' => 5, 'max' => 2], 'Minimum 5 for "Guests" is above the maximum of 2.'];
     yield 'step of zero' => [['step' => 0], 'Step 0 for "Guests" is not valid. Use a step of 1 or more.'];
     yield 'negative step with a discovered value' => [['step' => -1, 'discovered' => 2], 'Step -1 for "Guests" is not valid. Use a step of 1 or more.'];
 
