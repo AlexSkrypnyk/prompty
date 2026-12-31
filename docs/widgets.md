@@ -274,7 +274,7 @@ The limits show under the options while the widget waits:
 │
 ```
 
-- With `max` options checked, a key that would check another one changes nothing and shows `Choose at most 2.` You can still clear an option.
+- A key that would check an option and take the selection above `max` changes nothing and shows `Choose at most 2.` You can still clear an option, and <kbd>Ctrl+R</kbd> works when the inverted selection fits.
 - With fewer than `min` options checked, <kbd>Enter</kbd> shows `Choose at least 1.` and the widget stays open.
 
 The message clears when the selection changes. A `default` with too many or too few options is still pre-checked, and <kbd>Enter</kbd> rejects it.

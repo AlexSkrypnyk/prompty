@@ -579,8 +579,8 @@ final class Prompty {
    *   The fewest options to accept, or NULL for no limit. The limits are drawn
    *   below the options, and checked after $required and before $validate.
    * @param int|null $max
-   *   The most options to accept, or NULL for no limit. With this many
-   *   checked, a key that would check another one shows a message instead.
+   *   The most options to accept, or NULL for no limit. A key that would check
+   *   an option and exceed it shows a message instead.
    * @param string $help
    *   Optional help rendered below the options while the widget is active.
    * @param mixed $discovered

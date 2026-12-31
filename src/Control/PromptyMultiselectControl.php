@@ -275,7 +275,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    *   The answer.
    */
   #[\Override]
-  protected function limitError(mixed $answer): ?string {
+  protected function limitError(#[\SensitiveParameter] mixed $answer): ?string {
     $count = count($answer);
 
     if ($count < $this->min) {
