@@ -189,6 +189,20 @@ abstract class PromptyControl {
   abstract protected function press(string $key): bool;
 
   /**
+   * Applies pasted text, which never submits the answer.
+   *
+   * @param string $text
+   *   The text as the terminal sent it.
+   *
+   * @return bool
+   *   Whether the control has to be drawn again. FALSE by default, since only
+   *   a control that takes text accepts a paste.
+   */
+  protected function paste(string $text): bool {
+    return FALSE;
+  }
+
+  /**
    * Applies the transform to an input.
    *
    * @param T $input
@@ -363,7 +377,12 @@ abstract class PromptyControl {
         return NULL;
       }
 
-      if ($this->isSubmitted($key)) {
+      if ($key === 'paste') {
+        if (!$this->paste($this->reader->pasted())) {
+          continue;
+        }
+      }
+      elseif ($this->isSubmitted($key)) {
         $input = $this->input();
         $answer = $this->transformed($input);
         $this->error = $this->check($answer);

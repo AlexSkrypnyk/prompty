@@ -6,6 +6,7 @@ namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\PromptyOutput;
 use AlexSkrypnyk\Prompty\PromptyTaskStreams;
+use AlexSkrypnyk\Prompty\PromptyTerminal;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -103,6 +104,47 @@ final class PromptyTaskStreamsTest extends PromptyTestCase {
 
     $this->assertSame(['Butter rubbed in'], $lines);
     $this->assertSame("\033[?25h", $written, 'The cursor is shown once no stream is open.');
+  }
+
+  /**
+   * Tests that the paste mode adds nothing to a stream of echoed output.
+   *
+   * The mode goes to STDOUT, which this process can't capture, so
+   * NestedSessionTest checks that it reaches the terminal.
+   */
+  public function testPasteModeIsNotStreamedFromEcho(): void {
+    $runtime = $this->promptyRuntime($this->createInstance());
+    $streams = new PromptyTaskStreams($runtime->output);
+    $lines = [];
+
+    $this->captureOutput(static function () use ($runtime, $streams, &$lines): void {
+      $index = $streams->startStream(NULL, FALSE, static fn(string $line): null => NULL);
+      $runtime->output->write(PromptyTerminal::PASTE_ON);
+      $runtime->output->write("Butter rubbed in\n");
+      $runtime->output->write(PromptyTerminal::PASTE_OFF);
+      $lines = $streams->endStream($index);
+    });
+
+    $this->assertSame(['Butter rubbed in'], $lines);
+  }
+
+  /**
+   * Tests that the paste mode reaches the target and not the stream.
+   */
+  public function testPasteModeIsNotStreamed(): void {
+    $runtime = $this->promptyRuntime($this->createInstance());
+    $streams = new PromptyTaskStreams($runtime->output);
+    $written = [];
+
+    $index = $streams->startStream(static function (string $chunk) use (&$written): void {
+      $written[] = $chunk;
+    }, FALSE, static fn(string $line): null => NULL);
+    $runtime->output->write(PromptyTerminal::PASTE_ON);
+    $runtime->output->write("Butter rubbed in\n");
+    $runtime->output->write(PromptyTerminal::PASTE_OFF);
+
+    $this->assertSame(['Butter rubbed in'], $streams->endStream($index));
+    $this->assertSame([PromptyTerminal::PASTE_ON, PromptyTerminal::PASTE_OFF], $written);
   }
 
   public static function dataProviderCursorIsNotStreamed(): \Iterator {

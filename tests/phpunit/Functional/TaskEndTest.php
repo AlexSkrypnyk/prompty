@@ -162,6 +162,11 @@ final class TaskEndTest extends FunctionalTestCase {
     $this->assertStringContainsString(sprintf("[process ended]\nExit code: %d\nRestored: yes\nEXITED\n", $exit_code), $stdout);
     $this->assertGreaterThan(strrpos($stdout, "\033[?25l"), strrpos($stdout, "\033[?25h"), 'The cursor is still hidden.');
 
+    if (in_array('--flow', $arguments, TRUE)) {
+      $this->assertPasteModeOff($stdout);
+      $this->assertLessThan(strpos($stdout, 'Preparing the order'), strpos($stdout, "\033[?2004l"), 'The paste mode is on while the task runs.');
+    }
+
     $plain = $this->stripAnsi($stdout);
     $offset = 0;
 

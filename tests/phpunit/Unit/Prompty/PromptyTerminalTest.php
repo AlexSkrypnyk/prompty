@@ -26,6 +26,12 @@ final class PromptyTerminalTest extends PromptyTestCase {
 
   protected const string RAW = 'stty -echo -icanon -isig -ixon -iexten min 1 time 0';
 
+  protected const string SHOW = "\033[?25h";
+
+  protected const string PASTE_ON = "\033[?2004h";
+
+  protected const string PASTE_OFF = "\033[?2004l";
+
   /**
    * The commands run and the bytes written, in order.
    *
@@ -44,11 +50,11 @@ final class PromptyTerminalTest extends PromptyTestCase {
     $this->assertFalse($terminal->isActive());
     $this->assertTrue($terminal->begin(TRUE));
     $this->assertTrue($terminal->isActive());
-    $this->assertSame(['stty -g', "\033[?25l", self::RAW], $this->log->exchangeArray([]));
+    $this->assertSame(['stty -g', "\033[?25l", self::PASTE_ON, self::RAW], $this->log->exchangeArray([]));
 
     $terminal->finish();
     $this->assertFalse($terminal->isActive());
-    $this->assertSame(['stty cooked', "\033[?25h"], $this->log->exchangeArray([]));
+    $this->assertSame(['stty cooked', self::PASTE_OFF, self::SHOW], $this->log->exchangeArray([]));
 
     $this->assertTrue($terminal->begin(TRUE), 'A finished session can begin again.');
   }
@@ -94,7 +100,7 @@ final class PromptyTerminalTest extends PromptyTestCase {
     $terminal->resume();
 
     $this->assertTrue($terminal->isActive());
-    $this->assertSame(['stty cooked', self::RAW], $this->log->getArrayCopy());
+    $this->assertSame(['stty cooked', self::PASTE_OFF, self::PASTE_ON, self::RAW], $this->log->getArrayCopy());
   }
 
   /**
@@ -110,7 +116,7 @@ final class PromptyTerminalTest extends PromptyTestCase {
     $this->assertFalse($terminal->begin(FALSE), 'A session that reads no keys leaves the terminal suspended.');
     $this->assertTrue($terminal->begin(TRUE));
     $this->assertFalse($terminal->begin(TRUE));
-    $this->assertSame([self::RAW], $this->log->exchangeArray([]));
+    $this->assertSame([self::PASTE_ON, self::RAW], $this->log->exchangeArray([]));
 
     if ($has_failed) {
       $terminal->restore();
@@ -118,14 +124,14 @@ final class PromptyTerminalTest extends PromptyTestCase {
 
     $terminal->finish();
     $this->assertTrue($terminal->isActive());
-    $this->assertSame(['stty cooked'], $this->log->exchangeArray([]));
+    $this->assertSame(['stty cooked', self::PASTE_OFF], $this->log->exchangeArray([]));
 
     $terminal->resume();
-    $this->assertSame([self::RAW], $this->log->exchangeArray([]));
+    $this->assertSame([self::PASTE_ON, self::RAW], $this->log->exchangeArray([]));
 
     $terminal->finish();
     $this->assertFalse($terminal->isActive());
-    $this->assertSame(['stty cooked', "\033[?25h"], $this->log->getArrayCopy());
+    $this->assertSame(['stty cooked', self::PASTE_OFF, self::SHOW], $this->log->getArrayCopy());
   }
 
   public static function dataProviderSessionInsideSuspendedOne(): \Iterator {
@@ -143,7 +149,7 @@ final class PromptyTerminalTest extends PromptyTestCase {
     $this->assertSame([], $this->log->getArrayCopy());
 
     $terminal->resume();
-    $this->assertSame([self::RAW], $this->log->getArrayCopy());
+    $this->assertSame([self::PASTE_ON, self::RAW], $this->log->getArrayCopy());
   }
 
   #[Group('module:tasks')]
@@ -161,7 +167,7 @@ final class PromptyTerminalTest extends PromptyTestCase {
       });
     });
 
-    $this->assertSame(['stty cooked', 'inner action', 'outer action', self::RAW], $this->log->getArrayCopy());
+    $this->assertSame(['stty cooked', self::PASTE_OFF, 'inner action', 'outer action', self::PASTE_ON, self::RAW], $this->log->getArrayCopy());
   }
 
   /**
@@ -191,7 +197,7 @@ final class PromptyTerminalTest extends PromptyTestCase {
     // What the shutdown function calls when the action ends the script.
     $this->callProtected($terminal, 'release');
 
-    $this->assertSame(['stty cooked', "\033[?25h"], $this->log->getArrayCopy());
+    $this->assertSame(['stty cooked', self::SHOW], $this->log->getArrayCopy());
   }
 
   public function testRestoreKeepsTheSessionAndRunsOnce(): void {
@@ -204,11 +210,16 @@ final class PromptyTerminalTest extends PromptyTestCase {
     $terminal->restore();
     $terminal->finish();
 
-    $this->assertSame(['stty cooked', "\033[?25h"], $this->log->getArrayCopy());
+    $this->assertSame(['stty cooked', self::PASTE_OFF, self::SHOW], $this->log->getArrayCopy());
   }
 
-  public function testTargetThatThrowsLeavesTheTerminalAlone(): void {
-    $terminal = $this->createTerminal('cooked', static fn(string $chunk): never => throw new \RuntimeException('Printer is out of paper'));
+  #[DataProvider('dataProviderTargetThatThrowsLeavesTheTerminalAlone')]
+  public function testTargetThatThrowsLeavesTheTerminalAlone(string $rejected): void {
+    $terminal = $this->createTerminal('cooked', static function (string $chunk) use ($rejected): void {
+      if ($chunk === $rejected) {
+        throw new \RuntimeException('Printer is out of paper');
+      }
+    });
 
     try {
       $terminal->begin(TRUE);
@@ -220,6 +231,35 @@ final class PromptyTerminalTest extends PromptyTestCase {
 
     $this->assertFalse($terminal->isActive());
     $this->assertSame(['stty -g'], $this->log->getArrayCopy());
+  }
+
+  public static function dataProviderTargetThatThrowsLeavesTheTerminalAlone(): \Iterator {
+    yield 'hiding the cursor' => ["\033[?25l"];
+    yield 'turning the paste mode on' => [self::PASTE_ON];
+  }
+
+  /**
+   * Tests that a target can't stop the settings from being restored.
+   */
+  public function testTargetThatThrowsOnTheWayOutRestoresTheSettings(): void {
+    $terminal = $this->createTerminal('cooked', static function (string $chunk): void {
+      if ($chunk === self::PASTE_OFF) {
+        throw new \RuntimeException('Printer is out of paper');
+      }
+    });
+    $terminal->begin(TRUE);
+    $this->log->exchangeArray([]);
+
+    try {
+      $terminal->suspend();
+      $this->fail('The target did not throw.');
+    }
+    catch (\RuntimeException) {
+      $this->assertSame(['stty cooked'], $this->log->exchangeArray([]));
+    }
+
+    $terminal->finish();
+    $this->assertSame(['stty cooked'], $this->log->getArrayCopy());
   }
 
   public function testSttyReadsStdin(): void {

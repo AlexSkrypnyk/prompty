@@ -91,8 +91,7 @@ class PromptyInputBuffer {
     $typed = $this->typedCharacter($key);
 
     if ($typed !== NULL) {
-      [$this->before, $this->after] = $this->isDefaultUntouched ? [$typed, ''] : [$this->before . $typed, $this->after];
-      $this->isDefaultUntouched = FALSE;
+      $this->insert($typed);
 
       return TRUE;
     }
@@ -130,6 +129,38 @@ class PromptyInputBuffer {
     $this->isDefaultUntouched = FALSE;
 
     return FALSE;
+  }
+
+  /**
+   * Inserts pasted text as 1 printable line, without its trailing newlines.
+   *
+   * @param string $text
+   *   The text as the terminal sent it.
+   *
+   * @return bool
+   *   TRUE when there was text to insert.
+   */
+  public function paste(string $text): bool {
+    $text = $this->text->printable(rtrim($text, "\r\n"));
+
+    if ($text === '') {
+      return FALSE;
+    }
+
+    $this->insert($text);
+
+    return TRUE;
+  }
+
+  /**
+   * Inserts text at the cursor, or in place of an untouched default.
+   *
+   * @param string $text
+   *   The text.
+   */
+  protected function insert(string $text): void {
+    [$this->before, $this->after] = $this->isDefaultUntouched ? [$text, ''] : [$this->before . $text, $this->after];
+    $this->isDefaultUntouched = FALSE;
   }
 
   /**

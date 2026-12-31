@@ -76,6 +76,17 @@ $create = fn(): PromptyFlow => match ($scenario) {
 
       exit(0);
     }),
+  'fatal' => Prompty::flow()
+    ->text('dish', 'Dish name', description: $asked)
+    ->text('sauce', 'Sauce', default: function () use ($finish): string {
+      register_shutdown_function($finish);
+      ini_set('memory_limit', '32M');
+
+      return str_repeat('Onion soup ', 10000000);
+    }),
+  'paste' => Prompty::flow()
+    ->text('note', 'Kitchen note', description: $asked)
+    ->confirm('send', 'Send order?', default: FALSE, description: $asked),
   default => throw new \InvalidArgumentException('Pass a known --scenario.'),
 };
 

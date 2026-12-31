@@ -23,9 +23,19 @@ class PromptyKeyReader {
   protected const ESCAPE_TIMEOUT = 50000;
 
   /**
+   * What a terminal sends after pasted text.
+   */
+  protected const PASTE_END = "\033[201~";
+
+  /**
    * Holds the input stream, which can be replaced between 2 reads.
    */
   protected PromptyRuntime $runtime;
+
+  /**
+   * The text of the last paste, as the terminal sent it.
+   */
+  protected string $pasted = '';
 
   /**
    * Constructs a key reader.
@@ -42,16 +52,17 @@ class PromptyKeyReader {
    *
    * A stream that is exhausted or cannot be read yields 'eof', which ends the
    * control instead of being retried. Any other control byte from 0x01 to
-   * 0x1A reads as 'ctrl-a' to 'ctrl-z'.
+   * 0x1A reads as 'ctrl-a' to 'ctrl-z'. A whole paste reads as 'paste', and
+   * pasted() returns its text.
    *
    * @return string
    *   The key name.
    */
   public function readKey(): string {
     $stream = $this->runtime->input() ?? STDIN;
-    $char = fread($stream, 1);
+    $char = $this->readByte($stream);
 
-    if ($char === FALSE || $char === '') {
+    if ($char === '') {
       return 'eof';
     }
 
@@ -68,6 +79,16 @@ class PromptyKeyReader {
   }
 
   /**
+   * Returns the text of the last paste.
+   *
+   * @return string
+   *   The bytes the terminal sent, control characters included.
+   */
+  public function pasted(): string {
+    return $this->pasted;
+  }
+
+  /**
    * Reads the rest of an escape sequence and returns the key it encodes.
    *
    * A terminal sends a cursor key as ESC followed by a CSI ('[') or SS3 ('O')
@@ -80,8 +101,8 @@ class PromptyKeyReader {
    * @return string
    *   'up', 'down', 'right', 'left', 'home' or 'end' for a cursor key,
    *   'delete' for the Delete key, 'word-left', 'word-right' or
-   *   'word-backspace' for a key that edits by word, 'escape' for the Escape
-   *   key, or 'unknown' for any other sequence.
+   *   'word-backspace' for a key that edits by word, 'paste' for a paste,
+   *   'escape' for the Escape key, or 'unknown' for any other sequence.
    */
   protected function readEscapeSequence($stream): string {
     $sequence = '';
@@ -133,8 +154,74 @@ class PromptyKeyReader {
       // The number after ';' is the modifier: 3 or 9 for Alt, 5 for Ctrl.
       'alt-D', '1;3D', '1;5D', '1;9D' => 'word-left',
       'alt-C', '1;3C', '1;5C', '1;9C' => 'word-right',
+      // A paste can follow an Escape press at once.
+      '200~', 'alt-200~' => $this->readPaste($stream),
       default => 'unknown',
     };
+  }
+
+  /**
+   * Reads pasted text up to the marker that ends it.
+   *
+   * Waits for the marker without a timeout, so the rest of a slow paste is
+   * never read as keys. The end of the stream also ends the paste.
+   *
+   * Not every terminal removes an end marker from the text it pastes, so only
+   * the last one of a burst ends the paste. A seekable stream holds all its
+   * keys from the start, and there the first end marker ends the paste.
+   *
+   * @param resource $stream
+   *   The input stream, positioned after the start marker.
+   *
+   * @return string
+   *   'paste'.
+   */
+  protected function readPaste($stream): string {
+    $text = '';
+
+    do {
+      $byte = $this->readByte($stream);
+      $text .= $byte;
+    } while ($byte !== '' && !str_ends_with($text, static::PASTE_END));
+
+    $ahead = '';
+
+    while (!stream_get_meta_data($stream)['seekable'] && ($byte = $this->readSequenceByte($stream)) !== '') {
+      $ahead .= $byte;
+
+      if (str_ends_with($ahead, static::PASTE_END)) {
+        $text .= $ahead;
+        $ahead = '';
+      }
+    }
+
+    // The bytes belong to the next key, which another control can read.
+    $this->runtime->unread = $ahead;
+
+    $this->pasted = str_ends_with($text, static::PASTE_END) ? substr($text, 0, -strlen(static::PASTE_END)) : $text;
+
+    return 'paste';
+  }
+
+  /**
+   * Reads the next byte, waiting until it arrives.
+   *
+   * @param resource $stream
+   *   The input stream.
+   *
+   * @return string
+   *   The byte, or an empty string when the stream has ended.
+   */
+  protected function readByte($stream): string {
+    $unread = $this->runtime->unread;
+
+    if ($unread === '') {
+      return (string) fread($stream, 1);
+    }
+
+    $this->runtime->unread = substr($unread, 1);
+
+    return $unread[0];
   }
 
   /**
@@ -157,11 +244,11 @@ class PromptyKeyReader {
     // Seekable streams such as php://memory are read without a poll: their
     // bytes are all present, and stream_select() rejects a memory stream. A
     // failed poll returns FALSE, not 0, and falls through to the read.
-    if (!stream_get_meta_data($stream)['seekable'] && stream_select($read, $write, $except, 0, static::ESCAPE_TIMEOUT) === 0) {
+    if ($this->runtime->unread === '' && !stream_get_meta_data($stream)['seekable'] && stream_select($read, $write, $except, 0, static::ESCAPE_TIMEOUT) === 0) {
       return '';
     }
 
-    return (string) fread($stream, 1);
+    return $this->readByte($stream);
   }
 
   /**

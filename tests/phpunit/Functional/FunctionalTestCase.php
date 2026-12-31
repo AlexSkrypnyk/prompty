@@ -364,6 +364,17 @@ HEADER;
     return $this->stripAnsi($this->processGet()->getOutput());
   }
 
+  /**
+   * Assert that a script turned the paste mode on, and off again at its end.
+   *
+   * @param string $stdout
+   *   What the script wrote to the terminal.
+   */
+  protected function assertPasteModeOff(string $stdout): void {
+    $this->assertStringContainsString("\033[?2004h", $stdout, 'The paste mode was never on.');
+    $this->assertGreaterThan(strrpos($stdout, "\033[?2004h"), strrpos($stdout, "\033[?2004l"), 'The paste mode is still on.');
+  }
+
   protected function stripAnsi(string $text): string {
     return (string) preg_replace('/\x1b\[[0-9;]*[A-Za-z]|\x1b\[\?[0-9;]*[A-Za-z]/', '', $text);
   }

@@ -4,8 +4,9 @@
  * @file
  * Fixture - a flow whose task reads keys or runs another task in its action.
  *
- * Pass --scenario=<name> to pick what the action does. Prints the terminal mode
- * at each point, whether the original settings are back, then EXITED.
+ * Pass --scenario=<name> to pick what the action does, and --stream to stream
+ * the task. Prints the terminal mode at each point, whether the original
+ * settings are back, then EXITED.
  */
 
 declare(strict_types=1);
@@ -14,7 +15,7 @@ require __DIR__ . '/../../../dist/Prompty.php';
 
 use AlexSkrypnyk\Prompty\Prompty;
 
-$opts = getopt('', ['scenario:']);
+$opts = getopt('', ['scenario:', 'stream']);
 $scenario = isset($opts['scenario']) && is_string($opts['scenario']) ? $opts['scenario'] : '';
 
 $modes = [];
@@ -81,7 +82,7 @@ try {
       $note('after');
 
       return TRUE;
-    })
+    }, stream: isset($opts['stream']))
     ->pause('send', 'Press any key to send the order...', description: function () use ($note): string {
       $note('flow');
 
