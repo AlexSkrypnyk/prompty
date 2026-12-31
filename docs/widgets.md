@@ -342,7 +342,7 @@ The following keys move the focus:
 | <kbd>Page Up</kbd> / <kbd>Page Down</kbd>                | Moves by the number of options shown at once, and stops at the ends. |
 | <kbd>Home</kbd> / <kbd>End</kbd>                         | Moves to the first or last option.                                   |
 
-In a list drawn in full, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> move to the first and last option. To show a long list a few options at a time, pass `scroll`, as described in [Long option lists](display.md#long-option-lists).
+In a list drawn in full, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> move to the first and last option. To show a long list a few options at a time, pass `scroll`, as described in [Long option lists](display.md#long-option-lists). To split a list into named parts, [group the options](#group-options-under-headings).
 
 `options` must hold at least 1 option. An empty `options` throws an `InvalidArgumentException` before the widget draws anything, even when the answer comes from `discovered` or an environment variable:
 
@@ -781,6 +781,51 @@ The help shows only while the widget waits for an answer. The line drawn after a
 ```
 
 Like a description, the help can span several lines.
+
+### Group options under headings
+
+To split the options of a `select` or `multiselect` into named parts, nest them in `options`. The key of each nested array becomes a heading:
+
+```php
+Prompty::select('Dish',
+  options: [
+    'Mains' => ['stew' => 'Lentil Stew', 'omelette' => 'Herb Omelette'],
+    'Desserts' => ['tart' => 'Pear Tart', 'compote' => 'Plum Compote'],
+  ],
+);
+```
+
+Headings draw bold, and the focus skips them:
+
+```text
+◇  Dish
+│
+│  Mains
+│❯ ● Lentil Stew
+│  ○ Herb Omelette
+│  Desserts
+│  ○ Pear Tart
+│  ○ Plum Compote
+│
+```
+
+The answer is the option key, such as `'tart'`. Pass the same key in `default`, `discovered`, `hints` and `disabled`, without the heading.
+
+You can mix grouped and ungrouped options. An ungrouped option that follows a group has a blank row above it. Groups can't hold other groups.
+
+Use each option key only once in the whole list. A repeated key throws an `InvalidArgumentException` before the widget draws anything:
+
+```text
+Option "tart" for "Dish" is declared twice. Use each option key only once, also across groups.
+```
+
+An empty group throws one too:
+
+```text
+Group "Mains" for "Dish" has no options. Provide at least one option in each group.
+```
+
+[Long option lists](display.md#long-option-lists) shows how headings draw in a list that scrolls.
 
 ### Disabled options
 

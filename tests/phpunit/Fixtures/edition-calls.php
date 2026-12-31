@@ -41,11 +41,11 @@ if (Prompty::has('number')) {
 }
 
 if (Prompty::has('select')) {
-  $answers['select'] = Prompty::select('Course', options: $options, default: 'main', hints: ['dessert' => 'Served last.'], disabled: ['starter' => 'Sold out'], scroll: 2);
+  $answers['select'] = Prompty::select('Course', options: ['Menu' => $options], default: 'main', hints: ['dessert' => 'Served last.'], disabled: ['starter' => 'Sold out'], scroll: 2);
 }
 
 if (Prompty::has('multiselect')) {
-  $answers['multiselect'] = Prompty::multiselect('Extras', options: ['bread' => 'Bread', 'olives' => 'Olives', 'herbs' => 'Herbs'], default: ['herbs'], order: fn(string $a, string $b): int => strcmp($b, $a), min: 1, max: 2, required: 'Pick one');
+  $answers['multiselect'] = Prompty::multiselect('Extras', options: ['bread' => 'Bread', 'Cold' => ['olives' => 'Olives', 'herbs' => 'Herbs']], default: ['herbs'], order: fn(string $a, string $b): int => strcmp($b, $a), min: 1, max: 2, required: 'Pick one');
 }
 
 if (Prompty::has('suggest')) {

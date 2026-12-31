@@ -47,6 +47,20 @@ abstract class PromptyOptionsControl extends PromptyControl {
   protected array $optionLabels = [];
 
   /**
+   * The heading of each option as drawn, or '' for none, in order.
+   *
+   * @var list<string>
+   */
+  protected array $headings = [];
+
+  /**
+   * The number of the group of each option, or 0 for none, in order.
+   *
+   * @var list<int>
+   */
+  protected array $groups = [];
+
+  /**
    * The hint of each option, or '' for none, in order.
    *
    * @var list<string>
@@ -88,6 +102,8 @@ abstract class PromptyOptionsControl extends PromptyControl {
     $rows = [];
 
     foreach (array_slice($this->optionLabels, $this->first, $visible, TRUE) as $index => $label) {
+      array_push($rows, ...$this->headingLines($index, $index === $this->first));
+
       $marker = isset($this->disabled[$index]) ? $this->style->mark('disabled', 'dim') . ' ' : $this->marker($index);
       $text = $this->isHighlighted($index) ? $label : $this->style->color($label . ($this->disabled[$index] ?? ''), 'dim');
       $gutter = $prefix . $this->pointer($index === $this->focused) . $marker;
@@ -104,10 +120,12 @@ abstract class PromptyOptionsControl extends PromptyControl {
     }
 
     // Both rows are drawn while the list is windowed, blank on a side with
-    // nothing hidden, so the control keeps its height as the window moves.
+    // nothing hidden, and blank rows take the place of headings outside the
+    // window, so the control keeps its height as the window moves.
     return [
       $this->hiddenLine('scroll_up', $this->first),
       ...$rows,
+      ...array_fill(0, $this->headingPadding(), $prefix),
       $this->hiddenLine('scroll_down', $count - $this->first - $visible),
     ];
   }
@@ -176,6 +194,54 @@ abstract class PromptyOptionsControl extends PromptyControl {
    */
   protected function hiddenLine(string $symbol, int $hidden): string {
     return $this->prefix() . ($hidden > 0 ? $this->pointer(FALSE) . $this->style->more($symbol, $hidden) : '');
+  }
+
+  /**
+   * Renders the heading above an option.
+   *
+   * The first option of a window repeats the heading of its group. An option
+   * outside a group has a blank row above it when it follows a group.
+   *
+   * @param int $index
+   *   The index of the option.
+   * @param bool $is_first
+   *   Whether the option is the first one in the window.
+   *
+   * @return list<string>
+   *   The rows, or an empty list when the option has none above it.
+   */
+  protected function headingLines(int $index, bool $is_first): array {
+    if (($this->groups[$index] ?? 0) === ($is_first ? 0 : $this->groups[$index - 1] ?? 0)) {
+      return [];
+    }
+
+    $prefix = $this->prefix();
+    $gutter = $prefix . $this->pointer(FALSE);
+
+    return $this->headings[$index] === '' ? [$prefix] : $this->text->wrap($gutter, $this->style->color($this->headings[$index], 'bold'), $gutter);
+  }
+
+  /**
+   * Counts the rows that the headings of the window leave unused.
+   *
+   * @return int
+   *   The difference to the window whose headings take the most rows.
+   */
+  protected function headingPadding(): int {
+    $offset = $this->visibleCount() - 1;
+    $tops = [];
+    $sums = [];
+
+    foreach (array_keys($this->optionLabels) as $index) {
+      $rows = count($this->headingLines($index, FALSE));
+      $sums[] = ($sums[$index - 1] ?? 0) + $rows;
+      // An option without a heading of its own repeats the one before it.
+      $tops[] = ($this->groups[$index] ?? 0) === 0 ? 0 : ($rows ?: $tops[$index - 1]);
+    }
+
+    $totals = array_map(static fn(int $first): int => $tops[$first] + $sums[$first + $offset] - $sums[$first], range(0, count($tops) - $offset - 1));
+
+    return max($totals) - $totals[$this->first];
   }
 
   /**
@@ -281,20 +347,43 @@ abstract class PromptyOptionsControl extends PromptyControl {
   }
 
   /**
-   * Takes the options, their hints and the scroll size.
+   * Takes the options and their hints.
    *
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
+   * @param array<int|string, string|array<int|string, string>> $options
+   *   Map of option key to display label, or of heading to such a map.
    * @param array<int|string, string> $hints
    *   Map of option key to hint.
-   * @param int|null $scroll
-   *   The options to draw at once, or NULL for the configured number.
+   *
+   * @throws \InvalidArgumentException
+   *   When $options or a group is empty, or a key is declared twice.
    */
-  protected function setOptions(array $options, array $hints, ?int $scroll): void {
-    $this->options = $options;
-    $this->optionLabels = array_map($this->text->printable(...), array_values($options));
+  protected function setOptions(array $options, array $hints): void {
+    $this->assertDeclaredOptions($options);
+    $group = 0;
+
+    foreach ($options as $key => $entry) {
+      $is_group = is_array($entry);
+      $heading = $is_group ? $this->text->printable((string) $key) : '';
+
+      if ($entry === []) {
+        throw new \InvalidArgumentException($this->text->printable(sprintf('Group "%s" for "%s" has no options. Provide at least one option in each group.', $key, $this->label)));
+      }
+
+      $group += (int) $is_group;
+
+      foreach ($is_group ? $entry : [$key => $entry] as $option => $label) {
+        if (isset($this->options[$option])) {
+          throw new \InvalidArgumentException($this->text->printable(sprintf('Option "%s" for "%s" is declared twice. Use each option key only once, also across groups.', $option, $this->label)));
+        }
+
+        $this->options[$option] = $label;
+        $this->optionLabels[] = $this->text->printable($label);
+        $this->headings[] = $heading;
+        $this->groups[] = $is_group ? $group : 0;
+      }
+    }
+
     $this->hints = array_map(static fn(string $key): string => $hints[$key] ?? '', $this->optionKeys());
-    $this->scroll = $this->resolveScroll($scroll);
   }
 
   /**
@@ -319,8 +408,8 @@ abstract class PromptyOptionsControl extends PromptyControl {
   /**
    * Rejects a control declared without options.
    *
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
+   * @param array<mixed> $options
+   *   The options.
    *
    * @throws \InvalidArgumentException
    *   When $options is empty.

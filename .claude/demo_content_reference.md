@@ -125,6 +125,7 @@ Use these exact labels, keys, values, hints and help lines. Keys are lowercase s
 - Key: `special`
 - Options: `tart` => `Pear Tart`, `soup` => `Onion Soup`, `stew` => `Lentil Stew`, `omelette` => `Herb Omelette`
 - Description: `Chosen from the specials board.`
+- Under headings: `Mains` => `stew`, `omelette`, and `Desserts` => `tart`, `compote` => `Plum Compote`
 
 ### Course (select)
 
@@ -193,6 +194,7 @@ Use these exact labels, keys, values, hints and help lines. Keys are lowercase s
 - Description: `Set out for the order.`
 - Default: `['honey', 'pear']`
 - Scroll: `4`
+- Under headings: `Extras` => `bread`, `olives`, `herbs`, and `Fruits` => `apple`, `pear`
 
 ### Dish (suggest)
 

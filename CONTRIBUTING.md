@@ -220,7 +220,7 @@ The [`playground/`](playground) directory holds runnable demos. Each filename st
 | `06-answers-validate.php`      | `validate` and `required` rejecting answers, in widgets and a flow.                        |
 | `06-answers-transform.php`     | A transform rewriting each widget's answer, and a wrong return type.                       |
 | `06-answers-control-chars.php` | What a control character in a value draws as.                                              |
-| `07-display.php`               | Long lists shown a few options at a time, then the key legend under each widget.           |
+| `07-display.php`               | Long lists shown a few options at a time, 1 with headings, then the key legend.            |
 | `08-config.php`                | What `configure()` accepts, how a flow adds to it, what it turns down.                     |
 | `09-bundles.php`               | The bundles in `dist/`: pick some, and answer the same questions in each one.              |
 | `09-bundles-questions.php`     | 1 order with 3 questions, a task and a table, asked with any class file.                   |
