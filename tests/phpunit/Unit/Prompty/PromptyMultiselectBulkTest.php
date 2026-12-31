@@ -129,7 +129,7 @@ final class PromptyMultiselectBulkTest extends PromptyTestCase {
     $r = $this->promptyRun(fn(): mixed => Prompty::flow()
       ->multiselect('extras', 'Extras', options: self::EXTRAS)
       ->multiselect('sides', 'Sides', options: self::EXTRAS)
-      ->run(back_key: $back_key, unicode: FALSE),
+      ->run(unicode: FALSE, back_key: $back_key),
       // On the first step the key does nothing. On the second it reopens the
       // first.
       $byte . self::KEY_ENTER . $byte . self::KEY_SPACE . self::KEY_ENTER . self::KEY_ENTER);
