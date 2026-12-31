@@ -4,7 +4,7 @@ Use this page to check the Prompty code in a script against a release. It also h
 
 ## The start marker
 
-Embedded code sits on 1 line that's too long to review in a diff, so `embed.php` records what it embedded and can check it later. Embedding writes 6 attributes into the start marker line:
+Embedded code is too long to review in a diff, so `embed.php` can check it for you. Embedding records what it wrote as 6 attributes on the start marker line:
 
 ```php
 // @embed-start class=Prompty version=2.0.0 mode=min modules=base,tasks,table-box sha256=f9a6c847...d278f embedder=46232669...8a747
@@ -37,7 +37,7 @@ php embed.php --check my-script.php --sums SHA256SUMS
 
 `--check` compares `embed.php` and `Prompty.php` with `SHA256SUMS`. When both match, it builds the code again from the mode and the modules in the marker, and compares it with the embedded code byte by byte. A rebuild works for any set of modules. If `Prompty.php` is in another directory, point `--source` at it.
 
-`--check` prints `OK` or `FAIL` for each comparison, and exits with `1` when any comparison fails. Without `--sums`, it also prints `NOT VERIFIED AGAINST A RELEASE`. It reads Windows line endings as Unix ones.
+`--check` prints `OK` or `FAIL` for each comparison. It exits with `0` when all of them pass and with `1` when any fails. Without `--sums`, it also prints `NOT VERIFIED AGAINST A RELEASE`. It reads Windows line endings as Unix ones.
 
 ## Snippets for your repository
 
@@ -182,4 +182,4 @@ A job for the workflow that tests your pull requests. It downloads the Prompty r
           ! php .prompty/embed.php --check .prompty/changed.php --sums .prompty/SHA256SUMS
 ```
 
-The job passes only for a script embedded from a release. Re-embed from the release you want to pin, and commit the new marker line with it. Copy this job again when you re-embed from 2.0 or later: earlier versions of it don't download `Prompty.php`, which the check needs.
+The job passes only for a script embedded from a release. Re-embed from the release you want to pin, and commit the new marker line with it. If you copied this job before 2.0, copy it again. The older job doesn't download `Prompty.php`, which the check needs.

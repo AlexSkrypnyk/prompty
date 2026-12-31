@@ -1,6 +1,6 @@
 # Output
 
-Use the methods on this page to print messages between your questions and to run work with a visible result. Between questions, Prompty prints notes, tables, boxes and lines you style yourself. It also runs tasks that report their result. Each one draws in the same tree, with the same symbols and colors as the widgets.
+Use the methods on this page to print messages between your questions and to run work with a visible result. Between questions, Prompty prints notes, tables, boxes and lines you style yourself. It also runs tasks that report their result. All of them draw in the same tree as the [widgets](widgets.md), joined by the vertical bar on the left.
 
 ## Notes
 
@@ -29,7 +29,7 @@ Prompty::note("The oven did not reach temperature.\nCheck the fan and try again.
 │
 ```
 
-The type defaults to `info`. A newline starts another line, and a long line wraps with the bar and indent kept. The continuation rows of a line keep its leading spaces, so an indented list stays together. Each type has a `note_<type>` symbol and a `note_<type>` color that you can [configure](configuration.md). A note waits for no answer, so it also prints in [non-interactive mode](answers.md#non-interactive-mode).
+The type defaults to `info`. A newline starts another line, and a long line wraps with the bar and indent kept. Each wrapped row keeps the leading spaces of its line, so an indented list stays together. Each type has a `note_<type>` symbol and a `note_<type>` color that you can [configure](configuration.md). A note waits for no answer, so it also prints in [non-interactive mode](answers.md#non-interactive-mode).
 
 ### Notes in a flow
 
@@ -118,7 +118,7 @@ Prompty::table([
 │
 ```
 
-Each column is as wide as its widest cell. When the table is wider than the terminal, the widest column shrinks 1 column at a time and its cells wrap. A cell is a string, an integer or a float, and a newline in a cell starts another line. A row with fewer cells than the others gets empty cells. Any other row or cell type throws an `InvalidArgumentException`. A table with no rows and no headers prints nothing.
+Each column is as wide as its widest cell. When the table is wider than the terminal, the widest columns shrink until it fits, and their cells wrap. A cell is a string, an integer or a float, and a newline in a cell starts another line. A row with fewer cells than the others gets empty cells. Any other row or cell type throws an `InvalidArgumentException`. A table with no rows and no headers prints nothing.
 
 ### Boxes
 
@@ -147,7 +147,7 @@ Borders are gray, and header cells, section rows and the box title are bold. Bol
 
 ## Style your own lines
 
-To print lines of your own between widgets, style and measure them with the helpers Prompty uses for its own layout. Each one follows the `ansi` setting and `NO_COLOR`. To line up a column of styled dishes:
+To print lines of your own between widgets, style and measure them with the helpers Prompty uses for its own layout. Each one follows the [`ansi` setting and `NO_COLOR`](display.md#unicode-ascii-and-ansi-colors). To line up a column of styled dishes:
 
 ```php
 $dishes = ['Pear tart' => 'Table 4', 'Plum compote' => 'Table 12'];
@@ -208,7 +208,7 @@ $degrees = Prompty::task('Preheating the oven',
 
 ### Task results
 
-An empty `success` or `failure` draws the `done` or `failed` label. When the action returns a list of strings, each string is drawn as a dim detail line under the label.
+Without `success` or `failure`, the result line shows the `done` or `failed` [label](configuration.md#option-keys). When the action returns a list of strings, each string is drawn as a dim detail line under the label.
 
 An exception from the action draws a failure line, and then `task()` rethrows it. The failure line is the exception message, unless you pass `failure`. A `failure` callable receives the exception, so it can reword the message:
 
@@ -240,7 +240,7 @@ $results = Prompty::flow()
   ->run();
 ```
 
-In a flow, the action receives the answers collected so far, with `null` for a skipped step:
+In a flow, the action receives an array of the answers collected so far. The answer of a skipped step is `null`:
 
 ```php
 $results = Prompty::flow()
@@ -252,7 +252,7 @@ $results = Prompty::flow()
   ->run();
 ```
 
-Wrap a built-in function such as `time` in a closure. A built-in function that takes no arguments throws an `ArgumentCountError` when the flow passes it the answers.
+Wrap a built-in function that takes no arguments, such as `time`, in a closure. Passed as is, it throws an `ArgumentCountError`, because the flow calls it with the answers.
 
 ### Streamed output
 
@@ -272,7 +272,7 @@ Prompty::task('Baking the tart',
 );
 ```
 
-On a live terminal, the last 5 lines stay on screen under the label, with a count of the earlier lines. A line still being written, such as a progress meter, updates in place:
+On a live terminal, a window under the label shows the last 5 lines, with a count of the earlier lines. A line still being written, such as a progress meter, updates in place:
 
 ```text
 ◇  Baking the tart
@@ -292,7 +292,7 @@ When the action succeeds, the window collapses into the result line:
 │
 ```
 
-When the action fails or throws, the window expands into every line it wrote, because the cause is usually among them. Without a live terminal, each line is printed once as it arrives.
+When the action fails or throws, the window expands into every line it wrote, so you can look for the cause. Without a live terminal, each line is printed once as it arrives.
 
 Each line is drawn dim and indented on the tree's bar, with its colors kept. A long line wraps with its indent and its own leading spaces kept. In the window, it's cut to 1 row with an ellipsis. A line redrawn with carriage returns shows only its last state.
 

@@ -1,12 +1,12 @@
 # Answers
 
-Use this page to answer prompts from environment variables or script values, run a script in CI and check or rewrite an answer before your script receives it.
+Use this page to answer prompts from environment variables, to run a script in CI and to check or rewrite answers.
 
-Each widget takes its answer from the first source that has one: a `discovered:` value, then an environment variable when the widget runs in a flow, then the prompt. In non-interactive mode, the `default` takes the place of the prompt. Whatever its source, the answer then goes through `transform`, `required` and `validate`.
+Each widget takes its answer from the first source that has one: a `discovered:` value, then an environment variable when the widget runs in a flow, then the prompt. In [non-interactive mode](#non-interactive-mode), the `default` takes the place of the prompt. Whatever its source, the answer then goes through `transform`, `required` and `validate`.
 
 ## Where answers come from
 
-A `discovered:` value and an environment variable each skip the prompt. Prompty validates them and the `default` when the widget starts, before it draws, so a mistyped value fails at the widget that reads it.
+A widget with a `discovered:` value or an environment variable skips its prompt. Prompty checks the value, and the `default` too, when the widget starts, so a mistyped value fails at the widget that reads it.
 
 ### Environment variable discovery
 
@@ -42,9 +42,9 @@ Prompty::multiselect('Extras',
 
 The list form keeps each entry whole, so use it to select an option key that contains a comma.
 
-A confirm matches its value against the `truthy` and `falsy` lists, after trimming and ignoring case. The defaults are `1`, `true` and `yes` for yes, and `0`, `false` and `no` for no, so `YES` and `True` both count as yes. A boolean `discovered:` value is taken as is.
+A confirm matches its value against the `truthy` and `falsy` [options](configuration.md#available-options), after trimming and ignoring case. The defaults are `1`, `true` and `yes` for yes, and `0`, `false` and `no` for no, so `YES` and `True` both count as yes. A boolean `discovered:` value is taken as is.
 
-A step key of `dish_name` reads `PROMPTY_DISH_NAME`. A name a shell can export holds only letters, digits and underscores. It doesn't start with a digit. Only a parent process can set a name such as `PROMPTY_DISH-NAME`, as in `env 'PROMPTY_DISH-NAME=x' php your-script.php`. `export` rejects it in bash, zsh and sh. Most `.env` parsers reject it too. `run()` throws an `InvalidArgumentException` for such a step before the first prompt:
+A step key of `dish_name` reads `PROMPTY_DISH_NAME`. A shell can export a name only when it holds letters, digits and underscores and starts with a letter or an underscore. Only a parent process can set a name such as `PROMPTY_DISH-NAME`, as in `env 'PROMPTY_DISH-NAME=x' php your-script.php`. `export` rejects it in bash, zsh and sh. Most `.env` parsers reject it too. `run()` throws an `InvalidArgumentException` for such a step before the first prompt:
 
 ```text
 Step "dish-name" is looked up as the environment variable "PROMPTY_DISH-NAME", which cannot be exported. A variable name may hold only letters, digits and underscores, and may not start with a digit.
@@ -76,7 +76,7 @@ For `select` and `multiselect`, every key in `default` must be a key of `options
 
 ### Non-interactive mode
 
-A script run in CI or with a `--no-interaction` flag has nobody to answer its prompts. Pass `interactive: FALSE`, and every widget answers without reading a key:
+In CI, nobody can answer the prompts of a script. Pass `interactive: FALSE`, and every widget answers without reading a key. The following example does that for a `--no-interaction` flag of the script:
 
 ```php
 // For every widget and flow.
@@ -99,7 +99,7 @@ $results = Prompty::flow()
 
 `configure()` takes `'auto'` too. It checks STDIN when you call it and stores the result, so `Prompty::config()['interactive']` returns `true` or `false`.
 
-Each widget takes the first answer it finds, in this order:
+In this mode, each widget takes the first answer it finds, in this order:
 
 1. The `discovered:` argument
 2. The `PROMPTY_*` variable, inside a flow
@@ -115,13 +115,13 @@ The following table lists the answer each widget gives when its `default` is lef
 | `suggest`     | An empty string, `''`    |
 | `confirm`     | Yes, `true`              |
 
-Each answer matches what <kbd>Enter</kbd> accepts in a terminal before any other key, so a flow answers the same in both modes. For `text` and `suggest`, a blank discovered value takes the `default`.
+Pressing only <kbd>Enter</kbd> in a terminal gives the same answers. For `text` and `suggest`, a blank discovered value takes the `default`.
 
 The checks in [Discovered and default values must be valid answers](#discovered-and-default-values-must-be-valid-answers) still run, so an invalid `default` throws an `InvalidArgumentException`.
 
 Each widget still draws its completed lines, so the output logs every answer. To write that log elsewhere, set the [output target](configuration.md#output-target). The help is left out, and Prompty leaves the terminal settings as they are.
 
-Input is on by default, so a flow without a terminal still cancels at its first prompt.
+The default is `interactive: TRUE`. A flow then cancels at its first prompt when it has no input to read.
 
 ### Discovered and default values must be valid answers
 
@@ -137,7 +137,7 @@ Any other value throws an `InvalidArgumentException` that names the widget, the 
 Discovered value "pudding" for "Course" is not a valid option. Available options: starter, main, dessert.
 ```
 
-The check covers both the `discovered:` argument and the `PROMPTY_*` variable, with or without a terminal. `text` accepts any value, and an empty one falls back to the [default](widgets.md#text).
+The check covers both the `discovered:` argument and the `PROMPTY_*` variable, with or without a terminal. Without `validate` or `required`, `text` accepts any value, and an empty one falls back to the [default](widgets.md#text).
 
 `select` and `multiselect` check `default` against `options` too, and the message names the parameter:
 
@@ -145,11 +145,11 @@ The check covers both the `discovered:` argument and the `PROMPTY_*` variable, w
 Default value "pudding" for "Course" is not a valid option. Available options: starter, main, dessert.
 ```
 
-An empty default is always valid. `''` makes `select` focus the first option, and `[]` makes `multiselect` pre-check nothing. Both checks run when the widget starts, before it draws, so a mistyped key in a CI variable or a script fails at the widget that reads it.
+An empty default is always valid. `''` makes `select` focus the first option, and `[]` makes `multiselect` pre-check nothing. The check against `options` runs before the widget draws.
 
 ### A blank value means no answer was supplied
 
-A blank value is empty or holds only whitespace. An exported variable that was never filled gives one, and so does `DISH="$(some-command)"` when the command prints nothing. A widget with an answer that means "nothing supplied" takes that answer, and the other widgets reject a blank value:
+A blank value is empty or holds only whitespace. An exported variable that was never filled gives one, and so does `DISH="$(some-command)"` when the command prints nothing. Each widget handles a blank value in its own way:
 
 | Widget        | A blank value resolves to                                       |
 |---------------|-----------------------------------------------------------------|
@@ -159,7 +159,7 @@ A blank value is empty or holds only whitespace. An exported variable that was n
 | `select`      | Rejected - one choice has no answer that means "nothing chosen" |
 | `confirm`     | Rejected - yes and no are the only answers                      |
 
-A blank value differs from an unset variable. An unset `PROMPTY_COURSE` opens the prompt. `PROMPTY_COURSE=` fails the same check as any other invalid value, and the message shows the trimmed value:
+A blank value differs from an unset variable. An unset `PROMPTY_COURSE` opens the prompt. For a `select`, `PROMPTY_COURSE=` fails the same check as any other invalid value, and the message shows the trimmed value:
 
 ```text
 Discovered value "" for "Course" is not a valid option. Available options: starter, main, dessert.
@@ -169,7 +169,7 @@ The rule covers both the `discovered:` argument and the `PROMPTY_*` variable.
 
 ## Transform and validate answers
 
-Every widget can rewrite and check its answer before returning it. `transform` runs first, then `required` rejects an empty answer, then `validate` rejects an answer with a message and asks again.
+Every widget can rewrite and check its answer before returning it. `transform` runs first, then `required` rejects an empty answer, then `validate` can reject an answer with a message. In a terminal, the widget then asks again.
 
 ### Transform answers
 
@@ -281,4 +281,4 @@ Discovered value "pear" for "Dish name" is not valid. Name the whole dish, such 
 
 In [non-interactive mode](#non-interactive-mode), the `default` that answers a widget goes through `validate` the same way, and the message opens with `Default value`.
 
-The message shows a `multiselect` answer comma-separated and a `confirm` answer as `true` or `false`. The checks against `options` and the `truthy` and `falsy` lists run first, so `validate` receives only answers the widget accepts.
+The exception message shows a `multiselect` answer comma-separated and a `confirm` answer as `true` or `false`. The checks against `options` and the `truthy` and `falsy` lists run first, so `validate` receives only answers the widget accepts.

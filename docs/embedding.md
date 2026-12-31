@@ -35,7 +35,7 @@ To embed in place, run `embed.php` on your script:
 php embed.php my-script.php
 ```
 
-On the first embed, `embed.php` also adds a [kill switch](#kill-switch), so the script stops after the embedded code unless `SHOULD_PROCEED` is set.
+If the script has no [kill switch](#kill-switch), the first embed adds one after the embedded code. The script then stops there unless the `SHOULD_PROCEED` environment variable is set. To embed without it, pass `--no-killswitch`.
 
 To write the result to a separate file and leave your script unchanged, add an output path:
 
@@ -45,7 +45,7 @@ php embed.php my-script.php dist/my-script.php
 
 ### Payload file and sizes
 
-Before it embeds, `embed.php` writes the code it inserts between the markers to `Prompty.min.payload` beside the output script. With `--compact`, the file is `Prompty.compact.payload`. Open the file to read the code your script will carry. Minifying puts each class on 1 line and removes blank lines. It strips every comment except the [bundle line](installation.md#bundle-line) and the license header, and drops the static analysis tags from that header. Each release ships the [payload of every edition](installation.md#download-from-releases), so you can compare your file's hash with the hash of the released file. The release's filenames include the edition, as in `Prompty.slim.min.payload`. To skip writing the file, pass `--no-payload-file`.
+Before it embeds, `embed.php` writes the code it inserts between the markers to `Prompty.min.payload` beside the output script. With `--compact`, the file is `Prompty.compact.payload`. Open the file to read the code your script will carry. Minifying puts each class on 1 line and removes blank lines. It strips every comment except the [bundle line](installation.md#bundle-line) and the license header, and drops the static analysis tags from that header. Each release ships the [payload of every edition](installation.md#download-from-releases), so you can compare the hash of your payload file with the hash of the released one. The release's filenames include the edition, as in `Prompty.slim.min.payload`. To skip writing the file, pass `--no-payload-file`.
 
 After embedding, `embed.php` prints the embedded modules and the size of each file involved:
 
@@ -141,13 +141,13 @@ Pass at most 1 of `--stdout`, `--payload` and `--check`. `--sums` works only wit
 
 ## Update an embedded script
 
-To update an embedded script to a newer Prompty, replace `Prompty.php` and `embed.php` with the files from the new release, then run `embed.php` again. The marker records the embedder's hash, so a check against the release fails for a script embedded by an older `embed.php`. `embed.php` replaces the code between the markers and leaves everything outside them as it is, so it adds no [kill switch](#kill-switch):
+To update an embedded script to a newer Prompty, replace `Prompty.php` and `embed.php` with the files from the new release, then run `embed.php` again. Replace both files, because a [check against the release](verifying.md) fails for a script embedded by an older `embed.php`. The update replaces only the code between the markers and adds no [kill switch](#kill-switch):
 
 ```bash
 php embed.php my-script.php
 ```
 
-Re-embedding keeps the modules that the start marker lists. To change them, pass `--edition`, `--with` or `--without` again. A marker with no list, as older versions of `embed.php` wrote it, counts as `full`.
+Re-embedding keeps the modules that the start marker lists. To change them, pass `--edition`, `--with` or `--without` again. Older versions of `embed.php` wrote a marker without a list, which counts as `full`.
 
 A new release can move code from 1 module into a new one that your marker doesn't list. `embed.php` then names the new module and writes nothing. Pass `--with=<module>` to keep the code, or `--without=<module>` to leave it out.
 
@@ -169,7 +169,7 @@ if (!getenv('SHOULD_PROCEED')) {
 }
 ```
 
-The added block sits before your prompts, so the script asks nothing and does nothing unless `SHOULD_PROCEED` is set. For tests that answer the prompts and stop before the real work, write the kill switch yourself after the flow, as [`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) does.
+The added block sits before your prompts, so the script asks nothing and does nothing unless `SHOULD_PROCEED` is set. For tests that answer the prompts and stop before the real work, move the block after the flow, or write it there before the first embed, as [`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) does.
 
 To skip adding the block on the first embed, pass `--no-killswitch`:
 
@@ -181,7 +181,7 @@ php embed.php --no-killswitch my-script.php
 
 After writing the file, `embed.php` checks it with `php -l` and then runs it to confirm the embedded class works. In a terminal, you answer any prompts that come before the kill switch. Without a terminal, `embed.php` pipes in a few newlines and discards the output.
 
-The run happens only when the file has a kill switch, which stops the run before the real work unless `SHOULD_PROCEED` is set. The run inherits your environment, so with `SHOULD_PROCEED` set, unset it or pass `--no-verify`. `--no-killswitch` skips the run too, even when the script has its own kill switch.
+The run happens only when the file has a kill switch, which stops the run before the real work unless `SHOULD_PROCEED` is set. The run inherits your environment. If `SHOULD_PROCEED` is set there, unset it or pass `--no-verify`. `--no-killswitch` skips the run too, even when the script has its own kill switch.
 
 The kill switch stops only the code after it. A [task](output.md#tasks) that comes before it, such as a task step in the flow, still runs its action during the run. Pass `--no-verify` when such a task changes anything outside the script.
 

@@ -6,7 +6,7 @@ Composer autoloads `PromptyTestTrait`. Without Composer, download `PromptyTestTr
 
 ## Test a flow
 
-To assert on what a flow returns, use `promptyRun()`:
+To assert on what a flow returns, use `promptyRun()`. With Composer, leave out the 2 `require_once` lines:
 
 ```php
 use AlexSkrypnyk\Prompty\Prompty;
@@ -47,7 +47,7 @@ class MyFlowTest extends TestCase {
 
 ## Test a whole script
 
-To test a whole script, use `promptyRunScript()`. Leave the script's [kill switch](embedding.md#starter-script) variable unset so the script stops before its real work, then read the answers from `Prompty::results()`:
+To test a whole script, use `promptyRunScript()`. The [kill switch](embedding.md#starter-script) of the script stops it before its real work, as long as `SHOULD_PROCEED` isn't set. Then read the answers from `Prompty::results()`:
 
 ```php
 public function testMyScript(): void {
@@ -72,7 +72,7 @@ Both helpers return an array whose `output` key holds the output with ANSI codes
 
 Under both helpers, widgets draw ASCII symbols and wrap lines at 80 columns, so the output doesn't depend on the terminal that runs the tests. To change either in `promptyRun()`, pass a configuration array such as `['unicode' => TRUE, 'width' => 120]` as its third argument.
 
-A widget that reads past the last keystroke cancels, so a test with too few keystrokes gets `null` instead of hanging.
+A widget that reads past the last keystroke cancels, so with too few keystrokes the flow returns `null`.
 
 ## Test a script that configures Prompty
 
@@ -118,9 +118,9 @@ public function testRejectsSingleWord(): void {
 
 The first rejected answer throws `AlexSkrypnyk\Prompty\PromptyValidationException`, which `PromptyTestTrait.php` defines. Its `label`, `value` and `reason` properties hold the widget label, the rejected answer and the callback's message. Its message reads `Value "pear" for "Dish name" is not valid.`, followed by the callback's message.
 
-A rejected `discovered:` value or [non-interactive](answers.md#non-interactive-mode) default throws the same class. The class extends `InvalidArgumentException`, which those rejections throw without the switch.
+A rejected `discovered:` value or [non-interactive](answers.md#non-interactive-mode) default throws the same class. Without `promptyThrowOnInvalid()`, those rejections throw an `InvalidArgumentException`, the parent of this class.
 
-The switch lasts across `promptyRun()` calls until `promptyTearDown()` resets it. To switch it off sooner, call `promptyThrowOnInvalid(FALSE)`.
+The setting lasts across `promptyRun()` calls until `promptyTearDown()` resets it. To switch it off sooner, call `promptyThrowOnInvalid(FALSE)`.
 
 ## Available key constants
 

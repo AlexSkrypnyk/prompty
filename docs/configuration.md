@@ -31,7 +31,7 @@ The following table lists every option:
 | Parameter         | Type                    | Description                                                                   |
 |-------------------|-------------------------|-------------------------------------------------------------------------------|
 | `unicode`         | `bool`                  | Forces Unicode or ASCII symbols. Detected from the locale by default.         |
-| `ansi`            | `bool`                  | Forces ANSI colors on or off. On unless `NO_COLOR` or `TERM=dumb` is set.     |
+| `ansi`            | `bool`                  | Forces ANSI colors on or off. On unless `NO_COLOR` is non-empty or `TERM` is `dumb`.|
 | `env_prefix`      | `string`                | Prefix for environment variable discovery. Default `PROMPTY_`.                |
 | `labels`          | `array<string, string>` | UI labels. The keys follow this table.                                        |
 | `truthy`          | `list<string>`          | Values a confirm reads as yes. Default `1`, `true`, `yes`.                    |
@@ -40,7 +40,7 @@ The following table lists every option:
 | `scroll`          | `int`                   | Options select, multiselect and suggest show at once. Default `0` shows all.   |
 | `width`           | `int`                   | Columns that lines wrap to. Default `0` detects the terminal width.            |
 | `legend`          | `bool`                  | If true, each widget draws the keys it accepts. Default `false`.              |
-| `back_key`        | `string`                | Key that steps back in a flow, `ctrl-a` to `ctrl-z` except `ctrl-c`, `ctrl-h`, `ctrl-i`, `ctrl-j` and `ctrl-m`. Default `ctrl-u`; `''` turns it off. |
+| `back_key`        | `string`                | Key that steps back in a flow. Takes `ctrl-a` to `ctrl-z` except `ctrl-c`, `ctrl-h`, `ctrl-i`, `ctrl-j` and `ctrl-m`. Default `ctrl-u`; `''` turns it off. |
 | `symbols_unicode` | `array<string, string>` | Unicode symbol overrides.                                                     |
 | `symbols_ascii`   | `array<string, string>` | ASCII symbol overrides.                                                       |
 | `colors`          | `array<string, string>` | ANSI color escape overrides.                                                  |
@@ -49,7 +49,7 @@ The following table lists every option:
 
 A build can [leave out modules](embedding.md#modules). It still accepts the options of the modules it leaves out, and they have no effect: `legend` without the `input` module, `back_key` without `flow` and `scroll` without `select`.
 
-These options each have a section of their own: [`interactive`](answers.md#non-interactive-mode), [`scroll`](display.md#long-option-lists), [`width`](display.md#long-lines), [`legend`](display.md#key-legend), [`back_key`](flows.md#step-back-to-an-earlier-step) and [`output`](#output-target).
+The following links explain some options in full: [`interactive`](answers.md#non-interactive-mode), [`scroll`](display.md#long-option-lists), [`width`](display.md#long-lines), [`legend`](display.md#key-legend), [`back_key`](flows.md#step-back-to-an-earlier-step) and [`output`](#output-target).
 
 ### Option keys
 
@@ -62,13 +62,13 @@ The map-valued options take these keys:
 
 ### Unknown keys are rejected
 
-The map-valued options accept only the keys in the preceding list, which `Prompty::config()` also returns. An unknown key throws an `InvalidArgumentException` that lists the valid keys, so a misspelling fails at the call:
+The map-valued options accept only the keys in the preceding list. `Prompty::config()` returns the same keys. An unknown key throws an `InvalidArgumentException` that lists the valid keys, so a misspelling fails at the call:
 
 ```text
 Configuration key "bogus" for "labels" is not valid. Available keys: yes, no, cancelled, none, separator, more, required, done, failed, line, lines, step_total, legend_move, legend_toggle, legend_enter, legend_space, legend_type, legend_yes_no, legend_any_key, legend_continue, legend_back.
 ```
 
-`truthy` and `falsy` must each hold at least 1 value, and neither accepts a blank value. Values match after trimming, so a blank entry would accept the empty value that `confirm` otherwise rejects.
+`truthy` and `falsy` must each hold at least 1 value, and neither accepts a blank value. Values match after trimming, so a blank entry would turn an unfilled variable into a yes or a no.
 
 `configure()` validates every argument before it applies any, so a rejected call changes nothing:
 

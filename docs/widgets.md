@@ -1,10 +1,10 @@
 # Widgets
 
-Prompty has 5 widgets that ask a question, and `pause`, which waits for a key. Use this page to pick a widget for each question in your script and to look up its arguments. Each question widget returns the answer, or `null` after <kbd>Escape</kbd> or <kbd>Ctrl+C</kbd>.
+Prompty has 5 widgets that ask a question, and `pause`, which waits for a key. Use this page to pick a widget for each question in your script and to look up its arguments. Each question widget returns the answer, and `pause` returns `true`. Every widget returns `null` after <kbd>Escape</kbd> or <kbd>Ctrl+C</kbd>.
 
 To ask several questions in 1 wizard, add the same widgets to a [flow](flows.md).
 
-Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Prompty removes escape sequences such as colors, cursor moves and window titles, and drops every other control character, so a value can't break the tree or control the terminal. `text` and `suggest` return the same printable text they drew. A [description](#descriptions-hints-and-help) also keeps its text styling.
+Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Prompty removes escape sequences such as colors, cursor moves and window titles, and drops every other control character, so a value can't break the tree or control the terminal. `text` and `suggest` return the same printable text they drew. The exception is a [description](#descriptions-hints-and-help), which keeps its text styling.
 
 <p align="center">
   <img src="../scripts/assets/widgets.svg" width="100%" alt="Text, select, multiselect and confirm widgets in sequence">
@@ -35,7 +35,7 @@ Prompty draws an untouched default dim. <kbd>Enter</kbd> accepts it, and the fir
 | <kbd>Home</kbd> / <kbd>End</kbd> | Moves the cursor to the start or end.   |
 | <kbd>Backspace</kbd>             | Deletes the character before the cursor. |
 | <kbd>Delete</kbd>                | Deletes the character under the cursor. |
-| Any printable character          | Replaces an untouched default, or inserts it at the cursor. |
+| Any printable character          | Replaces an untouched default. Otherwise, goes in at the cursor. |
 
 To draw the default dim and italic, override the `input_default` color:
 
@@ -156,7 +156,7 @@ $extras = Prompty::multiselect('Extras',
 
 As with [select](#select), an empty `options` throws an `InvalidArgumentException` that names the widget.
 
-The answer lists the checked keys in option order. To answer a saved list in its own order, pass `order`:
+The answer lists the checked keys in option order. To get the keys of a saved list back in the order of that list, pass `order`:
 
 ```php
 $extras = Prompty::multiselect('Extras',
@@ -177,7 +177,7 @@ Accepting that default gives `['herbs', 'bread']`. Pick the `order` that matches
 - `'selection'` lists the keys in the order they were checked. The `default` keys count as checked first, in `default` order. A key checked again moves to the end.
 - A closure sorts the keys. It's a comparator, as for `usort()`: it receives 2 option keys and returns an `int`.
 
-A comparator starts from the `'selection'` order, so keys it ranks equal stay in the order they were checked. To answer the checked keys sorted by their labels:
+A comparator starts from the `'selection'` order, so keys it ranks equal stay in the order they were checked. To return the checked keys sorted by their labels:
 
 ```php
 $options = [
@@ -194,7 +194,7 @@ $extras = Prompty::multiselect('Extras',
 
 Pass a function as a closure, such as `strcmp(...)`. A string `order` is read as 1 of the 3 names. A comparator that returns anything other than an `int` throws an `UnexpectedValueException`.
 
-The same `order` applies to a [discovered](answers.md#environment-variable-discovery) value and an environment variable. With `'selection'`, those keep the order they give. An unknown `order` throws an `InvalidArgumentException` before the widget draws anything.
+The same `order` applies to a [discovered](answers.md#environment-variable-discovery) value and an environment variable. With `'selection'`, the answer keeps the order of that value or variable. An unknown `order` throws an `InvalidArgumentException` before the widget draws anything.
 
 <details>
 <summary><strong>Display modes:</strong> Unicode and ASCII, with and without ANSI</summary>
@@ -316,7 +316,7 @@ $send = Prompty::confirm('Send order?',
 );
 ```
 
-To end a flow when the answer is No, pass `cancel_on_no: TRUE`. A No then draws its answer line and returns `null`, so a [flow](flows.md) draws its `cancelled` message and `run()` returns `null`, as on <kbd>Escape</kbd>. The No can come from a key press, a `discovered` value or an environment variable.
+To end a flow when the answer is No, pass `cancel_on_no: TRUE`. On a No, the widget draws the answer and returns `null`, so a [flow](flows.md) draws its `cancelled` message and `run()` returns `null`, as on <kbd>Escape</kbd>. The No can come from a key press, a `discovered` value or an environment variable.
 
 <details>
 <summary><strong>Display modes:</strong> Unicode and ASCII, with and without ANSI</summary>
@@ -353,7 +353,7 @@ Prompty::pause('Press any key to start the order...',
 );
 ```
 
-To continue only on <kbd>Enter</kbd> and ignore every other key, pass `enter_only: TRUE`. After the key, a completed line replaces the message. To erase the message instead, pass `erase: TRUE`.
+To continue only on <kbd>Enter</kbd> and ignore every other key, pass `enter_only: TRUE`. After the key press, Prompty draws the message as completed. To erase the message, pass `erase: TRUE`.
 
 In [non-interactive mode](answers.md#non-interactive-mode), `pause()` returns `true` without reading a key. Inside a [flow](flows.md), a pause is a keyed step that stores `true`.
 
@@ -382,7 +382,7 @@ In [non-interactive mode](answers.md#non-interactive-mode), `pause()` returns `t
 
 ## Common arguments
 
-The 5 question widgets, `text`, `select`, `multiselect`, `suggest` and `confirm`, take these arguments. `pause` also takes `description` and `help`. The **Widgets** column lists which take each one:
+The question widgets are `text`, `select`, `multiselect`, `suggest` and `confirm`. The **Widgets** column lists which widgets take each argument:
 
 | Argument                          | Widgets                   | Effect                                            |
 |-----------------------------------|---------------------------|---------------------------------------------------|
@@ -423,7 +423,7 @@ Prompty::select('Course',
 
 With ANSI output off or `NO_COLOR` set, Prompty removes the styling and draws the description as plain text.
 
-`select` and `multiselect` also take `hints`, keyed by option. The focused option's hint shows under the list and can span several lines:
+`select` and `multiselect` also take `hints`, keyed by option. The hint shows under the focused option and can span several lines:
 
 ```php
 Prompty::select('Method',
@@ -460,7 +460,7 @@ Prompty::multiselect('Extras',
 );
 ```
 
-The help shows only while the widget waits for an answer. The line drawn after an answer or a cancellation leaves it out. A widget that takes a [discovered](answers.md#environment-variable-discovery) value draws no help. On `select` and `multiselect`, the focused option's hint stays under that option, and the help follows the whole list:
+The help shows only while the widget waits for an answer. The line drawn after an answer or a cancellation leaves it out. A widget answered from a [discovered](answers.md#environment-variable-discovery) value draws no help. On `select` and `multiselect`, the focused option's hint stays under that option, and the help follows the whole list:
 
 ```text
 ◇  Extras

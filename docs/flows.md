@@ -1,6 +1,6 @@
 # Flows
 
-`Prompty::flow()` starts a step-by-step wizard. You add each step to 1 chain under its own key. `run()` then asks the steps in order. Use this page to build a flow, nest its steps, number them and let people go back to an earlier answer.
+`Prompty::flow()` creates a step-by-step wizard. You add each step to 1 chain under its own key, and `run()` asks the steps in order. Use this page to build a flow, nest its steps, number them and let people go back to an earlier answer.
 
 ## Create a flow
 
@@ -45,7 +45,7 @@ $sides = Prompty::flow()
 
 `run()` returns the answers keyed by step, or `null` when any step is canceled. A No on a `->confirm()` step with `cancel_on_no: TRUE` cancels the flow too.
 
-An input stream with nothing left to read counts as a cancellation. A flow run from a pipe, from `/dev/null` or in CI without a terminal returns `null` at the first prompt it can't read. To answer every step from its default instead, use [non-interactive mode](answers.md#non-interactive-mode). `interactive: 'auto'` does that only when STDIN is a pipe, a file or `/dev/null`.
+An input stream with nothing left to read counts as a cancellation. A flow run from a pipe, from `/dev/null` or in CI without a terminal returns `null` at the first prompt it can't read. To answer every step from its default instead, use [non-interactive mode](answers.md#non-interactive-mode). To do that only when STDIN is a pipe, a file or `/dev/null`, pass `interactive: 'auto'`.
 
 ## Flow messages
 
@@ -105,7 +105,7 @@ catch (\RuntimeException $e) {
 
 The flow draws no `failed` message when the step throws before the flow has drawn anything.
 
-A `discovered:` value, `PROMPTY_*` variable or non-interactive `default` that fails `required` or `validate` also draws its message in the tree. Other exceptions draw only the `failed` message, such as one thrown by a closure argument. To print the message only when the tree lacks it, check `Prompty::isDrawn()`:
+A [`discovered:` value, `PROMPTY_*` variable](answers.md#environment-variable-discovery) or non-interactive `default` that fails `required` or `validate` also draws its message in the tree. Other exceptions, such as one from a [closure argument](#steps-built-from-earlier-answers), draw only the `failed` message. To print the message only when the tree lacks it, check `Prompty::isDrawn()`:
 
 ```php
 catch (\Throwable $e) {
@@ -121,7 +121,7 @@ catch (\Throwable $e) {
 
 `->children()` opens a scope under the step added before it, and `->end()` closes it. Prompty draws the steps in between as an indented tree under that step, joined by vertical bars. `->when()` gives the step, note or section added before it a condition, which receives the answers collected so far. When the condition returns `false`, the flow skips the step and its children.
 
-Indent the chain the way the tree draws: the steps inside `->children()` 1 level under their parent, and each `->when()` under the step it applies to:
+Indent the chain the way the tree draws. Put `->children()` and `->when()` 1 level under their step, and the child steps 1 level under `->children()`:
 
 ```php
 $results = Prompty::flow()
@@ -148,7 +148,7 @@ $results = Prompty::flow()
 
 Scopes nest to any depth. An `->end()` with no open scope throws a `LogicException` that names the step before it. So does `run()` while a scope is still open, naming the step whose children are open.
 
-Every step the flow declares gets an answer. A skipped step answers `null`, and so does every step under it, in the answers each condition receives and in the array `run()` returns. Picking Dessert and then Glazed in the example gives:
+In a completed flow, every declared step has an answer. A skipped step answers `null`, and so does every step under it, in the answers each condition receives and in the array `run()` returns. Picking Dessert and then Glazed in the example gives:
 
 ```php
 ['course' => 'dessert', 'method' => NULL, 'rest' => NULL, 'finishes' => ['glazed']]
@@ -156,7 +156,7 @@ Every step the flow declares gets an answer. A skipped step answers `null`, and 
 
 A step the flow hasn't reached yet has no key in the answers, so `null` always means the step was skipped. A later condition can read a skipped step's key without a `??` guard.
 
-To draw the bar beside the children, Prompty tests the conditions of the steps after them before it asks the children. The children answer `null` in that test. A condition that raises a warning or throws then counts as one that may pass, so the bar stays. When the flow reaches the step, Prompty calls the condition again, and any error surfaces there.
+The bar beside the children shows that another step follows. To draw it, Prompty tests the conditions of the later steps before it asks the children, with `null` as the answer of each child. A condition that raises a warning or throws in that test counts as passing, so the bar stays. When the flow reaches the step, Prompty calls the condition again, and any error surfaces there.
 
 ## Steps built from earlier answers
 
@@ -279,7 +279,7 @@ $results = Prompty::flow()
 
 The total counts the completed top-level steps, the current step and each remaining top-level step whose `condition` passes against the answers so far. An answer can make a later step due or not due, so the next step shows the new total. A step keeps the total it was answered with. In the preceding output, the `Dessert` answer made `Finishes` due. Children keep the `(2.1)` form, and sections aren't counted.
 
-Prompty tests each remaining condition before the answers it reads exist. While counting, a condition that raises a warning or throws counts as not due. When the flow reaches the step, Prompty calls the condition again, and any error surfaces there.
+Counting can test a condition before the answers it reads exist. While counting, a condition that raises a warning or throws counts as not due. When the flow reaches the step, Prompty calls the condition again, and any error surfaces there.
 
 To change the format, set the `step_total` label. It's a `sprintf()` format that receives the step number and then the total, `(%d/%d)` by default:
 
@@ -364,7 +364,7 @@ The headings sit in the tree among the steps:
 
 A section adds nothing to the results. Every step after it still receives every earlier answer in its conditions and closures, and numbering continues across sections. A newline in the title or the description starts a new line.
 
-A section's group is the steps and notes up to the next section. The flow draws a heading only when at least 1 of them renders. In a flow with no `intro`, the first heading opens the tree with `┌`. To hide a heading by itself, follow it with `->when()`. The steps under it keep their own conditions.
+A section's group is the steps and notes up to the next section. The flow draws a heading only when at least 1 of them renders. In a flow with no `intro`, the first heading opens the tree with `┌`. To hide only the heading, follow it with `->when()`. The steps under it keep their own conditions.
 
 `->section()` throws an exception in 2 cases:
 
@@ -377,8 +377,8 @@ In a flow, press <kbd>Ctrl+U</kbd> to go back. The widget you're on disappears, 
 
 Answers you gave after the reopened step become those steps' defaults, so you only press <kbd>Enter</kbd> to move forward again. A step starts from its declared `default` instead in 2 cases:
 
-- The new answer makes the step's condition false. The flow skips it, and it answers `null`. When a later change shows the step again, it starts from the answer it had before it was skipped.
-- A [closure argument](#steps-built-from-earlier-answers) builds a widget the old answer doesn't fit, such as `options` that no longer include it.
+- The new answer makes the step's condition false. The flow skips the step, and it answers `null`. When a later change shows the step again, it starts from the answer it had before it was skipped.
+- The old answer no longer fits the step, such as when a [closure argument](#steps-built-from-earlier-answers) returns `options` without it.
 
 Steps answered from a [discovered](answers.md#environment-variable-discovery) value or an environment variable asked nothing, so the key skips them. [`task()`](output.md#tasks) and [`pause()`](widgets.md#pause) steps ask nothing either. A task after the reopened step runs its action again when you move forward, and a task before it keeps its outcome. At a pause, the back key steps back instead of continuing. On the first asked step, and outside a flow, the key does nothing.
 

@@ -1,20 +1,20 @@
 # Install Prompty
 
-Prompty is a single PHP file with no dependencies. It requires PHP 8.3 or later. Use this page to pick a file to download, verify it or install the Composer package. To move a script from 1.x, follow [Upgrade from 1.x to 2.x](../UPGRADING.md).
+Prompty is a single PHP file with no dependencies. It requires PHP 8.3 or later. Use this page to pick a file to download or to install the Composer package. To move a script from 1.x, follow [Upgrade from 1.x to 2.x](../UPGRADING.md).
 
 After you install Prompty, ask your first question with the [quick start](../README.md#quick-start).
 
 ## Download from releases
 
-Each release has 3 editions of the class. Pick the smallest one that has everything your script calls, and download its file from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) assets:
+Each release has 3 editions of that file. Pick the smallest one that has everything your script calls, and download its file from the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) assets:
 
 | Edition  | File to download     | What it contains                                                                        |
 |----------|----------------------|-----------------------------------------------------------------------------------------|
-| `full`   | `Prompty.php`        | Everything in these pages                                                               |
+| `full`   | `Prompty.php`        | Every widget, output and flow                                                           |
 | `slim`   | `Prompty.slim.php`   | Notes, flows and the `text`, `select`, `multiselect` and `confirm` widgets              |
 | `output` | `Prompty.output.php` | Tasks, tables, boxes and notes, for a script that asks nothing                          |
 
-Every edition has the configuration and the [text methods](methods.md). [Modules](embedding.md#modules) lists exactly what each edition holds. The files are built for each release, so the repository doesn't have a copy.
+Every edition accepts the [configuration](configuration.md) options and has the [text methods](methods.md). [Modules](embedding.md#modules) lists exactly what each edition holds. The files are built for each release, so the repository doesn't have a copy.
 
 The same release has 3 more files:
 
@@ -32,7 +32,7 @@ Each edition also comes in 2 smaller copies that run the same way:
 | `slim`   | `Prompty.slim.min.php`  | `Prompty.slim.compact.php`  |
 | `output` | `Prompty.output.min.php` | `Prompty.output.compact.php` |
 
-A minified copy has no blank lines, and no comments except the bundle line and the license header. Each class is on 1 line. A compact copy also has no optional whitespace, and its internal names, variables and parameters are shortened. Both copies keep the [Unicode symbols](display.md#unicode-ascii-and-ansi-colors), so save them as UTF-8.
+A minified copy has each class on 1 line. It has no blank lines, and no comments except the bundle line and the license header. A compact copy is a minified copy that also has no optional whitespace and has shorter internal names. Both copies keep the [Unicode symbols](display.md#unicode-ascii-and-ansi-colors), so save them as UTF-8.
 
 ### Bundle line
 
@@ -42,11 +42,11 @@ Every edition, copy and payload file has a `// Bundle:` line near the top. The l
 // Bundle: Prompty 2.0.0, slim edition, min. Modules: base,input,text,select,multiselect,confirm,flow. Rebuild: php embed.php --edition=slim --stdout Prompty.slim.min.php
 ```
 
-To run a command that starts with `php embed.php`, put `embed.php` and `Prompty.php` of the same release in 1 directory. For a payload file, replace `--stdout` with `--payload`. Run a command that starts with `php scripts/build.php` in a clone of the repository, at the tag of the version. It writes to the `.artifacts/build/` directory.
+To run a command that starts with `php embed.php`, put `embed.php` and `Prompty.php` of the release that the line names in 1 directory. For a payload file, replace `--stdout` with `--payload`. To run a command that starts with `php scripts/build.php`, check out the tag of the version in a clone of the repository. The command writes to the `.artifacts/build/` directory.
 
 ### Payload files
 
-To check what an embedded script carries, compare it with the payload files. Each one holds the exact code `embed.php` writes between the markers for 1 edition and mode:
+To check what an embedded script carries, compare it with the payload files. Each one holds the exact code that `embed.php` writes into a script for 1 edition, minified or compact:
 
 | Edition  | Minified                     | Compact                          |
 |----------|------------------------------|----------------------------------|
@@ -58,7 +58,7 @@ To check what an embedded script carries, compare it with the payload files. Eac
 
 ## Verify a download
 
-Every release ships a `SHA256SUMS` file signed with the maintainer's GPG key, and a build attestation for every PHP file and payload. To check a download with GPG or the GitHub CLI, follow [Verifying a release](../SECURITY.md#verifying-a-release) in `SECURITY.md`, which also lists the key's fingerprint.
+Every release ships a `SHA256SUMS` file signed with the maintainer's GPG key. GitHub also signs a build attestation for every PHP file and payload, which ties the file to the workflow run that built it. To check a download with GPG or the GitHub CLI, follow [Verifying a release](../SECURITY.md#verifying-a-release) in `SECURITY.md`, which also lists the key's fingerprint.
 
 ## Composer
 

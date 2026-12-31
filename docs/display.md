@@ -26,7 +26,7 @@ Prompty detects Unicode support from the locale in `LANG`, `LC_ALL` or `LC_CTYPE
 
 Prompty uses ANSI colors unless the [`NO_COLOR`](https://no-color.org/) environment variable is set to a non-empty value or `TERM` is `dumb`.
 
-To force either mode for every widget and flow:
+To force Unicode or ANSI on or off for every widget and flow:
 
 ```php
 Prompty::configure(unicode: FALSE); // Always ASCII
@@ -35,7 +35,7 @@ Prompty::configure(ansi: FALSE); // Suppress all color codes
 Prompty::configure(ansi: TRUE);  // Force ANSI colors
 ```
 
-To force either for 1 flow:
+To force them for 1 flow:
 
 ```php
 $results = Prompty::flow()
@@ -107,7 +107,7 @@ A `scroll` of `0`, or one at or above the number of options, draws every option.
 Scroll size -1 for "Menu" is not valid. Use 0 to show every option, or the number of options to show at once.
 ```
 
-To set the size for every `select`, `multiselect` and `suggest`, pass `scroll` to [`Prompty::configure()`](configuration.md). To set it for 1 flow, pass it to the flow's `run()`. A widget's own `scroll` takes precedence over both:
+To set the size for every `select`, `multiselect` and `suggest`, pass `scroll` to [`Prompty::configure()`](configuration.md). To set it for 1 flow, pass it to the flow's `run()`, which wins over `configure()`. A widget's own `scroll` wins over both:
 
 ```php
 Prompty::configure(scroll: 10);
@@ -115,7 +115,7 @@ Prompty::configure(scroll: 10);
 
 ## Long lines
 
-Prompty wraps every line that's wider than the terminal. Labels, descriptions, options, hints, help, errors and answers break between words, and each continuation row starts with the same bar and indent as its first row. In labels, notes, descriptions, hints, help and task lines, a line that starts with spaces keeps them on its continuation rows too. A word wider than the row breaks at the row's edge:
+Prompty wraps every line of its own that's wider than the terminal. Labels, descriptions, options, hints, help, errors and answers break between words, and each continuation row starts with the same bar and indent as its first row. In labels, notes, descriptions, hints, help and task lines, the continuation rows also keep the leading spaces of the line. A word wider than the row breaks at the row's edge:
 
 ```text
 ◆  Extras
@@ -163,7 +163,7 @@ Each widget type lists its own keys:
 
 In ASCII mode, the arrows read `up/down` and `left/right`, and a `-` separates the keys. Like the help, the legend shows only while the widget waits for an answer.
 
-In a flow, a step that can [step back](flows.md#step-back-to-an-earlier-step) adds the back key at the end, such as `↑↓ move · enter confirm · ctrl+u back`. The first asked step leaves it out.
+In a flow, a step that can [step back](flows.md#step-back-to-an-earlier-step) adds the back key at the end, such as `↑↓ move · enter confirm · ctrl+u back`. The first step that asks a question leaves it out.
 
 To reword the legend, override its `legend_*` [labels](configuration.md#available-options). The arrows come from the `legend_vertical` and `legend_horizontal` symbols, and the separator from `legend_separator`. A label set to `''` removes its key from the legend:
 

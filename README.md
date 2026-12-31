@@ -25,7 +25,7 @@
   <img src="scripts/assets/flow-nested.svg" height="400" alt="Nested flow">
 </p>
 
-Prompty asks questions in the terminal for PHP command-line scripts, from a single text prompt to a multi-step wizard. It's 1 file with no dependencies, so you can install it with Composer, download it or embed it in your script. This README is for PHP developers and covers installing Prompty, asking the first questions and embedding it. The [documentation](docs/README.md) covers everything else.
+Prompty asks questions in the terminal for PHP command-line scripts, from a single text prompt to a multi-step wizard. It's 1 file with no dependencies. Install it with Composer, download it or embed it in your script. This README is for PHP developers and covers installing Prompty, asking the first questions and embedding it. The [documentation](docs/README.md) covers everything else.
 
 ## Features
 
@@ -52,7 +52,7 @@ To move a script from 1.x, follow [Upgrade from 1.x to 2.x](UPGRADING.md).
 
 ## Quick start
 
-Require the file and call a widget. With Composer, require `vendor/autoload.php` in place of `Prompty.php`:
+Require the file and call a *widget*, a method that asks 1 question and returns the answer:
 
 ```php
 require_once __DIR__ . '/Prompty.php';
@@ -62,7 +62,9 @@ use AlexSkrypnyk\Prompty\Prompty;
 $dish = Prompty::text('Dish name');
 ```
 
-To ask a series of questions as 1 wizard, chain them into a flow. `run()` returns the answers keyed by step, or `null` when the flow is canceled:
+With Composer, require `vendor/autoload.php` in place of `Prompty.php`.
+
+To ask a series of questions as 1 wizard, chain them into a flow and give each one a key. `run()` returns the answers under those keys, or `null` when the flow is canceled:
 
 ```php
 $order = Prompty::flow()
@@ -86,18 +88,18 @@ $order = Prompty::flow()
    // @embed-end
    ```
 
-3. Run the embedder:
+3. Run `embed.php` on your script:
 
    ```bash
-   php embed.php my-script.php
+   php embed.php --no-killswitch my-script.php
    ```
 
-   The embedder also adds a [kill switch](docs/embedding.md#kill-switch) after the embedded code. It stops the script there unless `SHOULD_PROCEED` is set, so tests don't run the real work.
+   Without `--no-killswitch`, `embed.php` adds a [kill switch](docs/embedding.md#kill-switch), a block that stops the script under tests.
 
 4. Confirm that the script asks its questions:
 
    ```bash
-   SHOULD_PROCEED=1 php my-script.php
+   php my-script.php
    ```
 
 [Embed Prompty in a script](docs/embedding.md) shows how to embed only the modules you use, update an embedded script and start from a template.
