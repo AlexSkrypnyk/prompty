@@ -257,11 +257,16 @@ abstract class PromptyOptionsControl extends PromptyControl {
    *   A key name returned by readKey().
    *
    * @return int|null
-   *   The index of an enabled option, or NULL when the key does not jump. The
-   *   list must have an enabled option.
+   *   The index of an enabled option, or NULL when the key does not jump or
+   *   the list has no enabled option.
    */
   protected function jumpTarget(string $key): ?int {
     $enabled = array_keys(array_diff_key($this->optionLabels, $this->disabled));
+
+    if ($enabled === []) {
+      return NULL;
+    }
+
     // With no option focused, a page down starts above the first one.
     $focused = $this->focused ?? -1;
     $page = $this->visibleCount();
