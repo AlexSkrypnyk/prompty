@@ -117,6 +117,6 @@ Everything under `scripts/` is maintainer tooling, outside the library. It holds
 - The bundler that assembles `Prompty.php`, and the script that tests each edition and module
 - The scripts that record and render the demos in the documentation
 
-`.gitattributes` marks `scripts/` as `export-ignore`, so source archives and Composer's default dist installs leave it out. They also leave out `starter.php` and `playground/`. A `--prefer-source` install clones the whole repository and includes all 3.
+Source archives and Composer's default dist installs leave out `scripts/` and `embed.php`. They hold only the paths that `.gitattributes` marks with `-export-ignore`. A `--prefer-source` install clones the whole repository, so it includes both.
 
 The scripts run `php`, and the recording scripts also run `asciinema`, `expect` and `node`. When `scripts/recorder/node_modules/svg-term` is missing, the recorder runs `npm install svg-term@1.3.1`, which downloads the package and runs its install scripts. Shell commands get only paths built from each script's own location or named on its command line, and job names checked against a fixed list, each through `escapeshellarg()`. The `expect` sessions in `scripts/recorder/sessions/` get the playground script's path as an argument.

@@ -323,8 +323,12 @@ request.
 Composer autoloads `src/`, and unit tests, coverage and linting use it.
 `embed.php`, `starter.php`, the playground, the functional fixtures and the
 release use the root `Prompty.php`. The classmap leaves that file out, because
-it declares the same classes. The Composer package has no root file, so
-`.gitattributes` leaves `starter.php` and `playground/` out of it too.
+it declares the same classes.
+
+`.gitattributes` is an allowlist: `/* export-ignore` leaves every root path out
+of the Composer package and source archives, and a `-export-ignore` line keeps 1.
+The package has no root `Prompty.php`, so never add `embed.php`, `starter.php` or
+`playground/`, which need it. `PackageTest` checks the exact file list.
 
 ### Scripts
 

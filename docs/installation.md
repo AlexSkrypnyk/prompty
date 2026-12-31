@@ -68,4 +68,4 @@ To install the package, run the following command in your project's root:
 composer require alexskrypnyk/prompty
 ```
 
-Composer autoloads the library's classes and `PromptyTestTrait`. To embed Prompty in a script, download `Prompty.php` and `embed.php` from a [release](#download-from-releases).
+The package holds the library's classes and `PromptyTestTrait`, and Composer autoloads them. To embed Prompty in a script, download `Prompty.php` and `embed.php` from a [release](#download-from-releases).
