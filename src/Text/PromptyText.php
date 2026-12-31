@@ -402,6 +402,27 @@ class PromptyText {
   }
 
   /**
+   * Measures the columns a terminal uses to draw 1 grapheme cluster.
+   *
+   * Most terminals draw a spacing mark in a column of its own.
+   *
+   * @param string $cluster
+   *   A grapheme cluster, or a single byte of text that is not valid UTF-8.
+   *
+   * @return int
+   *   1 for each character that is not a non-spacing mark or a format
+   *   character. A cluster holding a wide character is 2, and 1 more for each
+   *   spacing mark.
+   */
+  public function clusterWidth(string $cluster): int {
+    $is_wide = preg_match(static::WIDE_PATTERN, $cluster) === 1;
+    $columns = preg_match_all($is_wide ? '/\p{Mc}/u' : '/[^\p{Mn}\p{Me}\p{Cf}]/u', $cluster);
+
+    // The match fails for a byte that is not valid UTF-8.
+    return $columns === FALSE ? 1 : $columns + ($is_wide ? 2 : 0);
+  }
+
+  /**
    * Checks whether a character continues the cluster before it.
    *
    * Grapheme clusters are formed here rather than with \X, because PCRE2
@@ -423,27 +444,6 @@ class PromptyText {
     return strlen($cluster) < 64
       && (preg_match('/^[\p{M}\x{200D}]$/u', $char) === 1 || preg_match(static::EMOJI_PATTERN, $cluster . $char) === 1)
       && $this->clusterWidth($cluster . $char) <= 4;
-  }
-
-  /**
-   * Measures the columns a terminal uses to draw 1 grapheme cluster.
-   *
-   * Most terminals draw a spacing mark in a column of its own.
-   *
-   * @param string $cluster
-   *   A grapheme cluster, or a single byte of text that is not valid UTF-8.
-   *
-   * @return int
-   *   1 for each character that is not a non-spacing mark or a format
-   *   character. A cluster holding a wide character is 2, and 1 more for each
-   *   spacing mark.
-   */
-  public function clusterWidth(string $cluster): int {
-    $is_wide = preg_match(static::WIDE_PATTERN, $cluster) === 1;
-    $columns = preg_match_all($is_wide ? '/\p{Mc}/u' : '/[^\p{Mn}\p{Me}\p{Cf}]/u', $cluster);
-
-    // The match fails for a byte that is not valid UTF-8.
-    return $columns === FALSE ? 1 : $columns + ($is_wide ? 2 : 0);
   }
 
   /**

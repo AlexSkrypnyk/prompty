@@ -64,10 +64,10 @@ class PromptyTextareaControl extends PromptyControl {
     PromptyRuntime $runtime,
     PromptyStepContext $context,
     string $label,
-    string $default = '',
+    #[\SensitiveParameter] string $default = '',
     string $placeholder = '',
     int $rows = 5,
-    mixed ...$shared,
+    #[\SensitiveParameter] mixed ...$shared,
   ) {
     /** @var PromptySharedArguments $shared */
     parent::__construct($runtime, $context, $label, ...$shared);
@@ -124,7 +124,7 @@ class PromptyTextareaControl extends PromptyControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function paste(string $text): bool {
+  protected function paste(#[\SensitiveParameter] string $text): bool {
     if (!$this->buffer->paste($text)) {
       return FALSE;
     }
@@ -141,7 +141,7 @@ class PromptyTextareaControl extends PromptyControl {
    *   The input.
    */
   #[\Override]
-  protected function transformed(mixed $input): string {
+  protected function transformed(#[\SensitiveParameter] mixed $input): string {
     return $this->text->printableLines($this->transformString($input));
   }
 

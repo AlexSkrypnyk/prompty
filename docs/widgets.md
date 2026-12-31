@@ -46,7 +46,7 @@ Prompty ignores any other <kbd>Alt</kbd> combination. <kbd>Escape</kbd> cancels 
 
 Text you paste goes in at the cursor as 1 line, or replaces an untouched default. Each newline or tab becomes a space, and trailing newlines are dropped, so a paste never submits the answer. `password` and `suggest` take a paste the same way, and [`textarea`](#textarea) keeps the newlines. Every other widget ignores a paste.
 
-Prompty recognizes a paste when the terminal supports bracketed paste, a mode that marks where pasted text starts and ends. In a terminal without that mode, pasted text arrives as key presses, and a newline submits the answer.
+Prompty recognizes a paste when the terminal supports bracketed paste, a mode that marks where pasted text starts and ends. In a terminal without that mode, pasted text arrives as key presses, and a newline works as <kbd>Enter</kbd>. It submits the answer, except in `textarea`.
 
 To draw the default dim and italic, override the `input_default` color:
 

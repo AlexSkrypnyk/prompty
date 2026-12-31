@@ -473,12 +473,12 @@ final class Prompty {
    */
   public static function textarea(
     string $label,
-    string $default = '',
+    #[\SensitiveParameter] string $default = '',
     string $placeholder = '',
     string $description = '',
     int $rows = 5,
     string $help = '',
-    mixed $discovered = NULL,
+    #[\SensitiveParameter] mixed $discovered = NULL,
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
