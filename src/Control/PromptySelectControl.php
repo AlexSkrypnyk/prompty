@@ -26,8 +26,8 @@ class PromptySelectControl extends PromptyOptionsControl {
    *   The context of the step, or a neutral one outside a flow.
    * @param string $label
    *   The label.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
+   * @param array<int|string, string|array<int|string, string>> $options
+   *   Map of option key to display label, or of heading to such a map.
    * @param string $default
    *   The key of the option to focus, or '' for the first enabled one.
    * @param array<int|string, string> $hints
@@ -53,14 +53,13 @@ class PromptySelectControl extends PromptyOptionsControl {
     /** @var PromptySharedArguments $shared */
     parent::__construct($runtime, $context, $label, ...$shared);
 
-    $this->assertDeclaredOptions($options);
-    $this->options = $options;
+    $this->setOptions($options, $hints);
     $this->setDisabled($disabled);
     /** @var string $default */
     $default = $context->previous($default, $this->isEnabledKey(...));
     $default_key = $default === '' ? $this->enabledKeys()[0] : $this->assertOptionKey('Default', $default);
     $this->given = $this->discovered === NULL ? NULL : $this->assertOptionKey('Discovered', $this->discovered);
-    $this->setOptions($options, $hints, $scroll);
+    $this->setScroll($scroll);
 
     // The default was checked against the same keys, so it is always found.
     $this->focused = (int) $this->optionIndex($default_key);

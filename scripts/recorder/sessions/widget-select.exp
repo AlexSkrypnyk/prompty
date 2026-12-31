@@ -34,4 +34,9 @@ expect "Course" {
     wait_and_enter
 }
 
+# Select: Dish with options under headings - press enter (Lentil Stew).
+expect "Dish" {
+    wait_and_enter
+}
+
 expect eof

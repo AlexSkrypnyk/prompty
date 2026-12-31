@@ -292,8 +292,8 @@ final class PromptyFlow {
    *   The step key the answer is stored under.
    * @param string|\Closure $label
    *   The widget label.
-   * @param array<int|string, string>|\Closure $options
-   *   Map of option key to display label.
+   * @param array<int|string, string|array<int|string, string>>|\Closure $options
+   *   Map of option key to display label, or of heading to such a map.
    * @param string|\Closure $default
    *   Option key to focus initially.
    * @param string|\Closure $description
@@ -347,8 +347,8 @@ final class PromptyFlow {
    *   The step key the answer is stored under.
    * @param string|\Closure $label
    *   The widget label.
-   * @param array<int|string, string>|\Closure $options
-   *   Map of option key to display label.
+   * @param array<int|string, string|array<int|string, string>>|\Closure $options
+   *   Map of option key to display label, or of heading to such a map.
    * @param list<int|string>|\Closure $default
    *   Option keys to pre-check.
    * @param string|\Closure $description

@@ -257,6 +257,12 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
 - **List keys** - `PromptyOptionsControl::jumpTarget()` finds the option that Home,
   End and the page keys focus. It never wraps, and skips disabled options.
   `moveFocus()` handles all 4 keys, and `suggest` calls it for the page keys only.
+- **Option groups** - `PromptyOptionsControl::setOptions()` flattens the groups
+  of `select` and `multiselect` into `$options`, and keeps the heading of each
+  option in `$headings`. Every index, count and page is one of options, so a
+  heading is never one. `hasHeading()` decides which options have a heading row
+  above them, and `$headingRows` is the most a window draws, which `inputLines()`
+  pads to. `suggest` takes no groups.
 - **Step providers** - `PromptyFlow::add()` takes a `PromptyStepInterface`;
   its `widget()` and `arguments()` are asked when the step is reached.
 - **Sections** - `drawEntry()` draws a section only when a step in its group

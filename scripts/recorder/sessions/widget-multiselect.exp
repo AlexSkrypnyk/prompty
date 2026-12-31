@@ -61,4 +61,11 @@ expect "Finishes" {
     wait_and_enter
 }
 
+# Multiselect: Pantry with options under headings - select first, press enter.
+expect "Pantry" {
+    sleep $prompt_delay
+    toggle_space
+    wait_and_enter
+}
+
 expect eof

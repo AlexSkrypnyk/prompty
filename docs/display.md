@@ -99,6 +99,20 @@ The window opens with the focused option in view. Moving the focus past the top 
 
 In a scrolled `multiselect`, focus starts on the first pre-checked option, so the window opens with it in view. A list drawn in full keeps focus on the first option. The answer line shows the chosen options, the same as in a list drawn in full.
 
+In a list with [headings](widgets.md#group-options-under-headings), `scroll` and both counts include only the options. The heading of the first option shown stays at the top of the window, even when the options above it in the group are hidden. Blank rows keep the window at the same height as headings scroll in and out:
+
+```text
+◇  Dish
+│
+│
+│  Mains
+│❯ ● Lentil Stew
+│  ○ Herb Omelette
+│
+│  ↓ 2 more
+│
+```
+
 In `suggest`, the window holds the matches for the typed text. It opens at the top of the matches each time the typed text changes.
 
 A `scroll` of `0`, or one at or above the number of options, draws every option. A negative `scroll` throws an `InvalidArgumentException` before the widget draws anything:

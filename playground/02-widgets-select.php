@@ -64,3 +64,12 @@ $r = Prompty::select('Course',
   disabled: ['dessert' => 'The pastry oven is off'],
 );
 echo '  Result: ' . (is_string($r) ? $r : 'cancelled') . "\n";
+
+echo "\n--- Select: options under headings ---\n";
+$r = Prompty::select('Dish',
+  options: [
+    'Mains' => ['stew' => 'Lentil Stew', 'omelette' => 'Herb Omelette'],
+    'Desserts' => ['tart' => 'Pear Tart', 'compote' => 'Plum Compote'],
+  ],
+);
+echo '  Result: ' . (is_string($r) ? $r : 'cancelled') . "\n";

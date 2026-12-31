@@ -67,8 +67,8 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    *   The context of the step, or a neutral one outside a flow.
    * @param string $label
    *   The label.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label.
+   * @param array<int|string, string|array<int|string, string>> $options
+   *   Map of option key to display label, or of heading to such a map.
    * @param array<mixed> $default
    *   The keys to check first.
    * @param array<int|string, string> $hints
@@ -112,14 +112,13 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
       $given = explode(',', (string) $given);
     }
 
-    $this->assertDeclaredOptions($options);
-    $this->options = $options;
+    $this->setOptions($options, $hints);
     $this->setDisabled($disabled);
     $default = $context->previous($default, fn(mixed $answer): bool => is_array($answer) && array_is_list($answer) && $answer === array_values(array_filter($answer, $this->isEnabledKey(...))));
     $this->defaultKeys = $this->assertOptionKeys('Default', $default);
     $this->selection = $this->defaultKeys;
     $given_keys = $given === NULL ? NULL : $this->assertOptionKeys('Discovered', $given);
-    $this->setOptions($options, $hints, $scroll);
+    $this->setScroll($scroll);
     $this->assertOrder($order);
     $this->order = $order;
     $this->min = $min ?? 0;
@@ -128,7 +127,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
 
     // A window that opened at the top could hide every pre-checked option, so
     // it opens on the first one. A list drawn in full keeps focus at the top.
-    $is_windowed = $this->visibleCount() < count($options);
+    $is_windowed = $this->visibleCount() < count($this->options);
     $focused_key = $is_windowed && $this->defaultKeys !== [] ? $this->inOptionOrder($this->defaultKeys)[0] : $this->enabledKeys()[0];
     $this->focused = (int) $this->optionIndex($focused_key);
     $this->scrollToFocus();

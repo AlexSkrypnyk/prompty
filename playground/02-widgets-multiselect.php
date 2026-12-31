@@ -98,3 +98,13 @@ $r = Prompty::multiselect('Finishes',
 );
 $selection = is_array($r) ? array_filter($r, is_string(...)) : NULL;
 echo '  Result: ' . ($selection === NULL ? 'cancelled' : ($selection === [] ? 'none' : implode(', ', $selection))) . "\n";
+
+echo "\n--- Multiselect: options under headings ---\n";
+$r = Prompty::multiselect('Pantry',
+  options: [
+    'Extras' => ['bread' => 'Bread', 'olives' => 'Olives', 'herbs' => 'Herbs'],
+    'Fruits' => ['apple' => 'Apple', 'pear' => 'Pear'],
+  ],
+);
+$selection = is_array($r) ? array_filter($r, is_string(...)) : NULL;
+echo '  Result: ' . ($selection === NULL ? 'cancelled' : ($selection === [] ? 'none' : implode(', ', $selection))) . "\n";

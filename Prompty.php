@@ -610,8 +610,10 @@ final class Prompty {
    *
    * @param string $label
    *   The widget label shown to the user.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label. Must not be empty.
+   * @param array<int|string, string|array<int|string, string>> $options
+   *   Map of option key to display label. Must not be empty. A nested map is a
+   *   group: its key is the heading drawn above its options. A group must not
+   *   be empty, and an option key can appear only once.
    * @param string $default
    *   Option key to focus initially. An empty string focuses the first enabled
    *   option; anything else must be the key of an enabled option.
@@ -649,10 +651,11 @@ final class Prompty {
    *   The selected option key, or NULL when the widget is cancelled.
    *
    * @throws \InvalidArgumentException
-   *   When $options is empty, every option is disabled, a key of $disabled is
-   *   not a key of $options, a default or discovered value is not the key of
-   *   an enabled option, $scroll is negative, or the answer resolved without
-   *   input is blank while $required is set, or fails $validate.
+   *   When $options or a group in it is empty, an option key is declared
+   *   twice, every option is disabled, a key of $disabled is not an option
+   *   key, a default or discovered value is not the key of an enabled option,
+   *   $scroll is negative, or the answer resolved without input is blank while
+   *   $required is set, or fails $validate.
    * @throws \UnexpectedValueException
    *   When $transform returns anything other than a string, or $validate
    *   returns neither NULL nor a string.
@@ -681,8 +684,10 @@ final class Prompty {
    *
    * @param string $label
    *   The widget label shown to the user.
-   * @param array<int|string, string> $options
-   *   Map of option key to display label. Must not be empty.
+   * @param array<int|string, string|array<int|string, string>> $options
+   *   Map of option key to display label. Must not be empty. A nested map is a
+   *   group: its key is the heading drawn above its options. A group must not
+   *   be empty, and an option key can appear only once.
    * @param list<int|string> $default
    *   Option keys pre-checked when the widget is rendered interactively, and
    *   the answer when it is not. Every entry must be the key of an enabled
@@ -736,12 +741,13 @@ final class Prompty {
    *   widget is cancelled.
    *
    * @throws \InvalidArgumentException
-   *   When $options is empty, every option is disabled, a key of $disabled is
-   *   not a key of $options, a default or discovered entry is not the key of
-   *   an enabled option, $scroll is negative, $order is not a known order,
-   *   $min or $max is negative, $min is above $max or the number of enabled
-   *   options, or the answer resolved without input is empty while $required
-   *   is set, is outside the limits, or fails $validate.
+   *   When $options or a group in it is empty, an option key is declared
+   *   twice, every option is disabled, a key of $disabled is not an option
+   *   key, a default or discovered entry is not the key of an enabled option,
+   *   $scroll is negative, $order is not a known order, $min or $max is
+   *   negative, $min is above $max or the number of enabled options, or the
+   *   answer resolved without input is empty while $required is set, is
+   *   outside the limits, or fails $validate.
    * @throws \UnexpectedValueException
    *   When $transform returns anything other than a list of strings, an
    *   $order closure returns anything other than an int, or $validate returns

@@ -50,6 +50,15 @@ show(Prompty::select('Menu',
   scroll: 3,
 ));
 
+echo "\n--- Select: long list under headings ---\n";
+show(Prompty::select('Dish',
+  options: [
+    'Mains' => ['stew' => 'Lentil Stew', 'omelette' => 'Herb Omelette'],
+    'Desserts' => ['tart' => 'Pear Tart', 'compote' => 'Plum Compote'],
+  ],
+  scroll: 2,
+));
+
 echo "\n--- Multiselect: long list ---\n";
 show(Prompty::multiselect('Pantry',
   options: [
