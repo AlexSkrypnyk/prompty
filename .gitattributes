@@ -4,21 +4,11 @@
 # Keep payloads byte-exact on every checkout, so their hashes hold.
 *.payload -text
 
-# Ignore files for distribution archives. An archive has no assembled
-# Prompty.php, which starter.php and the playground load.
-
-/.claude         export-ignore
-/.editorconfig   export-ignore
-/.gitattributes  export-ignore
-/.github         export-ignore
-/.gitignore      export-ignore
-/CLAUDE.md       export-ignore
-/phpcs.xml       export-ignore
-/phpstan.neon    export-ignore
-/phpunit.xml     export-ignore
-/playground      export-ignore
-/rector.php      export-ignore
-/renovate.json   export-ignore
-/scripts         export-ignore
-/starter.php     export-ignore
-/tests           export-ignore
+# Composer dist installs and source archives hold only the paths listed here.
+/*                    export-ignore
+/LICENSE              -export-ignore
+/PromptyTestTrait.php -export-ignore
+/README.md            -export-ignore
+/composer.json        -export-ignore
+/embed.php            -export-ignore
+/src                  -export-ignore

@@ -14,9 +14,10 @@ Find how your script gets Prompty, then make the change:
 | Requires a downloaded `Prompty.php` | Replace the file with `Prompty.php` from the newest 2.x [release](https://github.com/AlexSkrypnyk/prompty/releases) |
 | Uses Composer's autoloader | Run `composer require 'alexskrypnyk/prompty:^2'` |
 | Requires `vendor/alexskrypnyk/prompty/Prompty.php` | Run `composer require 'alexskrypnyk/prompty:^2'`, then load `vendor/autoload.php` in place of that file, because the 2.x package doesn't have it |
+| Runs `vendor/alexskrypnyk/prompty/embed.php` | Download `embed.php` and `Prompty.php` from a [release](https://github.com/AlexSkrypnyk/prompty/releases), because the 2.x package has no `Prompty.php` to embed |
 | Downloads `Prompty.php` from the `main` branch | Download it from a [release](https://github.com/AlexSkrypnyk/prompty/releases), because the repository has no copy in 2.x |
 
-The Composer package also leaves out `starter.php` and `playground/`. Download `starter.php` from a release, and find the playground scripts [on GitHub](https://github.com/AlexSkrypnyk/prompty/tree/main/playground).
+The Composer package also leaves out `starter.php`, `docs/` and `playground/`. Download `starter.php` from a release, and find the documentation and the playground scripts [on GitHub](https://github.com/AlexSkrypnyk/prompty).
 
 ## Upgrade an embedded script
 

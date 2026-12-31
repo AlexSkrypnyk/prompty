@@ -165,6 +165,8 @@ php embed.php --compact --source tests/phpunit/Fixtures/EmbedSource.php --payloa
 
 `EmbedIntegrityTest` also runs `tests/phpunit/Fixtures/embed-source-calls.php` against the fixture and both minified copies, and fails if their results differ. When you add a construct to `EmbedSource.php`, call it from that script.
 
+`PackageTest` checks the exact list of files in the Composer package, then installs the package and loads every class. `.gitattributes` leaves every root path out of the package unless a `-export-ignore` line keeps it. To add a root path to the package, add that line and list the path in `ROOT_FILES` of the test.
+
 `PayloadSizeTest` sets a ceiling, in bytes, for the payload of each edition in each mode, and fails when a payload is 1 byte over. The ceilings are in its `CEILINGS` constant, and each one is the exact size of the payload, with no headroom. When a change needs more bytes, raise the ceiling in the same pull request. When a change saves bytes, lower it to the new size, so a later change can't use them up unnoticed. To see the sizes, run `composer build`.
 
 The ceilings count the 19 bytes of the `__PROMPTY_VERSION__` token and the word `development` in the bundle line. A release replaces both with its version, so a released payload differs from these sizes by the difference in length.

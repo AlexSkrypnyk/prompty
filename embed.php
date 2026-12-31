@@ -2954,7 +2954,7 @@ if (!$to_stdout && !$is_payload_only) {
 }
 
 if (!is_file($source_path)) {
-  fwrite(STDERR, sprintf('Error: Source class not found: %s%s', $source_path, PHP_EOL));
+  fwrite(STDERR, sprintf('Error: Source class not found: %s. Download Prompty.php from a release, or point --source at it.%s', $source_path, PHP_EOL));
   exit(1);
 }
 
