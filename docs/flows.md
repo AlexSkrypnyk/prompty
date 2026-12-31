@@ -19,7 +19,7 @@ $results = Prompty::flow()
     'olives' => 'Olives',
     'herbs' => 'Herbs',
   ])
-  ->confirm('send', 'Send order?')
+  ->confirm('send', 'Send order?', cancel_on_no: TRUE)
   ->run(intro: 'Compose an order', outro: 'Order sent!');
 ```
 

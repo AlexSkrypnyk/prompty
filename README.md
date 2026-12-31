@@ -70,7 +70,7 @@ To ask a series of questions as 1 wizard, chain them into a flow and give each o
 $order = Prompty::flow()
   ->text('dish', 'Dish name')
   ->select('course', 'Course', options: ['main' => 'Main', 'dessert' => 'Dessert'])
-  ->confirm('send', 'Send order?')
+  ->confirm('send', 'Send order?', cancel_on_no: TRUE)
   ->run(intro: 'Compose an order', outro: 'Order sent!');
 ```
 
