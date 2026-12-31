@@ -63,6 +63,7 @@ trait PromptyTestTrait {
   public const KEY_CTRL_C = "\x03";
   public const KEY_CTRL_E = "\x05";
   public const KEY_CTRL_K = "\x0b";
+  public const KEY_CTRL_R = "\x12";
   public const KEY_CTRL_U = "\x15";
   public const KEY_CTRL_W = "\x17";
   public const KEY_UP = "\x1b[A";

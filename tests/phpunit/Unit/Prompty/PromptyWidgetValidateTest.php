@@ -247,6 +247,8 @@ final class PromptyWidgetValidateTest extends PromptyTestCase {
     yield 'select single option keeps' => [self::selectWidget(['main' => 'Main']), self::KEY_DOWN, 2];
     yield 'select ignored key keeps' => [self::selectWidget(), 'x', 2];
     yield 'multiselect toggle clears' => [self::multiselectWidget(), self::KEY_SPACE, 1];
+    yield 'multiselect all clears' => [self::multiselectWidget(), self::KEY_CTRL_A, 1];
+    yield 'multiselect invert clears' => [self::multiselectWidget(), self::KEY_CTRL_R, 1];
     yield 'multiselect moving focus keeps' => [self::multiselectWidget(), self::KEY_DOWN, 2];
     yield 'suggest typing clears' => [self::suggestWidget(), 'x', 1];
     yield 'suggest backspace clears' => [self::suggestWidget(default: 'pear'), self::KEY_BACKSPACE, 1];

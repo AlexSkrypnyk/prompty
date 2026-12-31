@@ -177,6 +177,17 @@ $extras = Prompty::multiselect('Extras',
 
 As with [select](#select), an empty `options` throws an `InvalidArgumentException` that names the widget.
 
+### Check every option at once
+
+2 keys change every option of a `multiselect`:
+
+- <kbd>Ctrl+A</kbd> checks them all. When they're all checked, it clears them.
+- <kbd>Ctrl+R</kbd> inverts the selection: it checks the unchecked options and clears the checked ones.
+
+Both keys skip [disabled options](#disabled-options). When [`back_key`](flows.md#step-back-to-an-earlier-step) is `ctrl-a` or `ctrl-r`, that key only steps back.
+
+### Order the answer
+
 The answer lists the checked keys in option order. To get the keys of a saved list back in the order of that list, pass `order`:
 
 ```php
@@ -195,7 +206,7 @@ Accepting that default gives `['herbs', 'bread']`. Pick the `order` that matches
 
 - `'options'`, the default, lists the keys in option order.
 - `'default'` lists the `default` keys that are still checked, in `default` order. Newly checked keys follow in option order.
-- `'selection'` lists the keys in the order they were checked. The `default` keys count as checked first, in `default` order. A key checked again moves to the end.
+- `'selection'` lists the keys in the order they were checked. The `default` keys count as checked first, in `default` order. A key checked again moves to the end. Options checked together by <kbd>Ctrl+A</kbd> or <kbd>Ctrl+R</kbd> follow in option order.
 - A closure sorts the keys. It's a comparator, as for `usort()`: it receives 2 option keys and returns an `int`.
 
 A comparator starts from the `'selection'` order, so keys it ranks equal stay in the order they were checked. To return the checked keys sorted by their labels:

@@ -345,7 +345,7 @@ final class PromptyInputTest extends PromptyTestCase {
     yield 'ctrl and left' => [self::KEY_CTRL_LEFT, ['word-left', 'eof']];
     yield 'ctrl and right' => [self::KEY_CTRL_RIGHT, ['word-right', 'eof']];
     yield 'shift and left' => ["\x1b[1;2D", ['unknown', 'eof']];
-    yield 'ctrl editing keys' => [self::KEY_CTRL_A . self::KEY_CTRL_E . self::KEY_CTRL_K . self::KEY_CTRL_W, ['ctrl-a', 'ctrl-e', 'ctrl-k', 'ctrl-w', 'eof']];
+    yield 'ctrl keys' => [self::KEY_CTRL_A . self::KEY_CTRL_E . self::KEY_CTRL_K . self::KEY_CTRL_R . self::KEY_CTRL_W, ['ctrl-a', 'ctrl-e', 'ctrl-k', 'ctrl-r', 'ctrl-w', 'eof']];
     yield 'up' => [self::KEY_UP, ['up', 'eof']];
     yield 'down' => [self::KEY_DOWN, ['down', 'eof']];
     yield 'right' => [self::KEY_RIGHT, ['right', 'eof']];

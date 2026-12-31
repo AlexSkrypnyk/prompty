@@ -381,7 +381,7 @@ When your new answer makes a later step's condition false, the flow skips that s
 
 Steps answered from a [discovered](answers.md#environment-variable-discovery) value or an environment variable asked nothing, so the key skips them. [`task()`](output.md#tasks) and [`pause()`](widgets.md#pause) steps ask nothing either. A task after the reopened step runs its action again when you move forward, and a task before it keeps its outcome. At a pause, the back key steps back instead of continuing. On the first asked step, and outside a flow, the key does nothing.
 
-To use another key, pass `back_key` to [`Prompty::configure()`](configuration.md) or to the flow's `run()`, from `ctrl-a` to `ctrl-z`. `ctrl-c`, `ctrl-h`, `ctrl-i`, `ctrl-j` and `ctrl-m` already mean cancel, backspace, tab and enter, so they throw an `InvalidArgumentException`. The key you choose no longer [edits text](widgets.md#text), such as <kbd>Ctrl+W</kbd> for `ctrl-w`. To turn the key off, pass `''`:
+To use another key, pass `back_key` to [`Prompty::configure()`](configuration.md) or to the flow's `run()`, from `ctrl-a` to `ctrl-z`. `ctrl-c`, `ctrl-h`, `ctrl-i`, `ctrl-j` and `ctrl-m` already mean cancel, backspace, tab and enter, so they throw an `InvalidArgumentException`. The key you choose no longer [edits text](widgets.md#text), such as <kbd>Ctrl+W</kbd> for `ctrl-w`. In a `multiselect`, it no longer [changes every option](widgets.md#check-every-option-at-once). To turn the key off, pass `''`:
 
 ```php
 Prompty::configure(back_key: 'ctrl-b');

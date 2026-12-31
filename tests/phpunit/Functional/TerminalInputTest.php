@@ -37,6 +37,21 @@ final class TerminalInputTest extends FunctionalTestCase {
     yield 'unrecognised key' => [self::KEYS['DELETE'] . self::KEYS['ENTER'], "'starter'"];
   }
 
+  #[DataProvider('dataProviderMultiselectInTerminal')]
+  public function testMultiselectInTerminal(string $keystrokes, string $expected): void {
+    $r = $this->runInTerminal(self::$root . '/tests/phpunit/Fixtures/multiselect.php', 'Extras', $keystrokes);
+
+    $this->assertSame(0, $r['exit_code'], 'Script failed: ' . $r['stderr']);
+    $this->assertSame('', $r['stderr']);
+    $this->assertStringContainsString('Answer: ' . $expected . PHP_EOL, str_replace("\r", '', $this->stripAnsi($r['stdout'])));
+  }
+
+  public static function dataProviderMultiselectInTerminal(): \Iterator {
+    // The terminal driver reprints the line on Ctrl+R in its default mode.
+    yield 'ctrl-a' => ["\x01" . self::KEYS['ENTER'], 'bread,olives,herbs'];
+    yield 'ctrl-r' => [self::KEYS['DOWN'] . ' ' . "\x12" . self::KEYS['ENTER'], 'bread,herbs'];
+  }
+
   #[DataProvider('dataProviderTextInTerminal')]
   public function testTextInTerminal(string $keystrokes, string $expected): void {
     $r = $this->runInTerminal(self::$root . '/tests/phpunit/Fixtures/text.php', 'Dish name', $keystrokes);

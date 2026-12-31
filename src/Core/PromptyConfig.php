@@ -157,6 +157,8 @@ class PromptyConfig {
     'legend_toggle' => 'toggle',
     'legend_enter' => 'enter confirm',
     'legend_space' => 'space toggle',
+    'legend_all' => 'ctrl+a all',
+    'legend_invert' => 'ctrl+r invert',
     'legend_type' => 'type to filter',
     'legend_yes_no' => 'y/n choose',
     'legend_any_key' => 'any key continue',
