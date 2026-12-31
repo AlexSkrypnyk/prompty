@@ -179,9 +179,9 @@ php embed.php --no-killswitch my-script.php
 
 ## Verification run
 
-After writing the file, `embed.php` checks it with `php -l` and then runs it to confirm the embedded class works. In a terminal, you answer any prompts that come before the kill switch. Without a terminal, `embed.php` pipes in a few newlines and discards the output.
+After writing the file, `embed.php` checks it with `php -l`. If the file has a kill switch, `embed.php` then runs it to confirm the embedded class works. In a terminal, you answer any prompts that come before the kill switch. Without a terminal, `embed.php` pipes in a few newlines and discards the output.
 
-The run happens only when the file has a kill switch, which stops the run before the real work unless `SHOULD_PROCEED` is set. The run inherits your environment. If `SHOULD_PROCEED` is set there, unset it or pass `--no-verify`. `--no-killswitch` skips the run too, even when the script has its own kill switch.
+The kill switch stops the run before the real work unless `SHOULD_PROCEED` is set. The run inherits your environment. If `SHOULD_PROCEED` is set there, unset it or pass `--no-verify`. `--no-killswitch` skips the run too, even when the script has its own kill switch.
 
 The kill switch stops only the code after it. A [task](output.md#tasks) that comes before it, such as a task step in the flow, still runs its action during the run. Pass `--no-verify` when such a task changes anything outside the script.
 

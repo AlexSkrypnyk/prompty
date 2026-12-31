@@ -6,7 +6,7 @@ Each widget takes its answer from the first source that has one: a `discovered:`
 
 ## Where answers come from
 
-A widget with a `discovered:` value or an environment variable skips its prompt. Prompty checks the value, and the `default` too, when the widget starts, so a mistyped value fails at the widget that reads it.
+A widget with a `discovered:` value or an environment variable skips its prompt. Prompty checks the value when the widget starts, so a mistyped value fails at the widget that reads it.
 
 ### Environment variable discovery
 
@@ -131,7 +131,7 @@ A discovered value must be an answer the widget accepts interactively:
 - For `confirm`, a value in the `truthy` or `falsy` list
 - For any widget with a [`validate`](#validation) callback, an answer the callback accepts
 
-Any other value throws an `InvalidArgumentException` that names the widget, the value and the accepted values:
+Any other value throws an `InvalidArgumentException` that names the widget and the value. A `select`, `multiselect` or `confirm` message also lists the accepted values:
 
 ```text
 Discovered value "pudding" for "Course" is not a valid option. Available options: starter, main, dessert.
