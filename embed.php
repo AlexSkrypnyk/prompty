@@ -120,6 +120,10 @@ define('EMBED_HEADER_WORDS', ['abstract', 'final', 'readonly', 'class', 'trait',
 
 define('EMBED_AMPERSAND_TOKENS', [T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG, T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG]);
 
+// The keywords that open and close a block written with ':' in place of '{'.
+define('EMBED_BLOCK_TOKENS', [T_IF, T_FOR, T_FOREACH, T_WHILE, T_SWITCH]);
+define('EMBED_BLOCK_END_TOKENS', [T_ENDIF, T_ENDFOR, T_ENDFOREACH, T_ENDWHILE, T_ENDSWITCH]);
+
 // Tokens before a name that make it a member or a declaration.
 define('EMBED_MEMBER_TOKENS', [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION]);
 
@@ -2267,6 +2271,195 @@ function embed_region_find(string $content): array {
 }
 
 /**
+ * Lists the class names that a script takes at the top level.
+ *
+ * A name is taken by a declaration or by an import. A declaration inside a
+ * block or a function runs only when the block does, so it is not listed.
+ *
+ * @param string $code
+ *   The code, with its open tag.
+ *
+ * @return array{declared: array<string, list<string>>, imported: array<int, list<string>>, namespace: string, block: int}
+ *   The declared names, keyed by their namespace in lowercase, with '' for the
+ *   global one. The imported names, keyed by the number of their namespace
+ *   block, because an import ends with its block. The namespace and the block
+ *   at the end of the code.
+ */
+function embed_names_taken(string $code): array {
+  $tokens = token_get_all($code);
+
+  foreach ($tokens as $index => $token) {
+    if (is_array($token) && in_array($token[0], [T_COMMENT, T_DOC_COMMENT], TRUE)) {
+      $tokens[$index] = [T_WHITESPACE, ' ', $token[2]];
+    }
+  }
+
+  $token_count = count($tokens);
+  $declared = [];
+  $imported = [];
+  $namespace = '';
+  $block = 0;
+  $depth = 0;
+  $top_depth = 0;
+
+  for ($i = 0; $i < $token_count; $i++) {
+    $type = is_array($tokens[$i]) ? $tokens[$i][0] : $tokens[$i];
+
+    if (in_array($type, ['{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], TRUE) || (in_array($type, EMBED_BLOCK_TOKENS, TRUE) && embed_opens_colon_block($tokens, $i))) {
+      $depth++;
+      continue;
+    }
+
+    if ($type === '}' || in_array($type, EMBED_BLOCK_END_TOKENS, TRUE)) {
+      $depth--;
+      continue;
+    }
+
+    if ($type === T_NAMESPACE) {
+      $namespace = strtolower(embed_name_after($tokens, $i));
+      $block++;
+
+      while ($i + 1 < $token_count && !in_array($tokens[$i + 1], [';', '{'], TRUE)) {
+        $i++;
+      }
+
+      $top_depth = ($tokens[$i + 1] ?? ';') === '{' ? 1 : 0;
+      continue;
+    }
+
+    if ($depth !== $top_depth) {
+      continue;
+    }
+
+    if (in_array($type, EMBED_DECLARATION_TOKENS, TRUE)) {
+      $next = find_significant_token($tokens, $i + 1, 1);
+
+      // An anonymous class and Name::class have no name after the keyword.
+      if ($next !== NULL && is_array($tokens[$next]) && $tokens[$next][0] === T_STRING) {
+        $declared[$namespace][] = $tokens[$next][1];
+      }
+
+      continue;
+    }
+
+    if ($type !== T_USE) {
+      continue;
+    }
+
+    $next = find_significant_token($tokens, $i + 1, 1);
+
+    // The variables of a closure, or an import of functions or constants.
+    if ($next === NULL || !is_array($tokens[$next]) || in_array($tokens[$next][0], [T_FUNCTION, T_CONST], TRUE)) {
+      continue;
+    }
+
+    $import = '';
+
+    for ($i++; $i < $token_count && $tokens[$i] !== ';'; $i++) {
+      $import .= is_array($tokens[$i]) ? $tokens[$i][1] : $tokens[$i];
+    }
+
+    $imported[$block] = [...$imported[$block] ?? [], ...embed_import_names($import, $namespace)];
+  }
+
+  return ['declared' => $declared, 'imported' => $imported, 'namespace' => $namespace, 'block' => $block];
+}
+
+/**
+ * Tells whether a control structure opens its block with ':'.
+ *
+ * @param array<int, array{int, string, int}|string> $tokens
+ *   Tokens from token_get_all().
+ * @param int $index
+ *   The index of the keyword.
+ *
+ * @return bool
+ *   TRUE when a ':' follows the condition.
+ */
+function embed_opens_colon_block(array $tokens, int $index): bool {
+  $token_count = count($tokens);
+  $depth = 0;
+
+  for ($i = $index + 1; $i < $token_count; $i++) {
+    if ($tokens[$i] === '(') {
+      $depth++;
+    }
+    elseif ($tokens[$i] === ')' && --$depth === 0) {
+      $next = find_significant_token($tokens, $i + 1, 1);
+
+      return $next !== NULL && $tokens[$next] === ':';
+    }
+  }
+
+  return FALSE;
+}
+
+/**
+ * Lists the class names that an import takes.
+ *
+ * @param string $import
+ *   The code between 'use' and the semicolon, without comments.
+ * @param string $namespace
+ *   The namespace the import is in.
+ *
+ * @return list<string>
+ *   The names. An import of a class of the same namespace under its own name
+ *   takes none.
+ */
+function embed_import_names(string $import, string $namespace): array {
+  $prefix = '';
+
+  if (preg_match('/^(.*\\\\)\s*\{(.*)\}\s*$/s', $import, $match) === 1) {
+    $prefix = trim($match[1]);
+    $import = $match[2];
+  }
+
+  $names = [];
+
+  foreach (explode(',', $import) as $item) {
+    $item = trim($item);
+
+    if ($item === '' || preg_match('/^(?:function|const)\s/i', $item) === 1) {
+      continue;
+    }
+
+    $parts = preg_split('/\s+as\s+/i', $item) ?: [$item];
+    $class = ltrim($prefix . $parts[0], '\\');
+    $name = $parts[1] ?? substr((string) strrchr('\\' . $class, '\\'), 1);
+
+    if (strcasecmp($class, ltrim($namespace . '\\' . $name, '\\')) !== 0) {
+      $names[] = $name;
+    }
+  }
+
+  return $names;
+}
+
+/**
+ * Finds the embedded classes whose names the script around them takes.
+ *
+ * PHP reports a repeated class only when it runs the declaration, so neither
+ * 'php -l' nor a run that ends at the kill switch finds one.
+ *
+ * @param string $script
+ *   The content of the script, with 1 embed region.
+ * @param string $payload
+ *   The code that goes between the markers.
+ *
+ * @return list<string>
+ *   The names, as the payload declares them.
+ */
+function embed_names_clashing(string $script, string $payload): array {
+  [$before, $after] = (preg_split(EMBED_REGION_PATTERN, $script, 2) ?: []) + ['', ''];
+  ['namespace' => $namespace, 'block' => $block] = embed_names_taken($before);
+  $names = embed_names_taken($before . $after);
+  $taken = array_map(strtolower(...), [...$names['declared'][$namespace] ?? [], ...$names['imported'][$block] ?? []]);
+  $embedded = embed_names_taken("<?php\n" . $payload)['declared'][''] ?? [];
+
+  return array_values(array_filter($embedded, static fn(string $name): bool => in_array(strtolower($name), $taken, TRUE)));
+}
+
+/**
  * Parses the key=value attributes of a start marker.
  *
  * @param string $attributes
@@ -2936,6 +3129,7 @@ $input_path = $positional[0];
 $target_path = $positional[1] ?? $input_path;
 $recorded_modules = NULL;
 $recorded_region = '';
+$input_script = NULL;
 
 // --stdout and --payload take an output file, not a target script.
 if (!$to_stdout && !$is_payload_only) {
@@ -2944,9 +3138,11 @@ if (!$to_stdout && !$is_payload_only) {
     exit(1);
   }
 
-  $input_regions = embed_region_find((string) file_get_contents($input_path));
+  $input_content = (string) file_get_contents($input_path);
+  $input_regions = embed_region_find($input_content);
 
   if (count($input_regions) === 1) {
+    $input_script = $input_content;
     $recorded_list = embed_marker_parse($input_regions[0]['attributes'])['modules'] ?? NULL;
     $recorded_modules = $recorded_list === NULL ? NULL : explode(',', $recorded_list);
     $recorded_region = $input_regions[0]['region'];
@@ -2967,7 +3163,8 @@ if ($source === FALSE) {
 
 $identity = embed_source_identity(token_get_all($source));
 
-// Nothing is written until the modules resolve and the class is minified.
+// Nothing is written until the modules resolve, the class is minified and its
+// names are free in the script.
 try {
   $selected = embed_source_select($source, $edition, $module_lists['--with'], $module_lists['--without'], $recorded_modules);
 
@@ -2981,6 +3178,11 @@ try {
   }
 
   $payload = embed_payload($selected['source'], $is_compact);
+  $clashing = $input_script === NULL ? [] : embed_names_clashing($input_script, $payload);
+
+  if ($clashing !== []) {
+    throw new \RuntimeException(sprintf('The script outside the markers declares or imports "%s", and the embedded code declares the same name. Rename the class in the script, or move the import of an embedded class between the markers.', implode('", "', $clashing)));
+  }
 }
 catch (\RuntimeException $runtime_exception) {
   fwrite(STDERR, sprintf('Error: %s%s', $runtime_exception->getMessage(), PHP_EOL));

@@ -260,8 +260,11 @@ output of `composer build`: never commit it, and never tell a consumer to fetch
 it from the repository. `release.yml` builds it from `src/` at the tag.
 `scripts/build.php` joins every file in `src/`: `Prompty.php` first, then the
 others by path, with each class after the class it extends. It fails when a file
-doesn't hold exactly 1 declaration, when a class extends one that `src/` doesn't
-have, or when `MODULES` and the tags differ. `Prompty` comes first, because
+doesn't hold exactly 1 declaration, when a name doesn't start with `Prompty` or
+match its file, when a class extends one that `src/` doesn't have, or when
+`MODULES` and the tags differ. The embedded code has no namespace, so the prefix
+keeps its names apart from the ones in a script, and `embed.php` stops when a
+script takes one of them. `Prompty` comes first, because
 `embed.php` keeps only the docblock of the first class. A parent comes before
 its child, because PHP declares a class early only after its parent. Run
 `composer dump-autoload` after you add or move a file.

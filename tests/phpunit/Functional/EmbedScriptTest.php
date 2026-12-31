@@ -572,6 +572,119 @@ final class EmbedScriptTest extends EmbedTestCase {
   }
 
   /**
+   * Tests that a script that takes the name of an embedded class is rejected.
+   *
+   * @param string $before
+   *   The code above the markers.
+   * @param string $after
+   *   The code below the markers.
+   * @param string $expected
+   *   The names in the error.
+   */
+  #[DataProvider('dataProviderEmbedRejectsClashingNames')]
+  public function testEmbedRejectsClashingNames(string $before, string $after, string $expected): void {
+    $target = $this->prepareTargetAround($before, $after);
+    $content = $this->readFile($target);
+    $output = self::$tmp . '/output.php';
+
+    foreach ([[$target], [$target, $output]] as $paths) {
+      $this->processRun('php', [self::$root . '/embed.php', ...$paths]);
+
+      $this->assertProcessFailed();
+      $this->assertProcessErrorOutputContains('Error: The script outside the markers declares or imports "' . $expected . '", and the embedded code declares the same name.');
+      $this->assertStringEqualsFile($target, $content);
+      $this->assertFileDoesNotExist($output);
+      $this->assertFileDoesNotExist(self::$tmp . '/Prompty.min.payload');
+    }
+  }
+
+  public static function dataProviderEmbedRejectsClashingNames(): \Iterator {
+    yield 'class below the markers' => ['', 'class PromptyConfig {}', 'PromptyConfig'];
+
+    yield 'class above the markers' => ['class PromptyConfig {}', '', 'PromptyConfig'];
+
+    yield 'other case' => ['', 'final class promptyconfig {}', 'PromptyConfig'];
+
+    yield 'interface' => ['', 'interface PromptyText {}', 'PromptyText'];
+
+    yield 'trait' => ['', 'trait PromptyText {}', 'PromptyText'];
+
+    yield 'enum' => ['', 'enum PromptyText {}', 'PromptyText'];
+
+    yield '2 classes' => ['', "class PromptyText {}\nclass PromptyConfig {}", 'PromptyConfig", "PromptyText'];
+
+    yield 'import of Prompty' => ['use AlexSkrypnyk\Prompty\Prompty;', '', 'Prompty'];
+
+    yield 'import below the markers' => ['', 'use Kitchen\PromptyConfig;', 'PromptyConfig'];
+
+    yield 'alias' => ['use Kitchen\Soup as PromptyConfig;', '', 'PromptyConfig'];
+
+    yield 'import in a list' => ['use Kitchen\Soup, Kitchen\PromptyConfig;', '', 'PromptyConfig'];
+
+    yield 'import in a group' => ['use Kitchen\{Soup, Stew as PromptyConfig};', '', 'PromptyConfig'];
+
+    yield 'comment before the name' => ['', 'class /* order */ PromptyConfig {}', 'PromptyConfig'];
+
+    yield 'class after a block with a colon' => ['', "if (strlen('soup') > 3):\n  \$dish = 'soup';\nelse:\n  \$dish = 'stew';\nendif;\nclass PromptyConfig {}", 'PromptyConfig'];
+
+    yield 'class in another block of the namespace' => ["namespace Kitchen;\nclass PromptyConfig {}\nnamespace Kitchen;", '', 'PromptyConfig'];
+
+    yield 'class in the namespace of the markers' => ['namespace Kitchen;', 'class PromptyConfig {}', 'PromptyConfig'];
+  }
+
+  /**
+   * Tests that a script whose names do not clash is embedded and runs.
+   *
+   * @param string $before
+   *   The code above the markers.
+   * @param string $after
+   *   The code below the markers.
+   */
+  #[DataProvider('dataProviderEmbedAcceptsOtherNames')]
+  public function testEmbedAcceptsOtherNames(string $before, string $after): void {
+    $target = $this->prepareTargetAround($before, $after);
+
+    // The second run embeds over the classes of the first one.
+    $this->runEmbed('--no-killswitch', $target);
+    $this->runEmbed('--no-killswitch', $target);
+
+    $this->processRun('php', [$target]);
+    $this->assertProcessSuccessful();
+    $this->assertSame('served', $this->processGet()->getOutput());
+  }
+
+  public static function dataProviderEmbedAcceptsOtherNames(): \Iterator {
+    yield 'other class' => ['', 'class Config {}'];
+
+    yield 'class in another namespace' => ['namespace Kitchen;', "namespace Pantry;\nclass PromptyConfig {}"];
+
+    yield 'guarded class' => ['', "if (!class_exists('PromptyConfig')) {\n  class PromptyConfig {}\n}"];
+
+    yield 'guarded class, block with a colon' => ['', "if (!class_exists('PromptyConfig')):\n  class PromptyConfig {}\nendif;"];
+
+    yield 'import in another block of the namespace' => ["namespace Kitchen;\nuse Pantry\PromptyConfig;\nnamespace Kitchen;", ''];
+
+    yield 'alias of a class with the same name' => ['use Kitchen\PromptyConfig as Config;', ''];
+
+    yield 'import from its own namespace' => ["namespace Kitchen;\nuse Kitchen\PromptyConfig;", ''];
+
+    yield 'imported function' => ['use function Kitchen\PromptyConfig;', ''];
+
+    yield 'function in a group' => ['use Kitchen\{function PromptyConfig, const PromptyText};', ''];
+
+    yield 'closure, anonymous class and class name' => ['', "\$PromptyConfig = Prompty::class;\n\$serve = function () use (\$PromptyConfig): object { return new class {}; };\n\$dish = new class extends PromptyConfig {};"];
+
+    yield 'method and text' => ['', "class Kitchen { public function PromptyConfig(): string { return \"{\$this->name} class PromptyConfig\"; } }\n// class PromptyConfig {}"];
+  }
+
+  protected function prepareTargetAround(string $before, string $after): string {
+    $target = self::$tmp . '/script.php';
+    file_put_contents($target, sprintf("<?php\n\n%s\n\n// @embed-start\n// @embed-end\n\n%s\n\necho 'served';\n", $before, $after));
+
+    return $target;
+  }
+
+  /**
    * Run embed.php against a read-only file and assert it stops at the write.
    *
    * @param array<int, string> $args
