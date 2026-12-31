@@ -260,6 +260,10 @@ final class PromptyFlow {
    *   Options drawn at once. NULL uses the configured value.
    * @param string|\Closure $order
    *   The order of the answer's keys, or a comparator.
+   * @param int|\Closure|null $min
+   *   The fewest options to accept. NULL sets no limit.
+   * @param int|\Closure|null $max
+   *   The most options to accept. NULL sets no limit.
    * @param string|\Closure $help
    *   Optional help rendered below the options.
    * @param mixed $discovered
@@ -288,6 +292,8 @@ final class PromptyFlow {
     array|\Closure $disabled = [],
     int|\Closure|null $scroll = NULL,
     string|\Closure $order = 'options',
+    int|\Closure|null $min = NULL,
+    int|\Closure|null $max = NULL,
     string|\Closure $help = '',
     mixed $discovered = NULL,
     ?callable $transform = NULL,

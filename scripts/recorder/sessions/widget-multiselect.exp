@@ -54,4 +54,11 @@ expect "Extras" {
     wait_and_enter
 }
 
+# Multiselect: Finishes with limits - select first, press enter.
+expect "Finishes" {
+    sleep $prompt_delay
+    toggle_space
+    wait_and_enter
+}
+
 expect eof

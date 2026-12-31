@@ -137,8 +137,8 @@ final class Prompty {
    *   When a map holds an unknown key, a list is empty or holds a blank value,
    *   $output is not a writable stream or a callable, $interactive is a
    *   string other than 'auto', $scroll or $width is negative, $back_key
-   *   is not a Ctrl key free for stepping back, or the 'step_total' label is
-   *   a format sprintf() cannot fill with the step number and the total.
+   *   is not a Ctrl key free for stepping back, or the 'step_total' label or
+   *   a 'limit_*' label is a format sprintf() cannot fill with its values.
    */
   public static function configure(
     ?array $symbols_unicode = NULL,
@@ -575,6 +575,12 @@ final class Prompty {
    *   $default checked first; a discovered value keeps the order it gives.
    *   A closure is a comparator, as for usort(): it receives 2 option keys
    *   and returns an int. Keys it ranks equal keep the 'selection' order.
+   * @param int|null $min
+   *   The fewest options to accept, or NULL for no limit. The limits are drawn
+   *   below the options, and checked after $required and before $validate.
+   * @param int|null $max
+   *   The most options to accept, or NULL for no limit. With this many
+   *   checked, a key that would check another one shows a message instead.
    * @param string $help
    *   Optional help rendered below the options while the widget is active.
    * @param mixed $discovered
@@ -601,9 +607,10 @@ final class Prompty {
    * @throws \InvalidArgumentException
    *   When $options is empty, every option is disabled, a key of $disabled is
    *   not a key of $options, a default or discovered entry is not the key of
-   *   an enabled option, $scroll is negative, $order is not a known order, or
-   *   the answer resolved without input is empty while $required is set, or
-   *   fails $validate.
+   *   an enabled option, $scroll is negative, $order is not a known order,
+   *   $min or $max is negative, $min is above $max or the number of enabled
+   *   options, or the answer resolved without input is empty while $required
+   *   is set, is outside the limits, or fails $validate.
    * @throws \UnexpectedValueException
    *   When $transform returns anything other than a list of strings, an
    *   $order closure returns anything other than an int, or $validate returns
@@ -620,6 +627,8 @@ final class Prompty {
     array $disabled = [],
     ?int $scroll = NULL,
     string|\Closure $order = 'options',
+    ?int $min = NULL,
+    ?int $max = NULL,
     string $help = '',
     mixed $discovered = NULL,
     ?callable $transform = NULL,

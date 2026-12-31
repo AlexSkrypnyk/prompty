@@ -164,6 +164,13 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
       ['cream'],
       ['Bread (Not with tart)'],
     ];
+    yield 'multiselect limits' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow->multiselect('extras', 'Extras', options: ['bread' => 'Bread', 'cream' => 'Cream'], min: static fn(array $r): int => strlen($dish($r)) - 3, max: static fn(array $r): int => strlen($dish($r)) - 2),
+      self::KEY_SPACE . self::KEY_ENTER,
+      'extras',
+      ['bread'],
+      ['Choose 1 to 2.'],
+    ];
     yield 'multiselect default' => [
       static fn(PromptyFlow $flow): PromptyFlow => $flow->multiselect('extras', 'Extras', options: ['bread' => 'Bread', 'cream' => 'Cream'], default: static fn(array $r): array => $dish($r) === 'tart' ? ['cream'] : []),
       self::KEY_ENTER,

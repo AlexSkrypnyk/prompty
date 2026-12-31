@@ -185,7 +185,7 @@ $results = Prompty::flow()
 
 A skipped step never calls its closures. A step built this way is numbered, drawn in the tree and filled from its [environment variable](answers.md#environment-variable-discovery) like any other step.
 
-Any argument that takes a value can take a closure instead, including `label`, `default`, `options`, `placeholder`, `description`, `help`, `hints`, `disabled`, `scroll`, `required` and `discovered`. Arguments that already take a callable keep their meaning:
+Any argument that takes a value can take a closure instead, including `label`, `default`, `options`, `placeholder`, `description`, `help`, `hints`, `disabled`, `scroll`, `min`, `max`, `required` and `discovered`. Arguments that already take a callable keep their meaning:
 
 - `transform` and `validate` receive the answer, as on the widget.
 - A `suggest`'s `options` closure receives the typed text and returns the suggestions.

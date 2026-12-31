@@ -37,7 +37,7 @@ if (Prompty::has('select')) {
 }
 
 if (Prompty::has('multiselect')) {
-  $answers['multiselect'] = Prompty::multiselect('Extras', options: ['bread' => 'Bread', 'olives' => 'Olives', 'herbs' => 'Herbs'], default: ['herbs'], order: fn(string $a, string $b): int => strcmp($b, $a), required: 'Pick one');
+  $answers['multiselect'] = Prompty::multiselect('Extras', options: ['bread' => 'Bread', 'olives' => 'Olives', 'herbs' => 'Herbs'], default: ['herbs'], order: fn(string $a, string $b): int => strcmp($b, $a), min: 1, max: 2, required: 'Pick one');
 }
 
 if (Prompty::has('suggest')) {

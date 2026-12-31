@@ -8,9 +8,9 @@ namespace AlexSkrypnyk\Prompty;
  * Asks the user for 1 answer.
  *
  * Holds what every control shares: the answer given without input, the
- * transform, required and validate checks, the key loop, and the lines around
- * the control's own input. The constructor of a control checks its arguments
- * and sets $given.
+ * transform, the required, limit and validate checks, the key loop, and the
+ * lines around the control's own input. The constructor of a control checks its
+ * arguments and sets $given.
  *
  * The step context answers every question about the flow.
  *
@@ -606,13 +606,27 @@ abstract class PromptyControl {
   }
 
   /**
-   * Checks an answer against the required setting and the validator.
+   * Checks how many entries an answer has.
+   *
+   * @param T $answer
+   *   The answer.
+   *
+   * @return string|null
+   *   The error message, or NULL when the control sets no limit or the answer
+   *   is within it.
+   */
+  protected function limitError(mixed $answer): ?string {
+    return NULL;
+  }
+
+  /**
+   * Checks an answer against the required setting, limits and validator.
    *
    * The validator is caller code that can run while the terminal is in raw
    * mode, so the terminal is restored before any exception leaves the control.
    *
-   * An empty answer to a required control is rejected before the validator
-   * runs, so the validator only receives answers that are not empty.
+   * An empty answer to a required control is rejected first, then an answer
+   * outside the limits. The validator only receives answers that pass both.
    *
    * @param T $answer
    *   The answer.
@@ -626,14 +640,13 @@ abstract class PromptyControl {
    */
   protected function check(#[\SensitiveParameter] mixed $answer): ?string {
     $is_empty = is_array($answer) ? $answer === [] : is_string($answer) && trim($answer) === '';
-    $error = NULL;
 
     try {
       if ($this->required !== FALSE && $is_empty) {
         // A blank message would read as no error, so it takes the label.
         $error = is_string($this->required) && trim($this->text->printable($this->required)) !== '' ? trim($this->required) : $this->style->label('required');
       }
-      elseif ($this->validate instanceof \Closure) {
+      elseif (($error = $this->limitError($answer)) === NULL && $this->validate instanceof \Closure) {
         $error = ($this->validate)($answer, $this->context->results());
 
         if ($error !== NULL && !is_string($error)) {
@@ -666,8 +679,8 @@ abstract class PromptyControl {
    *   The answer.
    *
    * @throws \InvalidArgumentException
-   *   When the answer is required and empty, or the validator returns an
-   *   error message.
+   *   When the answer is required and empty, is outside the limits, or the
+   *   validator returns an error message.
    */
   protected function assertAnswer(#[\SensitiveParameter] mixed $answer): void {
     $error = $this->check($answer);

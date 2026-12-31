@@ -262,19 +262,20 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
 
   ```
   label, [options], default, [placeholder], description, [hints], [disabled],
-  [scroll], [order], [cancel_on_no], help, discovered, transform, required,
-  validate
+  [scroll], [order], [min], [max], [cancel_on_no], help, discovered,
+  transform, required, validate
   ```
 
   Bracketed parameters appear only where they apply: `options` and `scroll`
   on `select`/`multiselect`/`suggest`, `hints` and `disabled` on
-  `select`/`multiselect`,
-  `placeholder` on `text`/`suggest`, `order` on `multiselect`,
-  `cancel_on_no` on `confirm`. `password` has no `default`, because a default
-  secret would be in the source. `help`, `discovered`, `transform`, `required`
-  and `validate` are common to every widget.
+  `select`/`multiselect`, `placeholder` on `text`/`suggest`, `order`, `min` and
+  `max` on `multiselect`, `cancel_on_no` on `confirm`. `password` has no
+  `default`, because a default secret would be in the source. `help`,
+  `discovered`, `transform`, `required` and `validate` are common to every
+  widget.
   `required` sits between `transform` and `validate` because it runs between
-  them. `pause` has no answer to resolve, so it takes only `label`,
+  them. The limits of a `multiselect` run after `required`, through
+  `limitError()`. `pause` has no answer to resolve, so it takes only `label`,
   `description`, `help` and its own `enter_only` and `erase`.
   Callers pass `label` positionally and everything else by name, so the order
   matters to the signature, not to call sites. Each `PromptyFlow` widget

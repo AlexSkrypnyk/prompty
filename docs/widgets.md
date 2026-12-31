@@ -243,7 +243,60 @@ As with [select](#select), an empty `options` throws an `InvalidArgumentExceptio
 - <kbd>Ctrl+A</kbd> checks them all. When they're all checked, it clears them.
 - <kbd>Ctrl+R</kbd> inverts the selection: it checks the unchecked options and clears the checked ones.
 
-Both keys skip [disabled options](#disabled-options). When [`back_key`](flows.md#step-back-to-an-earlier-step) is `ctrl-a` or `ctrl-r`, that key only steps back.
+Both keys skip [disabled options](#disabled-options). Neither checks more options than [`max`](#limit-how-many-options-to-choose) allows. When [`back_key`](flows.md#step-back-to-an-earlier-step) is `ctrl-a` or `ctrl-r`, that key only steps back.
+
+### Limit how many options to choose
+
+To set how many options the answer can have, pass `min`, `max` or both:
+
+```php
+$extras = Prompty::multiselect('Extras',
+  options: [
+    'bread' => 'Bread',
+    'olives' => 'Olives',
+    'herbs' => 'Herbs',
+  ],
+  min: 1,
+  max: 2,
+);
+```
+
+The limits show under the options while the widget waits:
+
+```text
+◇  Extras
+│
+│❯ ◻ Bread
+│  ◻ Olives
+│  ◻ Herbs
+│
+│  Choose 1 to 2.
+│
+```
+
+- With `max` options checked, a key that would check another one changes nothing and shows `Choose at most 2.` You can still clear an option.
+- With fewer than `min` options checked, <kbd>Enter</kbd> shows `Choose at least 1.` and the widget stays open.
+
+The message clears when the selection changes. A `default` with too many or too few options is still pre-checked, and <kbd>Enter</kbd> rejects it.
+
+An answer that comes from a `discovered:` value, an environment variable or a non-interactive `default` follows the same limits. See [Limits on a multiselect](answers.md#limits-on-a-multiselect).
+
+To change the texts, set these [labels](configuration.md#option-keys). Each is a `sprintf()` format:
+
+| Label         | Default               | Receives                    | Shows                                                               |
+|---------------|-----------------------|-----------------------------|---------------------------------------------------------------------|
+| `limit_min`   | `Choose at least %d.` | The minimum                 | Under the options with only `min`, and as the message for too few.  |
+| `limit_max`   | `Choose at most %d.`  | The maximum                 | Under the options with only `max`, and as the message for too many. |
+| `limit_range` | `Choose %d to %d.`    | The minimum and the maximum | Under the options with both.                                        |
+| `limit_exact` | `Choose exactly %d.`  | The number of options       | Under the options when `min` and `max` are equal.                   |
+
+A format that needs more values than its label receives, or holds an unknown conversion, throws an `InvalidArgumentException`.
+
+A negative limit, a `min` above `max`, or a `min` above the number of enabled options throws an `InvalidArgumentException` before the widget draws anything:
+
+```text
+Minimum 4 for "Extras" is above the number of enabled options, 3.
+```
 
 ### Order the answer
 
@@ -480,6 +533,7 @@ The question widgets are `text`, `password`, `select`, `multiselect`, `suggest` 
 | `description`                     | Question widgets, `pause` | Draws text under the label.                       |
 | `hints`                           | `select`, `multiselect`   | Draws text under the focused option.              |
 | [`disabled`](#disabled-options)   | `select`, `multiselect`   | Shows options that can't be picked, and why.      |
+| [`min`, `max`](#limit-how-many-options-to-choose) | `multiselect` | Limits how many options the answer has. |
 | `help`                            | Question widgets, `pause` | Draws a usage tip under the input.                |
 | [`default`](answers.md#default-values)      | Question widgets except `password` | Sets the starting answer.                         |
 | [`transform`](answers.md#transform-answers) | Question widgets          | Rewrites the answer before the widget returns it. |
