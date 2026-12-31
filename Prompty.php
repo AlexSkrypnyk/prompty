@@ -655,6 +655,9 @@ final class Prompty {
    * @param int|null $scroll
    *   Options drawn at once; the window shifts to keep the focused option in
    *   view. 0 draws every option, and NULL uses the configured value.
+   * @param bool $filter
+   *   TRUE to narrow $options to the ones whose label contains the typed text,
+   *   ignoring case. The answer is still the key of 1 of $options.
    * @param string $help
    *   Optional help rendered below the options while the widget is active.
    * @param mixed $discovered
@@ -701,6 +704,7 @@ final class Prompty {
     array $hints = [],
     array $disabled = [],
     ?int $scroll = NULL,
+    bool $filter = FALSE,
     string $help = '',
     mixed $discovered = NULL,
     ?callable $transform = NULL,
@@ -736,6 +740,10 @@ final class Prompty {
    *   Options drawn at once; the window shifts to keep the focused option in
    *   view, and opens on the first pre-checked option. 0 draws every option,
    *   and NULL uses the configured value.
+   * @param bool $filter
+   *   TRUE to narrow $options to the ones whose label contains the typed text,
+   *   ignoring case. Space toggles the focused option and is never typed. An
+   *   option stays checked while it is hidden.
    * @param string|\Closure $order
    *   The order of the answered keys. 'options' follows $options. 'default'
    *   puts the keys of $default first, in $default order, then the rest in
@@ -799,6 +807,7 @@ final class Prompty {
     array $hints = [],
     array $disabled = [],
     ?int $scroll = NULL,
+    bool $filter = FALSE,
     string|\Closure $order = 'options',
     ?int $min = NULL,
     ?int $max = NULL,

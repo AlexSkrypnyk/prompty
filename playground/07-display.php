@@ -2,7 +2,7 @@
 
 /**
  * @file
- * Playground - long option lists, and the key legend under each widget.
+ * Playground - long and filtered lists, and the key legend of each widget.
  *
  * @code
  * php playground/07-display.php
@@ -22,6 +22,28 @@ Prompty::configure(unicode: !isset($opts['no-unicode']), ansi: !isset($opts['no-
 $courses = ['starter' => 'Starter', 'main' => 'Main', 'dessert' => 'Dessert'];
 $extras = ['bread' => 'Bread', 'olives' => 'Olives', 'herbs' => 'Herbs'];
 $dishes = ['Pear Tart', 'Apple Crumble', 'Onion Soup', 'Lentil Stew'];
+$menu = [
+  'tart' => 'Pear Tart',
+  'crumble' => 'Apple Crumble',
+  'soup' => 'Onion Soup',
+  'stew' => 'Lentil Stew',
+  'omelette' => 'Herb Omelette',
+  'salad' => 'Barley Salad',
+  'compote' => 'Plum Compote',
+  'loaf' => 'Walnut Loaf',
+];
+$pantry = [
+  'bread' => 'Bread',
+  'olives' => 'Olives',
+  'herbs' => 'Herbs',
+  'lemon' => 'Lemon',
+  'honey' => 'Honey',
+  'almonds' => 'Almonds',
+  'apple' => 'Apple',
+  'pear' => 'Pear',
+  'plum' => 'Plum',
+  'quince' => 'Quince',
+];
 
 /**
  * Prints a widget result on 1 line.
@@ -35,16 +57,7 @@ function show(mixed $result): void {
 
 echo "\n--- Select: long list ---\n";
 show(Prompty::select('Menu',
-  options: [
-    'tart' => 'Pear Tart',
-    'crumble' => 'Apple Crumble',
-    'soup' => 'Onion Soup',
-    'stew' => 'Lentil Stew',
-    'omelette' => 'Herb Omelette',
-    'salad' => 'Barley Salad',
-    'compote' => 'Plum Compote',
-    'loaf' => 'Walnut Loaf',
-  ],
+  options: $menu,
   default: 'compote',
   description: 'The whole menu, 3 dishes at a time.',
   scroll: 3,
@@ -61,21 +74,22 @@ show(Prompty::select('Dish',
 
 echo "\n--- Multiselect: long list ---\n";
 show(Prompty::multiselect('Pantry',
-  options: [
-    'bread' => 'Bread',
-    'olives' => 'Olives',
-    'herbs' => 'Herbs',
-    'lemon' => 'Lemon',
-    'honey' => 'Honey',
-    'almonds' => 'Almonds',
-    'apple' => 'Apple',
-    'pear' => 'Pear',
-    'plum' => 'Plum',
-    'quince' => 'Quince',
-  ],
+  options: $pantry,
   default: ['honey', 'pear'],
   description: 'Set out for the order.',
   scroll: 4,
+));
+
+echo "\n--- Select: filtered by typing ---\n";
+show(Prompty::select('Menu', options: $menu, description: 'Type part of a dish to narrow the menu.', scroll: 5, filter: TRUE));
+
+echo "\n--- Multiselect: filtered by typing ---\n";
+show(Prompty::multiselect('Pantry',
+  options: $pantry,
+  default: ['honey', 'pear'],
+  description: 'Checked items stay checked while they are hidden.',
+  scroll: 4,
+  filter: TRUE,
 ));
 
 Prompty::configure(legend: TRUE);
@@ -88,6 +102,9 @@ show(Prompty::select('Course', options: $courses));
 
 echo "\n--- Legend: multiselect ---\n";
 show(Prompty::multiselect('Extras', options: $extras));
+
+echo "\n--- Legend: multiselect with a filter ---\n";
+show(Prompty::multiselect('Pantry', options: $pantry, filter: TRUE));
 
 echo "\n--- Legend: suggest ---\n";
 show(Prompty::suggest('Dish', options: $dishes));

@@ -344,6 +344,8 @@ The following keys move the focus:
 
 In a list drawn in full, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> move to the first and last option. To show a long list a few options at a time, pass `scroll`, as described in [Long option lists](display.md#long-option-lists). To split a list into named parts, [group the options](#group-options-under-headings).
 
+To narrow a long list by typing, pass `filter: TRUE`, as described in [Filter a list](display.md#filter-a-list).
+
 `options` must hold at least 1 option. An empty `options` throws an `InvalidArgumentException` before the widget draws anything, even when the answer comes from `discovered` or an environment variable:
 
 ```text
@@ -392,7 +394,7 @@ $extras = Prompty::multiselect('Extras',
 );
 ```
 
-As with [select](#select), an empty `options` throws an `InvalidArgumentException` that names the widget.
+As with [select](#select), `filter: TRUE` narrows the list by typing, and an empty `options` throws an `InvalidArgumentException` that names the widget.
 
 ### Check every option at once
 
@@ -697,6 +699,7 @@ The question widgets are `text`, `textarea`, `password`, `number`, `select`, `mu
 | `description`                     | Question widgets, `pause` | Draws text under the label.                       |
 | `hints`                           | `select`, `multiselect`   | Draws text under the focused option.              |
 | [`disabled`](#disabled-options)   | `select`, `multiselect`   | Shows options that can't be picked, and why.      |
+| [`filter`](display.md#filter-a-list) | `select`, `multiselect` | Narrows the options to the typed text.           |
 | [`min`, `max`](#limit-how-many-options-to-choose) | `multiselect` | Limits how many options the answer has. |
 | [`min`, `max`, `step`](#number)   | `number`                  | Limits the number, and sets the arrow key step.   |
 | `help`                            | Question widgets, `pause` | Draws a usage tip under the input.                |

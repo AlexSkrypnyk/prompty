@@ -1,6 +1,6 @@
 # Display
 
-Use this page to control how Prompty draws in different terminals. Prompty detects Unicode support, ANSI colors and the terminal width from the environment, and you can force each one. A long option list can scroll, and a legend can list the keys each widget accepts. `unicode` and `ansi` combine into 4 display modes. The following table shows a flat flow in each mode:
+Use this page to control how Prompty draws in different terminals. Prompty detects Unicode support, ANSI colors and the terminal width from the environment, and you can force each one. A long option list can scroll or narrow as you type, and a legend can list the keys each widget accepts. `unicode` and `ansi` combine into 4 display modes. The following table shows a flat flow in each mode:
 
 <table align="center">
   <tr>
@@ -127,6 +127,52 @@ To set the size for every `select`, `multiselect` and `suggest`, pass `scroll` t
 Prompty::configure(scroll: 10);
 ```
 
+## Filter a list
+
+To let people type part of a label instead of moving through a long `select` or `multiselect`, pass `filter: TRUE`:
+
+```php
+$dish = Prompty::select('Dish',
+  options: [
+    'tart' => 'Pear Tart',
+    'crumble' => 'Apple Crumble',
+    'soup' => 'Onion Soup',
+    'stew' => 'Lentil Stew',
+    'omelette' => 'Herb Omelette',
+    'salad' => 'Barley Salad',
+    'compote' => 'Plum Compote',
+    'loaf' => 'Walnut Loaf',
+  ],
+  scroll: 5,
+  filter: TRUE,
+);
+```
+
+As you type, the list narrows to the options whose label contains the typed text, ignoring case. After typing `le`:
+
+```text
+◇  Dish
+│
+│  le█
+│❯ ● Apple Crumble
+│  ○ Lentil Stew
+│  ○ Herb Omelette
+│  ○ Barley Salad
+│
+```
+
+The answer is always the key of a declared option. The scroll window and its counts follow the narrowed list.
+
+The keys work as follows in a list with a filter:
+
+- <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> move the focus.
+- <kbd>Space</kbd> toggles the focused option in `multiselect`, so you can't type a space there. In `select`, it types a space.
+- The [editing keys of `text`](widgets.md#text), such as <kbd>←</kbd>, <kbd>Home</kbd> and <kbd>Backspace</kbd>, edit the typed text.
+
+The focused option keeps the focus while it matches. Otherwise, the first match takes the focus until the option matches again. In `multiselect`, checked options stay checked while the filter hides them, and the answer includes them.
+
+When nothing matches, the list shows `No matches.` and <kbd>Enter</kbd> does nothing. <kbd>Enter</kbd> also does nothing while only [disabled options](widgets.md#disabled-options) match. To reword the message, override the `no_matches` [label](configuration.md#option-keys).
+
 ## Long lines
 
 Prompty wraps every line of its own that's wider than the terminal. Labels, descriptions, options, hints, help, errors and answers break between words, and each continuation row starts with the same bar and indent as its first row. In labels, notes, descriptions, hints, help and task lines, the continuation rows also keep the leading spaces of the line. A word wider than the row breaks at the row's edge:
@@ -177,6 +223,8 @@ Each widget type lists its own keys:
 | `confirm`     | `←→ toggle · y/n choose · enter confirm`   |
 | `pause`       | `any key continue`                         |
 | `pause` with `enter_only: TRUE` | `enter continue`         |
+
+A `select` or `multiselect` with a [filter](#filter-a-list) lists `type to filter` first.
 
 In ASCII mode, the arrows read `up/down` and `left/right`, and a `-` separates the keys. Like the help, the legend shows only while the widget waits for an answer. With the legend off, `textarea` still draws `ctrl+d submit`.
 

@@ -153,6 +153,7 @@ class PromptyConfig {
     'none' => 'None',
     'separator' => '/',
     'more' => 'more',
+    'no_matches' => 'No matches.',
     'required' => 'Required.',
     'limit_min' => 'Choose at least %d.',
     'limit_max' => 'Choose at most %d.',

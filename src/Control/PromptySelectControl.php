@@ -36,6 +36,8 @@ class PromptySelectControl extends PromptyOptionsControl {
    *   Map of option key to the reason the option can't be chosen.
    * @param int|null $scroll
    *   The options to draw at once, or NULL for the configured number.
+   * @param bool $filter
+   *   Whether typing filters the options.
    * @param mixed ...$shared
    *   The arguments after the label that PromptyControl takes, by name.
    */
@@ -48,22 +50,20 @@ class PromptySelectControl extends PromptyOptionsControl {
     array $hints = [],
     array $disabled = [],
     ?int $scroll = NULL,
+    bool $filter = FALSE,
     mixed ...$shared,
   ) {
     /** @var PromptySharedArguments $shared */
     parent::__construct($runtime, $context, $label, ...$shared);
 
-    $this->setOptions($options, $hints);
+    $this->setOptions($options, $hints, $filter);
     $this->setDisabled($disabled);
     /** @var string $default */
     $default = $context->previous($default, $this->isEnabledKey(...));
     $default_key = $default === '' ? $this->enabledKeys()[0] : $this->assertOptionKey('Default', $default);
     $this->given = $this->discovered === NULL ? NULL : $this->assertOptionKey('Discovered', $this->discovered);
     $this->scroll = $this->resolveScroll($scroll);
-
-    // The default was checked against the same keys, so it is always found.
-    $this->focused = (int) $this->optionIndex($default_key);
-    $this->scrollToFocus();
+    $this->focusOption($default_key);
   }
 
   /**
@@ -71,7 +71,7 @@ class PromptySelectControl extends PromptyOptionsControl {
    */
   #[\Override]
   protected function input(): string {
-    return $this->optionKeys()[(int) $this->focused];
+    return (string) $this->focusedKey();
   }
 
   /**
@@ -79,7 +79,10 @@ class PromptySelectControl extends PromptyOptionsControl {
    */
   #[\Override]
   protected function press(string $key): bool {
-    if ($this->moveFocus($key)) {
+    $focused_key = $this->focusedKey();
+    $this->navigate($key);
+
+    if ($this->focusedKey() !== $focused_key) {
       $this->error = NULL;
     }
 
