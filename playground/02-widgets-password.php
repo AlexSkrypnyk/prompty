@@ -14,7 +14,7 @@ use AlexSkrypnyk\Prompty\Prompty;
 $opts = getopt('', ['no-unicode', 'no-ansi']);
 Prompty::configure(unicode: !isset($opts['no-unicode']), ansi: !isset($opts['no-ansi']));
 
-echo "\n--- Password: with description and help ---\n";
+echo "\n--- Password: with help ---\n";
 $r = Prompty::password('Pantry code', description: 'Opens the pantry door.', help: 'Ask the head chef.');
 echo '  Result: ' . (is_string($r) ? strlen($r) . ' characters' : 'cancelled') . "\n";
 
