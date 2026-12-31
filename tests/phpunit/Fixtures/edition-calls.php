@@ -15,7 +15,7 @@ require $argv[1];
 use AlexSkrypnyk\Prompty\Prompty;
 
 // The shell writes the text to the path that Prompty adds.
-putenv('VISUAL=printf stew >');
+putenv('VISUAL=echo stew>');
 
 Prompty::configure(labels: ['required' => 'Fill this in'], interactive: TRUE, scroll: 2, width: 60);
 

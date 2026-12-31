@@ -132,7 +132,8 @@ final class PromptyEditorTest extends PromptyTestCase {
     $this->assertIsArray($report);
     $this->assertSame(3, $report['arguments']);
     $this->assertSame("no nuts\ncream\n", $report['contents']);
-    $this->assertSame('600', $report['mode']);
+    // Windows has no file modes, so PHP reports the same one for every file.
+    $this->assertSame(PHP_OS_FAMILY === 'Windows' ? '666' : '600', $report['mode']);
     $this->assertIsString($report['path']);
     $this->assertFileDoesNotExist($report['path']);
   }

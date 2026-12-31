@@ -104,7 +104,7 @@ The library makes no network requests and runs no input as code. It writes a fil
 
 - Prompty writes the typed text to a new file in the temporary directory of the system. Only its owner can read the file.
 - It runs the command in the `VISUAL` or `EDITOR` environment variable through the shell, with the escaped path of the file as the last argument. The command never holds the text or a value from the script. Anyone who can set these variables can run a command as the user, as with `git commit`.
-- PHP removes the file after the editor exits. It also removes the file when the script exits or fails with a fatal error. A signal that ends PHP, such as `SIGKILL` or `SIGHUP`, leaves the file behind.
+- Prompty removes the file after the editor exits. It also removes the file when the script exits or fails with a fatal error. A signal that ends PHP, such as `SIGKILL` or `SIGHUP`, leaves the file behind.
 - The saved text goes through the same filter as typed text.
 
 `embed.php` is a build-time tool that does more. It reads a class file, minifies it and embeds it in the script you name. Then it runs these commands:

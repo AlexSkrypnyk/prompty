@@ -23,6 +23,11 @@ class PromptyEditor {
   protected PromptyRuntime $runtime;
 
   /**
+   * The path of the file to edit, or '' when there is none.
+   */
+  protected string $path = '';
+
+  /**
    * Constructs an editor.
    *
    * @param PromptyRuntime $runtime
@@ -56,31 +61,35 @@ class PromptyEditor {
    *   the editor failed.
    */
   public function open(#[\SensitiveParameter] string $text): ?string {
-    // Only the owner can read the file. PHP removes it when the handle closes,
-    // which exit() and a fatal error also do.
-    $file = @tmpfile();
-
-    // @codeCoverageIgnoreStart
-    if ($file === FALSE) {
-      return NULL;
-    }
-    // @codeCoverageIgnoreEnd
-    $path = stream_get_meta_data($file)['uri'] ?? '';
+    // Only the owner can read the file. It is closed while the editor runs,
+    // because Windows lets no program replace an open file.
+    $this->path = (string) @tempnam(sys_get_temp_dir(), 'prompty');
+    // exit() and a fatal error skip the finally block.
+    register_shutdown_function($this->remove(...));
 
     try {
-      if (@fwrite($file, $text . "\n") !== strlen($text) + 1 || !$this->run($path)) {
+      if ($this->path === '' || @file_put_contents($this->path, $text . "\n") !== strlen($text) + 1 || !$this->run($this->path)) {
         return NULL;
       }
 
-      // Read by path, because an editor can replace the file instead of
-      // writing to it.
-      $saved = @file_get_contents($path);
+      $saved = @file_get_contents($this->path);
     }
     finally {
-      fclose($file);
+      $this->remove();
     }
 
     return $saved === FALSE ? NULL : (string) preg_replace('/\r?\n\z/', '', $saved);
+  }
+
+  /**
+   * Removes the file, unless it is already gone.
+   */
+  protected function remove(): void {
+    if (is_file($this->path)) {
+      @unlink($this->path);
+    }
+
+    $this->path = '';
   }
 
   /**

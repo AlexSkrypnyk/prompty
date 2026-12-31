@@ -81,9 +81,11 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   `$VISUAL` or `$EDITOR`, only with `editor: TRUE`. `readAnswer()` erases the
   control before the editor runs and draws it anew after, because an editor can
   leave the cursor on any row. `replaceInput()` takes the saved text. The back
-  key wins over `PromptyEditor::KEY`. The file is a `tmpfile()`, so PHP removes
-  it also after a fatal error. Never pass `STDIN` to `proc_open()`: it drops the
-  keys that PHP has read ahead. Never give `password` an editor.
+  key wins over `PromptyEditor::KEY`. The file is closed while
+  the editor runs, because Windows lets no program replace an open one.
+  `remove()` is also a shutdown function, for `exit()` and fatal errors. Never
+  pass `STDIN` to `proc_open()`: it drops the keys that PHP has read ahead.
+  Never give `password` an editor.
 - **Rejected input** - `inputError()` of a control returns the message for an
   input that has no answer, before the transform. Only `number` overrides it. A
   number that comes from anywhere goes through `PromptyNumberControl::number()`,
