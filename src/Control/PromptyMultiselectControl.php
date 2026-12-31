@@ -233,9 +233,10 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
     [$move, $enter] = parent::legendKeys();
 
     // The back key never reaches press().
-    $bulk = array_diff_key(static::BULK_KEYS, [$this->runtime->settings->current()->backKey => '']);
+    $labels = array_diff_key(static::BULK_KEYS, [$this->runtime->settings->current()->backKey => '']);
+    $bulk = array_values(array_map($this->style->label(...), $labels));
 
-    return [$move, $this->style->label('legend_space'), ...array_values(array_map($this->style->label(...), $bulk)), $enter];
+    return [$move, $this->style->label('legend_space'), ...$bulk, $enter];
   }
 
   /**

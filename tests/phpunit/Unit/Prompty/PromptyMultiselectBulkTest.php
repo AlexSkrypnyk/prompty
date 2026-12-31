@@ -23,6 +23,18 @@ final class PromptyMultiselectBulkTest extends PromptyTestCase {
 
   protected const array EXTRAS = ['bread' => 'Bread', 'olives' => 'Olives', 'herbs' => 'Herbs', 'butter' => 'Butter'];
 
+  /**
+   * Tests the answer after the keys, in each order.
+   *
+   * @param string $keystrokes
+   *   The keys to press before Enter.
+   * @param list<string> $default
+   *   The option keys checked first.
+   * @param string|\Closure $order
+   *   The order of the answer.
+   * @param list<string> $expected
+   *   The answer.
+   */
   #[DataProvider('dataProviderBulkKeys')]
   public function testBulkKeys(string $keystrokes, array $default, string|\Closure $order, array $expected): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: $default, order: $order), $keystrokes . self::KEY_ENTER);
@@ -62,6 +74,16 @@ final class PromptyMultiselectBulkTest extends PromptyTestCase {
     yield 'invert, then all' => [$r . $a, $some, 'selection', ['olives', 'butter', 'bread', 'herbs']];
   }
 
+  /**
+   * Tests that the keys leave a disabled option unchecked.
+   *
+   * @param string $keystrokes
+   *   The keys to press before Enter.
+   * @param list<string> $default
+   *   The option keys checked first.
+   * @param list<string> $expected
+   *   The answer.
+   */
   #[DataProvider('dataProviderBulkKeysSkipDisabledOptions')]
   public function testBulkKeysSkipDisabledOptions(string $keystrokes, array $default, array $expected): void {
     $r = $this->promptyRun(fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS, default: $default, disabled: ['olives' => 'Sold out']), $keystrokes . self::KEY_ENTER);
