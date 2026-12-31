@@ -91,7 +91,9 @@ class PromptyTable extends PromptyFrame {
    *   The lines, closed with an empty one.
    */
   protected function plainLines(array $items, bool $has_headers): array {
-    $headers = $has_headers && count($items) > 1 ? array_shift($items)['cells'] ?? [] : [];
+    // Without a row of cells to name, the headers are a line of their own.
+    $has_cells = array_filter(array_slice($items, 1), static fn(array $item): bool => $item['cells'] !== NULL) !== [];
+    $headers = $has_headers && $has_cells ? array_shift($items)['cells'] ?? [] : [];
     $lines = [];
 
     foreach ($items as $item) {

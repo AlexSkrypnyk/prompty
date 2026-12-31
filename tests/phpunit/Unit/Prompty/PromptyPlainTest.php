@@ -357,6 +357,23 @@ final class PromptyPlainTest extends PromptyTestCase {
     yield 'headers and a section' => [['Service', ['Table', 12, 'Late']], ['Field', 'Answer'], "Service\nField: Table; Answer: 12; Late\n\n"];
     yield 'no headers' => [[["Pear\ntart", 'Dessert']], [], "Pear tart; Dessert\n\n"];
     yield 'only headers' => [[], ['Field', 'Answer'], "Field; Answer\n\n"];
+    yield 'headers and only a section' => [['Service'], ['Field', 'Answer'], "Field; Answer\nService\n\n"];
+  }
+
+  /**
+   * Tests that the colors in the text of the caller are left out too.
+   */
+  #[Group('module:table-box')]
+  public function testStyledTextHasNoEscapeSequences(): void {
+    $this->createAndSetInstance(['plain' => TRUE]);
+
+    $output = $this->captureRaw(static function (): void {
+      Prompty::table([["\033[31mPear tart\033[0m"]]);
+      Prompty::box("\033[31mPlate it.\033[0m");
+      Prompty::note("\033[31mLow heat.\033[0m");
+    });
+
+    $this->assertSame("Pear tart\n\nPlate it.\n\nNote: Low heat.\n\n", str_replace(PHP_EOL, "\n", $output));
   }
 
   #[Group('module:table-box')]
