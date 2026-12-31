@@ -163,6 +163,8 @@ As you type, the list narrows to the options whose label contains the typed text
 
 The answer is always the key of a declared option. The scroll window and its counts follow the narrowed list.
 
+In a list with [headings](widgets.md#group-options-under-headings), the filter ignores the headings. Each heading shows while an option under it matches.
+
 The keys work as follows in a list with a filter:
 
 - <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> move the focus.

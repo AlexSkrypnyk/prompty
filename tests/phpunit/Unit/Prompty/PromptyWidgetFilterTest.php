@@ -42,6 +42,12 @@ final class PromptyWidgetFilterTest extends PromptyTestCase {
     'loaf' => 'Walnut Loaf',
   ];
 
+  protected const array GROUPS = [
+    'Mains' => ['stew' => 'Lentil Stew', 'omelette' => 'Herb Omelette'],
+    'Desserts' => ['tart' => 'Pear Tart', 'compote' => 'Plum Compote'],
+    'loaf' => 'Walnut Loaf',
+  ];
+
   /**
    * Run a list widget with a filter and injected keystrokes.
    *
@@ -179,6 +185,27 @@ final class PromptyWidgetFilterTest extends PromptyTestCase {
     yield 'legend' => ['plum', [], ['legend' => TRUE], ['o  Dish', '|', '|  plum█', '|> (*) Plum Compote', '|', '|  type to filter - up/down move - enter confirm', '|']];
     yield 'pasted control characters are not drawn' => ["pl\x00um", [], [], ['o  Dish', '|', '|  plum█', '|> (*) Plum Compote', '|']];
     yield 'unicode' => ['plum', [], ['unicode' => TRUE], ['◇  Dish', '│', '│  plum█', '│❯ ● Plum Compote', '│']];
+    yield 'heading of a group with a match' => ['plum', ['options' => self::GROUPS], [], ['o  Dish', '|', '|  plum█', '|  Desserts', '|> (*) Plum Compote', '|']];
+    yield 'matches in 2 groups' => [
+      'om',
+      ['options' => self::GROUPS],
+      [],
+      ['o  Dish', '|', '|  om█', '|  Mains', '|> (*) Herb Omelette', '|  Desserts', '|  ( ) Plum Compote', '|'],
+    ];
+    yield 'match outside a group' => ['wal', ['options' => self::GROUPS], [], ['o  Dish', '|', '|  wal█', '|> (*) Walnut Loaf', '|']];
+    yield 'heading is not matched' => ['mains', ['options' => self::GROUPS], [], ['o  Dish', '|', '|  mains█', '|  No matches.', '|']];
+    yield 'window of grouped matches' => [
+      'l',
+      ['options' => self::GROUPS, 'scroll' => 1],
+      [],
+      ['o  Dish', '|', '|  l█', '|', '|  Mains', '|> (*) Lentil Stew', '|  v 3 more', '|'],
+    ];
+    yield 'window of grouped matches keeps its height' => [
+      'l' . self::KEY_UP,
+      ['options' => self::GROUPS, 'scroll' => 1],
+      [],
+      ['o  Dish', '|', '|  l█', '|  ^ 3 more', '|> (*) Walnut Loaf', '|', '|', '|'],
+    ];
   }
 
   #[DataProvider('dataProviderSelectCancelled')]
@@ -250,6 +277,7 @@ final class PromptyWidgetFilterTest extends PromptyTestCase {
     yield 'pasted space filters and toggles nothing' => [self::PASTE_START . 'onion t' . self::PASTE_END . self::KEY_SPACE, [], ['tartlet']];
     yield 'ctrl-a checks the matches only' => ['onion' . self::KEY_CTRL_A, ['default' => ['stew']], ['soup', 'stew', 'tartlet']];
     yield 'ctrl-a clears the matches only' => ['onion' . self::KEY_CTRL_A . self::KEY_CTRL_A, ['default' => ['stew']], ['stew']];
+    yield 'ctrl-a checks the matches of every group' => ['om' . self::KEY_CTRL_A, ['options' => self::GROUPS], ['omelette', 'compote']];
     yield 'ctrl-a skips a disabled match' => ['onion' . self::KEY_CTRL_A, ['disabled' => ['soup' => 'Sold out']], ['tartlet']];
     yield 'ctrl-r inverts the matches only' => ['onion' . self::KEY_CTRL_R, ['default' => ['tart', 'soup']], ['tart', 'tartlet']];
     yield 'bulk keys do nothing while nothing matches' => ['zz' . self::KEY_CTRL_A . self::KEY_CTRL_R . self::KEY_CTRL_W, ['default' => ['stew']], ['stew']];
