@@ -65,7 +65,6 @@ class PromptyEditor {
       return NULL;
     }
     // @codeCoverageIgnoreEnd
-
     $path = stream_get_meta_data($file)['uri'] ?? '';
 
     try {
