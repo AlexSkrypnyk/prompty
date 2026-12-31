@@ -65,6 +65,7 @@ final class PromptyPlainTest extends PromptyTestCase {
     yield 'text, default cleared' => ['text', ['default' => 'soup'], " \n", ''];
     yield 'text, only an arrow key' => ['text', ['default' => 'soup'], self::KEY_UP . "\n", 'soup'];
     yield 'text, escape sequence' => ['text', [], "pear\033[31m tart\n", 'pear tart'];
+    yield 'text, editor key' => ['text', ['editor' => TRUE], self::KEY_CTRL_G . "soup\n", 'soup'];
     yield 'text, transformed' => ['text', ['transform' => strtoupper(...)], "soup\n", 'SOUP'];
     yield 'text, required' => ['text', ['required' => TRUE], "\n \nsoup\n", 'soup'];
     yield 'text, validated' => ['text', ['validate' => static fn(string $dish): ?string => $dish === 'soup' ? 'No soup.' : NULL], "soup\nstew\n", 'stew'];

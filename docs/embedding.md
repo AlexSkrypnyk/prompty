@@ -65,9 +65,9 @@ Prompty is made of modules, and a first embed takes all of them. To make the emb
 
 | Edition  | Modules                                                                 | Size    | With `--compact` |
 |----------|-------------------------------------------------------------------------|---------|------------------|
-| `full`   | Every module                                                            | 179 KB  | 122 KB           |
-| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 125 KB  | 85 KB            |
-| `output` | `base`, `tasks`, `table-box`                                            | 71 KB   | 47 KB            |
+| `full`   | Every module                                                            | 183 KB  | 124 KB           |
+| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 128 KB  | 88 KB            |
+| `output` | `base`, `tasks`, `table-box`                                            | 71 KB   | 48 KB            |
 
 For example, [`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) runs on `slim`:
 
