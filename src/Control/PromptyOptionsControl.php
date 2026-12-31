@@ -33,6 +33,13 @@ abstract class PromptyOptionsControl extends PromptyControl {
   protected ?array $keys = NULL;
 
   /**
+   * The index of each option by its key, or NULL until optionIndex() needs it.
+   *
+   * @var array<int|string, int>|null
+   */
+  protected ?array $indexes = NULL;
+
+  /**
    * The option labels as drawn, in order.
    *
    * @var list<string>
@@ -299,9 +306,9 @@ abstract class PromptyOptionsControl extends PromptyControl {
     $reasons = [];
 
     foreach ($disabled as $key => $reason) {
-      $index = array_search((string) $key, $this->optionKeys(), TRUE);
+      $index = $this->optionIndex((string) $key);
 
-      if ($index === FALSE) {
+      if ($index === NULL) {
         $this->rejectOptionKey('Disabled', (string) $key, 'not a valid option');
       }
 
@@ -327,6 +334,36 @@ abstract class PromptyOptionsControl extends PromptyControl {
   }
 
   /**
+   * Checks whether a value is the key of an option that can be chosen.
+   *
+   * @param mixed $key
+   *   The value.
+   *
+   * @return bool
+   *   TRUE when it is.
+   */
+  protected function isEnabledKey(mixed $key): bool {
+    $index = is_string($key) ? $this->optionIndex($key) : NULL;
+
+    return $index !== NULL && !isset($this->disabled[$index]);
+  }
+
+  /**
+   * Returns the index of an option.
+   *
+   * @param string $key
+   *   The option key.
+   *
+   * @return int|null
+   *   The index, or NULL when there is no such option.
+   */
+  protected function optionIndex(string $key): ?int {
+    $this->indexes ??= array_flip($this->optionKeys());
+
+    return $this->indexes[$key] ?? NULL;
+  }
+
+  /**
    * Validates a supplied value against the enabled options.
    *
    * @param string $parameter
@@ -343,9 +380,9 @@ abstract class PromptyOptionsControl extends PromptyControl {
    */
   protected function assertOptionKey(string $parameter, mixed $value): string {
     $key = is_scalar($value) ? trim((string) $value) : get_debug_type($value);
-    $index = array_search($key, $this->optionKeys(), TRUE);
+    $index = $this->optionIndex($key);
 
-    if ($index === FALSE) {
+    if ($index === NULL) {
       $this->rejectOptionKey($parameter, $key, 'not a valid option');
     }
 

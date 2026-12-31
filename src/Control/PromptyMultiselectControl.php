@@ -94,8 +94,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
     $this->assertDeclaredOptions($options);
     $this->options = $options;
     $this->setDisabled($disabled);
-    $enabled = $this->enabledKeys();
-    $default = $context->previous($default, static fn(mixed $answer): bool => is_array($answer) && array_is_list($answer) && $answer === array_values(array_filter($answer, static fn(mixed $key): bool => in_array($key, $enabled, TRUE))));
+    $default = $context->previous($default, fn(mixed $answer): bool => is_array($answer) && array_is_list($answer) && $answer === array_values(array_filter($answer, $this->isEnabledKey(...))));
     $this->defaultKeys = $this->assertOptionKeys('Default', $default);
     $this->selection = $this->defaultKeys;
     $given_keys = $given === NULL ? NULL : $this->assertOptionKeys('Discovered', $given);
@@ -106,8 +105,8 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
     // A window that opened at the top could hide every pre-checked option, so
     // it opens on the first one. A list drawn in full keeps focus at the top.
     $is_windowed = $this->visibleCount() < count($options);
-    $focused_key = $is_windowed && $this->defaultKeys !== [] ? $this->inOptionOrder($this->defaultKeys)[0] : $enabled[0];
-    $this->focused = (int) array_search($focused_key, $this->optionKeys(), TRUE);
+    $focused_key = $is_windowed && $this->defaultKeys !== [] ? $this->inOptionOrder($this->defaultKeys)[0] : $this->enabledKeys()[0];
+    $this->focused = (int) $this->optionIndex($focused_key);
     $this->scrollToFocus();
     $this->given = $given_keys === NULL ? NULL : $this->ordered($given_keys);
   }

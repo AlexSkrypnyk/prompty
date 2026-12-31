@@ -56,15 +56,14 @@ class PromptySelectControl extends PromptyOptionsControl {
     $this->assertDeclaredOptions($options);
     $this->options = $options;
     $this->setDisabled($disabled);
-    $enabled = $this->enabledKeys();
     /** @var string $default */
-    $default = $context->previous($default, static fn(mixed $answer): bool => in_array($answer, $enabled, TRUE));
-    $default_key = $default === '' ? $enabled[0] : $this->assertOptionKey('Default', $default);
+    $default = $context->previous($default, $this->isEnabledKey(...));
+    $default_key = $default === '' ? $this->enabledKeys()[0] : $this->assertOptionKey('Default', $default);
     $this->given = $this->discovered === NULL ? NULL : $this->assertOptionKey('Discovered', $this->discovered);
     $this->setOptions($options, $hints, $scroll);
 
     // The default was checked against the same keys, so it is always found.
-    $this->focused = (int) array_search($default_key, $this->optionKeys(), TRUE);
+    $this->focused = (int) $this->optionIndex($default_key);
     $this->scrollToFocus();
   }
 
