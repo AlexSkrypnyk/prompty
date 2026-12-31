@@ -44,7 +44,7 @@ The same keys edit the input of [`suggest`](#suggest). Words are separated by sp
 
 Prompty ignores any other <kbd>Alt</kbd> combination. <kbd>Escape</kbd> cancels only when you press it on its own.
 
-Text you paste goes in at the cursor as 1 line, or replaces an untouched default. Each newline or tab becomes a space, and trailing newlines are dropped, so a paste never submits the answer. `suggest` takes a paste the same way, and every other widget ignores it.
+Text you paste goes in at the cursor as 1 line, or replaces an untouched default. Each newline or tab becomes a space, and trailing newlines are dropped, so a paste never submits the answer. `password` and `suggest` take a paste the same way, and every other widget ignores it.
 
 Prompty recognizes a paste when the terminal supports bracketed paste, a mode that marks where pasted text starts and ends. In a terminal without that mode, pasted text arrives as key presses, and a newline submits the answer.
 
@@ -107,7 +107,7 @@ $code = Prompty::password('Pantry code',
 );
 ```
 
-The input draws 1 mask symbol for each typed character, and the editing keys work as they do for [text](#text). After you answer or cancel, the widget draws 8 mask symbols, so the line doesn't show how long the answer is. An empty answer draws no mask.
+The input draws 1 mask symbol for each typed character, and the editing keys and pasting work as they do for [text](#text). After you answer or cancel, the widget draws 8 mask symbols, so the line doesn't show how long the answer is. An empty answer draws no mask.
 
 `password` takes no `default`, because a default secret would be in your source code. It takes no `placeholder` either. To answer it in CI, set its [environment variable](answers.md#environment-variable-discovery) in a flow or pass `discovered`. Prompty trims that value, as it does for `text`.
 

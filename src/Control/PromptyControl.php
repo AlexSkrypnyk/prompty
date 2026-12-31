@@ -198,7 +198,7 @@ abstract class PromptyControl {
    *   Whether the control has to be drawn again. FALSE by default, since only
    *   a control that takes text accepts a paste.
    */
-  protected function paste(string $text): bool {
+  protected function paste(#[\SensitiveParameter] string $text): bool {
     return FALSE;
   }
 

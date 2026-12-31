@@ -284,6 +284,29 @@ final class PromptyWidgetPasswordTest extends PromptyTestCase {
     $this->assertSame(2, substr_count($r['output'], '! Required.'));
   }
 
+  #[DataProvider('dataProviderPaste')]
+  public function testPaste(string $keystrokes, string $expected, string $drawn): void {
+    $r = $this->capture(static fn(): mixed => Prompty::password('Pantry code', required: 'Type the code.'), $keystrokes . self::KEY_ENTER);
+
+    $this->assertSame($expected, $r['result']);
+    $this->assertStringContainsString('|  ' . $drawn . "\n", $this->stripAnsi($r['output']));
+    $this->assertHidden($r['output']);
+  }
+
+  public static function dataProviderPaste(): \Iterator {
+    $paste = static fn(string $text): string => "\033[200~" . $text . "\033[201~";
+
+    yield 'text' => [$paste(self::CODE), self::CODE, '********█'];
+
+    yield 'a trailing newline does not submit' => [$paste(self::CODE . "\n") . 'x', self::CODE . 'x', '*********█'];
+
+    yield 'at the cursor' => ['ab' . self::KEY_LEFT . $paste(self::CODE), 'a' . self::CODE . 'b', '**********'];
+
+    yield 'only a newline, then text' => [$paste("\n") . 'x', 'x', '*█'];
+
+    yield 'after a rejected answer' => [self::KEY_ENTER . $paste(self::CODE), self::CODE, '********█'];
+  }
+
   public function testNonInteractive(): void {
     $r = $this->promptyRun(static fn(): mixed => Prompty::password('Pantry code'), '', ['interactive' => FALSE]);
 
@@ -369,7 +392,7 @@ final class PromptyWidgetPasswordTest extends PromptyTestCase {
   }
 
   public static function dataProviderParametersAreSensitive(): \Iterator {
-    yield 'control' => [PromptyPasswordControl::class, ['answer', 'input', 'discovered', 'shared']];
+    yield 'control' => [PromptyPasswordControl::class, ['answer', 'input', 'discovered', 'shared', 'text']];
 
     yield 'step context' => [PromptyStepContext::class, ['answer', 'input']];
 

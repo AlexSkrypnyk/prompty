@@ -83,6 +83,20 @@ class PromptyPasswordControl extends PromptyControl {
 
   /**
    * {@inheritdoc}
+   */
+  #[\Override]
+  protected function paste(#[\SensitiveParameter] string $text): bool {
+    if (!$this->buffer->paste($text)) {
+      return FALSE;
+    }
+
+    $this->error = NULL;
+
+    return TRUE;
+  }
+
+  /**
+   * {@inheritdoc}
    *
    * @param string $input
    *   The input.

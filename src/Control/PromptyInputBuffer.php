@@ -140,7 +140,7 @@ class PromptyInputBuffer {
    * @return bool
    *   TRUE when there was text to insert.
    */
-  public function paste(string $text): bool {
+  public function paste(#[\SensitiveParameter] string $text): bool {
     $text = $this->text->printable(rtrim($text, "\r\n"));
 
     if ($text === '') {
@@ -158,7 +158,7 @@ class PromptyInputBuffer {
    * @param string $text
    *   The text.
    */
-  protected function insert(string $text): void {
+  protected function insert(#[\SensitiveParameter] string $text): void {
     [$this->before, $this->after] = $this->isDefaultUntouched ? [$text, ''] : [$this->before . $text, $this->after];
     $this->isDefaultUntouched = FALSE;
   }
@@ -205,7 +205,7 @@ class PromptyInputBuffer {
    * @return string
    *   The printable text.
    */
-  protected function drawn(string $text): string {
+  protected function drawn(#[\SensitiveParameter] string $text): string {
     return $this->text->printable($text);
   }
 
