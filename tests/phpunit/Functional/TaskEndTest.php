@@ -131,7 +131,7 @@ final class TaskEndTest extends FunctionalTestCase {
       $this->skipWithoutFork();
     }
 
-    // A spinner inside a stream draws no frames, because its output is buffered.
+    // A spinner inside a stream draws no frames: its output is buffered.
     $frames = array_slice(["/  Preparing the order\n", "/  Baking the tart\n"], 0, (int) array_search('stream', [...explode(',', $tasks), 'stream'], TRUE));
     $signal = self::$tmp . '/drawn';
 
