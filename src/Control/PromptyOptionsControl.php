@@ -54,9 +54,11 @@ abstract class PromptyOptionsControl extends PromptyControl {
   protected array $headings = [];
 
   /**
-   * The most heading rows that a window of options draws.
+   * The number of the group of each option, or 0 for none, in order.
+   *
+   * @var list<int>
    */
-  protected int $headingRows = 0;
+  protected array $groups = [];
 
   /**
    * The hint of each option, or '' for none, in order.
@@ -100,11 +102,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
     $rows = [];
 
     foreach (array_slice($this->optionLabels, $this->first, $visible, TRUE) as $index => $label) {
-      if ($this->hasHeading($index, $this->first)) {
-        $heading = $this->headings[$index];
-        $gutter = $prefix . $this->pointer(FALSE);
-        array_push($rows, ...($heading === '' ? [$prefix] : $this->text->wrap($gutter, $this->style->color($heading, 'bold'), $gutter)));
-      }
+      array_push($rows, ...$this->headingLines($index, $index === $this->first));
 
       $marker = isset($this->disabled[$index]) ? $this->style->mark('disabled', 'dim') . ' ' : $this->marker($index);
       $text = $this->isHighlighted($index) ? $label : $this->style->color($label . ($this->disabled[$index] ?? ''), 'dim');
@@ -127,7 +125,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
     return [
       $this->hiddenLine('scroll_up', $this->first),
       ...$rows,
-      ...array_fill(0, $this->headingRows - $this->countHeadings($this->first), $prefix),
+      ...array_fill(0, $this->headingPadding(), $prefix),
       $this->hiddenLine('scroll_down', $count - $this->first - $visible),
     ];
   }
@@ -199,34 +197,51 @@ abstract class PromptyOptionsControl extends PromptyControl {
   }
 
   /**
-   * Checks whether a heading row is drawn above an option.
+   * Renders the heading above an option.
    *
    * The first option of a window repeats the heading of its group. An option
    * outside a group has a blank row above it when it follows a group.
    *
    * @param int $index
    *   The index of the option.
-   * @param int $first
-   *   The index of the first option in the window.
+   * @param bool $is_first
+   *   Whether the option is the first one in the window.
    *
-   * @return bool
-   *   TRUE when it is.
+   * @return list<string>
+   *   The rows, or an empty list when the option has none above it.
    */
-  protected function hasHeading(int $index, int $first): bool {
-    return ($this->headings[$index] ?? '') !== ($index === $first ? '' : $this->headings[$index - 1] ?? '');
+  protected function headingLines(int $index, bool $is_first): array {
+    if (($this->groups[$index] ?? 0) === ($is_first ? 0 : $this->groups[$index - 1] ?? 0)) {
+      return [];
+    }
+
+    $prefix = $this->prefix();
+    $gutter = $prefix . $this->pointer(FALSE);
+
+    return $this->headings[$index] === '' ? [$prefix] : $this->text->wrap($gutter, $this->style->color($this->headings[$index], 'bold'), $gutter);
   }
 
   /**
-   * Counts the heading rows of a window.
-   *
-   * @param int $first
-   *   The index of the first option in the window.
+   * Counts the rows that the headings of the window leave unused.
    *
    * @return int
-   *   The number of rows.
+   *   The difference to the window whose headings take the most rows.
    */
-  protected function countHeadings(int $first): int {
-    return count(array_filter(range($first, $first + $this->visibleCount() - 1), fn(int $index): bool => $this->hasHeading($index, $first)));
+  protected function headingPadding(): int {
+    $offset = $this->visibleCount() - 1;
+    $tops = [];
+    $sums = [];
+
+    foreach (array_keys($this->optionLabels) as $index) {
+      $rows = count($this->headingLines($index, FALSE));
+      $sums[] = ($sums[$index - 1] ?? 0) + $rows;
+      // An option without a heading of its own repeats the one before it.
+      $tops[] = ($this->groups[$index] ?? 0) === 0 ? 0 : ($rows ?: $tops[$index - 1]);
+    }
+
+    $totals = array_map(static fn(int $first): int => $tops[$first] + $sums[$first + $offset] - $sums[$first], range(0, count($tops) - $offset - 1));
+
+    return max($totals) - $totals[$this->first];
   }
 
   /**
@@ -344,6 +359,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
    */
   protected function setOptions(array $options, array $hints): void {
     $this->assertDeclaredOptions($options);
+    $group = 0;
 
     foreach ($options as $key => $entry) {
       $is_group = is_array($entry);
@@ -353,6 +369,8 @@ abstract class PromptyOptionsControl extends PromptyControl {
         throw new \InvalidArgumentException($this->text->printable(sprintf('Group "%s" for "%s" has no options. Provide at least one option in each group.', $key, $this->label)));
       }
 
+      $group += (int) $is_group;
+
       foreach ($is_group ? $entry : [$key => $entry] as $option => $label) {
         if (isset($this->options[$option])) {
           throw new \InvalidArgumentException($this->text->printable(sprintf('Option "%s" for "%s" is declared twice. Use each option key only once, also across groups.', $option, $this->label)));
@@ -361,21 +379,11 @@ abstract class PromptyOptionsControl extends PromptyControl {
         $this->options[$option] = $label;
         $this->optionLabels[] = $this->text->printable($label);
         $this->headings[] = $heading;
+        $this->groups[] = $is_group ? $group : 0;
       }
     }
 
     $this->hints = array_map(static fn(string $key): string => $hints[$key] ?? '', $this->optionKeys());
-  }
-
-  /**
-   * Takes the scroll size.
-   *
-   * @param int|null $scroll
-   *   The options to draw at once, or NULL for the configured number.
-   */
-  protected function setScroll(?int $scroll): void {
-    $this->scroll = $this->resolveScroll($scroll);
-    $this->headingRows = max(array_map($this->countHeadings(...), range(0, count($this->optionLabels) - $this->visibleCount())));
   }
 
   /**

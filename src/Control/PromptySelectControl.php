@@ -59,7 +59,7 @@ class PromptySelectControl extends PromptyOptionsControl {
     $default = $context->previous($default, $this->isEnabledKey(...));
     $default_key = $default === '' ? $this->enabledKeys()[0] : $this->assertOptionKey('Default', $default);
     $this->given = $this->discovered === NULL ? NULL : $this->assertOptionKey('Discovered', $this->discovered);
-    $this->setScroll($scroll);
+    $this->scroll = $this->resolveScroll($scroll);
 
     // The default was checked against the same keys, so it is always found.
     $this->focused = (int) $this->optionIndex($default_key);

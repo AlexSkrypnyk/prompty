@@ -121,6 +121,14 @@ final class PromptyWidgetGroupsTest extends PromptyTestCase {
     yield 'heading equal to an option key' => ['select', ['options' => ['tart' => ['tart' => 'Pear Tart']]], '', 'tart', ['|  tart', '|> (*) Pear Tart']];
     yield 'control characters in a heading' => ['select', ['options' => ["Sweet\n\e[31mthings\e[0m\x07" => ['tart' => 'Pear Tart']]], '', 'tart', ['|  Sweet things', '|> (*) Pear Tart']];
 
+    yield 'headings that print the same' => [
+      'select',
+      ['options' => ['Mains' => ['stew' => 'Lentil Stew'], "\e[31mMains\e[0m" => ['tart' => 'Onion Tart']]],
+      '',
+      'stew',
+      ['|  Mains', '|> (*) Lentil Stew', '|  Mains', '|  ( ) Onion Tart'],
+    ];
+
     yield 'multiselect in option order' => [
       'multiselect',
       ['default' => ['tart']],
@@ -190,13 +198,15 @@ final class PromptyWidgetGroupsTest extends PromptyTestCase {
    *   The scroll size.
    * @param int $expected
    *   The rows of each frame.
+   * @param int $width
+   *   The columns of the terminal.
    */
   #[DataProvider('dataProviderWindowKeepsItsHeight')]
   #[Group('module:multiselect')]
   #[Group('module:select')]
-  public function testWindowKeepsItsHeight(string $widget, array $options, int $scroll, int $expected): void {
+  public function testWindowKeepsItsHeight(string $widget, array $options, int $scroll, int $expected, int $width = 80): void {
     $keys = str_repeat(self::KEY_DOWN, 8) . str_repeat(self::KEY_UP, 8) . self::KEY_END . self::KEY_PAGE_UP . self::KEY_HOME . self::KEY_PAGE_DOWN . self::KEY_ENTER;
-    $r = $this->promptyRun(static fn(): mixed => self::askStep([], $widget, 'Dish', options: $options, scroll: $scroll), $keys);
+    $r = $this->promptyRun(static fn(): mixed => self::askStep([], $widget, 'Dish', options: $options, scroll: $scroll), $keys, ['width' => $width]);
 
     $this->assertSame([$expected], array_values(array_unique(array_map(count(...), $this->activeFrames($r['output'])))));
   }
@@ -208,6 +218,8 @@ final class PromptyWidgetGroupsTest extends PromptyTestCase {
       yield $widget . ', 1 option at a time' => [$widget, self::DISHES, 1, 5 + 1 + 1];
       yield $widget . ', 2 options at a time' => [$widget, self::DISHES, 2, 5 + 2 + 2];
       yield $widget . ', mixed options' => [$widget, self::MIXED, 3, 5 + 3 + 3];
+      yield $widget . ', flat options' => [$widget, ['stew' => 'Lentil Stew', 'tart' => 'Pear Tart', 'loaf' => 'Walnut Loaf'], 2, 5 + 2];
+      yield $widget . ', a heading that wraps' => [$widget, ['Served after the mains' => ['tart' => 'Tart', 'compote' => 'Compote'], 'Cold' => ['soup' => 'Soup', 'loaf' => 'Loaf']], 1, 5 + 1 + 2, 20];
     }
   }
 

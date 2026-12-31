@@ -118,7 +118,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
     $this->defaultKeys = $this->assertOptionKeys('Default', $default);
     $this->selection = $this->defaultKeys;
     $given_keys = $given === NULL ? NULL : $this->assertOptionKeys('Discovered', $given);
-    $this->setScroll($scroll);
+    $this->scroll = $this->resolveScroll($scroll);
     $this->assertOrder($order);
     $this->order = $order;
     $this->min = $min ?? 0;
