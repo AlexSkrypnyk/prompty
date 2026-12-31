@@ -17,9 +17,9 @@
  * php scripts/build-release.php [<directory> [<class file>]]
  * @endcode
  *
- * The directory defaults to build/ in the project, which is emptied first. Any
- * other directory must be empty or not exist. The class file defaults to the
- * root Prompty.php.
+ * The class file defaults to dist/Prompty.php in the project. The directory
+ * defaults to dist/, where every file but the class file is removed first. Any
+ * other directory must be empty or not exist.
  */
 
 declare(strict_types=1);
@@ -43,21 +43,25 @@ function main(array $argv): void {
   }
 
   $project_dir = dirname(__DIR__);
-  $dir = $argv[1] ?? $project_dir . '/' . RELEASE_DIR;
+  $built_dir = $project_dir . '/' . RELEASE_DIR;
+  $dir = $argv[1] ?? $built_dir;
+  $is_default = !isset($argv[1]);
 
-  if (!isset($argv[1])) {
-    empty_directory($dir);
+  if ($is_default) {
+    empty_directory($dir, 'Prompty.php');
   }
 
   if (!is_dir($dir) && !mkdir($dir, 0755, TRUE) && !is_dir($dir)) {
     throw new \RuntimeException(sprintf('Could not create %s.', $dir));
   }
 
-  if (array_diff(scandir($dir) ?: [], ['.', '..']) !== []) {
+  if (!$is_default && array_diff(scandir($dir) ?: [], ['.', '..']) !== []) {
     throw new \RuntimeException(sprintf('%s is not empty, and every file in it would be released.', $dir));
   }
 
-  copy($argv[2] ?? $project_dir . '/Prompty.php', $dir . '/Prompty.php');
+  if (!$is_default) {
+    copy($argv[2] ?? $built_dir . '/Prompty.php', $dir . '/Prompty.php');
+  }
 
   foreach (RELEASE_COPIED as $file) {
     copy($project_dir . '/' . $file, $dir . '/' . $file);
@@ -84,16 +88,18 @@ function main(array $argv): void {
 }
 
 /**
- * Remove the files in a directory.
+ * Remove the files in a directory, except 1.
  *
  * @param string $dir
  *   Path to the directory. It does not have to exist.
+ * @param string $kept
+ *   The name of the file to keep.
  *
  * @throws \RuntimeException
  *   When the directory holds another directory.
  */
-function empty_directory(string $dir): void {
-  $paths = is_dir($dir) ? array_map(static fn(string $name): string => $dir . '/' . $name, array_diff(scandir($dir) ?: [], ['.', '..'])) : [];
+function empty_directory(string $dir, string $kept): void {
+  $paths = is_dir($dir) ? array_map(static fn(string $name): string => $dir . '/' . $name, array_diff(scandir($dir) ?: [], ['.', '..', $kept])) : [];
 
   foreach ($paths as $path) {
     if (is_dir($path)) {

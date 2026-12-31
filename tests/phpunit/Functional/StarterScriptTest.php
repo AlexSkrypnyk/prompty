@@ -16,13 +16,13 @@ use PHPUnit\Framework\Attributes\Group;
 final class StarterScriptTest extends FunctionalTestCase {
 
   /**
-   * Path to starter.php.
+   * Path to the starter.php beside the built Prompty.php.
    */
   protected string $starterScript;
 
   protected function setUp(): void {
     parent::setUp();
-    $this->starterScript = self::$root . '/starter.php';
+    $this->starterScript = self::$root . '/dist/starter.php';
   }
 
   public function testStarterFlowCompletes(): void {

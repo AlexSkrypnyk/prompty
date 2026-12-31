@@ -69,7 +69,7 @@ Replace `TAG` with the release's tag. The attestation names the repository with 
 
 The command checks the attestation through GitHub's attestation API. Releases after `1.3.0` also attach `Prompty.intoto.jsonl`, the attestation bundle for those files. To check against that file instead, add `--bundle Prompty.intoto.jsonl` to the command.
 
-The release workflow verifies every attestation twice: in the job that builds the assets, and again on the copies it uploads to the draft release. The build job has no write access and no access to the signing key. It builds `Prompty.php` from `src/` at the tagged commit, because the repository doesn't track the assembled file. Every other edition, minified copy and payload is built from that file.
+The release workflow verifies every attestation twice: in the job that builds the assets, and again on the copies it uploads to the draft release. The build job has no write access and no access to the signing key. It builds the released `Prompty.php` from the root `Prompty.php` and `src/` at the tagged commit, because the repository doesn't track the assembled file. Every other edition, minified copy and payload is built from that file.
 
 Before it publishes the release, the workflow runs 3 more checks on the uploaded files:
 

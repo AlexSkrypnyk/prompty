@@ -4,8 +4,8 @@ These scripts build, check and record Prompty. They're for people who change the
 
 | Script              | What it does                                                                      | Run by                                      |
 |---------------------|-----------------------------------------------------------------------------------|---------------------------------------------|
-| `build.php`         | Assembles `src/` into `Prompty.php`, then runs `build-release.php`.               | `composer build`, CI and the release        |
-| `build-release.php` | Builds the files of a release and `SHA256SUMS` in `build/`.                       | `build.php`                                 |
+| `build.php`         | Assembles the source into `dist/Prompty.php`, then runs `build-release.php`.      | `composer build`, CI and the release        |
+| `build-release.php` | Builds the other files of a release and `SHA256SUMS` in `dist/`.                  | `build.php`                                 |
 | `check-embed.php`   | Compares what a demo prints before and after embedding.                           | `composer lint`, CI and the release         |
 | `check-release.php` | Checks that a directory holds every file of a release and that the files embed.   | CI and the release                          |
 | `test-builds.php`   | Runs the unit tests against each edition and each module.                         | `composer test-builds` and CI               |

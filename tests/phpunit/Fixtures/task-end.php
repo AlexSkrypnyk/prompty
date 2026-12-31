@@ -15,7 +15,7 @@
 
 declare(strict_types=1);
 
-require __DIR__ . '/../../../Prompty.php';
+require __DIR__ . '/../../../dist/Prompty.php';
 require __DIR__ . '/wait-for-file.php';
 
 use AlexSkrypnyk\Prompty\Prompty;

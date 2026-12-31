@@ -49,19 +49,19 @@ abstract class FunctionalTestCase extends TestCase {
 HEADER;
 
   /**
-   * The summary of Prompty in src/, which the file header replaces.
+   * The summary of Prompty in the source, which the file header replaces.
    */
   protected const string SOURCE_SUMMARY = 'The static API of the library.';
 
   /**
-   * Whether this process has built the root Prompty.php.
+   * Whether this process has built the files in dist/.
    */
   protected static bool $isBuilt = FALSE;
 
   /**
-   * Build the root Prompty.php from src/, once per process.
+   * Build the files in dist/, once per process.
    *
-   * Git ignores the file, so a copy left by an earlier build can be stale.
+   * Git ignores them, so the ones left by an earlier build can be stale.
    */
   public static function setUpBeforeClass(): void {
     parent::setUpBeforeClass();
@@ -73,11 +73,10 @@ HEADER;
     $output = [];
     $exit = 0;
     $root = dirname(__DIR__, 3);
-    // The paths leave out build/, which these tests do not read.
-    exec(sprintf('php %s %s %s 2>&1', escapeshellarg($root . '/scripts/build.php'), escapeshellarg($root . '/src'), escapeshellarg($root . '/Prompty.php')), $output, $exit);
+    exec(sprintf('php %s 2>&1', escapeshellarg($root . '/scripts/build.php')), $output, $exit);
 
     if ($exit !== 0) {
-      throw new \RuntimeException('Could not build Prompty.php: ' . implode(PHP_EOL, $output));
+      throw new \RuntimeException('Could not build the files in dist/: ' . implode(PHP_EOL, $output));
     }
 
     self::$isBuilt = TRUE;
@@ -109,17 +108,17 @@ HEADER;
   }
 
   /**
-   * List the files in src/, relative to it.
+   * List Prompty.php and the files in src/, relative to the project.
    *
    * @return list<string>
    *   The paths, with '/' between folders.
    */
   protected function listSources(): array {
-    $root = dirname(__DIR__, 3) . '/src';
-    $paths = [];
+    $root = dirname(__DIR__, 3);
+    $paths = ['Prompty.php'];
 
     /** @var \SplFileInfo $file */
-    foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS)) as $file) {
+    foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . '/src', \FilesystemIterator::SKIP_DOTS)) as $file) {
       if ($file->getExtension() === 'php') {
         $paths[] = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
       }

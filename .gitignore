@@ -8,11 +8,8 @@
 # Code coverage and test logs.
 /.logs
 
-# Assembled from src/ by 'composer build'.
-/Prompty.php
-
 # The files of a release, written by 'composer build'.
-/build/
+/dist/
 
 # Built on demand by embed.php and not committed.
 /playground/05-flows-embed.dist.php

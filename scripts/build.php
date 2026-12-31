@@ -3,13 +3,14 @@
 
 /**
  * @file
- * Assemble the files in src/ into a single Prompty.php.
+ * Assemble Prompty.php and the files in src/ into a single file.
  *
- * Each file in src/ and its folders opens with the same preamble: the strict
- * types declaration and the namespace. The assembled file holds the preamble
- * once, then the declaration of each file: Prompty.php first, then the others
- * by path, with each class after the class it extends. The file header, which
- * the files in src/ do not hold, replaces the summary of the first class.
+ * Prompty.php and each file in src/ and its folders open with the same
+ * preamble: the strict types declaration and the namespace. The assembled file
+ * holds the preamble once, then the declaration of each file: Prompty.php
+ * first, then the others by path, with each class after the class it extends.
+ * The file header, which no source file holds, replaces the summary of the
+ * first class.
  *
  * A build holds every module, or the ones --edition or --modules names. A
  * class or a method names its module in its docblock, and a class also names
@@ -20,9 +21,9 @@
  * command that builds it again. embed.php writes the line of every file it
  * derives from this one.
  *
- * Without paths, a build with every module goes to Prompty.php, and
- * scripts/build-release.php then writes the files of a release to build/. A
- * build that --edition or --modules names goes to
+ * Without paths, a build with every module goes to dist/Prompty.php, and
+ * scripts/build-release.php then writes the other files of a release beside it.
+ * A build that --edition or --modules names goes to
  * .artifacts/build/<name>/Prompty.php, where <name> is the edition, or 'custom'
  * for --modules. Git ignores all of them.
  *
@@ -36,12 +37,14 @@
  * @code
  * php scripts/build.php [--edition=<name> | --modules=<list>] [--version=<version>] [<source directory> <output file>]
  * @endcode
+ *
+ * The source directory holds Prompty.php and src/, and defaults to the project.
  */
 
 declare(strict_types=1);
 
 require_once __DIR__ . '/lib/script.php';
-require_once __DIR__ . '/lib/embed-library.php';
+require_once __DIR__ . '/lib/release.php';
 
 // embed.php reads the license header, the class name and the version from the
 // first class.
@@ -120,9 +123,9 @@ function main(array $argv): void {
   }
 
   $project_dir = dirname(__DIR__);
-  $source_dir = $paths[0] ?? $project_dir . '/src';
+  $source_dir = $paths[0] ?? $project_dir;
   $is_named = $edition !== NULL || $modules !== NULL;
-  $output_path = $paths[1] ?? $project_dir . ($is_named ? sprintf('/.artifacts/build/%s/Prompty.php', $edition ?? 'custom') : '/Prompty.php');
+  $output_path = $paths[1] ?? sprintf('%s/%s/Prompty.php', $project_dir, $is_named ? '.artifacts/build/' . ($edition ?? 'custom') : RELEASE_DIR);
 
   $assembled = assemble($source_dir);
 
@@ -134,7 +137,7 @@ function main(array $argv): void {
 
   $output_dir = dirname($output_path);
 
-  if ($is_named && !is_dir($output_dir) && !mkdir($output_dir, 0755, TRUE) && !is_dir($output_dir)) {
+  if (($is_named || $paths === []) && !is_dir($output_dir) && !mkdir($output_dir, 0755, TRUE) && !is_dir($output_dir)) {
     throw new \RuntimeException(sprintf('Could not create %s.', $output_dir));
   }
 
@@ -179,7 +182,7 @@ function name_bundle(string $assembled): string {
  * Join the source files into the content of a single file.
  *
  * @param string $source_dir
- *   Path to the directory that holds the source files.
+ *   Path to the directory that holds the entry file and src/.
  *
  * @return string
  *   The assembled content, with every module.
@@ -194,7 +197,7 @@ function assemble(string $source_dir): string {
   $code = [];
   $parents = [];
 
-  foreach (list_files($source_dir) as $path) {
+  foreach ([...(is_file($source_dir . '/' . ENTRY_FILE) ? [ENTRY_FILE] : []), ...list_files($source_dir . '/src', 'src/')] as $path) {
     $file = basename($path);
     $content = (string) file_get_contents($source_dir . '/' . $path);
 
@@ -307,7 +310,8 @@ function order_files(array $parents): array {
  *   The path to put before each name, ending with a slash, or ''.
  *
  * @return list<string>
- *   The paths relative to the directory, without the hidden ones.
+ *   The paths relative to the directory, each after the prefix, without the
+ *   hidden ones.
  */
 function list_files(string $dir, string $prefix = ''): array {
   $files = [];

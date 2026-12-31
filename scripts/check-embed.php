@@ -14,7 +14,7 @@
  * embed mode, runs it and the source with the same answers supplied through
  * the environment, and compares the output.
  *
- * Both read the root Prompty.php, so build it first with scripts/build.php.
+ * Both read the files in dist/, so build them first with scripts/build.php.
  *
  * Environment variables:
  * - SCRIPT_QUIET: Set to '1' to suppress informational messages.
@@ -33,7 +33,7 @@ require_once __DIR__ . '/lib/embed-library.php';
 // The script each edition runs. The output edition has no flow to ask with.
 define('SCRIPTS', [
   EMBED_FULL_EDITION => 'playground/05-flows-embed.php',
-  'slim' => 'starter.php',
+  'slim' => 'dist/starter.php',
   'output' => 'playground/03-output-embed.php',
 ]);
 
@@ -105,7 +105,7 @@ function build(string $project_dir, string $script, string $target_path, array $
   // A kill switch added by embed.php would stop the copy before it prints.
   $cmd = sprintf(
     'php %s --no-killswitch --no-payload-file %s%s %s 2>&1',
-    escapeshellarg($project_dir . '/embed.php'),
+    escapeshellarg($project_dir . '/dist/embed.php'),
     implode('', array_map(fn(string $flag): string => escapeshellarg($flag) . ' ', $flags)),
     escapeshellarg($project_dir . '/' . $script),
     escapeshellarg($target_path),

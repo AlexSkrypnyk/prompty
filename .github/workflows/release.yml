@@ -59,14 +59,14 @@ jobs:
 
       # scripts/lib/release.php holds the only list of the assets. SHA256SUMS
       # names each of them, and the steps after this one read the names from there.
-      - name: Build the release assets and their checksums from src/
+      - name: Build the release assets and their checksums from the source
         env:
           TAG: ${{ github.ref_name }}
         run: php scripts/build.php --version="${TAG}"
 
       - name: Verify starter script
         run: |
-          echo -e "test\n\n\n\n" | php starter.php
+          echo -e "test\n\n\n\n" | php dist/starter.php
           echo "Starter script verified."
 
       # Embeds the demos with each edition, and compares what they print.
@@ -74,29 +74,29 @@ jobs:
         run: php scripts/check-embed.php
 
       - name: Verify checksums
-        working-directory: build
+        working-directory: dist
         run: sha256sum --check SHA256SUMS
 
       # Fails when the directory or SHA256SUMS lacks an asset or holds any other
       # file. Then embeds the built class with the built embedder, as a consumer
       # does, and checks the result against the built sums.
       - name: Check embedding from the built assets
-        run: php scripts/check-release.php build
+        run: php scripts/check-release.php dist
 
       - name: Attest build provenance
         id: attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: build/*
+          subject-path: dist/*
 
       # Scorecard reads provenance from release assets only.
       - name: Add the attestation bundle
         env:
           BUNDLE_PATH: ${{ steps.attest.outputs.bundle-path }}
-        run: cp "${BUNDLE_PATH}" build/Prompty.intoto.jsonl
+        run: cp "${BUNDLE_PATH}" dist/Prompty.intoto.jsonl
 
       - name: Verify the attestation
-        working-directory: build
+        working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -109,7 +109,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release
-          path: build
+          path: dist
           if-no-files-found: error
 
   publish:
@@ -142,12 +142,12 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: release
-          path: build
+          path: dist
 
       # keys.openpgp.org links a confirmed address to 1 key only, so the email
       # lookup returns the key the address owner confirmed.
       - name: Sign checksums
-        working-directory: build
+        working-directory: dist
         env:
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
@@ -247,7 +247,7 @@ jobs:
             gh release create "${TAG}" --title "${TAG}" --generate-notes --draft --verify-tag
           fi
 
-          gh release upload "${TAG}" build/* --clobber
+          gh release upload "${TAG}" dist/* --clobber
 
       - name: Verify uploaded assets
         env:
@@ -316,7 +316,7 @@ jobs:
 
           # Write access is enough to change the assets of a draft, so only the
           # files that this run built and signed are published.
-          expected="$(cd build && sha256sum -- * | sed 's/^/sha256:/' | sort)"
+          expected="$(cd dist && sha256sum -- * | sed 's/^/sha256:/' | sort)"
           attached="$(gh release view "${TAG}" --json assets --jq '.assets[] | "\(.digest)  \(.name)"' | sort)"
           if [ "${attached}" != "${expected}" ]; then
             diff <(echo "${expected}") <(echo "${attached}") || true

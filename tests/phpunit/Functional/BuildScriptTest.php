@@ -19,7 +19,7 @@ final class BuildScriptTest extends FunctionalTestCase {
   protected const string ALL_MODULES = 'base,input,text,select,multiselect,suggest,confirm,pause,flow,tasks,table-box';
 
   /**
-   * Path to a copy of src/ that a test can change.
+   * Path to a copy of Prompty.php and src/ that a test can change.
    */
   protected string $sourceDir;
 
@@ -31,7 +31,7 @@ final class BuildScriptTest extends FunctionalTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->sourceDir = self::$tmp . '/src';
+    $this->sourceDir = self::$tmp . '/source';
     $this->output = self::$tmp . '/Prompty.php';
 
     foreach ($this->listSources() as $path) {
@@ -41,7 +41,7 @@ final class BuildScriptTest extends FunctionalTestCase {
         mkdir(dirname($target), 0755, TRUE);
       }
 
-      copy(self::$root . '/src/' . $path, $target);
+      copy(self::$root . '/' . $path, $target);
     }
   }
 
@@ -58,7 +58,7 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->assertStringEqualsFile($this->output, $first);
   }
 
-  public function testBuildWithoutPathsReplacesStaleRootFile(): void {
+  public function testBuildWithoutPathsReplacesStaleFile(): void {
     $this->runBuild($this->sourceDir, $this->output);
     $this->assertProcessSuccessful();
 
@@ -66,14 +66,17 @@ final class BuildScriptTest extends FunctionalTestCase {
     // project keeps the stale file away from the other tests.
     $project_dir = self::$tmp . '/project';
     $this->copyScripts($project_dir);
-    rename($this->sourceDir, $project_dir . '/src');
-    file_put_contents($project_dir . '/Prompty.php', "<?php\n// Stale.\n");
+    rename($this->sourceDir . '/src', $project_dir . '/src');
+    rename($this->sourceDir . '/Prompty.php', $project_dir . '/Prompty.php');
+    mkdir($project_dir . '/dist');
+    file_put_contents($project_dir . '/dist/Prompty.php', "<?php\n// Stale.\n");
 
     $this->processRun('php', [$project_dir . '/scripts/build.php']);
 
     $this->assertProcessSuccessful();
-    $this->assertFileEquals($this->output, $project_dir . '/Prompty.php');
-    $this->assertSame([], glob($project_dir . '/Prompty.php.*'));
+    $this->assertFileEquals($this->output, $project_dir . '/dist/Prompty.php');
+    $this->assertSame([], glob($project_dir . '/dist/Prompty.php.*'));
+    $this->assertFileEquals(self::$root . '/Prompty.php', $project_dir . '/Prompty.php');
   }
 
   public function testBuildJoinsDeclarationsUnderOnePreamble(): void {
@@ -93,10 +96,10 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   public function testSourcesHoldNoFileHeader(): void {
-    $this->assertStringContainsString("\n/**\n * " . self::SOURCE_SUMMARY . "\n *\n", (string) file_get_contents(self::$root . '/src/Prompty.php'));
+    $this->assertStringContainsString("\n/**\n * " . self::SOURCE_SUMMARY . "\n *\n", (string) file_get_contents(self::$root . '/Prompty.php'));
 
     foreach ($this->listSources() as $path) {
-      $this->assertDoesNotMatchRegularExpression('/🧙|zero-dependency|copyright|@license|permission is|this notice/iu', (string) file_get_contents(self::$root . '/src/' . $path), $path);
+      $this->assertDoesNotMatchRegularExpression('/🧙|zero-dependency|copyright|@license|permission is|this notice/iu', (string) file_get_contents(self::$root . '/' . $path), $path);
     }
   }
 
@@ -135,21 +138,22 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->assertProcessSuccessful();
 
     $package = new \PharData($archive);
-    $this->assertTrue(isset($package['src/Prompty.php']));
+    $this->assertTrue(isset($package['Prompty.php']));
+    $this->assertTrue(isset($package['src/Core/PromptyRuntime.php']));
     $this->assertFalse(isset($package['scripts/build.php']));
     $this->assertTrue(isset($package['LICENSE']));
     $this->assertStringContainsString('Permission is hereby granted', (string) file_get_contents('phar://' . $archive . '/LICENSE'));
   }
 
   public function testBuildReadsDirectoryNamedLikeGlobPattern(): void {
-    $source_dir = self::$tmp . '/src[1]';
+    $source_dir = self::$tmp . '/source[1]';
     rename($this->sourceDir, $source_dir);
-    file_put_contents($source_dir . '/.hidden', '');
+    file_put_contents($source_dir . '/src/.hidden', '');
 
     $this->runBuild($source_dir, $this->output);
 
     $this->assertProcessSuccessful();
-    $this->assertFileEquals(self::$root . '/Prompty.php', $this->output);
+    $this->assertFileEquals(self::$root . '/dist/Prompty.php', $this->output);
   }
 
   /**
@@ -194,23 +198,25 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     yield 'entry class with code under its docblock' => ['Prompty.php', $preamble . "/**\n * Takes orders.\n */\nconst DISH = 'soup';\n\nfinal class Prompty {}\n", $unplaced];
 
-    yield 'missing parent' => ['Control/PromptyControl.php', NULL, 'has no PromptyControl.php'];
+    yield 'missing parent' => ['src/Control/PromptyControl.php', NULL, 'has no PromptyControl.php'];
 
-    yield 'file without a declaration' => ['Core/PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n", 'Core/PromptyExtra.php holds 0 declarations, and a source file has to hold 1.'];
+    yield 'file without a declaration' => ['src/Core/PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\n", 'Core/PromptyExtra.php holds 0 declarations, and a source file has to hold 1.'];
 
-    yield 'file with 2 declarations' => ['Core/PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyExtra {}\n\nclass PromptyOther {}\n", 'Core/PromptyExtra.php holds 2 declarations, and a source file has to hold 1.'];
+    yield 'file with 2 declarations' => ['src/Core/PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyExtra {}\n\nclass PromptyOther {}\n", 'Core/PromptyExtra.php holds 2 declarations, and a source file has to hold 1.'];
 
-    yield 'file with a class and an enum' => ['Core/PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyExtra {}\n\nenum Soup {}\n", 'Core/PromptyExtra.php holds an enum, and a source file has to hold a class, a trait or an interface.'];
+    yield 'file with a class and an enum' => ['src/Core/PromptyExtra.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyExtra {}\n\nenum Soup {}\n", 'Core/PromptyExtra.php holds an enum, and a source file has to hold a class, a trait or an interface.'];
 
-    yield 'name in 2 folders' => ['Control/PromptyText.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyText {}\n", 'holds more than 1 PromptyText.php'];
+    yield 'name in 2 folders' => ['src/Control/PromptyText.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyText {}\n", 'holds more than 1 PromptyText.php'];
 
-    yield 'name without the prefix' => ['Core/Soup.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Soup {}\n", 'Core/Soup.php declares Soup, and a source file has to declare a name that starts with Prompty and matches the name of the file.'];
+    yield 'name without the prefix' => ['src/Core/Soup.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass Soup {}\n", 'Core/Soup.php declares Soup, and a source file has to declare a name that starts with Prompty and matches the name of the file.'];
 
-    yield 'name that differs from the file' => ['Core/PromptySoup.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyStew {}\n", 'Core/PromptySoup.php declares PromptyStew, and a source file has to declare a name'];
+    yield 'name that differs from the file' => ['src/Core/PromptySoup.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyStew {}\n", 'Core/PromptySoup.php declares PromptyStew, and a source file has to declare a name'];
 
-    yield 'no strict types' => ['Flow/PromptyFlow.php', "<?php\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyFlow {}\n", 'does not open with the preamble'];
+    yield 'entry class in src/ too' => ['src/Prompty.php', $preamble . "final class Prompty {}\n", 'holds more than 1 Prompty.php'];
 
-    yield 'other namespace' => ['Flow/PromptyFlow.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace Other;\n\nclass PromptyFlow {}\n", 'does not open with the preamble'];
+    yield 'no strict types' => ['src/Flow/PromptyFlow.php', "<?php\n\nnamespace AlexSkrypnyk\\Prompty;\n\nclass PromptyFlow {}\n", 'does not open with the preamble'];
+
+    yield 'other namespace' => ['src/Flow/PromptyFlow.php', "<?php\n\ndeclare(strict_types=1);\n\nnamespace Other;\n\nclass PromptyFlow {}\n", 'does not open with the preamble'];
   }
 
   /**
@@ -244,15 +250,15 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   public static function dataProviderBuildOrder(): \Iterator {
-    yield 'by path, in a new folder' => [['Zest/PromptySoup.php' => 'class PromptySoup', 'Core/PromptyStew.php' => 'class PromptyStew'], ['PromptyStew', 'PromptySoup']];
+    yield 'by path, in a new folder' => [['src/Zest/PromptySoup.php' => 'class PromptySoup', 'src/Core/PromptyStew.php' => 'class PromptyStew'], ['PromptyStew', 'PromptySoup']];
 
-    yield 'parent below its child' => [['Core/PromptySoup.php' => 'class PromptySoup extends PromptyStew', 'Zest/PromptyStew.php' => 'class PromptyStew'], ['PromptyStew', 'PromptySoup']];
+    yield 'parent below its child' => [['src/Core/PromptySoup.php' => 'class PromptySoup extends PromptyStew', 'src/Zest/PromptyStew.php' => 'class PromptyStew'], ['PromptyStew', 'PromptySoup']];
 
-    yield 'chain of 3' => [['Core/PromptyA.php' => 'class PromptyA extends PromptyB', 'Core/PromptyB.php' => 'class PromptyB extends PromptyC', 'Core/PromptyC.php' => 'abstract class PromptyC'], ['PromptyC', 'PromptyB', 'PromptyA']];
+    yield 'chain of 3' => [['src/Core/PromptyA.php' => 'class PromptyA extends PromptyB', 'src/Core/PromptyB.php' => 'class PromptyB extends PromptyC', 'src/Core/PromptyC.php' => 'abstract class PromptyC'], ['PromptyC', 'PromptyB', 'PromptyA']];
 
-    yield 'child of a class of PHP' => [['Core/PromptySoup.php' => 'class PromptySoup extends \RuntimeException'], ['PromptySoup']];
+    yield 'child of a class of PHP' => [['src/Core/PromptySoup.php' => 'class PromptySoup extends \RuntimeException'], ['PromptySoup']];
 
-    yield 'final class' => [['Core/PromptySoup.php' => 'final class PromptySoup extends PromptyStew', 'Core/PromptyStew.php' => 'abstract class PromptyStew'], ['PromptyStew', 'PromptySoup']];
+    yield 'final class' => [['src/Core/PromptySoup.php' => 'final class PromptySoup extends PromptyStew', 'src/Core/PromptyStew.php' => 'abstract class PromptyStew'], ['PromptyStew', 'PromptySoup']];
   }
 
   /**
@@ -303,7 +309,7 @@ final class BuildScriptTest extends FunctionalTestCase {
 
     yield 'module listed under another name' => ['Prompty.php', "    'tasks',\n", "    'soup',\n", 'soup, tasks'];
 
-    yield 'tag with another name' => ['Task/PromptySpinner.php', '@prompty-module tasks', '@prompty-module soup', 'soup'];
+    yield 'tag with another name' => ['src/Task/PromptySpinner.php', '@prompty-module tasks', '@prompty-module soup', 'soup'];
 
     yield 'method tag with another name' => ['Prompty.php', "  public const array MODULES = [", "  public const array KITCHEN = [];\n\n  /**\n   * Serve a dish.\n   *\n   * @prompty-module soup\n   */\n  protected function serve(): void {}\n\n  public const array MODULES = [", 'soup'];
   }

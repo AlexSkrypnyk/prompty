@@ -138,7 +138,7 @@ final class EmbedMethodsTest extends EmbedTestCase {
     $payload = self::$tmp . '/Kitchen.payload';
 
     foreach ([[], ['--without=bread']] as $flags) {
-      $this->processRun('php', [self::$root . '/embed.php', '--source', $source, ...$flags, ...['--payload', $payload]]);
+      $this->processRun('php', [self::$root . '/dist/embed.php', '--source', $source, ...$flags, ...['--payload', $payload]]);
 
       $this->assertProcessFailed();
       $this->assertProcessErrorOutputContains('Error: The class file has code of module "cheese", which its MODULES constant does not list.');
@@ -232,7 +232,7 @@ final class EmbedMethodsTest extends EmbedTestCase {
     $this->assertSame(1, $count);
     $before = $this->readFile($target);
 
-    $this->processRun('php', [self::$root . '/embed.php', '--no-verify', '--no-payload-file', '--source', $source, $target]);
+    $this->processRun('php', [self::$root . '/dist/embed.php', '--no-verify', '--no-payload-file', '--source', $source, $target]);
 
     if ($expected === NULL) {
       $this->assertProcessSuccessful();
@@ -324,7 +324,7 @@ final class EmbedMethodsTest extends EmbedTestCase {
     // An embedded copy still verifies against its release.
     $target = $this->prepareTarget('install.php');
     $sums = self::$tmp . '/SHA256SUMS';
-    file_put_contents($sums, sprintf("%s  Prompty.php\n%s  embed.php\n", hash_file('sha256', $source), hash_file('sha256', self::$root . '/embed.php')));
+    file_put_contents($sums, sprintf("%s  Prompty.php\n%s  embed.php\n", hash_file('sha256', $source), hash_file('sha256', self::$root . '/dist/embed.php')));
     $this->runEmbed(...$this->withMode($is_compact, ['--no-verify', '--source', $source, '--edition=' . $edition, $target]));
     $output = $this->runEmbedWithOutput('--check', $target, '--sums', $sums, '--source', $source);
     $this->assertStringContainsString('OK    The embedded code matches a rebuild from Prompty.php.', $output);
@@ -546,7 +546,7 @@ final class EmbedMethodsTest extends EmbedTestCase {
    *   The content of the reduced file.
    */
   protected function reduce(string $path, array $modules): string {
-    $this->processRun('php', ['-r', 'define("EMBED_LIBRARY", TRUE); require $argv[1]; echo embed_source_select(file_get_contents($argv[2]), NULL, [], [], explode(",", $argv[3]))["source"];', self::$root . '/embed.php', $path, implode(',', $modules)]);
+    $this->processRun('php', ['-r', 'define("EMBED_LIBRARY", TRUE); require $argv[1]; echo embed_source_select(file_get_contents($argv[2]), NULL, [], [], explode(",", $argv[3]))["source"];', self::$root . '/dist/embed.php', $path, implode(',', $modules)]);
     $this->assertProcessSuccessful();
 
     return $this->processGet()->getOutput();

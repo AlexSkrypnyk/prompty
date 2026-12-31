@@ -15,7 +15,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/embed-library.php';
 
 // Where a build puts the files, relative to the project. Git ignores it.
-define('RELEASE_DIR', 'build');
+define('RELEASE_DIR', 'dist');
 
 define('RELEASE_SUMS', 'SHA256SUMS');
 

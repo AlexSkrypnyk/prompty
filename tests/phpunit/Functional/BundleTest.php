@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Functional tests for the line that names a build, and for build/.
+ * Functional tests for the line that names a build, and for dist/.
  */
 #[CoversNothing]
 #[Group('functional')]
@@ -112,48 +112,49 @@ final class BundleTest extends EmbedTestCase {
   }
 
   /**
-   * Tests that a build without paths replaces the files in build/.
+   * Tests that a build without paths replaces the files in dist/.
    */
   public function testBuildWritesReleaseDirectory(): void {
     $project_dir = $this->copyProject();
-    mkdir($project_dir . '/build');
-    file_put_contents($project_dir . '/build/Prompty.soup.php', '<?php');
+    mkdir($project_dir . '/dist');
+    file_put_contents($project_dir . '/dist/Prompty.soup.php', '<?php');
 
     $this->processRun('php', [$project_dir . '/scripts/build.php', '--version=1.2.3'], [], [], 120, 120);
 
     $this->assertProcessSuccessful();
-    $this->assertFileEquals($project_dir . '/Prompty.php', $project_dir . '/build/Prompty.php');
-    $this->assertFileDoesNotExist($project_dir . '/build/Prompty.soup.php');
-    $this->assertStringContainsString("VERSION = '1.2.3'", $this->readFile($project_dir . '/build/Prompty.php'));
-    $this->assertStringContainsString("VERSION='1.2.3'", $this->readFile($project_dir . '/build/Prompty.output.compact.php'));
+    $this->assertFileEquals($this->buildSource('source', '--version=1.2.3'), $project_dir . '/dist/Prompty.php');
+    $this->assertFileEquals(self::$root . '/Prompty.php', $project_dir . '/Prompty.php');
+    $this->assertFileDoesNotExist($project_dir . '/dist/Prompty.soup.php');
+    $this->assertStringContainsString("VERSION = '1.2.3'", $this->readFile($project_dir . '/dist/Prompty.php'));
+    $this->assertStringContainsString("VERSION='1.2.3'", $this->readFile($project_dir . '/dist/Prompty.output.compact.php'));
 
-    $this->processRun('php', [$project_dir . '/scripts/check-release.php', $project_dir . '/build'], [], [], 120, 120);
+    $this->processRun('php', [$project_dir . '/scripts/check-release.php', $project_dir . '/dist'], [], [], 120, 120);
     $this->assertProcessSuccessful();
   }
 
   public function testBuildOfEditionKeepsReleaseDirectory(): void {
     $project_dir = $this->copyProject();
-    mkdir($project_dir . '/build');
-    file_put_contents($project_dir . '/build/Prompty.soup.php', '<?php');
+    mkdir($project_dir . '/dist');
+    file_put_contents($project_dir . '/dist/Prompty.soup.php', '<?php');
 
     $this->processRun('php', [$project_dir . '/scripts/build.php', '--edition=slim']);
 
     $this->assertProcessSuccessful();
-    $this->assertFileExists($project_dir . '/build/Prompty.soup.php');
+    $this->assertFileExists($project_dir . '/dist/Prompty.soup.php');
     $this->assertFileExists($project_dir . '/.artifacts/build/slim/Prompty.php');
   }
 
   public function testBuildRejectsDirectoryInReleaseDirectory(): void {
     $project_dir = $this->copyProject();
-    mkdir($project_dir . '/build/soup', 0755, TRUE);
-    file_put_contents($project_dir . '/build/Prompty.soup.php', '<?php');
+    mkdir($project_dir . '/dist/soup', 0755, TRUE);
+    file_put_contents($project_dir . '/dist/Prompty.soup.php', '<?php');
 
     $this->processRun('php', [$project_dir . '/scripts/build.php']);
 
     $this->assertProcessFailed();
     $this->assertProcessErrorOutputContains('is a directory, which no build writes.');
     $this->assertProcessErrorOutputContains('Could not build the files of a release.');
-    $this->assertFileExists($project_dir . '/build/Prompty.soup.php');
+    $this->assertFileExists($project_dir . '/dist/Prompty.soup.php');
   }
 
   /**
@@ -214,12 +215,11 @@ final class BundleTest extends EmbedTestCase {
     mkdir($project_dir . '/playground');
     copy(self::$root . '/playground/09-bundles.php', $project_dir . '/playground/09-bundles.php');
     copy(self::$root . '/playground/09-bundles-questions.php', $project_dir . '/playground/09-bundles-questions.php');
-    copy(self::$root . '/Prompty.php', $project_dir . '/Prompty.php');
     $command = 'php ' . escapeshellarg($project_dir . '/playground/09-bundles.php');
 
     $result = $this->runWithKeystrokes($command, "\n");
     $this->assertSame(1, $result['exit_code']);
-    $this->assertStringContainsString('build/ holds no bundles. Run "composer build" first.', $result['stderr']);
+    $this->assertStringContainsString('dist/ holds no bundles. Run "composer build" first.', $result['stderr']);
 
     $this->processRun('php', [$project_dir . '/scripts/build.php'], [], [], 120, 120);
     $this->assertProcessSuccessful();
@@ -244,13 +244,13 @@ final class BundleTest extends EmbedTestCase {
     $this->copyScripts($project_dir);
 
     foreach ($this->listSources() as $path) {
-      $target = $project_dir . '/src/' . $path;
+      $target = $project_dir . '/' . $path;
 
       if (!is_dir(dirname($target))) {
         mkdir(dirname($target), 0755, TRUE);
       }
 
-      copy(self::$root . '/src/' . $path, $target);
+      copy(self::$root . '/' . $path, $target);
     }
 
     return $project_dir;
