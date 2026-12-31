@@ -242,7 +242,7 @@ class PromptyTextareaControl extends PromptyControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function printableLine(string $line): string {
+  protected function printableLine(#[\SensitiveParameter] string $line): string {
     return $this->text->printableLines($line);
   }
 

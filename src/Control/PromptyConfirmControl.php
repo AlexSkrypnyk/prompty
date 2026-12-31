@@ -134,7 +134,7 @@ class PromptyConfirmControl extends PromptyControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function typed(string $line): ?bool {
+  protected function typed(#[\SensitiveParameter] string $line): ?bool {
     $line = trim($line);
     $is_named = fn(string $name): bool => preg_match('/^' . preg_quote($this->style->label($name), '/') . '$/iuD', $line) === 1;
     $answer = match (TRUE) {
@@ -225,7 +225,7 @@ class PromptyConfirmControl extends PromptyControl {
    * @return bool|null
    *   The boolean, or NULL when the text is in neither list.
    */
-  protected function coerced(string $text): ?bool {
+  protected function coerced(#[\SensitiveParameter] string $text): ?bool {
     $config = $this->runtime->settings->current();
     $normalize = static fn(string $token): string => strtolower(trim($token));
 

@@ -119,7 +119,7 @@ class PromptyNumberControl extends PromptyControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function typed(string $line): ?int {
+  protected function typed(#[\SensitiveParameter] string $line): ?int {
     $line = trim($line);
     $number = $this->number($line);
     $this->error = $number === NULL ? $this->rejectInput($line, $this->problem($line)) : NULL;

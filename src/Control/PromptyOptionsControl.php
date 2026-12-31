@@ -204,7 +204,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
    * @return string|null
    *   The key of an enabled option, or NULL when the number has none.
    */
-  protected function numberedKey(string $number): ?string {
+  protected function numberedKey(#[\SensitiveParameter] string $number): ?string {
     $index = preg_match('/^\d+$/D', $number) === 1 ? (int) $number - 1 : -1;
     $count = count($this->optionLabels);
 

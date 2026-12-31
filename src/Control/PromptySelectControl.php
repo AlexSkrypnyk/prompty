@@ -130,7 +130,7 @@ class PromptySelectControl extends PromptyOptionsControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function typed(string $line): ?string {
+  protected function typed(#[\SensitiveParameter] string $line): ?string {
     return $this->numberedKey(trim($line));
   }
 

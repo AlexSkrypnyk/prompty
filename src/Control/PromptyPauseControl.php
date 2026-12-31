@@ -135,7 +135,7 @@ class PromptyPauseControl extends PromptyControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function typed(string $line): bool {
+  protected function typed(#[\SensitiveParameter] string $line): bool {
     return TRUE;
   }
 

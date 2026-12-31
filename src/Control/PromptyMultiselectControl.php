@@ -241,7 +241,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function typed(string $line): ?array {
+  protected function typed(#[\SensitiveParameter] string $line): ?array {
     $numbers = preg_split('/[\s,]+/', $line, -1, PREG_SPLIT_NO_EMPTY) ?: [];
     $keys = [];
 
