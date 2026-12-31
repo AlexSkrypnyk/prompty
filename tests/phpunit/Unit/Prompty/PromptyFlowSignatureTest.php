@@ -12,6 +12,7 @@ use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptyMultiselectControl;
 use AlexSkrypnyk\Prompty\PromptyPasswordControl;
 use AlexSkrypnyk\Prompty\PromptyPauseControl;
+use AlexSkrypnyk\Prompty\PromptyProgress;
 use AlexSkrypnyk\Prompty\PromptySelectControl;
 use AlexSkrypnyk\Prompty\PromptySuggestControl;
 use AlexSkrypnyk\Prompty\PromptyTask;
@@ -33,7 +34,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('module:base')]
 final class PromptyFlowSignatureTest extends PromptyTestCase {
 
-  protected const array WIDGETS = ['text', 'password', 'select', 'multiselect', 'suggest', 'confirm', 'pause', 'task'];
+  protected const array WIDGETS = ['text', 'password', 'select', 'multiselect', 'suggest', 'confirm', 'pause', 'task', 'progress'];
 
   #[DataProvider('dataProviderStepMatchesWidget')]
   #[Group('module:text')]
@@ -79,6 +80,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
     yield from self::dataProviderControlMatchesWidget();
 
     yield 'task' => ['task', PromptyTask::class, 'tasks'];
+    yield 'progress' => ['progress', PromptyProgress::class, 'tasks'];
   }
 
   #[Group('module:text')]
@@ -156,15 +158,26 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
   }
 
   /**
-   * Tests that the class of a task takes the parameters of Prompty::task().
+   * Tests that the class of a task takes the parameters of its static method.
+   *
+   * @param string $name
+   *   The static method.
+   * @param class-string $task
+   *   The class of the task.
    */
+  #[DataProvider('dataProviderTaskClassMatchesWidget')]
   #[Group('module:tasks')]
-  public function testTaskClassMatchesWidget(): void {
+  public function testTaskClassMatchesWidget(string $name, string $task): void {
     $describe = fn(\ReflectionParameter $parameter): array => [$parameter->getName(), $this->typeNames($parameter), $this->defaultValue($parameter)];
-    $parameters = (new \ReflectionMethod(PromptyTask::class, '__construct'))->getParameters();
+    $parameters = (new \ReflectionMethod($task, '__construct'))->getParameters();
 
     $this->assertSame(['runtime', 'context'], array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), array_splice($parameters, 0, 2)));
-    $this->assertSame(array_map($describe, (new \ReflectionMethod(Prompty::class, 'task'))->getParameters()), array_map($describe, $parameters));
+    $this->assertSame(array_map($describe, (new \ReflectionMethod(Prompty::class, $name))->getParameters()), array_map($describe, $parameters));
+  }
+
+  public static function dataProviderTaskClassMatchesWidget(): \Iterator {
+    yield 'task' => ['task', PromptyTask::class];
+    yield 'progress' => ['progress', PromptyProgress::class];
   }
 
   /**

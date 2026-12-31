@@ -770,21 +770,4 @@ final class PromptyTaskTest extends PromptyTestCase {
     $this->assertSame('', $output);
   }
 
-  /**
-   * Run a callable and return its raw output.
-   */
-  protected function captureRaw(callable $fn): string {
-    ob_start();
-    $fn();
-
-    return (string) ob_get_clean();
-  }
-
-  /**
-   * Strip SGR sequences and keep cursor movement.
-   */
-  protected function stripColors(string $text): string {
-    return preg_replace('/\033\[[0-9;]*m/', '', $text) ?? $text;
-  }
-
 }

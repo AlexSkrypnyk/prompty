@@ -23,7 +23,7 @@ $results = Prompty::flow()
   ->run(intro: 'Compose an order', outro: 'Order sent!');
 ```
 
-The chain has a method for each widget: `->text()`, `->select()`, `->multiselect()`, `->suggest()`, `->confirm()`, `->pause()` and `->task()`. `->note()` and `->section()` add a [note](output.md#notes) and a [heading](#section-headings), and take no key. Each key can appear once in the flow, so a reused key throws an `InvalidArgumentException` where you add it.
+The chain has a method for each widget: `->text()`, `->select()`, `->multiselect()`, `->suggest()`, `->confirm()`, `->pause()`, `->task()` and `->progress()`. `->note()` and `->section()` add a [note](output.md#notes) and a [heading](#section-headings), and take no key. Each key can appear once in the flow, so a reused key throws an `InvalidArgumentException` where you add it.
 
 A script can mix standalone widgets and flows:
 
@@ -190,7 +190,7 @@ Any argument that takes a value can take a closure instead, including `label`, `
 - `transform` and `validate` receive the answer, as on the widget.
 - A `suggest`'s `options` closure receives the typed text and returns the suggestions.
 - A `multiselect`'s `order` closure compares 2 option keys.
-- A task's `action` runs the work, and its `hint`, `success` and `failure` closures receive the action's return value.
+- A task's `action` runs the work, and its `hint`, `success` and `failure` closures receive the action's return value. A [progress bar](output.md#progress-bars) takes the same 4, and its `action` runs once for each item.
 
 A [note](output.md#notes) takes a closure for its message and its type in the same way.
 
@@ -379,7 +379,7 @@ Answers you gave after the reopened step become those steps' defaults, so you on
 
 When your new answer makes a later step's condition false, the flow skips that step, and it answers `null`. If another change shows the step again, it starts from the answer it had before it was skipped.
 
-Steps answered from a [discovered](answers.md#environment-variable-discovery) value or an environment variable asked nothing, so the key skips them. [`task()`](output.md#tasks) and [`pause()`](widgets.md#pause) steps ask nothing either. A task after the reopened step runs its action again when you move forward, and a task before it keeps its outcome. At a pause, the back key steps back instead of continuing. On the first asked step, and outside a flow, the key does nothing.
+Steps answered from a [discovered](answers.md#environment-variable-discovery) value or an environment variable asked nothing, so the key skips them. [`task()`](output.md#tasks), [`progress()`](output.md#progress-bars) and [`pause()`](widgets.md#pause) steps ask nothing either. A task after the reopened step runs its action again when you move forward, and a task before it keeps its outcome. At a pause, the back key steps back instead of continuing. On the first asked step, and outside a flow, the key does nothing.
 
 To use another key, pass `back_key` to [`Prompty::configure()`](configuration.md) or to the flow's `run()`, from `ctrl-a` to `ctrl-z`. `ctrl-c`, `ctrl-h`, `ctrl-i`, `ctrl-j` and `ctrl-m` already mean cancel, backspace, tab and enter, so they throw an `InvalidArgumentException`. The key you choose no longer [edits text](widgets.md#text), such as <kbd>Ctrl+W</kbd> for `ctrl-w`. In a `multiselect`, it no longer [changes every option](widgets.md#check-every-option-at-once). To turn the key off, pass `''`:
 

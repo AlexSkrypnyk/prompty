@@ -76,7 +76,7 @@ Scripts call 2 classes. `Prompty` holds the static methods, and `PromptyFlow` th
 | `confirm`     | `src/Control/` | `confirm()`           | `confirm()`                      |
 | `pause`       | `src/Control/` | `pause()`             | `pause()`                        |
 | `flow`        | `src/Flow/`    | `flow()`              | The class and its other methods  |
-| `tasks`       | `src/Task/`    | `task()`              | `task()`                         |
+| `tasks`       | `src/Task/`    | `task()` and `progress()` | `task()` and `progress()`    |
 | `table-box`   | `src/Display/` | `table()` and `box()` | None                             |
 
 A control is a widget that waits for a key: `text`, `password`, `select`, `multiselect`, `suggest`, `confirm` and `pause`. Each control has its own class in `src/Control/`, such as `PromptyTextControl`. Every control extends the abstract `PromptyControl`, which checks the answer, reads the keys and draws the lines around the input. `select`, `multiselect` and `suggest` extend it through `PromptyOptionsControl`, which adds the scrolling list. `PromptyKeyReader` turns the bytes of the input into key names, and `PromptyInputBuffer` holds the text typed into `text` and `suggest`. `password` uses `PromptyMaskedBuffer`, which draws the same text as a mask. The widget method in `Prompty` passes its arguments by name to `Prompty::ask()`, which creates the control and calls its `ask()` method. A control declares the parameters that only its widget has, and passes the others on to `PromptyControl` through `...$shared`. A control lists its keys for the legend in `legendKeys()`.
@@ -87,7 +87,7 @@ A control asks a `PromptyStepContext` about the step it runs in: its depth, its 
 
 The classes in `src/Display/` turn values into rows and print nothing. `PromptyLayout` draws the gutter, the labels and the other rows that controls and tasks share. `PromptyBanner` draws the intro and the outro, and `PromptyNote` draws notes. `PromptyTable` and `PromptyBox` extend `PromptyFrame`, which draws their borders.
 
-The classes in `src/Task/` run a task. `PromptyTask` runs 1 action and draws its label, output and result. It takes the runtime and a step context, then the arguments of `Prompty::task()` in the same order. `PromptyRunningTasks` holds what nested tasks share: the open streams in `PromptyTaskStreams`, the spinner in `PromptySpinner` and the cursor. It ends the tasks when the process exits.
+The classes in `src/Task/` run a task. `PromptyTask` runs 1 action and draws its label, output and result. It takes the runtime and a step context, then the arguments of `Prompty::task()` in the same order. `PromptyProgress` extends it to run the action for each item and draw a bar. `PromptyRunningTasks` holds what nested tasks share: the open streams in `PromptyTaskStreams`, the spinner in `PromptySpinner` and the cursor. It ends the tasks when the process exits.
 
 The methods in `Prompty.php` and `src/Flow/PromptyFlow.php` hold their own documentation. The library has 1 interface, `PromptyStepInterface` in `src/Flow/`, which applications implement. It has no traits.
 
@@ -205,6 +205,7 @@ The [`playground/`](playground) directory holds runnable demos. Each filename st
 | `03-output-embed.php`          | Tasks, a table and a box with no questions. The embedder is tested against it.             |
 | `04-tasks.php`                 | Tasks behind a spinner, and tasks streaming a child process's output.                      |
 | `04-tasks-nested.php`          | Streamed tasks nested 1, 2 and 3 levels deep, then a nested failure.                       |
+| `04-tasks-progress.php`        | Progress bars that finish, run inside a streamed task, fail and have no items.             |
 | `05-flows.php`                 | A linear flow with descriptions, hints and help, ending on a No that cancels it.           |
 | `05-flows-nested.php`          | A nested flow with conditionals, 3 levels deep.                                            |
 | `05-flows-steps.php`           | Earlier answers as arguments, sections, an unnumbered task, a step provider and failures.  |
@@ -239,7 +240,7 @@ Every demo except the `09-bundles` pair accepts `--no-unicode` and `--no-ansi` t
 php playground/05-flows.php --no-unicode --no-ansi
 ```
 
-`02-widgets-pause.php`, `03-output.php`, `04-tasks.php`, `04-tasks-nested.php`, `05-flows.php`, `05-flows-nested.php` and `05-flows-steps.php` also accept `--no-interaction`, which switches on [non-interactive mode](docs/answers.md#non-interactive-mode). In that mode, tasks print without redrawing and pauses continue without a key.
+`02-widgets-pause.php`, `03-output.php`, `04-tasks.php`, `04-tasks-nested.php`, `04-tasks-progress.php`, `05-flows.php`, `05-flows-nested.php` and `05-flows-steps.php` also accept `--no-interaction`, which switches on [non-interactive mode](docs/answers.md#non-interactive-mode). In that mode, tasks print without redrawing and pauses continue without a key.
 
 CI runs every demo on each PHP version it tests, with 10 <kbd>Enter</kbd> presses as input. Each <kbd>Enter</kbd> accepts a default, and the end of the input cancels any widget still waiting. A demo fails the run when it exits with an error or writes to stderr.
 
@@ -293,7 +294,7 @@ The SVGs under `scripts/assets/` are recorded from the playground scripts. Regen
 php scripts/update-assets.php
 ```
 
-The command builds the files in `dist/`, then records 12 scripts in 4 flag variants each, plus the embedded copy of the flow. It runs a few recordings at a time. To record 1 asset again, run `composer build` and pass the asset's filename without `.svg`:
+The command builds the files in `dist/`, then records 13 scripts in 4 flag variants each, plus the embedded copy of the flow. It runs a few recordings at a time. To record 1 asset again, run `composer build` and pass the asset's filename without `.svg`:
 
 ```bash
 composer build

@@ -305,7 +305,7 @@ final class EmbedCompactTest extends EmbedTestCase {
 
     yield 'full' => [
       'full', $text . $password . $select . $multiselect . 'pea' . $down . $down . $enter . $enter . $enter . $enter . $down . $enter . $enter,
-      '{"text":"tart","discovered":"tart","password":"spice","select":"dessert","multiselect":["olives","bread"],"suggest":"Pear sorbet","confirm":true,"pause":true,"flow":{"dish":"soup","course":"main","warm":true},"task":"pear","stream":false}',
+      '{"text":"tart","discovered":"tart","password":"spice","select":"dessert","multiselect":["olives","bread"],"suggest":"Pear sorbet","confirm":true,"pause":true,"flow":{"dish":"soup","course":"main","warm":true},"task":"pear","stream":false,"progress":{"main":"STEW","dessert":"TART"}}',
     ];
 
     yield 'slim' => [
@@ -313,7 +313,7 @@ final class EmbedCompactTest extends EmbedTestCase {
       '{"text":"tart","discovered":"tart","select":"dessert","multiselect":["olives","bread"],"confirm":true,"flow":{"dish":"soup","course":"main","warm":true}}',
     ];
 
-    yield 'output' => ['output', '', '{"task":"pear","stream":false}'];
+    yield 'output' => ['output', '', '{"task":"pear","stream":false,"progress":{"main":"STEW","dessert":"TART"}}'];
   }
 
   /**
@@ -341,7 +341,7 @@ final class EmbedCompactTest extends EmbedTestCase {
 
   public function testClassesAreInternal(): void {
     $paths = array_filter($this->listSources(), fn(string $path): bool => preg_match('/^src\/(?:Control\/(?:.*Control|PromptyInputBuffer|PromptyMaskedBuffer|PromptyKeyReader)|(?:Core|Task|Terminal|Text|Display)\/.*|Flow\/Prompty(?:Flow(?:Runner|Step|Tree)|StepBack|StepContext))\.php$/', $path) === 1);
-    $this->assertCount(35, $paths);
+    $this->assertCount(36, $paths);
 
     foreach ($paths as $path) {
       $this->assertStringContainsString("\n * @prompty-internal\n", $this->readFile(self::$root . '/' . $path), $path);

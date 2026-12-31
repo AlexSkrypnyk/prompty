@@ -36,7 +36,9 @@ final class TaskTerminalTest extends FunctionalTestCase {
     $this->assertStringContainsString("+  Preheating the oven\n|  + Oven at 180\n|\n", $plain);
     $this->assertStringContainsString("o  Baking the tart\n|  ^ 3 more\n|    Tray 3 in\n|    Tray 4 in\n|    Tray 5 in\n|    Tray 6 in\n|    Fan cycling\n", $plain);
     $this->assertStringContainsString("+  Baking the tart\n|  + Tart baked (8 lines)\n|\n", $plain);
-    $this->assertStringContainsString("Answers: array (\n  0 => '180',\n  1 => true,\n)", $plain);
+    $this->assertStringContainsString("o  Plating the orders\n|  ##########----------  1/2\n", $plain);
+    $this->assertStringContainsString("+  Plating the orders\n|  + All orders plated\n|\n", $plain);
+    $this->assertStringContainsString("Answers: array (\n  0 => '180',\n  1 => true,\n  2 => 'SOUP STEW',\n)", $plain);
 
     // Every line of the child process is drawn under the label, never raw.
     $this->assertDoesNotMatchRegularExpression('/^Tray \d in$/m', $plain);

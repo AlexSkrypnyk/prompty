@@ -239,6 +239,29 @@ abstract class PromptyTestCase extends TestCase {
   }
 
   /**
+   * Run a callable and return its output with every escape sequence.
+   */
+  protected function captureRaw(callable $fn): string {
+    ob_start();
+
+    try {
+      $fn();
+    }
+    finally {
+      $output = ob_get_clean();
+    }
+
+    return (string) $output;
+  }
+
+  /**
+   * Strip SGR sequences and keep cursor movement.
+   */
+  protected function stripColors(string $text): string {
+    return preg_replace('/\033\[[0-9;]*m/', '', $text) ?? $text;
+  }
+
+  /**
    * Assert that a callable throws, and return the output produced before it.
    *
    * @param class-string<\Throwable> $exception

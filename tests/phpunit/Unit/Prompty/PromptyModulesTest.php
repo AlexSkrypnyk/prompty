@@ -260,6 +260,7 @@ final class PromptyModulesTest extends PromptyTestCase {
     'confirm' => 'confirm',
     'pause' => 'pause',
     'task' => 'tasks',
+    'progress' => 'tasks',
   ];
 
   /**

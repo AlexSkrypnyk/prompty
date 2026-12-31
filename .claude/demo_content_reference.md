@@ -329,6 +329,13 @@ Work a demo runs with `Prompty::task()`, between its questions:
 - `Poaching the pears` - streamed. Writes `Syrup at a low simmer`, `Pears in, lid half on` and `Checked at 20 minutes: still firm`, then fails with `Pears are not soft yet`.
 - `Lighting the grill` - hint `Top burner, high heat`. Throws `The gas supply is off.`, and its flow closes with `Kitchen order not sent.`
 
+Work a demo runs with `Prompty::progress()`, 1 item at a time:
+
+- `Plating the orders` - every dish, in vocabulary order. Success `All orders plated`, or `No orders to plate` for an empty list. It also runs with the first 3 dishes inside the streamed `Preparing the order`.
+- `Setting the tables` - tables 4, 7 and 12, hint `Window side first`, success `3 tables set`.
+- `Pressing the fruit` - every fruit. Throws `The plums are not ripe.` at `Plum`.
+- `Plating the extras` - the chosen extras, in a flow.
+
 Nested tasks run inside a streamed task's action, 1 inside the next. `04-tasks-nested.php` adds them a level at a time:
 
 - `Preparing the order` - streamed, the outermost task at 3 levels. Writes `Order for table 7` and `Tart plated with cream on the side`. Success `Order ready`.

@@ -1,0 +1,8 @@
+# Answers playground/04-tasks-progress.php.
+
+source [file join [file dirname [info script]] common.exp]
+
+spawn php {*}$argv
+
+# Progress bars ask nothing, so the session runs to the end on its own.
+expect eof
