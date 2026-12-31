@@ -189,6 +189,19 @@ final class PromptyTerminalTest extends PromptyTestCase {
     $this->setProperty($p, 'runtime', $runtime);
   }
 
+  #[DataProvider('dataProviderDiscardInput')]
+  #[Group('module:input')]
+  public function testDiscardInput(string $settings, array $expected): void {
+    $this->createTerminal($settings)->discardInput();
+
+    $this->assertSame($expected, $this->log->getArrayCopy());
+  }
+
+  public static function dataProviderDiscardInput(): \Iterator {
+    yield 'terminal' => ['cooked', ['stty -g', 'stty -echo -isig -icanon min 1 time 0', 'stty cooked']];
+    yield 'no terminal' => ['', ['stty -g']];
+  }
+
   #[DataProvider('dataProviderHideInput')]
   #[Group('module:password')]
   public function testHideInput(string $settings, array $expected): void {

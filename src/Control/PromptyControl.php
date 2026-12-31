@@ -654,11 +654,17 @@ abstract class PromptyControl {
    *   The line, NULL when the input has ended, or FALSE when the time is up.
    */
   protected function readLine(int $timeout): string|false|null {
+    // The rest of a paste would answer a question that nobody has read.
+    $this->discardInput();
     $default = $this->defaultText();
     $this->runtime->output->write($this->promptText() . ($default === '' ? '' : ' [' . $default . ']') . ': ');
 
     $has_line = $timeout === 0 || $this->reader->waitForKey($timeout, static function (): void {});
     $line = $has_line ? $this->reader->readLine() : FALSE;
+
+    if (!$has_line) {
+      $this->discardInput();
+    }
 
     // The terminal ends the row only when it shows a typed newline.
     if (!is_string($line) || !$this->isEchoed()) {
@@ -666,6 +672,15 @@ abstract class PromptyControl {
     }
 
     return $line;
+  }
+
+  /**
+   * Drops the pending input of the terminal, and leaves any other input alone.
+   */
+  protected function discardInput(): void {
+    if ($this->runtime->input() === NULL) {
+      $this->runtime->terminal->discardInput();
+    }
   }
 
   /**
