@@ -65,9 +65,9 @@ Prompty is made of modules, and a first embed takes all of them. To make the emb
 
 | Edition  | Modules                                                                 | Size    | With `--compact` |
 |----------|-------------------------------------------------------------------------|---------|------------------|
-| `full`   | Every module                                                            | 141 KB  | 96 KB            |
-| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 104 KB  | 72 KB            |
-| `output` | `base`, `tasks`, `table-box`                                            | 66 KB   | 44 KB            |
+| `full`   | Every module                                                            | 150 KB  | 102 KB           |
+| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 105 KB  | 73 KB            |
+| `output` | `base`, `tasks`, `table-box`                                            | 67 KB   | 45 KB            |
 
 For example, [`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) runs on `slim`:
 
@@ -89,6 +89,7 @@ The following table lists the modules:
 | `base`        | Configuration, notes, banners and the text methods            | None              |
 | `input`       | Key reading, the checks on an answer and the [key legend](display.md#key-legend) | None     |
 | `text`        | [`text`](widgets.md#text)                                               | `input`           |
+| `textarea`    | [`textarea`](widgets.md#textarea)                                       | `input`           |
 | `password`    | [`password`](widgets.md#password)                                       | `input`           |
 | `select`      | [`select`](widgets.md#select)                                           | `input`           |
 | `multiselect` | [`multiselect`](widgets.md#multiselect)                                 | `input`, `select` |

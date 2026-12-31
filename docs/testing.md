@@ -137,6 +137,7 @@ Pass these constants to `promptyKeys()`:
 | `KEY_ESCAPE`        | <kbd>Escape</kbd>        |
 | `KEY_CTRL_A`        | <kbd>Ctrl+A</kbd>        |
 | `KEY_CTRL_C`        | <kbd>Ctrl+C</kbd>        |
+| `KEY_CTRL_D`        | <kbd>Ctrl+D</kbd>        |
 | `KEY_CTRL_E`        | <kbd>Ctrl+E</kbd>        |
 | `KEY_CTRL_K`        | <kbd>Ctrl+K</kbd>        |
 | `KEY_CTRL_R`        | <kbd>Ctrl+R</kbd>        |

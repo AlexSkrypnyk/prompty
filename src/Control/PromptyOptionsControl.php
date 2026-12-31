@@ -471,7 +471,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
    *   The option label, or the key itself when a transform made it up.
    */
   protected function optionDisplay(string $key): string {
-    return $this->options[$key] ?? $key;
+    return $this->text->printable($this->options[$key] ?? $key);
   }
 
 }

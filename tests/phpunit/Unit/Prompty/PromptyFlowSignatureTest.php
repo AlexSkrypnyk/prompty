@@ -16,6 +16,7 @@ use AlexSkrypnyk\Prompty\PromptyProgress;
 use AlexSkrypnyk\Prompty\PromptySelectControl;
 use AlexSkrypnyk\Prompty\PromptySuggestControl;
 use AlexSkrypnyk\Prompty\PromptyTask;
+use AlexSkrypnyk\Prompty\PromptyTextareaControl;
 use AlexSkrypnyk\Prompty\PromptyTextControl;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversClassesThatExtendClass;
@@ -34,10 +35,11 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('module:base')]
 final class PromptyFlowSignatureTest extends PromptyTestCase {
 
-  protected const array WIDGETS = ['text', 'password', 'select', 'multiselect', 'suggest', 'confirm', 'pause', 'task', 'progress'];
+  protected const array WIDGETS = ['text', 'textarea', 'password', 'select', 'multiselect', 'suggest', 'confirm', 'pause', 'task', 'progress'];
 
   #[DataProvider('dataProviderStepMatchesWidget')]
   #[Group('module:text')]
+  #[Group('module:textarea')]
   #[Group('module:password')]
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
@@ -84,6 +86,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
   }
 
   #[Group('module:text')]
+  #[Group('module:textarea')]
   #[Group('module:password')]
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
@@ -117,6 +120,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
    */
   #[DataProvider('dataProviderControlMatchesWidget')]
   #[Group('module:text')]
+  #[Group('module:textarea')]
   #[Group('module:password')]
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
@@ -149,6 +153,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
 
   public static function dataProviderControlMatchesWidget(): \Iterator {
     yield 'text' => ['text', PromptyTextControl::class];
+    yield 'textarea' => ['textarea', PromptyTextareaControl::class];
     yield 'password' => ['password', PromptyPasswordControl::class];
     yield 'select' => ['select', PromptySelectControl::class];
     yield 'multiselect' => ['multiselect', PromptyMultiselectControl::class];

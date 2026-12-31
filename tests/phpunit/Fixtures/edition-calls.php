@@ -28,6 +28,10 @@ if (Prompty::has('text')) {
   $answers['discovered'] = Prompty::text('Dish', discovered: ' tart ');
 }
 
+if (Prompty::has('textarea')) {
+  $answers['textarea'] = Prompty::textarea('Kitchen note', default: 'salt', placeholder: 'no onions', description: 'On the ticket.', rows: 2, help: 'Ask the guest.', transform: trim(...), required: TRUE, validate: fn(string $note): ?string => $note === 'burnt' ? 'Not this one' : NULL);
+}
+
 if (Prompty::has('password')) {
   $answers['password'] = Prompty::password('Pantry code', description: 'On the pantry door.', help: 'Ask the head chef.', transform: trim(...), required: TRUE, validate: fn(string $code): ?string => $code === 'salt' ? 'Not this one' : NULL);
 }

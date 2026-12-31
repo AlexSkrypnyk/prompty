@@ -324,8 +324,9 @@ class PromptyTerminal {
     // -isig delivers Ctrl+C to readKey() as a byte rather than as SIGINT,
     // which would end the process before the terminal is restored. -ixon and
     // -iexten deliver Ctrl+S, Ctrl+Q, Ctrl+V and Ctrl+O, which the terminal
-    // driver otherwise consumes, so each can be the back key.
-    $this->stty('-echo -icanon -isig -ixon -iexten min 1 time 0');
+    // driver otherwise consumes, so each can be the back key. -icrnl keeps a
+    // pasted CR LF as sent, which otherwise arrives as 2 newlines.
+    $this->stty('-echo -icanon -isig -icrnl -ixon -iexten min 1 time 0');
   }
 
   /**

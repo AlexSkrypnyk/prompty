@@ -203,7 +203,7 @@ An app that already describes its questions as objects can pass them into the ch
 | Method                          | Returns                                                                 |
 |---------------------------------|-------------------------------------------------------------------------|
 | `key(): string`                 | The step key the answer is stored under.                                |
-| `widget(): string`              | `'text'`, `'password'`, `'select'`, `'multiselect'`, `'suggest'` or `'confirm'`. |
+| `widget(): string`              | `'text'`, `'textarea'`, `'password'`, `'select'`, `'multiselect'`, `'suggest'` or `'confirm'`. |
 | `arguments(array $results): array` | The widget's named arguments for the answers so far, including `label`. |
 | `condition(array $results): bool`  | `false` to skip the step and its children.                           |
 
@@ -250,7 +250,7 @@ $results = Prompty::flow()
   ->run();
 ```
 
-The flow calls `key()` when you add the step, and the other 3 methods when it reaches the step. A `->when()` after `->add()` replaces the provider's `condition()`. A `widget()` outside the 5 names, or `arguments()` holding a `runtime` or `context` key or no string `label`, throws an `UnexpectedValueException` when the flow reaches the step.
+The flow calls `key()` when you add the step, and the other 3 methods when it reaches the step. A `->when()` after `->add()` replaces the provider's `condition()`. A `widget()` outside the 7 names, or `arguments()` holding a `runtime` or `context` key or no string `label`, throws an `UnexpectedValueException` when the flow reaches the step.
 
 ## Step numbers and sections
 
@@ -381,7 +381,7 @@ When your new answer makes a later step's condition false, the flow skips that s
 
 Steps answered from a [discovered](answers.md#environment-variable-discovery) value or an environment variable asked nothing, so the key skips them. [`task()`](output.md#tasks), [`progress()`](output.md#progress-bars) and [`pause()`](widgets.md#pause) steps ask nothing either. A task after the reopened step runs its action again when you move forward, and a task before it keeps its outcome. At a pause, the back key steps back instead of continuing. On the first asked step, and outside a flow, the key does nothing.
 
-To use another key, pass `back_key` to [`Prompty::configure()`](configuration.md) or to the flow's `run()`, from `ctrl-a` to `ctrl-z`. `ctrl-c`, `ctrl-h`, `ctrl-i`, `ctrl-j` and `ctrl-m` already mean cancel, backspace, tab and enter, so they throw an `InvalidArgumentException`. The key you choose no longer [edits text](widgets.md#text), such as <kbd>Ctrl+W</kbd> for `ctrl-w`. In a `multiselect`, it no longer [changes every option](widgets.md#check-every-option-at-once). To turn the key off, pass `''`:
+To use another key, pass `back_key` to [`Prompty::configure()`](configuration.md) or to the flow's `run()`, from `ctrl-a` to `ctrl-z`. `ctrl-c`, `ctrl-h`, `ctrl-i`, `ctrl-j` and `ctrl-m` already mean cancel, backspace, tab and enter, so they throw an `InvalidArgumentException`. The key you choose no longer [edits text](widgets.md#text), such as <kbd>Ctrl+W</kbd> for `ctrl-w`. In a `multiselect`, it no longer [changes every option](widgets.md#check-every-option-at-once). In a [`textarea`](widgets.md#textarea), `ctrl-d` submits instead of stepping back. To turn the key off, pass `''`:
 
 ```php
 Prompty::configure(back_key: 'ctrl-b');

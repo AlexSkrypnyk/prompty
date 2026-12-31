@@ -119,6 +119,25 @@ final class FlowTerminalTest extends FunctionalTestCase {
   }
 
   /**
+   * Tests that a textarea takes newlines, and that Ctrl+D submits it.
+   */
+  #[DataProvider('dataProviderTextarea')]
+  public function testTextarea(string $keystrokes, string $note): void {
+    $r = $this->runScenario('textarea', [$keystrokes . "\x04", self::KEYS['ENTER']]);
+
+    $this->assertStringContainsString('Answers: ' . json_encode(['note' => $note, 'send' => FALSE]) . "\n", $r['screen']);
+    $this->assertStringContainsString("Restored: yes\n", $r['screen']);
+  }
+
+  public static function dataProviderTextarea(): \Iterator {
+    $enter = self::KEYS['ENTER'];
+
+    yield 'typed' => ['No nuts' . $enter . 'Cream on the side', "No nuts\nCream on the side"];
+    yield 'pasted' => ["\033[200~No nuts\r\nCream on the side\033[201~", "No nuts\nCream on the side"];
+    yield 'pasted end marker' => ["\033[200~No nuts\033[201~\nCream on the side\033[201~", "No nuts\nCream on the side"];
+  }
+
+  /**
    * Run a flow of the fixture on a terminal.
    *
    * @param string $scenario

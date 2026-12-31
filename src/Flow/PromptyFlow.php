@@ -145,6 +145,55 @@ final class PromptyFlow {
   }
 
   /**
+   * Adds a step that asks for text with several lines.
+   *
+   * @param string $key
+   *   The step key the answer is stored under.
+   * @param string|\Closure $label
+   *   The widget label.
+   * @param string|\Closure $default
+   *   Pre-filled value that the first printable key replaces.
+   * @param string|\Closure $placeholder
+   *   Placeholder text shown while the input is empty. It is never the answer.
+   * @param string|\Closure $description
+   *   Optional description rendered below the label.
+   * @param int|\Closure $rows
+   *   The rows of text shown at once.
+   * @param string|\Closure $help
+   *   Optional help rendered below the input.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input.
+   * @param callable|null $transform
+   *   Optional transform of the answer.
+   * @param bool|string|\Closure $required
+   *   TRUE or a message to reject a blank answer.
+   * @param callable|null $validate
+   *   Optional validator of the answer.
+   *
+   * @return static
+   *   The flow.
+   *
+   * @see \AlexSkrypnyk\Prompty\Prompty::textarea()
+   *
+   * @prompty-module textarea
+   */
+  public function textarea(
+    string $key,
+    string|\Closure $label,
+    #[\SensitiveParameter] string|\Closure $default = '',
+    string|\Closure $placeholder = '',
+    string|\Closure $description = '',
+    int|\Closure $rows = 5,
+    string|\Closure $help = '',
+    #[\SensitiveParameter] mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string|\Closure $required = FALSE,
+    ?callable $validate = NULL,
+  ): static {
+    return $this->addWidget($key, PromptyTextareaControl::class, get_defined_vars());
+  }
+
+  /**
    * Adds a text input step that never shows what is typed.
    *
    * @param string $key
@@ -557,6 +606,7 @@ final class PromptyFlow {
     $call = static function (PromptyRuntime $runtime, PromptyStepContext $context) use ($step, $key): mixed {
       $widgets = [
         'text' => PromptyTextControl::class,
+        'textarea' => PromptyTextareaControl::class,
         'password' => PromptyPasswordControl::class,
         'select' => PromptySelectControl::class,
         'multiselect' => PromptyMultiselectControl::class,

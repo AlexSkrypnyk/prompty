@@ -1,10 +1,10 @@
 # Widgets
 
-Prompty has 6 widgets that ask a question, and `pause`, which waits for a key. Use this page to pick a widget for each question in your script and to look up its arguments. Each question widget returns the answer, and `pause` returns `true`. Every widget returns `null` after <kbd>Escape</kbd> or <kbd>Ctrl+C</kbd>.
+Prompty has 7 widgets that ask a question, and `pause`, which waits for a key. Use this page to pick a widget for each question in your script and to look up its arguments. Each question widget returns the answer, and `pause` returns `true`. Every widget returns `null` after <kbd>Escape</kbd> or <kbd>Ctrl+C</kbd>.
 
 To ask several questions in 1 wizard, add the same widgets to a [flow](flows.md).
 
-Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Prompty removes escape sequences such as colors, cursor moves and window titles, and drops every other control character, so a value can't break the tree or control the terminal. `text` and `suggest` return the same printable text they drew, and `password` returns printable text too. The exception is a [description](#descriptions-hints-and-help), which keeps its text styling.
+Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Prompty removes escape sequences such as colors, cursor moves and window titles, and drops every other control character, so a value can't break the tree or control the terminal. `text`, `textarea` and `suggest` return the same printable text they drew, and `password` returns printable text too. There are 2 exceptions: `textarea` keeps the newlines of its text, and a [description](#descriptions-hints-and-help) keeps its text styling.
 
 <p align="center">
   <img src="../scripts/assets/widgets.svg" width="100%" alt="Text, select, multiselect and confirm widgets in sequence">
@@ -44,9 +44,9 @@ The same keys edit the input of [`suggest`](#suggest). Words are separated by sp
 
 Prompty ignores any other <kbd>Alt</kbd> combination. <kbd>Escape</kbd> cancels only when you press it on its own.
 
-Text you paste goes in at the cursor as 1 line, or replaces an untouched default. Each newline or tab becomes a space, and trailing newlines are dropped, so a paste never submits the answer. `password` and `suggest` take a paste the same way, and every other widget ignores it.
+Text you paste goes in at the cursor as 1 line, or replaces an untouched default. Each newline or tab becomes a space, and trailing newlines are dropped, so a paste never submits the answer. `password` and `suggest` take a paste the same way, and [`textarea`](#textarea) keeps the newlines. Every other widget ignores a paste.
 
-Prompty recognizes a paste when the terminal supports bracketed paste, a mode that marks where pasted text starts and ends. In a terminal without that mode, pasted text arrives as key presses, and a newline submits the answer.
+Prompty recognizes a paste when the terminal supports bracketed paste, a mode that marks where pasted text starts and ends. In a terminal without that mode, pasted text arrives as key presses, and a newline works as <kbd>Enter</kbd>. It submits the answer, except in `textarea`.
 
 To draw the default dim and italic, override the `input_default` color:
 
@@ -54,7 +54,7 @@ To draw the default dim and italic, override the `input_default` color:
 Prompty::configure(colors: ['input_default' => "\e[2;3m"]);
 ```
 
-Submitting an empty input returns `''`. To make `text` or `suggest` re-prompt on an empty answer, pass [`required`](answers.md#required-answers).
+Submitting an empty input returns `''`. To make `text`, `textarea` or `suggest` re-prompt on an empty answer, pass [`required`](answers.md#required-answers).
 
 Prompty trims a [discovered](answers.md#environment-variable-discovery) value, and an empty result takes the `default`:
 
@@ -89,6 +89,86 @@ In a flow with a `dish` step, an empty `PROMPTY_DISH=` takes the default without
     <td align="right"><strong>ASCII</strong></td>
     <td><img src="../scripts/assets/widget-text-ascii.svg" alt="Text: ASCII + ANSI"></td>
     <td><img src="../scripts/assets/widget-text-ascii-no-ansi.svg" alt="Text: ASCII + No ANSI"></td>
+  </tr>
+</table>
+
+</details>
+
+## Textarea
+
+<img src="../scripts/assets/widget-textarea.svg" alt="Textarea: Unicode + ANSI">
+
+Text input with several lines, for a longer answer such as a note. <kbd>Enter</kbd> starts a new line, and <kbd>Ctrl+D</kbd> submits the answer:
+
+```php
+$note = Prompty::textarea('Kitchen note',
+  description: 'Read out before the order is cooked.',
+  rows: 5,
+);
+```
+
+The answer keeps its newlines, and the completed widget shows every line of it:
+
+```text
+◆  Kitchen note
+│  No nuts, please.
+│  Cream on the side.
+│
+```
+
+`default`, `placeholder` and stepping back work as in [`text`](#text). <kbd>Enter</kbd> and the arrow keys keep an untouched default, so you can add to it. The other keys that edit `text` work here too. The following keys differ:
+
+| Key                                                                                 | Effect                                                              |
+|-------------------------------------------------------------------------------------|---------------------------------------------------------------------|
+| <kbd>Enter</kbd>                                                                    | Starts a new line.                                                  |
+| <kbd>Ctrl+D</kbd>                                                                   | Submits the answer.                                                 |
+| <kbd>↑</kbd> / <kbd>↓</kbd>                                                         | Moves the cursor 1 row, as close to the same column as the row allows. |
+| <kbd>Home</kbd> / <kbd>End</kbd>, <kbd>Ctrl+A</kbd> / <kbd>Ctrl+E</kbd>             | Moves the cursor to the start or end of the line.                   |
+| <kbd>Ctrl+K</kbd>                                                                   | Deletes from the cursor to the end of the line.                     |
+
+Prompty draws `ctrl+d submit` under the input, even with the [key legend](display.md#key-legend) off. To reword it, override the `legend_submit` label.
+
+A line wider than the terminal wraps onto the next row, and the answer gets no extra newline. Text you paste keeps its newlines, and each tab becomes a space.
+
+`rows` sets how many rows of text show at once, 5 by default. Longer text scrolls with the cursor, and arrows count the hidden rows. With `rows: 3`, a note of 5 lines draws as follows:
+
+```text
+◇  Kitchen note
+│
+│  ↑ 1 more
+│  Cream on the side.
+│  Warm the bread.
+│  Ring the bell.█
+│  ↓ 1 more
+│
+│  ctrl+d submit
+│
+```
+
+A `rows` below 1 throws an `InvalidArgumentException`.
+
+A [discovered](answers.md#environment-variable-discovery) value can hold newlines. Unlike `text`, `textarea` keeps the spaces and newlines around it. A blank value takes the `default`.
+
+When the [`back_key`](flows.md#step-back-to-an-earlier-step) is `ctrl-d`, the key still submits a `textarea`, so you can't step back from that widget. It steps back from every other widget.
+
+<details>
+<summary><strong>Display modes:</strong> Unicode and ASCII, with and without ANSI</summary>
+
+<table>
+  <tr>
+    <td></td>
+    <td align="center"><strong>ANSI</strong></td>
+    <td align="center"><strong>No ANSI</strong></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>Unicode</strong></td>
+    <td><img src="../scripts/assets/widget-textarea.svg" alt="Textarea: Unicode + ANSI"></td>
+    <td><img src="../scripts/assets/widget-textarea-no-ansi.svg" alt="Textarea: Unicode + No ANSI"></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>ASCII</strong></td>
+    <td><img src="../scripts/assets/widget-textarea-ascii.svg" alt="Textarea: ASCII + ANSI"></td>
+    <td><img src="../scripts/assets/widget-textarea-ascii-no-ansi.svg" alt="Textarea: ASCII + No ANSI"></td>
   </tr>
 </table>
 
@@ -526,7 +606,7 @@ In [non-interactive mode](answers.md#non-interactive-mode), `pause()` returns `t
 
 ## Common arguments
 
-The question widgets are `text`, `password`, `select`, `multiselect`, `suggest` and `confirm`. The **Widgets** column lists which widgets take each argument:
+The question widgets are `text`, `textarea`, `password`, `select`, `multiselect`, `suggest` and `confirm`. The **Widgets** column lists which widgets take each argument:
 
 | Argument                          | Widgets                   | Effect                                            |
 |-----------------------------------|---------------------------|---------------------------------------------------|

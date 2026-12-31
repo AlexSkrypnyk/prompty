@@ -124,6 +124,21 @@ class PromptyText {
   }
 
   /**
+   * Makes each line of text printable and keeps the newlines between them.
+   *
+   * @param string $text
+   *   The text. A carriage return, alone or before a newline, ends a line too.
+   *
+   * @return string
+   *   The lines as printable() returns them, joined by "\n".
+   *
+   * @prompty-module textarea
+   */
+  public function printableLines(string $text): string {
+    return implode("\n", array_map($this->printable(...), explode("\n", str_replace(["\r\n", "\r"], "\n", $text))));
+  }
+
+  /**
    * Removes escape sequences, such as colors, cursor moves and window titles.
    *
    * @param string $text
@@ -364,7 +379,7 @@ class PromptyText {
    * @return list<string>
    *   The clusters in order. Text that is not valid UTF-8 splits into bytes.
    */
-  protected function clusters(string $text): array {
+  public function clusters(string $text): array {
     if (preg_match_all('/./su', $text, $matches) === FALSE) {
       return str_split($text);
     }
@@ -384,6 +399,27 @@ class PromptyText {
     }
 
     return $clusters;
+  }
+
+  /**
+   * Measures the columns a terminal uses to draw 1 grapheme cluster.
+   *
+   * Most terminals draw a spacing mark in a column of its own.
+   *
+   * @param string $cluster
+   *   A grapheme cluster, or a single byte of text that is not valid UTF-8.
+   *
+   * @return int
+   *   1 for each character that is not a non-spacing mark or a format
+   *   character. A cluster holding a wide character is 2, and 1 more for each
+   *   spacing mark.
+   */
+  public function clusterWidth(string $cluster): int {
+    $is_wide = preg_match(static::WIDE_PATTERN, $cluster) === 1;
+    $columns = preg_match_all($is_wide ? '/\p{Mc}/u' : '/[^\p{Mn}\p{Me}\p{Cf}]/u', $cluster);
+
+    // The match fails for a byte that is not valid UTF-8.
+    return $columns === FALSE ? 1 : $columns + ($is_wide ? 2 : 0);
   }
 
   /**
@@ -408,27 +444,6 @@ class PromptyText {
     return strlen($cluster) < 64
       && (preg_match('/^[\p{M}\x{200D}]$/u', $char) === 1 || preg_match(static::EMOJI_PATTERN, $cluster . $char) === 1)
       && $this->clusterWidth($cluster . $char) <= 4;
-  }
-
-  /**
-   * Measures the columns a terminal uses to draw 1 grapheme cluster.
-   *
-   * Most terminals draw a spacing mark in a column of its own.
-   *
-   * @param string $cluster
-   *   A grapheme cluster, or a single byte of text that is not valid UTF-8.
-   *
-   * @return int
-   *   1 for each character that is not a non-spacing mark or a format
-   *   character. A cluster holding a wide character is 2, and 1 more for each
-   *   spacing mark.
-   */
-  protected function clusterWidth(string $cluster): int {
-    $is_wide = preg_match(static::WIDE_PATTERN, $cluster) === 1;
-    $columns = preg_match_all($is_wide ? '/\p{Mc}/u' : '/[^\p{Mn}\p{Me}\p{Cf}]/u', $cluster);
-
-    // The match fails for a byte that is not valid UTF-8.
-    return $columns === FALSE ? 1 : $columns + ($is_wide ? 2 : 0);
   }
 
   /**
