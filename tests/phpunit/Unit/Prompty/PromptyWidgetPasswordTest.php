@@ -289,7 +289,7 @@ final class PromptyWidgetPasswordTest extends PromptyTestCase {
     $r = $this->capture(static fn(): mixed => Prompty::password('Pantry code', required: 'Type the code.'), $keystrokes . self::KEY_ENTER);
 
     $this->assertSame($expected, $r['result']);
-    $this->assertStringContainsString('|  ' . $drawn . "\n", $this->stripAnsi($r['output']));
+    $this->assertStringContainsString('|  ' . $drawn . "\n", $this->promptyNormalizeOutput($r['output']));
     $this->assertHidden($r['output']);
   }
 
