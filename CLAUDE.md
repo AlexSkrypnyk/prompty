@@ -56,7 +56,8 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   Its `$optionLabels` and `$listedKeys` hold the listed options, which are the
   matches when a list has a filter. `$buffer` is `NULL` in a list that takes no
   text. `$disabled` is keyed by option key, because the filter changes the
-  index of an option. <kbd>Space</kbd> always toggles in `multiselect`, so its filter never
+  index of an option. Ctrl+A and Ctrl+R change the listed options only.
+  <kbd>Space</kbd> always toggles in `multiselect`, so its filter never
   gets one.
   The widget method in `Prompty` passes `get_defined_vars()` to
   `Prompty::ask()`, which creates the control with a neutral context and calls

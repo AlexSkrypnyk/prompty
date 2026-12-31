@@ -167,6 +167,8 @@ The keys work as follows in a list with a filter:
 
 - <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> move the focus.
 - <kbd>Space</kbd> toggles the focused option in `multiselect`, so you can't type a space there. In `select`, it types a space.
+- <kbd>Ctrl+A</kbd> and <kbd>Ctrl+R</kbd> in `multiselect` [change every option](widgets.md#check-every-option-at-once) that matches, and leave the hidden ones as they are.
+- [Pasted text](widgets.md#text) goes into the typed text in both widgets, with its spaces.
 - The [editing keys of `text`](widgets.md#text), such as <kbd>←</kbd>, <kbd>Home</kbd> and <kbd>Backspace</kbd>, edit the typed text.
 
 The focused option keeps the focus while it matches. Otherwise, the first match takes the focus until the option matches again. In `multiselect`, checked options stay checked while the filter hides them, and the answer includes them.

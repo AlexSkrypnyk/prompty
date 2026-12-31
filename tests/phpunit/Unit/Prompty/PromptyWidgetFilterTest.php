@@ -27,6 +27,10 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('module:select')]
 final class PromptyWidgetFilterTest extends PromptyTestCase {
 
+  protected const string PASTE_START = "\033[200~";
+
+  protected const string PASTE_END = "\033[201~";
+
   protected const array MENU = [
     'tart' => 'Pear Tart',
     'crumble' => 'Apple Crumble',
@@ -105,6 +109,9 @@ final class PromptyWidgetFilterTest extends PromptyTestCase {
     yield 'page up skips a disabled match' => ['onion' . self::KEY_DOWN . self::KEY_PAGE_UP, ['disabled' => ['soup' => 'Sold out']], 'tartlet'];
     yield 'page keys do nothing while nothing matches' => ['zz' . self::KEY_PAGE_DOWN . self::KEY_PAGE_UP . self::KEY_CTRL_W, [], 'tart'];
     yield 'home and end move the text cursor' => ['lu' . self::KEY_HOME . 'p' . self::KEY_END . 'm', [], 'compote'];
+    yield 'paste filters and never submits' => [self::PASTE_START . "Onion\nT\n" . self::PASTE_END, [], 'tartlet'];
+    yield 'paste goes in at the cursor' => ['pm' . self::KEY_LEFT . self::PASTE_START . 'lu' . self::PASTE_END, [], 'compote'];
+    yield 'paste of only a newline keeps the focus' => [self::KEY_DOWN . self::PASTE_START . "\n" . self::PASTE_END, [], 'crumble'];
     yield 'tab types nothing' => ['plum' . self::KEY_TAB, [], 'compote'];
     yield 'pattern characters are literal' => ['.', ['options' => ['tart' => 'Pear Tart', 'soup' => 'Soup No. 2']], 'soup'];
     yield 'focus skips a disabled first match' => ['onion', ['disabled' => ['soup' => 'Sold out']], 'tartlet'];
@@ -204,6 +211,8 @@ final class PromptyWidgetFilterTest extends PromptyTestCase {
   public static function dataProviderSelectError(): \Iterator {
     yield 'stays while the same option has focus' => ['pear', TRUE];
     yield 'clears when the filter moves the focus' => ['plum', FALSE];
+    yield 'stays when a paste keeps the focus' => [self::PASTE_START . 'pear' . self::PASTE_END, TRUE];
+    yield 'clears when a paste moves the focus' => [self::PASTE_START . 'plum' . self::PASTE_END, FALSE];
     yield 'clears when nothing matches' => ['zz', FALSE];
   }
 
@@ -238,6 +247,12 @@ final class PromptyWidgetFilterTest extends PromptyTestCase {
       ['compote', 'tart'],
     ];
     yield 'toggled option keeps focus when the filter is cleared' => ['plum' . self::KEY_SPACE . self::KEY_CTRL_W . self::KEY_DOWN . self::KEY_SPACE, [], ['compote', 'loaf']];
+    yield 'pasted space filters and toggles nothing' => [self::PASTE_START . 'onion t' . self::PASTE_END . self::KEY_SPACE, [], ['tartlet']];
+    yield 'ctrl-a checks the matches only' => ['onion' . self::KEY_CTRL_A, ['default' => ['stew']], ['soup', 'stew', 'tartlet']];
+    yield 'ctrl-a clears the matches only' => ['onion' . self::KEY_CTRL_A . self::KEY_CTRL_A, ['default' => ['stew']], ['stew']];
+    yield 'ctrl-a skips a disabled match' => ['onion' . self::KEY_CTRL_A, ['disabled' => ['soup' => 'Sold out']], ['tartlet']];
+    yield 'ctrl-r inverts the matches only' => ['onion' . self::KEY_CTRL_R, ['default' => ['tart', 'soup']], ['tart', 'tartlet']];
+    yield 'bulk keys do nothing while nothing matches' => ['zz' . self::KEY_CTRL_A . self::KEY_CTRL_R . self::KEY_CTRL_W, ['default' => ['stew']], ['stew']];
     yield 'space does nothing while nothing matches' => ['zz' . self::KEY_SPACE . self::KEY_CTRL_W, [], []];
     yield 'space does nothing while only disabled options match' => ['soup' . self::KEY_SPACE . self::KEY_ENTER . self::KEY_CTRL_W, ['disabled' => ['soup' => 'Sold out']], []];
     yield 'enter does nothing while nothing matches' => ['zz' . self::KEY_ENTER . self::KEY_CTRL_W . self::KEY_SPACE, [], ['tart']];
@@ -270,7 +285,7 @@ final class PromptyWidgetFilterTest extends PromptyTestCase {
       'plum',
       [],
       ['legend' => TRUE],
-      ['o  Dish', '|', '|  plum█', '|> [ ] Plum Compote', '|', '|  type to filter - up/down move - space toggle - enter confirm', '|'],
+      ['o  Dish', '|', '|  plum█', '|> [ ] Plum Compote', '|', '|  type to filter - up/down move - space toggle - ctrl+a all - ctrl+r invert -', '|  enter confirm', '|'],
     ];
   }
 

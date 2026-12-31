@@ -91,6 +91,21 @@ class PromptySelectControl extends PromptyOptionsControl {
 
   /**
    * {@inheritdoc}
+   */
+  #[\Override]
+  protected function paste(string $text): bool {
+    $focused_key = $this->focusedKey();
+    $is_pasted = parent::paste($text);
+
+    if ($this->focusedKey() !== $focused_key) {
+      $this->error = NULL;
+    }
+
+    return $is_pasted;
+  }
+
+  /**
+   * {@inheritdoc}
    *
    * @param string $input
    *   The input.

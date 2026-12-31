@@ -349,9 +349,30 @@ abstract class PromptyOptionsControl extends PromptyControl {
     $this->buffer->edit($key);
 
     if ($this->typed() !== $typed) {
-      $this->listOptions();
-      $this->focusOption($this->preferredKey);
+      $this->refreshMatches();
     }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function paste(string $text): bool {
+    if (!$this->buffer instanceof PromptyInputBuffer || !$this->buffer->paste($text)) {
+      return FALSE;
+    }
+
+    $this->refreshMatches();
+
+    return TRUE;
+  }
+
+  /**
+   * Lists the options for the typed text, and focuses 1 of them.
+   */
+  protected function refreshMatches(): void {
+    $this->listOptions();
+    $this->focusOption($this->preferredKey);
   }
 
   /**

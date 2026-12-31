@@ -139,11 +139,10 @@ class PromptySuggestControl extends PromptyOptionsControl {
    */
   #[\Override]
   protected function paste(string $text): bool {
-    if (!$this->buffer->paste($text)) {
+    if (!parent::paste($text)) {
       return FALSE;
     }
 
-    $this->refreshMatches();
     $this->error = NULL;
 
     return TRUE;
@@ -161,8 +160,11 @@ class PromptySuggestControl extends PromptyOptionsControl {
   }
 
   /**
-   * Lists the suggestions for the typed text, with none of them focused.
+   * {@inheritdoc}
+   *
+   * None of the suggestions has focus.
    */
+  #[\Override]
   protected function refreshMatches(): void {
     $this->optionLabels = $this->matches($this->text->printable($this->typed()));
     $this->focused = NULL;
