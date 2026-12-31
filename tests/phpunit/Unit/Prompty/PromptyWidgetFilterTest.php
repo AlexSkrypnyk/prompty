@@ -95,6 +95,8 @@ final class PromptyWidgetFilterTest extends PromptyTestCase {
   public static function dataProviderSelectAnswer(): \Iterator {
     yield 'nothing typed' => ['', [], 'tart'];
     yield 'nothing typed with a default' => ['', ['default' => 'stew'], 'stew'];
+    yield 'timeout answers with the default' => [self::KEY_TIMEOUT, ['default' => 'stew', 'timeout' => 2], 'stew'];
+    yield 'typing stops the timeout' => ['onion', ['default' => 'stew', 'timeout' => 2], 'soup'];
     yield 'first match' => ['onion', [], 'soup'];
     yield 'second match' => ['onion' . self::KEY_DOWN, [], 'tartlet'];
     yield 'up from the first match wraps to the last' => ['onion' . self::KEY_UP, [], 'tartlet'];
