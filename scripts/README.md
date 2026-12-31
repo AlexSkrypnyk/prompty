@@ -17,4 +17,4 @@ The directories hold the files that the scripts load or write:
 
 - `lib/`: code that several scripts load. `script.php` runs a script and prints its messages, `embed-library.php` loads the functions of `embed.php` and `release.php` lists the files of a release.
 - `recorder/`: the parts of `update-assets.php`. `sessions/` holds the `expect` script that answers each demo, `cast.php` evens out the timing of a recording and `svg-term-render.js` renders it.
-- `assets/`: the recorded SVGs, which the project's `README.md` shows.
+- `assets/`: the recorded SVGs, which the project's `README.md` and the pages in `docs/` show.

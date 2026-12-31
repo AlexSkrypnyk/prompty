@@ -1,6 +1,6 @@
 # Demo Content Reference
 
-Canonical vocabulary for every example in this repository: the playground demos, `starter.php`, README snippets, and any recorded asset.
+Canonical vocabulary for every example in this repository: the playground demos, `starter.php`, snippets in `README.md` and `docs/`, and any recorded asset.
 
 ## Core principle
 
@@ -336,7 +336,7 @@ Content printed with `Prompty::table()` and `Prompty::box()`:
 
 ### Validation messages
 
-Messages a `validate` callback returns in demos and README snippets:
+Messages a `validate` callback returns in demos and documentation snippets:
 
 - Dish name rejects a single word: `Name the whole dish, such as "pear tart".`
 - Guest name rejects an empty answer: `Enter a name for the ticket.`

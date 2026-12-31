@@ -1,0 +1,284 @@
+# Answers
+
+Use this page to answer prompts from environment variables or script values, run a script in CI and check or rewrite an answer before your script receives it.
+
+Each widget takes its answer from the first source that has one: a `discovered:` value, then an environment variable when the widget runs in a flow, then the prompt. In non-interactive mode, the `default` takes the place of the prompt. Whatever its source, the answer then goes through `transform`, `required` and `validate`.
+
+## Where answers come from
+
+A `discovered:` value and an environment variable each skip the prompt. Prompty validates them and the `default` when the widget starts, before it draws, so a mistyped value fails at the widget that reads it.
+
+### Environment variable discovery
+
+Inside a flow, each step can take its answer from an environment variable named after the step key, uppercased, with the `PROMPTY_` prefix. A widget called outside a flow reads no variables:
+
+```bash
+PROMPTY_DISH='pear tart' PROMPTY_COURSE=main php your-script.php
+```
+
+The flow draws `dish` and `course` as completed steps and prompts only for the rest.
+
+To change the prefix for 1 flow, pass `env_prefix`. To change it for every flow, pass it to [`Prompty::configure()`](configuration.md):
+
+```php
+// Reads KITCHEN_DISH, KITCHEN_COURSE, etc.
+$results = Prompty::flow()
+  // ...
+  ->run(env_prefix: 'KITCHEN_');
+```
+
+A multiselect reads its variable as a comma-separated list, so `PROMPTY_EXTRAS=bread,olives` selects both options. The result is deduplicated and follows the widget's [`order`](widgets.md#multiselect). With the default `'options'`, `PROMPTY_EXTRAS=olives,bread,olives` also gives `['bread', 'olives']`. A trailing comma is ignored.
+
+Every widget also takes a `discovered:` argument for an answer the script already holds, such as a parsed `--extras=bread,olives` flag. A widget given a `discovered:` value skips its prompt, inside a flow or outside one. In a flow, the `discovered:` value wins over the environment variable.
+
+A multiselect reads a `discovered:` string as a comma-separated list too, so a string from `getopt()` and a list give the same answer:
+
+```php
+Prompty::multiselect('Extras',
+  options: $extras, discovered: 'bread,olives');
+Prompty::multiselect('Extras',
+  options: $extras, discovered: ['bread', 'olives']);
+```
+
+The list form keeps each entry whole, so use it to select an option key that contains a comma.
+
+A confirm matches its value against the `truthy` and `falsy` lists, after trimming and ignoring case. The defaults are `1`, `true` and `yes` for yes, and `0`, `false` and `no` for no, so `YES` and `True` both count as yes. A boolean `discovered:` value is taken as is.
+
+A step key of `dish_name` reads `PROMPTY_DISH_NAME`. A name a shell can export holds only letters, digits and underscores. It doesn't start with a digit. Only a parent process can set a name such as `PROMPTY_DISH-NAME`, as in `env 'PROMPTY_DISH-NAME=x' php your-script.php`. `export` rejects it in bash, zsh and sh. Most `.env` parsers reject it too. `run()` throws an `InvalidArgumentException` for such a step before the first prompt:
+
+```text
+Step "dish-name" is looked up as the environment variable "PROMPTY_DISH-NAME", which cannot be exported. A variable name may hold only letters, digits and underscores, and may not start with a digit.
+```
+
+Prompty checks the full variable name, so an `env_prefix` that can't be exported fails the same way. With an empty prefix, a key that starts with a digit fails too.
+
+Each key must also be unique across the whole flow, children included. A flow stores every answer in 1 flat array keyed by step, so a reused key would overwrite an earlier answer. The chain rejects a reused key where you add it:
+
+```text
+Step "dish" appears more than once in the flow. Each answer is stored under its step key, so a later step would overwrite the earlier answer in the results.
+```
+
+### Default values
+
+Every widget takes a `default` that sets its starting state:
+
+| Widget        | `default` type             | Effect                                     |
+|---------------|----------------------------|--------------------------------------------|
+| `text`        | `string`                   | Pre-fills the editable input buffer.       |
+| `select`      | `string` (option key)      | Focuses that option instead of the first.  |
+| `multiselect` | `list<int\|string>` (keys) | Pre-checks those options.                  |
+| `suggest`     | `string`                   | Pre-fills the editable input buffer.       |
+| `confirm`     | `bool`                     | Starts on Yes (`true`) or No (`false`).    |
+
+A `discovered:` value or a `PROMPTY_*` variable wins over `default` and skips the prompt. The exception is a blank value for `text` or `suggest`, which takes the default. In [non-interactive mode](#non-interactive-mode), `default` is the answer when neither is set.
+
+For `select` and `multiselect`, every key in `default` must be a key of `options`. See [Discovered and default values must be valid answers](#discovered-and-default-values-must-be-valid-answers).
+
+### Non-interactive mode
+
+A script run in CI or with a `--no-interaction` flag has nobody to answer its prompts. Pass `interactive: FALSE`, and every widget answers without reading a key:
+
+```php
+// For every widget and flow.
+$opts = getopt('', ['no-interaction']);
+Prompty::configure(interactive: !isset($opts['no-interaction']));
+
+// For 1 flow.
+$results = Prompty::flow()
+  // ...
+  ->run(interactive: FALSE);
+```
+
+To prompt in a terminal and take the defaults everywhere else, pass `interactive: 'auto'`. Prompty reads input when STDIN is a terminal. When STDIN is a pipe, a file or `/dev/null`, every widget answers without reading it. Prompty checks STDIN only, so a script run with `> order.log` still prompts:
+
+```php
+$results = Prompty::flow()
+  // ...
+  ->run(interactive: 'auto');
+```
+
+`configure()` takes `'auto'` too. It checks STDIN when you call it and stores the result, so `Prompty::config()['interactive']` returns `true` or `false`.
+
+Each widget takes the first answer it finds, in this order:
+
+1. The `discovered:` argument
+2. The `PROMPTY_*` variable, inside a flow
+3. The `default`
+
+The following table lists the answer each widget gives when its `default` is left empty:
+
+| Widget        | Answer                   |
+|---------------|--------------------------|
+| `text`        | An empty string, `''`    |
+| `select`      | The first option         |
+| `multiselect` | An empty selection, `[]` |
+| `suggest`     | An empty string, `''`    |
+| `confirm`     | Yes, `true`              |
+
+Each answer matches what <kbd>Enter</kbd> accepts in a terminal before any other key, so a flow answers the same in both modes. For `text` and `suggest`, a blank discovered value takes the `default`.
+
+The checks in [Discovered and default values must be valid answers](#discovered-and-default-values-must-be-valid-answers) still run, so an invalid `default` throws an `InvalidArgumentException`.
+
+Each widget still draws its completed lines, so the output logs every answer. To write that log elsewhere, set the [output target](configuration.md#output-target). The help is left out, and Prompty leaves the terminal settings as they are.
+
+Input is on by default, so a flow without a terminal still cancels at its first prompt.
+
+### Discovered and default values must be valid answers
+
+A discovered value must be an answer the widget accepts interactively:
+
+- For `select` and `multiselect`, a key of `options`
+- For `confirm`, a value in the `truthy` or `falsy` list
+- For any widget with a [`validate`](#validation) callback, an answer the callback accepts
+
+Any other value throws an `InvalidArgumentException` that names the widget, the value and the accepted values:
+
+```text
+Discovered value "pudding" for "Course" is not a valid option. Available options: starter, main, dessert.
+```
+
+The check covers both the `discovered:` argument and the `PROMPTY_*` variable, with or without a terminal. `text` accepts any value, and an empty one falls back to the [default](widgets.md#text).
+
+`select` and `multiselect` check `default` against `options` too, and the message names the parameter:
+
+```text
+Default value "pudding" for "Course" is not a valid option. Available options: starter, main, dessert.
+```
+
+An empty default is always valid. `''` makes `select` focus the first option, and `[]` makes `multiselect` pre-check nothing. Both checks run when the widget starts, before it draws, so a mistyped key in a CI variable or a script fails at the widget that reads it.
+
+### A blank value means no answer was supplied
+
+A blank value is empty or holds only whitespace. An exported variable that was never filled gives one, and so does `DISH="$(some-command)"` when the command prints nothing. A widget with an answer that means "nothing supplied" takes that answer, and the other widgets reject a blank value:
+
+| Widget        | A blank value resolves to                                       |
+|---------------|-----------------------------------------------------------------|
+| `text`        | The [`default`](widgets.md#text), or `''` without one                     |
+| `suggest`     | The [`default`](widgets.md#text), or `''` without one                     |
+| `multiselect` | An empty selection, `[]`                                        |
+| `select`      | Rejected - one choice has no answer that means "nothing chosen" |
+| `confirm`     | Rejected - yes and no are the only answers                      |
+
+A blank value differs from an unset variable. An unset `PROMPTY_COURSE` opens the prompt. `PROMPTY_COURSE=` fails the same check as any other invalid value, and the message shows the trimmed value:
+
+```text
+Discovered value "" for "Course" is not a valid option. Available options: starter, main, dessert.
+```
+
+The rule covers both the `discovered:` argument and the `PROMPTY_*` variable.
+
+## Transform and validate answers
+
+Every widget can rewrite and check its answer before returning it. `transform` runs first, then `required` rejects an empty answer, then `validate` rejects an answer with a message and asks again.
+
+### Transform answers
+
+Every widget takes a `transform` callback that rewrites the answer before the widget returns it. Use it to normalize free input, such as a dish name typed in any case:
+
+```php
+// Typing '  PEAR tart ' returns 'Pear Tart'.
+$dish = Prompty::text('Dish name',
+  transform: fn(string $value): string => ucwords(strtolower(trim($value))),
+);
+```
+
+The callback receives the answer alone, so a built-in function such as `trim(...)` works as a transform. Its return value is the answer: the completed line shows it, and a flow stores it, so a later step's `condition` receives it. A `discovered:` value, a `PROMPTY_*` variable and the `default` answered in [non-interactive mode](#non-interactive-mode) go through `transform` too. Canceling a widget skips the callback.
+
+The callback returns the type its widget answers with:
+
+| Widget        | Receives and returns       | Completed line shows                                                  |
+|---------------|----------------------------|-----------------------------------------------------------------------|
+| `text`        | `string`                   | The returned text, with control characters removed.                   |
+| `select`      | `string` (option key)      | The option's label for a key of `options`, otherwise the string.      |
+| `multiselect` | `list<string>` (keys)      | Each entry as for `select`, joined by commas. `None` for no entries.  |
+| `suggest`     | `string`                   | The returned text, with control characters removed.                   |
+| `confirm`     | `bool`                     | Yes or No.                                                            |
+
+A return value of any other type throws an `UnexpectedValueException` that names the widget:
+
+```text
+Transform for "Dish name" returned null. A transform returns a string, the type the widget answers with.
+```
+
+### Required answers
+
+To reject an empty answer, pass `required` to any widget. `TRUE` shows the `required` label, which reads `Required.` by default. A string shows that message instead:
+
+```php
+$guest = Prompty::text('Guest name',
+  required: 'Enter a name for the ticket.',
+);
+$extras = Prompty::multiselect('Extras', options: $extras, required: TRUE);
+```
+
+An empty answer is a blank string, including one of only spaces, or a `multiselect` with nothing selected. A `text` or `suggest` answer that takes its `default` isn't empty. `select` and `confirm` always have an answer, so `required` rejects only a `select` whose `transform` returns `''`.
+
+The check runs after `transform` and before `validate`, so with `required` set, `validate` receives only answers that aren't empty. `required` also checks `discovered:` values, `PROMPTY_*` variables and the `default` in non-interactive mode. It throws for an empty one, as `validate` does for a rejected one:
+
+```text
+Discovered value "" for "Guest name" is not valid. Enter a name for the ticket.
+```
+
+### Validation
+
+Every widget takes a `validate` callback that can reject an answer. The callback receives the answer and returns `null` for a valid answer, or an error message:
+
+```php
+$dish = Prompty::text('Dish name',
+  placeholder: 'pear tart',
+  validate: fn(string $dish): ?string => str_contains($dish, ' ')
+    ? NULL : 'Name the whole dish, such as "pear tart".',
+);
+```
+
+When the callback returns a message, the widget stays open and draws the message in red under the input. The message clears when the answer changes. Each <kbd>Enter</kbd> runs the callback again, and the widget completes only on an answer that passes.
+
+The answer has the type the widget returns:
+
+| Widget        | `validate` receives                                                     |
+|---------------|-------------------------------------------------------------------------|
+| `text`        | The string, including a `default` accepted with <kbd>Enter</kbd>       |
+| `select`      | The option key                                                          |
+| `multiselect` | The list of option keys                                                 |
+| `suggest`     | The focused suggestion, or the string as for `text`                     |
+| `confirm`     | `true` or `false`                                                       |
+
+On a widget with a [`transform`](#transform-answers), `validate` receives the transformed answer, so the rule checks what the widget returns.
+
+Inside a flow, the second argument holds the answers collected so far, so a rule can depend on an earlier step. Outside a flow, it's an empty array:
+
+```php
+$results = Prompty::flow()
+  ->select('course', 'Course', options: $courses)
+  ->multiselect('extras', 'Extras', options: $extras,
+    validate: fn(array $extras, array $r): ?string =>
+      $r['course'] === 'dessert' && in_array('olives', $extras, TRUE)
+        ? 'Olives are not served with dessert.' : NULL,
+  )
+  ->run();
+```
+
+An empty message counts as valid, like `null`. Any other return type throws an `UnexpectedValueException`, so a callback written to return a boolean fails at the first answer:
+
+```text
+Validator for "Dish name" returned bool. A validator returns NULL for a valid answer or an error message string.
+```
+
+A `discovered:` value or a `PROMPTY_*` variable goes through `validate` too. With nobody to ask again, the widget draws the rejected value and the message:
+
+```text
+◇  Dish name
+│  pear
+│  ▲ Name the whole dish, such as "pear tart".
+│
+```
+
+Then it throws an `InvalidArgumentException`. [`Prompty::isDrawn()`](methods.md) returns `true` for it, because the message is already on screen:
+
+```text
+Discovered value "pear" for "Dish name" is not valid. Name the whole dish, such as "pear tart".
+```
+
+In [non-interactive mode](#non-interactive-mode), the `default` that answers a widget goes through `validate` the same way, and the message opens with `Default value`.
+
+The message shows a `multiselect` answer comma-separated and a `confirm` answer as `true` or `false`. The checks against `options` and the `truthy` and `falsy` lists run first, so `validate` receives only answers the widget accepts.

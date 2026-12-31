@@ -184,7 +184,7 @@ composer test -- --filter testRenderIntro
 
 ## Playground
 
-The [`playground/`](playground) directory holds runnable demos. Each filename starts with a numbered `NN-topic-` prefix that follows the README order, so demos on the same topic sort together. Every script runs its sections in order, top to bottom. Run one to see a change in a real terminal:
+The [`playground/`](playground) directory holds runnable demos. Each filename starts with a numbered `NN-topic-` prefix that follows the order of the pages in [`docs/`](docs/README.md), so demos on the same topic sort together. Every script runs its sections in order, top to bottom. Run one to see a change in a real terminal:
 
 | Script                         | Shows                                                                                      |
 |--------------------------------|--------------------------------------------------------------------------------------------|
@@ -233,7 +233,7 @@ Every demo except the `09-bundles` pair accepts `--no-unicode` and `--no-ansi` t
 php playground/05-flows.php --no-unicode --no-ansi
 ```
 
-`02-widgets-pause.php`, `03-output.php`, `04-tasks.php`, `04-tasks-nested.php`, `05-flows.php`, `05-flows-nested.php` and `05-flows-steps.php` also accept `--no-interaction`, which switches on [non-interactive mode](README.md#non-interactive-mode). In that mode, tasks print without redrawing and pauses continue without a key.
+`02-widgets-pause.php`, `03-output.php`, `04-tasks.php`, `04-tasks-nested.php`, `05-flows.php`, `05-flows-nested.php` and `05-flows-steps.php` also accept `--no-interaction`, which switches on [non-interactive mode](docs/answers.md#non-interactive-mode). In that mode, tasks print without redrawing and pauses continue without a key.
 
 CI runs every demo on each PHP version it tests, with 10 <kbd>Enter</kbd> presses as input. Each <kbd>Enter</kbd> accepts a default, and the end of the input cancels any widget still waiting. A demo fails the run when it exits with an error or writes to stderr.
 
@@ -255,36 +255,31 @@ Both versions render the same flow, so any difference between them is an embedde
 2 things catch a difference between the pair:
 
 - `composer lint` runs [`scripts/check-embed.php`](scripts/check-embed.php). For each edition, it embeds the script into a temporary path in both modes, `min` and `compact`. It runs each copy and the original with every answer set through the environment and fails if their output differs. The failure prints both outputs.
-- The asset recorder captures the embedded copy answering its prompts in `scripts/assets/flow-embed.svg`. The README doesn't show that SVG. A change in what the embedded script draws shows up as a diff in its frames, and a text comparison can't catch that kind of change.
+- The asset recorder captures the embedded copy answering its prompts in `scripts/assets/flow-embed.svg`. The documentation doesn't show that SVG. A change in what the embedded script draws shows up as a diff in its frames, and a text comparison can't catch that kind of change.
 
 ## Demo content
 
-Every example in the repository uses 1 kitchen-order theme, with no software or technology references. That covers the playground scripts, `starter.php`, README snippets and recorded assets. [`.claude/demo_content_reference.md`](.claude/demo_content_reference.md) defines the vocabulary.
+Every example in the repository uses 1 kitchen-order theme, with no software or technology references. That covers the playground scripts, `starter.php`, snippets in `README.md` and `docs/` and recorded assets. [`.claude/demo_content_reference.md`](.claude/demo_content_reference.md) defines the vocabulary.
 
 Take labels, keys and hints from that file. If a demo needs a concept the file doesn't cover, add the concept there first.
 
-## README layout
+## Documentation layout
 
-The README shows headings, screenshots and short summaries. It folds code and detail into `<details>` toggles. Its main sections follow the playground order:
+`README.md` holds what a new reader needs: the features, the installation, a quick start, embedding and a list of the pages. Everything else is in [`docs/`](docs/README.md), with 1 page per topic. State each fact on 1 page, and link to it from the others.
 
-- **Installation** and **Quick start**
-- **Widgets**: the 6 widgets and their common arguments
-- **Output**: notes, tables, boxes and tasks
-- **Flows**: nesting, steps built from earlier answers, step providers, numbering, sections and step back
-- **Answers**: where an answer comes from, and how it's transformed and validated
-- **Configuration**: the options, the display and the other methods
-- **Ship and test a script**: embedding, the starter script and the test harness
+Pick the change that fits the new content:
 
-Keep the **Features** list to 1 bullet per main section. Add every new heading to the **Contents** list, nested under its parent heading.
+- For a new widget, add a `##` section to [`docs/widgets.md`](docs/widgets.md):
+  1. Record its 4 display variants as `widget-<name>` SVGs, as described in [Regenerating the recorded assets](#regenerating-the-recorded-assets).
+  2. Put the Unicode and ANSI screenshot, `widget-<name>.svg`, directly under the heading.
+  3. Write what the widget does, then add an example and the details.
+  4. End the section with a `<details>` toggle that holds the grid of all 4 screenshots, as the other widgets do.
+- For a new configuration option, add a row to **Available options** in [`docs/configuration.md`](docs/configuration.md#available-options). When the option needs more than its row, add a section to the page of its topic and link the row to it.
+- For a new topic, add a page to `docs/`. List it in [`docs/README.md`](docs/README.md) and in the **Documentation** section of `README.md`.
 
-Pick the shape that fits the new content:
+Keep the **Features** list in `README.md` to 1 bullet per topic. When you rename a heading, update every link to its anchor. In a toggle, leave a blank line after `<summary>` and before `</details>`, so GitHub renders the Markdown between them.
 
-- A new widget gets a `###` section under `## Widgets`. Record its 4 display variants as `widget-<name>` SVGs, as described in [Regenerating the README assets](#regenerating-the-readme-assets), and put the Unicode and ANSI screenshot, `widget-<name>.svg`, directly under its heading. Under the screenshot, write a short paragraph that says what the widget does, then add a toggle named `<strong>Details:</strong> <heading>` that holds the code and the rest of the section. End the section with a toggle named `<strong>Display modes:</strong> Unicode and ASCII, with and without ANSI` that holds the grid of all 4 screenshots. Every other section with a heading follows the same shape: a visible paragraph, then the toggle.
-- A smaller topic, such as a configuration option, gets a toggle without a heading. Name the toggle after the topic and add a short description of what it holds. Give the summary an anchor so links to the topic resolve, and bold its label, as in `<summary><a name="long-lines"></a><strong>Long lines:</strong> how lines wider than the terminal wrap</summary>`. GitHub doesn't render Markdown inside `<summary>`, so use `<strong>` rather than `**`. Add a row for it to the nearest table, such as **Available options** or **Common arguments**.
-
-In every toggle, leave a blank line after `<summary>` and before `</details>`, so GitHub renders the Markdown between them.
-
-## Regenerating the README assets
+## Regenerating the recorded assets
 
 The SVGs under `scripts/assets/` are recorded from the playground scripts. Regenerate them after any change to rendering:
 

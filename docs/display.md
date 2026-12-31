@@ -1,0 +1,175 @@
+# Display
+
+Use this page to control how Prompty draws in different terminals. Prompty detects Unicode support, ANSI colors and the terminal width from the environment, and you can force each one. A long option list can scroll, and a legend can list the keys each widget accepts. `unicode` and `ansi` combine into 4 display modes. The following table shows a flat flow in each mode:
+
+<table align="center">
+  <tr>
+    <td></td>
+    <td align="center"><strong>ANSI</strong></td>
+    <td align="center"><strong>No ANSI</strong></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>Unicode</strong></td>
+    <td><img src="../scripts/assets/flow.svg" width="100%" alt="Unicode + ANSI"></td>
+    <td><img src="../scripts/assets/flow-no-ansi.svg" width="100%" alt="Unicode + No ANSI"></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>ASCII</strong></td>
+    <td><img src="../scripts/assets/flow-ascii.svg" width="100%" alt="ASCII + ANSI"></td>
+    <td><img src="../scripts/assets/flow-ascii-no-ansi.svg" width="100%" alt="ASCII + No ANSI"></td>
+  </tr>
+</table>
+
+## Unicode, ASCII and ANSI colors
+
+Prompty detects Unicode support from the locale in `LANG`, `LC_ALL` or `LC_CTYPE`. A UTF-8 locale gets symbols such as `◆`, `◇`, `│` and `●`. Any other locale gets their ASCII forms: `+`, `o`, `|` and `(*)`.
+
+Prompty uses ANSI colors unless the [`NO_COLOR`](https://no-color.org/) environment variable is set to a non-empty value or `TERM` is `dumb`.
+
+To force either mode for every widget and flow:
+
+```php
+Prompty::configure(unicode: FALSE); // Always ASCII
+Prompty::configure(unicode: TRUE);  // Always Unicode
+Prompty::configure(ansi: FALSE); // Suppress all color codes
+Prompty::configure(ansi: TRUE);  // Force ANSI colors
+```
+
+To force either for 1 flow:
+
+```php
+$results = Prompty::flow()
+  // ...
+  ->run(unicode: FALSE, ansi: FALSE);
+```
+
+The following table shows a nested flow in each mode:
+
+<table align="center">
+  <tr>
+    <td></td>
+    <td align="center"><strong>ANSI</strong></td>
+    <td align="center"><strong>No ANSI</strong></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>Unicode</strong></td>
+    <td><img src="../scripts/assets/flow-nested.svg" width="100%" alt="Nested Unicode + ANSI"></td>
+    <td><img src="../scripts/assets/flow-nested-no-ansi.svg" width="100%" alt="Nested Unicode + No ANSI"></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>ASCII</strong></td>
+    <td><img src="../scripts/assets/flow-nested-ascii.svg" width="100%" alt="Nested ASCII + ANSI"></td>
+    <td><img src="../scripts/assets/flow-nested-ascii-no-ansi.svg" width="100%" alt="Nested ASCII + No ANSI"></td>
+  </tr>
+</table>
+
+## Long option lists
+
+`select`, `multiselect` and `suggest` draw every option by default. For a long list, pass `scroll` with the number of options to show at once:
+
+```php
+$dish = Prompty::select('Menu',
+  options: [
+    'tart' => 'Pear Tart',
+    'crumble' => 'Apple Crumble',
+    'soup' => 'Onion Soup',
+    'stew' => 'Lentil Stew',
+    'omelette' => 'Herb Omelette',
+    'salad' => 'Barley Salad',
+    'compote' => 'Plum Compote',
+    'loaf' => 'Walnut Loaf',
+  ],
+  default: 'compote',
+  scroll: 3,
+);
+```
+
+The window opens with the focused option in view. Moving the focus past the top or bottom row shifts the window by 1 option. The rows above and below the window count the options hidden on each side:
+
+```text
+◇  Menu
+│
+│  ↑ 4 more
+│  ○ Herb Omelette
+│  ○ Barley Salad
+│❯ ● Plum Compote
+│  ↓ 1 more
+│
+```
+
+In a scrolled `multiselect`, focus starts on the first pre-checked option, so the window opens with it in view. A list drawn in full keeps focus on the first option. The answer line shows the chosen options, the same as in a list drawn in full.
+
+In `suggest`, the window holds the matches for the typed text. It opens at the top of the matches each time the typed text changes.
+
+A `scroll` of `0`, or one at or above the number of options, draws every option. A negative `scroll` throws an `InvalidArgumentException` before the widget draws anything:
+
+```text
+Scroll size -1 for "Menu" is not valid. Use 0 to show every option, or the number of options to show at once.
+```
+
+To set the size for every `select`, `multiselect` and `suggest`, pass `scroll` to [`Prompty::configure()`](configuration.md). To set it for 1 flow, pass it to the flow's `run()`. A widget's own `scroll` takes precedence over both:
+
+```php
+Prompty::configure(scroll: 10);
+```
+
+## Long lines
+
+Prompty wraps every line that's wider than the terminal. Labels, descriptions, options, hints, help, errors and answers break between words, and each continuation row starts with the same bar and indent as its first row. In labels, notes, descriptions, hints, help and task lines, a line that starts with spaces keeps them on its continuation rows too. A word wider than the row breaks at the row's edge:
+
+```text
+◆  Extras
+│  Sourdough bread, warm, cut at the table, Marinated olives, served in oil,
+│  Herbs picked the same morning
+│
+```
+
+Prompty measures the terminal width at most once a second, so frames draw at the new width within 1 second of a resize. It reads a positive `COLUMNS` environment variable first, then the width `stty size` reports when standard input is a terminal, and falls back to 80 columns. Wide characters such as emoji count as 2 columns.
+
+To wrap at a fixed width, pass `width` to [`Prompty::configure()`](configuration.md). To set it for 1 flow, pass it to the flow's `run()`. A `width` of `0` detects the terminal width again, and a negative `width` throws an `InvalidArgumentException`:
+
+```php
+Prompty::configure(width: 100);
+```
+
+Lines you print with `Prompty::output()` keep your layout, so Prompty doesn't wrap them. To fit them to the terminal yourself, measure them with [`Prompty::width()` and `Prompty::terminalWidth()`](output.md#style-your-own-lines).
+
+## Key legend
+
+To show the keys each widget accepts, pass `legend: TRUE` to [`Prompty::configure()`](configuration.md). To show them for 1 flow, pass it to the flow's `run()`. Each widget then draws a dim legend after its `help`, so `help` can hold tips about the answer itself:
+
+```text
+◇  Extras
+│
+│❯ ◻ Bread
+│  ◻ Olives
+│  ◻ Herbs
+│
+│  ↑↓ move · space toggle · enter confirm
+│
+```
+
+Each widget type lists its own keys:
+
+| Widget        | Legend                                     |
+|---------------|--------------------------------------------|
+| `text`        | `enter confirm`                            |
+| `select`      | `↑↓ move · enter confirm`                  |
+| `multiselect` | `↑↓ move · space toggle · enter confirm`   |
+| `suggest`     | `type to filter · ↑↓ move · enter confirm` |
+| `confirm`     | `←→ toggle · y/n choose · enter confirm`   |
+| `pause`       | `any key continue`                         |
+| `pause` with `enter_only: TRUE` | `enter continue`         |
+
+In ASCII mode, the arrows read `up/down` and `left/right`, and a `-` separates the keys. Like the help, the legend shows only while the widget waits for an answer.
+
+In a flow, a step that can [step back](flows.md#step-back-to-an-earlier-step) adds the back key at the end, such as `↑↓ move · enter confirm · ctrl+u back`. The first asked step leaves it out.
+
+To reword the legend, override its `legend_*` [labels](configuration.md#available-options). The arrows come from the `legend_vertical` and `legend_horizontal` symbols, and the separator from `legend_separator`. A label set to `''` removes its key from the legend:
+
+```php
+Prompty::configure(legend: TRUE, labels: [
+  'legend_enter' => 'enter to send',
+  'legend_type' => '',
+]);
+```

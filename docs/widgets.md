@@ -1,0 +1,478 @@
+# Widgets
+
+Prompty has 5 widgets that ask a question, and `pause`, which waits for a key. Use this page to pick a widget for each question in your script and to look up its arguments. Each question widget returns the answer, or `null` after <kbd>Escape</kbd> or <kbd>Ctrl+C</kbd>.
+
+To ask several questions in 1 wizard, add the same widgets to a [flow](flows.md).
+
+Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Prompty removes escape sequences such as colors, cursor moves and window titles, and drops every other control character, so a value can't break the tree or control the terminal. `text` and `suggest` return the same printable text they drew. A [description](#descriptions-hints-and-help) also keeps its text styling.
+
+<p align="center">
+  <img src="../scripts/assets/widgets.svg" width="100%" alt="Text, select, multiselect and confirm widgets in sequence">
+</p>
+
+## Text
+
+<img src="../scripts/assets/widget-text.svg" alt="Text: Unicode + ANSI">
+
+Free-form text input, with an optional `default` and `placeholder`:
+
+```php
+$dish = Prompty::text('Dish name',
+  default: 'pear tart',
+  placeholder: 'e.g. pear tart',
+  description: "Written on the order ticket and under\n"
+    . '"Specials" on the board.',
+);
+```
+
+`default` pre-fills the input, and `placeholder` is the gray hint shown while the input is empty. The placeholder is never an answer.
+
+Prompty draws an untouched default dim. <kbd>Enter</kbd> accepts it, and the first printable character replaces it. To edit the default instead, move the cursor or delete a character first:
+
+| Key                              | Effect                                  |
+|----------------------------------|-----------------------------------------|
+| <kbd>←</kbd> / <kbd>→</kbd>      | Moves the cursor 1 character.           |
+| <kbd>Home</kbd> / <kbd>End</kbd> | Moves the cursor to the start or end.   |
+| <kbd>Backspace</kbd>             | Deletes the character before the cursor. |
+| <kbd>Delete</kbd>                | Deletes the character under the cursor. |
+| Any printable character          | Replaces an untouched default, or inserts it at the cursor. |
+
+To draw the default dim and italic, override the `input_default` color:
+
+```php
+Prompty::configure(colors: ['input_default' => "\e[2;3m"]);
+```
+
+Submitting an empty input returns `''`. To make `text` or `suggest` re-prompt on an empty answer, pass [`required`](answers.md#required-answers).
+
+Prompty trims a [discovered](answers.md#environment-variable-discovery) value, and an empty result takes the `default`:
+
+```php
+// All 3 answer 'pear tart'.
+// Submitted without typing:
+Prompty::text('Dish name', default: 'pear tart');
+// Discovered as empty or blank:
+Prompty::text('Dish name', default: 'pear tart', discovered: '');
+Prompty::text('Dish name', default: 'pear tart', discovered: '  ');
+```
+
+In a flow with a `dish` step, an empty `PROMPTY_DISH=` takes the default without prompting. An unset `PROMPTY_DISH` opens the prompt, where submitting without typing gives the same default.
+
+[Stepping back](flows.md#step-back-to-an-earlier-step) refills the input with the earlier answer. That answer is yours, so typing edits it instead of replacing it.
+
+<details>
+<summary><strong>Display modes:</strong> Unicode and ASCII, with and without ANSI</summary>
+
+<table>
+  <tr>
+    <td></td>
+    <td align="center"><strong>ANSI</strong></td>
+    <td align="center"><strong>No ANSI</strong></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>Unicode</strong></td>
+    <td><img src="../scripts/assets/widget-text.svg" alt="Text: Unicode + ANSI"></td>
+    <td><img src="../scripts/assets/widget-text-no-ansi.svg" alt="Text: Unicode + No ANSI"></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>ASCII</strong></td>
+    <td><img src="../scripts/assets/widget-text-ascii.svg" alt="Text: ASCII + ANSI"></td>
+    <td><img src="../scripts/assets/widget-text-ascii-no-ansi.svg" alt="Text: ASCII + No ANSI"></td>
+  </tr>
+</table>
+
+</details>
+
+## Select
+
+<img src="../scripts/assets/widget-select.svg" alt="Select: Unicode + ANSI">
+
+Pick 1 option from a list. Press the arrow keys to move and <kbd>Enter</kbd> to confirm. To focus an option other than the first, pass its key as `default`:
+
+```php
+$course = Prompty::select('Course',
+  options: [
+    'starter' => 'Starter',
+    'main' => 'Main',
+    'dessert' => 'Dessert',
+  ],
+  default: 'main',
+  description: 'Where the dish sits in the meal.',
+  hints: [
+    'starter' => 'Served first, in a small portion.',
+    'main' => 'The centre of the meal.',
+    'dessert' => 'Sweet, served last.',
+  ],
+);
+```
+
+`options` must hold at least 1 option. An empty `options` throws an `InvalidArgumentException` before the widget draws anything, even when the answer comes from `discovered` or an environment variable:
+
+```text
+No options declared for "Course". Provide at least one option.
+```
+
+<details>
+<summary><strong>Display modes:</strong> Unicode and ASCII, with and without ANSI</summary>
+
+<table>
+  <tr>
+    <td></td>
+    <td align="center"><strong>ANSI</strong></td>
+    <td align="center"><strong>No ANSI</strong></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>Unicode</strong></td>
+    <td><img src="../scripts/assets/widget-select.svg" alt="Select: Unicode + ANSI"></td>
+    <td><img src="../scripts/assets/widget-select-no-ansi.svg" alt="Select: Unicode + No ANSI"></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>ASCII</strong></td>
+    <td><img src="../scripts/assets/widget-select-ascii.svg" alt="Select: ASCII + ANSI"></td>
+    <td><img src="../scripts/assets/widget-select-ascii-no-ansi.svg" alt="Select: ASCII + No ANSI"></td>
+  </tr>
+</table>
+
+</details>
+
+## Multiselect
+
+<img src="../scripts/assets/widget-multiselect.svg" alt="Multiselect: Unicode + ANSI">
+
+Pick any number of options from a list. Press <kbd>Space</kbd> to toggle an option and <kbd>Enter</kbd> to confirm. To pre-check options, pass a list of their keys as `default`. Pre-checking every option makes an opt-out list:
+
+```php
+$extras = Prompty::multiselect('Extras',
+  options: [
+    'bread' => 'Bread',
+    'olives' => 'Olives',
+    'herbs' => 'Herbs',
+  ],
+  default: ['bread', 'olives', 'herbs'],
+  description: 'Anything served alongside.',
+  help: 'Space to toggle, enter to confirm.',
+);
+```
+
+As with [select](#select), an empty `options` throws an `InvalidArgumentException` that names the widget.
+
+The answer lists the checked keys in option order. To answer a saved list in its own order, pass `order`:
+
+```php
+$extras = Prompty::multiselect('Extras',
+  options: [
+    'bread' => 'Bread',
+    'olives' => 'Olives',
+    'herbs' => 'Herbs',
+  ],
+  default: ['herbs', 'bread'],
+  order: 'default',
+);
+```
+
+Accepting that default gives `['herbs', 'bread']`. Pick the `order` that matches how you use the answer:
+
+- `'options'`, the default, lists the keys in option order.
+- `'default'` lists the `default` keys that are still checked, in `default` order. Newly checked keys follow in option order.
+- `'selection'` lists the keys in the order they were checked. The `default` keys count as checked first, in `default` order. A key checked again moves to the end.
+- A closure sorts the keys. It's a comparator, as for `usort()`: it receives 2 option keys and returns an `int`.
+
+A comparator starts from the `'selection'` order, so keys it ranks equal stay in the order they were checked. To answer the checked keys sorted by their labels:
+
+```php
+$options = [
+  'bread' => 'Bread',
+  'olives' => 'Olives',
+  'herbs' => 'Herbs',
+];
+
+$extras = Prompty::multiselect('Extras',
+  options: $options,
+  order: fn(string $a, string $b): int => strcmp($options[$a], $options[$b]),
+);
+```
+
+Pass a function as a closure, such as `strcmp(...)`. A string `order` is read as 1 of the 3 names. A comparator that returns anything other than an `int` throws an `UnexpectedValueException`.
+
+The same `order` applies to a [discovered](answers.md#environment-variable-discovery) value and an environment variable. With `'selection'`, those keep the order they give. An unknown `order` throws an `InvalidArgumentException` before the widget draws anything.
+
+<details>
+<summary><strong>Display modes:</strong> Unicode and ASCII, with and without ANSI</summary>
+
+<table>
+  <tr>
+    <td></td>
+    <td align="center"><strong>ANSI</strong></td>
+    <td align="center"><strong>No ANSI</strong></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>Unicode</strong></td>
+    <td><img src="../scripts/assets/widget-multiselect.svg" alt="Multiselect: Unicode + ANSI"></td>
+    <td><img src="../scripts/assets/widget-multiselect-no-ansi.svg" alt="Multiselect: Unicode + No ANSI"></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>ASCII</strong></td>
+    <td><img src="../scripts/assets/widget-multiselect-ascii.svg" alt="Multiselect: ASCII + ANSI"></td>
+    <td><img src="../scripts/assets/widget-multiselect-ascii-no-ansi.svg" alt="Multiselect: ASCII + No ANSI"></td>
+  </tr>
+</table>
+
+</details>
+
+## Suggest
+
+<img src="../scripts/assets/widget-suggest.svg" alt="Suggest: Unicode + ANSI">
+
+Free-form text input with suggestions. As you type, the options that contain the typed text show under the input, ignoring case. Press <kbd>↑</kbd> or <kbd>↓</kbd> to focus a suggestion and <kbd>Enter</kbd> to take it. With no suggestion focused, <kbd>Enter</kbd> takes the typed text as is, so the answer can be anything.
+
+The following example suggests dishes from a menu, 4 at a time:
+
+```php
+$dish = Prompty::suggest('Dish',
+  options: [
+    'Pear Tart',
+    'Apple Crumble',
+    'Onion Soup',
+    'Lentil Stew',
+    'Herb Omelette',
+    'Barley Salad',
+    'Plum Compote',
+    'Walnut Loaf',
+  ],
+  placeholder: 'Pear Tart',
+  description: 'Pick from the menu, or type a dish that is not on it.',
+  scroll: 4,
+);
+```
+
+After typing `a` and pressing <kbd>↓</kbd>:
+
+```text
+◇  Dish
+│  Pick from the menu, or type a dish that is not on it.
+│
+│  a█
+│❯ Pear Tart
+│  Apple Crumble
+│  Barley Salad
+│  Walnut Loaf
+│
+```
+
+Pressing <kbd>↓</kbd> on the last suggestion, or <kbd>↑</kbd> on the first, unfocuses it and leaves the typed text as the answer. Typing or deleting a character also clears the focus.
+
+`default`, `placeholder` and [discovered](answers.md#environment-variable-discovery) values work as they do for [text](#text). A discovered value can be any text, in `options` or not. To show a long list a few suggestions at a time, pass `scroll`, as described in [Long option lists](display.md#long-option-lists).
+
+An empty `options` list throws an `InvalidArgumentException`, as with [select](#select). The keys of `options` are ignored; the widget returns the suggestion text.
+
+To compute the suggestions yourself, pass a closure as `options`. It receives the typed text and returns the suggestions to draw, which Prompty draws without filtering:
+
+```php
+$menu = ['Pear Tart', 'Plum Compote', 'Walnut Loaf'];
+
+// Suggests only the dishes that start with the typed text.
+$starts_with = fn(string $typed): array => array_values(array_filter(
+  $menu,
+  fn(string $dish): bool => stripos($dish, $typed) === 0,
+));
+
+$dish = Prompty::suggest('Dish', options: $starts_with);
+```
+
+`options` takes a closure, so pass a named function as `find_dishes(...)`. Prompty calls the closure when the widget opens and each time the typed text changes, and never for a discovered value. A return value that isn't an array suggests nothing, and entries that aren't scalar values are skipped.
+
+<details>
+<summary><strong>Display modes:</strong> Unicode and ASCII, with and without ANSI</summary>
+
+<table>
+  <tr>
+    <td></td>
+    <td align="center"><strong>ANSI</strong></td>
+    <td align="center"><strong>No ANSI</strong></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>Unicode</strong></td>
+    <td><img src="../scripts/assets/widget-suggest.svg" alt="Suggest: Unicode + ANSI"></td>
+    <td><img src="../scripts/assets/widget-suggest-no-ansi.svg" alt="Suggest: Unicode + No ANSI"></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>ASCII</strong></td>
+    <td><img src="../scripts/assets/widget-suggest-ascii.svg" alt="Suggest: ASCII + ANSI"></td>
+    <td><img src="../scripts/assets/widget-suggest-ascii-no-ansi.svg" alt="Suggest: ASCII + No ANSI"></td>
+  </tr>
+</table>
+
+</details>
+
+## Confirm
+
+<img src="../scripts/assets/widget-confirm.svg" alt="Confirm: Unicode + ANSI">
+
+A yes/no toggle. Press the arrow keys or <kbd>Tab</kbd> to switch, <kbd>y</kbd> or <kbd>n</kbd> to pick directly and <kbd>Enter</kbd> to confirm:
+
+```php
+$send = Prompty::confirm('Send order?',
+  description: 'Passes the order to the kitchen.',
+);
+```
+
+To end a flow when the answer is No, pass `cancel_on_no: TRUE`. A No then draws its answer line and returns `null`, so a [flow](flows.md) draws its `cancelled` message and `run()` returns `null`, as on <kbd>Escape</kbd>. The No can come from a key press, a `discovered` value or an environment variable.
+
+<details>
+<summary><strong>Display modes:</strong> Unicode and ASCII, with and without ANSI</summary>
+
+<table>
+  <tr>
+    <td></td>
+    <td align="center"><strong>ANSI</strong></td>
+    <td align="center"><strong>No ANSI</strong></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>Unicode</strong></td>
+    <td><img src="../scripts/assets/widget-confirm.svg" alt="Confirm: Unicode + ANSI"></td>
+    <td><img src="../scripts/assets/widget-confirm-no-ansi.svg" alt="Confirm: Unicode + No ANSI"></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>ASCII</strong></td>
+    <td><img src="../scripts/assets/widget-confirm-ascii.svg" alt="Confirm: ASCII + ANSI"></td>
+    <td><img src="../scripts/assets/widget-confirm-ascii-no-ansi.svg" alt="Confirm: ASCII + No ANSI"></td>
+  </tr>
+</table>
+
+</details>
+
+## Pause
+
+<img src="../scripts/assets/widget-pause.svg" alt="Pause: Unicode + ANSI">
+
+A message that waits for a key, such as "Press any key to continue" after a welcome screen. Any key continues and returns `true`:
+
+```php
+Prompty::pause('Press any key to start the order...',
+  description: 'The kitchen opens at noon.',
+);
+```
+
+To continue only on <kbd>Enter</kbd> and ignore every other key, pass `enter_only: TRUE`. After the key, a completed line replaces the message. To erase the message instead, pass `erase: TRUE`.
+
+In [non-interactive mode](answers.md#non-interactive-mode), `pause()` returns `true` without reading a key. Inside a [flow](flows.md), a pause is a keyed step that stores `true`.
+
+<details>
+<summary><strong>Display modes:</strong> Unicode and ASCII, with and without ANSI</summary>
+
+<table>
+  <tr>
+    <td></td>
+    <td align="center"><strong>ANSI</strong></td>
+    <td align="center"><strong>No ANSI</strong></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>Unicode</strong></td>
+    <td><img src="../scripts/assets/widget-pause.svg" alt="Pause: Unicode + ANSI"></td>
+    <td><img src="../scripts/assets/widget-pause-no-ansi.svg" alt="Pause: Unicode + No ANSI"></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>ASCII</strong></td>
+    <td><img src="../scripts/assets/widget-pause-ascii.svg" alt="Pause: ASCII + ANSI"></td>
+    <td><img src="../scripts/assets/widget-pause-ascii-no-ansi.svg" alt="Pause: ASCII + No ANSI"></td>
+  </tr>
+</table>
+
+</details>
+
+## Common arguments
+
+The 5 question widgets, `text`, `select`, `multiselect`, `suggest` and `confirm`, take these arguments. `pause` also takes `description` and `help`. The **Widgets** column lists which take each one:
+
+| Argument                          | Widgets                   | Effect                                            |
+|-----------------------------------|---------------------------|---------------------------------------------------|
+| `description`                     | Question widgets, `pause` | Draws text under the label.                       |
+| `hints`                           | `select`, `multiselect`   | Draws text under the focused option.              |
+| `help`                            | Question widgets, `pause` | Draws a usage tip under the input.                |
+| [`default`](answers.md#default-values)      | Question widgets          | Sets the starting answer.                         |
+| [`transform`](answers.md#transform-answers) | Question widgets          | Rewrites the answer before the widget returns it. |
+| [`required`](answers.md#required-answers)   | Question widgets          | Rejects an empty answer.                          |
+| [`validate`](answers.md#validation)         | Question widgets          | Rejects an answer with a message and asks again.  |
+
+[Answers](answers.md) covers `default`, `transform`, `required` and `validate`.
+
+### Descriptions, hints and help
+
+Every widget takes a `description`, shown under the label. A description can span several lines:
+
+```php
+Prompty::text('Dish name',
+  description: "Written on the order ticket and under\n"
+    . '"Specials" on the board.',
+);
+```
+
+A description draws dim and italic. It keeps the SGR sequences it carries, so bold, italic, underline and colors written as `\e[...m` still show. Prompty removes every other escape sequence, such as cursor moves and window titles, and drops the remaining control characters. After a sequence that switches an attribute off, such as `\e[0m` or `\e[22m`, the text returns to dim italic. Each line ends with a full reset, so styling stops at the end of its line:
+
+```php
+Prompty::select('Course',
+  options: [
+    'starter' => 'Starter',
+    'main' => 'Main',
+    'dessert' => 'Dessert',
+  ],
+  description: "Where the dish sits in the meal.\n"
+    . "\e[1mDessert\e[22m goes out \e[4mafter the mains\e[24m.",
+);
+```
+
+With ANSI output off or `NO_COLOR` set, Prompty removes the styling and draws the description as plain text.
+
+`select` and `multiselect` also take `hints`, keyed by option. The focused option's hint shows under the list and can span several lines:
+
+```php
+Prompty::select('Method',
+  options: [
+    'baked' => 'Baked',
+    'poached' => 'Poached',
+    'grilled' => 'Grilled',
+  ],
+  hints: [
+    'baked' => 'Dry heat, all the way through.',
+    'poached' => "Gently, in barely moving liquid.\n"
+      . 'Keeps delicate things whole.',
+    'grilled' => 'Over the flame for colour. Fast, hot, and unforgiving.',
+  ],
+);
+```
+
+Every widget also takes `help`, a usage tip drawn dim under the input or the option list. Put how to answer in `help` and what the question means in `description`:
+
+```php
+Prompty::multiselect('Extras',
+  options: [
+    'bread' => 'Bread',
+    'olives' => 'Olives',
+    'herbs' => 'Herbs',
+  ],
+  description: 'Anything served alongside.',
+  hints: [
+    'bread' => 'Warm, cut at the table.',
+    'olives' => 'Marinated, served in oil.',
+    'herbs' => 'Picked the same morning.',
+  ],
+  help: 'Space to toggle, enter to confirm.',
+);
+```
+
+The help shows only while the widget waits for an answer. The line drawn after an answer or a cancellation leaves it out. A widget that takes a [discovered](answers.md#environment-variable-discovery) value draws no help. On `select` and `multiselect`, the focused option's hint stays under that option, and the help follows the whole list:
+
+```text
+◇  Extras
+│  Anything served alongside.
+│
+│❯ ◻ Bread
+│    ↳ Warm, cut at the table.
+│  ◻ Olives
+│  ◻ Herbs
+│
+│  Space to toggle, enter to confirm.
+│
+```
+
+Like a description, the help can span several lines.

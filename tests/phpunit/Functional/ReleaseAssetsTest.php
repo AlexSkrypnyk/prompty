@@ -202,7 +202,7 @@ final class ReleaseAssetsTest extends EmbedTestCase {
 
     yield 'release notes' => ['.github/release-drafter.yml'];
 
-    yield 'readme' => ['README.md'];
+    yield 'installation page' => ['docs/installation.md'];
   }
 
   /**

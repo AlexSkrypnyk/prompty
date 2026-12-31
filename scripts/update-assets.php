@@ -3,7 +3,7 @@
 
 /**
  * @file
- * Record the README assets from the playground scripts.
+ * Record the documentation assets from the playground scripts.
  *
  * Records terminal sessions for 11 playground scripts in 4 flag variants
  * each, plus the embedded copy of the flow. The widgets, flow, flow-nested
