@@ -147,6 +147,8 @@ Pass these constants to `promptyKeys()`:
 | `KEY_RIGHT`         | <kbd>→</kbd>             |
 | `KEY_HOME`          | <kbd>Home</kbd>          |
 | `KEY_END`           | <kbd>End</kbd>           |
+| `KEY_PAGE_UP`       | <kbd>Page Up</kbd>       |
+| `KEY_PAGE_DOWN`     | <kbd>Page Down</kbd>     |
 | `KEY_DELETE`        | <kbd>Delete</kbd>        |
 | `KEY_CTRL_LEFT`     | <kbd>Ctrl+←</kbd>        |
 | `KEY_CTRL_RIGHT`    | <kbd>Ctrl+→</kbd>        |

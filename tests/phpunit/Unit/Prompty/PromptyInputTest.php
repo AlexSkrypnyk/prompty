@@ -363,6 +363,10 @@ final class PromptyInputTest extends PromptyTestCase {
     yield 'home on rxvt' => ["\x1b[7~", ['home', 'eof']];
     yield 'end on rxvt' => ["\x1b[8~", ['end', 'eof']];
     yield 'delete key' => [self::KEY_DELETE, ['delete', 'eof']];
+    yield 'page up' => [self::KEY_PAGE_UP, ['page-up', 'eof']];
+    yield 'page down' => [self::KEY_PAGE_DOWN, ['page-down', 'eof']];
+    yield 'page up with ctrl' => ["\x1b[5;5~", ['unknown', 'eof']];
+    yield 'alt and page down after a second escape byte' => ["\x1b" . self::KEY_PAGE_DOWN, ['unknown', 'eof']];
     yield 'insert key' => ["\x1b[2~", ['unknown', 'eof']];
     yield 'up with shift' => ["\x1b[1;2A", ['unknown', 'eof']];
     yield 'function key' => ["\x1bOP", ['unknown', 'eof']];

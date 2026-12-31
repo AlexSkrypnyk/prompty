@@ -100,9 +100,10 @@ class PromptyKeyReader {
    *
    * @return string
    *   'up', 'down', 'right', 'left', 'home' or 'end' for a cursor key,
-   *   'delete' for the Delete key, 'word-left', 'word-right' or
-   *   'word-backspace' for a key that edits by word, 'paste' for a paste,
-   *   'escape' for the Escape key, or 'unknown' for any other sequence.
+   *   'page-up' or 'page-down' for a page key, 'delete' for the Delete key,
+   *   'word-left', 'word-right' or 'word-backspace' for a key that edits by
+   *   word, 'paste' for a paste, 'escape' for the Escape key, or 'unknown' for
+   *   any other sequence.
    */
   protected function readEscapeSequence($stream): string {
     $sequence = '';
@@ -151,6 +152,8 @@ class PromptyKeyReader {
       'H', '1~', '7~' => 'home',
       'F', '4~', '8~' => 'end',
       '3~' => 'delete',
+      '5~' => 'page-up',
+      '6~' => 'page-down',
       // The number after ';' is the modifier: 3 or 9 for Alt, 5 for Ctrl.
       'alt-D', '1;3D', '1;5D', '1;9D' => 'word-left',
       'alt-C', '1;3C', '1;5C', '1;9C' => 'word-right',
