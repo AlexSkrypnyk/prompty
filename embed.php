@@ -3161,6 +3161,12 @@ if ($source === FALSE) {
   exit(1);
 }
 
+// The class with modules is never the only declaration of an assembled file.
+if (embed_source_modules($source) !== NULL && count(embed_declarations($source)) === 1) {
+  fwrite(STDERR, sprintf('Error: %s holds only 1 class of the library. Download Prompty.php from a release, or point --source at it.%s', $source_path, PHP_EOL));
+  exit(1);
+}
+
 $identity = embed_source_identity(token_get_all($source));
 
 // Nothing is written until the modules resolve, the class is minified and its

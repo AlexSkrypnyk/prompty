@@ -22,6 +22,7 @@ final class PackageTest extends FunctionalTestCase {
    */
   protected const array ROOT_FILES = [
     'LICENSE',
+    'Prompty.php',
     'PromptyTestTrait.php',
     'README.md',
     'composer.json',
@@ -32,7 +33,7 @@ final class PackageTest extends FunctionalTestCase {
     $this->processRun('git', ['-C', self::$root, 'ls-tree', '-r', '--name-only', 'HEAD', 'src']);
     $this->assertProcessSuccessful();
     $sources = array_values(array_filter(explode("\n", $this->processGet()->getOutput())));
-    $this->assertContains('src/Prompty.php', $sources);
+    $this->assertContains('src/Core/PromptyRuntime.php', $sources);
 
     $this->assertEqualsCanonicalizing([...self::ROOT_FILES, ...$sources], $this->listFiles($this->extractPackage()));
   }
@@ -78,7 +79,22 @@ PHP);
     $this->assertProcessSuccessful();
 
     $expected = array_map(static fn(string $path): string => basename($path, '.php'), $this->listFiles($package_dir . '/src'));
-    $this->assertEqualsCanonicalizing([...$expected, 'PromptyTestTrait', 'PromptyValidationException'], explode("\n", $this->processGet()->getOutput()));
+    $this->assertEqualsCanonicalizing([...$expected, 'Prompty', 'PromptyTestTrait', 'PromptyValidationException'], explode("\n", $this->processGet()->getOutput()));
+  }
+
+  /**
+   * Tests that the embedder of the package rejects the class file beside it.
+   */
+  public function testPackagedEmbedderRejectsSourceClass(): void {
+    $package_dir = $this->extractPackage();
+    $target = self::$tmp . '/starter.php';
+    copy(self::$root . '/starter.php', $target);
+
+    $this->processRun('php', [$package_dir . '/embed.php', $target]);
+
+    $this->assertProcessFailed();
+    $this->assertProcessErrorOutputContains('Prompty.php holds only 1 class of the library. Download Prompty.php from a release');
+    $this->assertFileEquals(self::$root . '/starter.php', $target);
   }
 
   /**
