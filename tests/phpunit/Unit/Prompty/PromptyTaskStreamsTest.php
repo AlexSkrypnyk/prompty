@@ -107,9 +107,29 @@ final class PromptyTaskStreamsTest extends PromptyTestCase {
   }
 
   /**
-   * Tests that the paste mode reaches the target and not the stream.
+   * Tests that the paste mode adds nothing to a stream of echoed output.
    *
-   * NestedSessionTest covers echoed output, which this process can't capture.
+   * The mode goes to STDOUT, which this process can't capture, so
+   * NestedSessionTest checks that it reaches the terminal.
+   */
+  public function testPasteModeIsNotStreamedFromEcho(): void {
+    $runtime = $this->promptyRuntime($this->createInstance());
+    $streams = new PromptyTaskStreams($runtime->output);
+    $lines = [];
+
+    $this->captureOutput(static function () use ($runtime, $streams, &$lines): void {
+      $index = $streams->startStream(NULL, FALSE, static fn(string $line): null => NULL);
+      $runtime->output->write(PromptyTerminal::PASTE_ON);
+      $runtime->output->write("Butter rubbed in\n");
+      $runtime->output->write(PromptyTerminal::PASTE_OFF);
+      $lines = $streams->endStream($index);
+    });
+
+    $this->assertSame(['Butter rubbed in'], $lines);
+  }
+
+  /**
+   * Tests that the paste mode reaches the target and not the stream.
    */
   public function testPasteModeIsNotStreamed(): void {
     $runtime = $this->promptyRuntime($this->createInstance());
