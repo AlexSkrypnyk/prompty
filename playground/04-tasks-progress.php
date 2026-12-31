@@ -42,7 +42,7 @@ $r = Prompty::progress('Plating the orders', items: $orders, action: function (s
 echo '  Result: ' . count($r) . " orders\n";
 
 echo "\n--- Progress: inside a streamed task ---\n";
-$r = Prompty::task('Preparing the order', action: function () use ($orders): bool {
+$was_prepared = Prompty::task('Preparing the order', action: function () use ($orders): bool {
   echo "Order for table 7\n";
 
   Prompty::progress('Plating the orders', items: array_slice($orders, 0, 3), action: function (string $order): string {
@@ -54,7 +54,7 @@ $r = Prompty::task('Preparing the order', action: function () use ($orders): boo
 
   return TRUE;
 }, success: 'Order ready', stream: TRUE);
-echo '  Result: ' . var_export($r, TRUE) . "\n";
+echo '  Result: ' . var_export($was_prepared, TRUE) . "\n";
 
 echo "\n--- Progress: failure ---\n";
 
