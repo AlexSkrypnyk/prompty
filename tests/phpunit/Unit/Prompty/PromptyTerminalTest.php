@@ -10,6 +10,7 @@ use AlexSkrypnyk\Prompty\PromptyRuntime;
 use AlexSkrypnyk\Prompty\PromptySettings;
 use AlexSkrypnyk\Prompty\PromptyTask;
 use AlexSkrypnyk\Prompty\PromptyTerminal;
+use AlexSkrypnyk\Prompty\PromptyValidationException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -290,6 +291,27 @@ final class PromptyTerminalTest extends PromptyTestCase {
   public static function dataProviderCursorVisibility(): \Iterator {
     yield 'show cursor' => ['showCursor', "\033[?25h"];
     yield 'hide cursor' => ['hideCursor', "\033[?25l"];
+  }
+
+  /**
+   * Tests a widget inside the session of a caller that can catch the exception.
+   */
+  #[Group('module:number')]
+  public function testInvalidHandlerThatThrowsRestoresTheTerminal(): void {
+    $this->promptyThrowOnInvalid();
+    $stream = $this->installKeystrokes('13' . self::KEY_ENTER);
+    $terminal = $this->createTerminal('cooked');
+    $p = $this->getStaticProperty('instance');
+    $this->assertInstanceOf(Prompty::class, $p);
+    $this->replaceTerminal($p, $terminal);
+    $terminal->begin(TRUE);
+    $this->log->exchangeArray([]);
+
+    $this->captureOutputThrows(PromptyValidationException::class, 'Value "13" for "Guests" is not valid. Enter a whole number, 12 or less.', static fn(): mixed => Prompty::number('Guests', max: 12));
+
+    $this->assertTrue($terminal->isActive());
+    $this->assertSame(['stty cooked', self::PASTE_OFF, self::SHOW], $this->log->getArrayCopy());
+    fclose($stream);
   }
 
   #[Group('module:text')]

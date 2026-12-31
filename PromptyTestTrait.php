@@ -390,8 +390,8 @@ trait PromptyTestTrait {
    *   TRUE to throw on a rejected answer, FALSE to re-prompt.
    */
   protected function promptyThrowOnInvalid(bool $throw = TRUE): void {
-    $handler = static function (string $label, string|bool|array $value, string $reason): never {
-      /** @var string|bool|list<string> $value */
+    $handler = static function (string $label, string|int|bool|array $value, string $reason): never {
+      /** @var string|int|bool|list<string> $value */
       throw new PromptyValidationException($label, $value, $reason);
     };
 
@@ -426,20 +426,21 @@ class PromptyValidationException extends \InvalidArgumentException {
    *
    * @param string $label
    *   The label of the widget that rejected the answer.
-   * @param string|bool|list<string> $value
-   *   The rejected answer, as the widget would return it.
+   * @param string|int|bool|list<string> $value
+   *   The rejected answer, as the widget would return it. For an input that
+   *   'number' does not accept, it is the typed text.
    * @param string $reason
-   *   The message the validator returned.
+   *   The message shown for the rejected answer.
    */
   public function __construct(
     public readonly string $label,
-    public readonly string|bool|array $value,
+    public readonly string|int|bool|array $value,
     public readonly string $reason,
   ) {
     $display = match (TRUE) {
       is_bool($value) => $value ? 'true' : 'false',
       is_array($value) => implode(',', $value),
-      default => $value,
+      default => (string) $value,
     };
 
     parent::__construct(sprintf('Value "%s" for "%s" is not valid. %s', $display, $label, $reason));

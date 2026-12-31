@@ -14,7 +14,7 @@ namespace AlexSkrypnyk\Prompty;
  *
  * The step context answers every question about the flow.
  *
- * @template T of string|bool|list<string>
+ * @template T of string|int|bool|list<string>
  *
  * @phpstan-type PromptySharedArguments array{
  *   description?: string,
@@ -80,7 +80,7 @@ abstract class PromptyControl {
    *
    * @var T|null
    */
-  protected string|bool|array|null $given = NULL;
+  protected string|int|bool|array|null $given = NULL;
 
   /**
    * Changes the answer before it is checked, or NULL.
@@ -175,7 +175,18 @@ abstract class PromptyControl {
    * @return T
    *   The input.
    */
-  abstract protected function input(): string|bool|array;
+  abstract protected function input(): string|int|bool|array;
+
+  /**
+   * Checks whether the input can be submitted, before the transform.
+   *
+   * @return string|null
+   *   The error message, or NULL when input() returns an answer. NULL by
+   *   default, since most controls only hold valid input.
+   */
+  protected function inputError(): ?string {
+    return NULL;
+  }
 
   /**
    * Applies a key that does not submit the answer.
@@ -211,7 +222,7 @@ abstract class PromptyControl {
    * @return T
    *   The answer.
    */
-  abstract protected function transformed(#[\SensitiveParameter] mixed $input): string|bool|array;
+  abstract protected function transformed(#[\SensitiveParameter] mixed $input): string|int|bool|array;
 
   /**
    * Returns the text that shows an answer.
@@ -232,10 +243,10 @@ abstract class PromptyControl {
    * @param T $answer
    *   The rejected answer.
    *
-   * @return string|bool|list<string>
+   * @return string|int|bool|list<string>
    *   The value that exception messages quote.
    */
-  protected function reported(#[\SensitiveParameter] mixed $answer): string|bool|array {
+  protected function reported(#[\SensitiveParameter] mixed $answer): string|int|bool|array {
     return $answer;
   }
 
@@ -341,7 +352,7 @@ abstract class PromptyControl {
    * @throws \InvalidArgumentException
    *   When the discovered value or the default is not a valid answer.
    */
-  public function ask(): string|bool|array|null {
+  public function ask(): string|int|bool|array|null {
     $input = $this->given ?? ($this->runtime->settings->current()->isInteractive ? NULL : $this->input());
     $answer = NULL;
 
@@ -370,7 +381,7 @@ abstract class PromptyControl {
    * @return T|null
    *   The answer, or NULL when the user cancels or steps back.
    */
-  protected function readAnswer(): string|bool|array|null {
+  protected function readAnswer(): string|int|bool|array|null {
     $rows = $this->runtime->output->printLines($this->activeLines());
 
     while (TRUE) {
@@ -396,14 +407,18 @@ abstract class PromptyControl {
         }
       }
       elseif ($this->isSubmitted($key)) {
-        $input = $this->input();
-        $answer = $this->transformed($input);
-        $this->error = $this->check($answer);
+        $this->error = $this->inputError();
 
         if ($this->error === NULL) {
-          $this->context->recordInput($input);
+          $input = $this->input();
+          $answer = $this->transformed($input);
+          $this->error = $this->check($answer);
 
-          return $this->accept($answer, $rows);
+          if ($this->error === NULL) {
+            $this->context->recordInput($input);
+
+            return $this->accept($answer, $rows);
+          }
         }
       }
       // A back key with no step to reopen does nothing, also when the control
@@ -427,7 +442,7 @@ abstract class PromptyControl {
    * @return T|null
    *   The answer, or NULL when it cancels.
    */
-  protected function accept(#[\SensitiveParameter] mixed $answer, int $rows): string|bool|array|null {
+  protected function accept(#[\SensitiveParameter] mixed $answer, int $rows): string|int|bool|array|null {
     $is_cancelling = $this->isCancelling($answer);
 
     // A cancelling answer ends the flow, so later steps' conditions stay
@@ -650,8 +665,7 @@ abstract class PromptyControl {
 
     try {
       if ($this->required !== FALSE && $is_empty) {
-        // A blank message would read as no error, so it takes the label.
-        $error = is_string($this->required) && trim($this->text->printable($this->required)) !== '' ? trim($this->required) : $this->style->label('required');
+        $error = $this->requiredError();
       }
       elseif (($error = $this->limitError($answer)) === NULL && $this->validate instanceof \Closure) {
         $error = ($this->validate)($answer, $this->context->results());
@@ -674,6 +688,14 @@ abstract class PromptyControl {
     }
 
     return $error;
+  }
+
+  /**
+   * Returns the message for an empty answer to a required control.
+   */
+  protected function requiredError(): string {
+    // A blank message would read as no error, so it takes the label.
+    return is_string($this->required) && trim($this->text->printable($this->required)) !== '' ? trim($this->required) : $this->style->label('required');
   }
 
   /**

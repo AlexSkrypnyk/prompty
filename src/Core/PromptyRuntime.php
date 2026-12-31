@@ -169,12 +169,12 @@ class PromptyRuntime {
    *
    * @param string $label
    *   The control's label.
-   * @param string|bool|list<string> $answer
+   * @param string|int|bool|list<string> $answer
    *   The rejected answer, or the mask that stands for it.
    * @param string $error
    *   The error message.
    */
-  public function reportInvalid(string $label, string|bool|array $answer, string $error): void {
+  public function reportInvalid(string $label, string|int|bool|array $answer, string $error): void {
     if (static::$onInvalid instanceof \Closure) {
       (static::$onInvalid)($label, $answer, $error);
     }

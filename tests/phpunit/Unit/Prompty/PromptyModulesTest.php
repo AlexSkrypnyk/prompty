@@ -255,6 +255,7 @@ final class PromptyModulesTest extends PromptyTestCase {
     'text' => 'text',
     'textarea' => 'textarea',
     'password' => 'password',
+    'number' => 'number',
     'select' => 'select',
     'multiselect' => 'multiselect',
     'suggest' => 'suggest',

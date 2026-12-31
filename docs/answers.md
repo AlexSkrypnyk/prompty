@@ -67,12 +67,13 @@ Every widget except `password` takes a `default` that sets its starting state:
 | `text`        | `string`                   | Pre-fills the editable input buffer.       |
 | `textarea`    | `string`                   | Pre-fills the input, newlines included.    |
 | `password`    | Takes no `default`         | Starts empty.                              |
+| `number`      | `int`                      | Pre-fills the editable input.              |
 | `select`      | `string` (option key)      | Focuses that option instead of the first enabled one. |
 | `multiselect` | `list<int\|string>` (keys) | Pre-checks those options.                  |
 | `suggest`     | `string`                   | Pre-fills the editable input buffer.       |
 | `confirm`     | `bool`                     | Starts on Yes (`true`) or No (`false`).    |
 
-A `discovered:` value or a `PROMPTY_*` variable wins over `default` and skips the prompt. The exception is a blank value for `text`, `textarea` or `suggest`, which takes the default. In [non-interactive mode](#non-interactive-mode), `default` is the answer when neither is set.
+A `discovered:` value or a `PROMPTY_*` variable wins over `default` and skips the prompt. The exception is a blank value for `text`, `textarea`, `number` or `suggest`, which takes the default. In [non-interactive mode](#non-interactive-mode), `default` is the answer when neither is set.
 
 For `select` and `multiselect`, every key in `default` must be the key of an enabled option. See [Discovered and default values must be valid answers](#discovered-and-default-values-must-be-valid-answers).
 
@@ -114,12 +115,13 @@ The following table lists the answer each widget gives when its `default` is lef
 | `text`        | An empty string, `''`    |
 | `textarea`    | An empty string, `''`    |
 | `password`    | An empty string, `''`    |
+| `number`      | None: the widget throws  |
 | `select`      | The first enabled option |
 | `multiselect` | An empty selection, `[]` |
 | `suggest`     | An empty string, `''`    |
 | `confirm`     | Yes, `true`              |
 
-Submitting without another key in a terminal gives the same answers. For `text`, `textarea` and `suggest`, a blank discovered value takes the `default`.
+Submitting without another key in a terminal gives the same answers, except that `number` shows a message and asks again. For `text`, `textarea`, `number` and `suggest`, a blank discovered value takes the `default`.
 
 The checks in [Discovered and default values must be valid answers](#discovered-and-default-values-must-be-valid-answers) still run, so an invalid `default` throws an `InvalidArgumentException`.
 
@@ -131,12 +133,13 @@ The default is `interactive: TRUE`. A flow then cancels at its first prompt when
 
 A discovered value must be an answer the widget accepts interactively:
 
+- For `number`, a whole number from `min` to `max`
 - For `select` and `multiselect`, a key of `options` that isn't [disabled](widgets.md#disabled-options)
 - For `confirm`, a value in the `truthy` or `falsy` list
 - For a `multiselect` with [`min` or `max`](#limits-on-a-multiselect), a number of options within the limits
 - For any widget with a [`validate`](#validation) callback, an answer the callback accepts
 
-Any other value throws an `InvalidArgumentException` that names the widget and the value. A `select`, `multiselect` or `confirm` message also lists the accepted values:
+Any other value throws an `InvalidArgumentException` that names the widget and the value. A `select`, `multiselect` or `confirm` message also lists the accepted values, and a `number` message names the limits:
 
 ```text
 Discovered value "pudding" for "Course" is not a valid option. Available options: starter, main, dessert.
@@ -149,6 +152,8 @@ The check covers both the `discovered:` argument and the `PROMPTY_*` variable, w
 ```text
 Default value "pudding" for "Course" is not a valid option. Available options: starter, main, dessert.
 ```
+
+`number` checks `default` against its limits in the same way.
 
 For a disabled option, the message includes the reason:
 
@@ -167,6 +172,7 @@ A blank value is empty or holds only whitespace. An exported variable that was n
 | `text`        | The [`default`](widgets.md#text), or `''` without one                     |
 | `textarea`    | The [`default`](widgets.md#textarea), or `''` without one                 |
 | `password`    | An empty string, `''`                                           |
+| `number`      | The [`default`](widgets.md#number). Rejected without one        |
 | `suggest`     | The [`default`](widgets.md#suggest), or `''` without one                     |
 | `multiselect` | An empty selection, `[]`                                        |
 | `select`      | Rejected - one choice has no answer that means "nothing chosen" |
@@ -204,6 +210,7 @@ The callback returns the type its widget answers with:
 | `text`        | `string`                   | The returned text, with control characters removed.                   |
 | `textarea`    | `string`                   | Each line of the returned text, with control characters removed.      |
 | `password`    | `string`                   | A mask of 8 symbols, or nothing for an empty string.                  |
+| `number`      | `int`                      | The returned number, which can be outside the limits.                 |
 | `select`      | `string` (option key)      | The option's label for a key of `options`, otherwise the string.      |
 | `multiselect` | `list<string>` (keys)      | Each entry as for `select`, joined by commas. `None` for no entries.  |
 | `suggest`     | `string`                   | The returned text, with control characters removed.                   |
@@ -226,7 +233,7 @@ $guest = Prompty::text('Guest name',
 $extras = Prompty::multiselect('Extras', options: $extras, required: TRUE);
 ```
 
-An empty answer is a blank string, including one of only spaces, or a `multiselect` with nothing selected. A `text`, `textarea` or `suggest` answer that takes its `default` isn't empty. `select` and `confirm` always have an answer, so `required` rejects only a `select` whose `transform` returns `''`.
+An empty answer is a blank string, including one of only spaces, or a `multiselect` with nothing selected. A `text`, `textarea` or `suggest` answer that takes its `default` isn't empty. `select` and `confirm` always have an answer, so `required` rejects only a `select` whose `transform` returns `''`. `number` rejects an empty input even without `required`, which only changes the message.
 
 The check runs after `transform` and before `validate`, so with `required` set, `validate` receives only answers that aren't empty. `required` also checks `discovered:` values, `PROMPTY_*` variables and the `default` in non-interactive mode. It throws for an empty one, as `validate` does for a rejected one:
 
@@ -265,6 +272,7 @@ The answer has the type the widget returns:
 | `text`        | The string, including a `default` accepted with <kbd>Enter</kbd>       |
 | `textarea`    | The string with its newlines, including an accepted `default`           |
 | `password`    | The string                                                              |
+| `number`      | The `int`                                                               |
 | `select`      | The option key                                                          |
 | `multiselect` | The list of option keys                                                 |
 | `suggest`     | The focused suggestion, or the string as for `text`                     |
@@ -308,4 +316,4 @@ Discovered value "pear" for "Dish name" is not valid. Name the whole dish, such 
 
 In [non-interactive mode](#non-interactive-mode), the `default` that answers a widget goes through `validate` the same way, and the message opens with `Default value`.
 
-The exception message shows a `multiselect` answer comma-separated, a `confirm` answer as `true` or `false` and a `password` answer as its mask. The checks against `options` and the `truthy` and `falsy` lists run first, so `validate` receives only answers the widget accepts.
+The exception message shows a `multiselect` answer comma-separated, a `confirm` answer as `true` or `false` and a `password` answer as its mask. The checks against `options`, the limits of a `number` and the `truthy` and `falsy` lists run first, so `validate` receives only answers the widget accepts. The limits apply before `transform`, so `validate` can receive a transformed number that is outside them.

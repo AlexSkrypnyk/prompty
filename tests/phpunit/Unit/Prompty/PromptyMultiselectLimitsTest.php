@@ -246,6 +246,7 @@ final class PromptyMultiselectLimitsTest extends PromptyTestCase {
     yield 'maximum' => ['limit_max', '%y', 'Unknown format specifier "y"', 'the maximum, such as "Choose at most %d."'];
     yield 'range' => ['limit_range', '%d %d %d', '4 arguments are required, 3 given', 'the minimum and the maximum, such as "Choose %d to %d."'];
     yield 'exact' => ['limit_exact', '%d %d', '3 arguments are required, 2 given', 'the number of options, such as "Choose exactly %d."'];
+    yield 'number range' => ['number_range', '%d %d %d', '4 arguments are required, 3 given', 'the minimum and the maximum, such as "Enter a whole number from %d to %d."'];
   }
 
   #[Group('module:flow')]

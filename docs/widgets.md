@@ -44,7 +44,7 @@ The same keys edit the input of [`suggest`](#suggest). Words are separated by sp
 
 Prompty ignores any other <kbd>Alt</kbd> combination. <kbd>Escape</kbd> cancels only when you press it on its own.
 
-Text you paste goes in at the cursor as 1 line, or replaces an untouched default. Each newline or tab becomes a space, and trailing newlines are dropped, so a paste never submits the answer. `password` and `suggest` take a paste the same way, and [`textarea`](#textarea) keeps the newlines. Every other widget ignores a paste.
+Text you paste goes in at the cursor as 1 line, or replaces an untouched default. Each newline or tab becomes a space, and trailing newlines are dropped, so a paste never submits the answer. `password` and `suggest` take a paste the same way, and [`textarea`](#textarea) keeps the newlines. [`number`](#number) takes a pasted whole number, and every other widget ignores a paste.
 
 Prompty recognizes a paste when the terminal supports bracketed paste, a mode that marks where pasted text starts and ends. In a terminal without that mode, pasted text arrives as key presses, and a newline works as <kbd>Enter</kbd>. It submits the answer, except in `textarea`.
 
@@ -228,6 +228,84 @@ Prompty hides the answer only in what it draws and throws. Keep these limits in 
     <td align="right"><strong>ASCII</strong></td>
     <td><img src="../scripts/assets/widget-password-ascii.svg" alt="Password: ASCII + ANSI"></td>
     <td><img src="../scripts/assets/widget-password-ascii-no-ansi.svg" alt="Password: ASCII + No ANSI"></td>
+  </tr>
+</table>
+
+</details>
+
+## Number
+
+<img src="../scripts/assets/widget-number.svg" alt="Number: Unicode + ANSI">
+
+Input that accepts only a whole number and returns an `int`. Every limit is optional:
+
+```php
+$guests = Prompty::number('Guests',
+  default: 2,
+  min: 1,
+  max: 12,
+  description: 'How many places to lay.',
+);
+```
+
+<kbd>↑</kbd> and <kbd>↓</kbd> change the number by `step`, which is 1 by default, and stop at `min` and `max`. On an empty input, both keys enter the allowed number closest to 0. The other editing keys work as they do for [text](#text). A key that can't be part of a number does nothing, and neither does <kbd>-</kbd> when `min` is 0 or more.
+
+`step` applies only to the arrow keys. The following widget moves 5 minutes at a time, and still accepts a typed `12`:
+
+```php
+$minutes = Prompty::number('Resting time',
+  default: 20,
+  min: 0,
+  max: 60,
+  step: 5,
+);
+```
+
+When a typed number is outside the limits, the widget stays open and shows a message:
+
+```text
+◇  Guests
+│  How many places to lay.
+│
+│  20█
+│  ▲ Enter a whole number from 1 to 12.
+│
+```
+
+`number` rejects an empty input too, because `null` already means that the widget was canceled. To show your own message for it, pass [`required`](answers.md#required-answers). To reword the message about the limits, override the `number`, `number_min`, `number_max` and `number_range` [labels](configuration.md#option-keys). The last 3 are `sprintf()` formats that receive the limits, the minimum first:
+
+```php
+Prompty::configure(labels: [
+  'number_range' => 'We seat %d to %d guests.',
+]);
+```
+
+A `default` or a [discovered](answers.md#environment-variable-discovery) value goes through the same checks. A value that fails them throws an `InvalidArgumentException` before the widget draws anything:
+
+```text
+Discovered value "20" for "Guests" is not valid. Enter a whole number from 1 to 12.
+```
+
+A `min` above `max` or a `step` below 1 throws an `InvalidArgumentException` too.
+
+<details>
+<summary><strong>Display modes:</strong> Unicode and ASCII, with and without ANSI</summary>
+
+<table>
+  <tr>
+    <td></td>
+    <td align="center"><strong>ANSI</strong></td>
+    <td align="center"><strong>No ANSI</strong></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>Unicode</strong></td>
+    <td><img src="../scripts/assets/widget-number.svg" alt="Number: Unicode + ANSI"></td>
+    <td><img src="../scripts/assets/widget-number-no-ansi.svg" alt="Number: Unicode + No ANSI"></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>ASCII</strong></td>
+    <td><img src="../scripts/assets/widget-number-ascii.svg" alt="Number: ASCII + ANSI"></td>
+    <td><img src="../scripts/assets/widget-number-ascii-no-ansi.svg" alt="Number: ASCII + No ANSI"></td>
   </tr>
 </table>
 
@@ -606,7 +684,7 @@ In [non-interactive mode](answers.md#non-interactive-mode), `pause()` returns `t
 
 ## Common arguments
 
-The question widgets are `text`, `textarea`, `password`, `select`, `multiselect`, `suggest` and `confirm`. The **Widgets** column lists which widgets take each argument:
+The question widgets are `text`, `textarea`, `password`, `number`, `select`, `multiselect`, `suggest` and `confirm`. The **Widgets** column lists which widgets take each argument:
 
 | Argument                          | Widgets                   | Effect                                            |
 |-----------------------------------|---------------------------|---------------------------------------------------|
@@ -614,6 +692,7 @@ The question widgets are `text`, `textarea`, `password`, `select`, `multiselect`
 | `hints`                           | `select`, `multiselect`   | Draws text under the focused option.              |
 | [`disabled`](#disabled-options)   | `select`, `multiselect`   | Shows options that can't be picked, and why.      |
 | [`min`, `max`](#limit-how-many-options-to-choose) | `multiselect` | Limits how many options the answer has. |
+| [`min`, `max`, `step`](#number)   | `number`                  | Limits the number, and sets the arrow key step.   |
 | `help`                            | Question widgets, `pause` | Draws a usage tip under the input.                |
 | [`default`](answers.md#default-values)      | Question widgets except `password` | Sets the starting answer.                         |
 | [`transform`](answers.md#transform-answers) | Question widgets          | Rewrites the answer before the widget returns it. |

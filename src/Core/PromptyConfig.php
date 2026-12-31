@@ -158,6 +158,10 @@ class PromptyConfig {
     'limit_max' => 'Choose at most %d.',
     'limit_range' => 'Choose %d to %d.',
     'limit_exact' => 'Choose exactly %d.',
+    'number' => 'Enter a whole number.',
+    'number_min' => 'Enter a whole number, %d or more.',
+    'number_max' => 'Enter a whole number, %d or less.',
+    'number_range' => 'Enter a whole number from %d to %d.',
     'done' => 'Done',
     'failed' => 'Failed',
     'line' => 'line',
@@ -165,6 +169,7 @@ class PromptyConfig {
     'step_total' => '(%d/%d)',
     'legend_move' => 'move',
     'legend_toggle' => 'toggle',
+    'legend_change' => 'change',
     'legend_enter' => 'enter confirm',
     'legend_newline' => 'enter new line',
     'legend_submit' => 'ctrl+d submit',
@@ -187,6 +192,9 @@ class PromptyConfig {
     'limit_max' => 'the maximum',
     'limit_range' => 'the minimum and the maximum',
     'limit_exact' => 'the number of options',
+    'number_min' => 'the minimum',
+    'number_max' => 'the maximum',
+    'number_range' => 'the minimum and the maximum',
   ];
 
   /**

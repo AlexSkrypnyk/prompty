@@ -1,0 +1,20 @@
+# Answers playground/02-widgets-number.php.
+
+source [file join [file dirname [info script]] common.exp]
+
+spawn php {*}$argv
+
+# Number: Guests - press up twice and enter.
+expect "Up and down to change" {
+    arrow_up
+    arrow_up
+    wait_and_enter
+}
+
+# Number: Resting time - press up and enter.
+expect "Minutes before serving" {
+    arrow_up
+    wait_and_enter
+}
+
+expect eof

@@ -16,7 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('functional')]
 final class BuildScriptTest extends FunctionalTestCase {
 
-  protected const string ALL_MODULES = 'base,input,text,textarea,password,select,multiselect,suggest,confirm,pause,flow,tasks,table-box';
+  protected const string ALL_MODULES = 'base,input,text,textarea,password,number,select,multiselect,suggest,confirm,pause,flow,tasks,table-box';
 
   /**
    * Path to a copy of Prompty.php and src/ that a test can change.
@@ -354,6 +354,7 @@ final class BuildScriptTest extends FunctionalTestCase {
       'PromptyTextareaBuffer',
       'PromptyTextareaControl',
       'PromptyMaskedBuffer',
+      'PromptyNumberControl',
       'PromptyPasswordControl',
       ...$select,
       'PromptySuggestControl',
@@ -397,7 +398,7 @@ final class BuildScriptTest extends FunctionalTestCase {
   }
 
   public static function dataProviderBuildRejectsModules(): \Iterator {
-    yield 'unknown module' => [['--modules=text,soup'], 'Unknown module "soup". The modules in the class file are: base, input, text, textarea, password, select, multiselect, suggest, confirm, pause, flow, tasks, table-box.'];
+    yield 'unknown module' => [['--modules=text,soup'], 'Unknown module "soup". The modules in the class file are: base, input, text, textarea, password, number, select, multiselect, suggest, confirm, pause, flow, tasks, table-box.'];
 
     yield 'unknown edition' => [['--edition=soup'], 'Unknown edition "soup". The editions are: full, slim, output.'];
 

@@ -10,6 +10,7 @@ use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptyMultiselectControl;
+use AlexSkrypnyk\Prompty\PromptyNumberControl;
 use AlexSkrypnyk\Prompty\PromptyPasswordControl;
 use AlexSkrypnyk\Prompty\PromptyPauseControl;
 use AlexSkrypnyk\Prompty\PromptyProgress;
@@ -35,12 +36,13 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('module:base')]
 final class PromptyFlowSignatureTest extends PromptyTestCase {
 
-  protected const array WIDGETS = ['text', 'textarea', 'password', 'select', 'multiselect', 'suggest', 'confirm', 'pause', 'task', 'progress'];
+  protected const array WIDGETS = ['text', 'textarea', 'password', 'number', 'select', 'multiselect', 'suggest', 'confirm', 'pause', 'task', 'progress'];
 
   #[DataProvider('dataProviderStepMatchesWidget')]
   #[Group('module:text')]
   #[Group('module:textarea')]
   #[Group('module:password')]
+  #[Group('module:number')]
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
@@ -88,6 +90,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:textarea')]
   #[Group('module:password')]
+  #[Group('module:number')]
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
@@ -122,6 +125,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
   #[Group('module:text')]
   #[Group('module:textarea')]
   #[Group('module:password')]
+  #[Group('module:number')]
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
   #[Group('module:confirm')]
@@ -155,6 +159,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
     yield 'text' => ['text', PromptyTextControl::class];
     yield 'textarea' => ['textarea', PromptyTextareaControl::class];
     yield 'password' => ['password', PromptyPasswordControl::class];
+    yield 'number' => ['number', PromptyNumberControl::class];
     yield 'select' => ['select', PromptySelectControl::class];
     yield 'multiselect' => ['multiselect', PromptyMultiselectControl::class];
     yield 'suggest' => ['suggest', PromptySuggestControl::class];
