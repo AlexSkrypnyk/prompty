@@ -18,7 +18,14 @@ use PHPUnit\Framework\Attributes\Group;
 final class TaskTerminalTest extends FunctionalTestCase {
 
   public function testTasksOnTerminal(): void {
-    $r = $this->runOnTerminal(self::$root . '/tests/phpunit/Fixtures/task.php');
+    $has_spinner = function_exists('pcntl_fork') && function_exists('posix_kill');
+    $signal = self::$tmp . '/drawn';
+
+    $r = $this->runOnTerminal(self::$root . '/tests/phpunit/Fixtures/task.php', [], $has_spinner ? ['--signal=' . $signal] : [], static function (string $plain) use ($signal): void {
+      if (str_contains($plain, "/  Preheating the oven\n")) {
+        touch($signal);
+      }
+    });
 
     $this->assertSame(0, $r['exit_code'], 'Script failed: ' . $r['stderr']);
     $this->assertSame('', $r['stderr']);
@@ -34,7 +41,7 @@ final class TaskTerminalTest extends FunctionalTestCase {
     // Every line of the child process is drawn under the label, never raw.
     $this->assertDoesNotMatchRegularExpression('/^Tray \d in$/m', $plain);
 
-    if (function_exists('pcntl_fork') && function_exists('posix_kill')) {
+    if ($has_spinner) {
       $this->assertStringContainsString("/  Preheating the oven\n", $plain, 'The spinner drew a second frame.');
     }
   }
