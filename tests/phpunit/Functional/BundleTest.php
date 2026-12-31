@@ -122,7 +122,8 @@ final class BundleTest extends EmbedTestCase {
     $this->processRun('php', [$project_dir . '/scripts/build.php', '--version=1.2.3'], [], [], 120, 120);
 
     $this->assertProcessSuccessful();
-    $this->assertFileEquals($project_dir . '/Prompty.php', $project_dir . '/build/Prompty.php');
+    $this->assertFileEquals($this->buildSource('source', '--version=1.2.3'), $project_dir . '/build/Prompty.php');
+    $this->assertFileEquals(self::$root . '/Prompty.php', $project_dir . '/Prompty.php');
     $this->assertFileDoesNotExist($project_dir . '/build/Prompty.soup.php');
     $this->assertStringContainsString("VERSION = '1.2.3'", $this->readFile($project_dir . '/build/Prompty.php'));
     $this->assertStringContainsString("VERSION='1.2.3'", $this->readFile($project_dir . '/build/Prompty.output.compact.php'));
@@ -214,7 +215,6 @@ final class BundleTest extends EmbedTestCase {
     mkdir($project_dir . '/playground');
     copy(self::$root . '/playground/09-bundles.php', $project_dir . '/playground/09-bundles.php');
     copy(self::$root . '/playground/09-bundles-questions.php', $project_dir . '/playground/09-bundles-questions.php');
-    copy(self::$root . '/Prompty.php', $project_dir . '/Prompty.php');
     $command = 'php ' . escapeshellarg($project_dir . '/playground/09-bundles.php');
 
     $result = $this->runWithKeystrokes($command, "\n");
@@ -244,13 +244,13 @@ final class BundleTest extends EmbedTestCase {
     $this->copyScripts($project_dir);
 
     foreach ($this->listSources() as $path) {
-      $target = $project_dir . '/src/' . $path;
+      $target = $project_dir . '/' . $path;
 
       if (!is_dir(dirname($target))) {
         mkdir(dirname($target), 0755, TRUE);
       }
 
-      copy(self::$root . '/src/' . $path, $target);
+      copy(self::$root . '/' . $path, $target);
     }
 
     return $project_dir;

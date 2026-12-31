@@ -23,6 +23,7 @@ return RectorConfig::configure()
   // configured path is missing.
   ->withPaths(array_filter([
     __DIR__ . '/src',
+    __DIR__ . '/Prompty.php',
     __DIR__ . '/PromptyTestTrait.php',
     __DIR__ . '/playground',
     __DIR__ . '/embed.php',

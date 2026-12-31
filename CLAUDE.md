@@ -3,25 +3,25 @@
 ## Project Overview
 
 Prompty is a zero-dependency, single-file PHP CLI prompt library.
-Namespace: `AlexSkrypnyk\Prompty`. Key files: `src/` (library source, 1
-declaration per file, in 1 folder per module), `Prompty.php` (the
-single file consumers download from a release, assembled from `src/` and
-git-ignored), `PromptyTestTrait.php` (test helper).
+Namespace: `AlexSkrypnyk\Prompty`. Key files: `Prompty.php` (the static API),
+`src/` (every other class, 1 declaration per file, in 1 folder per module),
+`build/Prompty.php` (the single file consumers download from a release,
+assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
 
 `main` holds 2.x. The `1.x` branch gets security fixes only, until
 28 February 2027, and has its own `CLAUDE.md` and release workflow.
 
 ## Architecture
 
-- **Source layout** - `src/Prompty.php` is the static API. Every other file
-  is in the folder of its module, such as `src/Task/` for `tasks`, or in a
+- **Source layout** - `Prompty.php` in the root is the static API. Every other
+  file is in `src/`, in the folder of its module, such as `src/Task/` for `tasks`, or in a
   folder named after what it does, such as `src/Display/`. The build reads
   every folder and takes a module from the tag alone. Folders are not
   namespaces: every file stays in
   `AlexSkrypnyk\Prompty`, because `embed.php` handles 1 namespace.
 
   ```text
-  src/Prompty.php              The static API, MODULES and VERSION.
+  Prompty.php                  The static API, MODULES and VERSION.
   src/Core/                    PromptyConfig, PromptySettings and
                                PromptyRuntime.
   src/Terminal/                PromptyTerminal, PromptyOutput and
@@ -66,7 +66,7 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   above the code it embeds. Every method of `Prompty` is static and reads
   `runtime()`, which creates the only instance on the first call. No other class
   names `Prompty` in its code: a control, a task and a flow get the runtime.
-  `PromptyModulesTest` checks these rules, and that `src/` has no trait.
+  `PromptyModulesTest` checks these rules, and that the source has no trait.
 - **Internal classes** - `@prompty-internal` in a class docblock says that no
   script calls the class, and `--compact` then shortens its public methods and
   properties too. Without the tag, a class is public API, which costs bytes but
@@ -76,7 +76,7 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   theirs only when a call in the file can pass them by name, as with `new
   $control(...$arguments)`. A method that calls `get_defined_vars()` keeps the
   names of all its variables. Never give a renamed method the name of a method
-  of a PHP class that `src/` names, such as `getMessage()`: `EmbedCompactTest`
+  of a PHP class that the source names, such as `getMessage()`: `EmbedCompactTest`
   fails when one does.
 - **Interfaces** - `PromptyStepInterface` is the only one, because applications
   implement it. It belongs to `flow`.
@@ -98,7 +98,7 @@ git-ignored), `PromptyTestTrait.php` (test helper).
   `Prompty::__callStatic()` and `PromptyFlow::__call()` pass the `MISSING`
   constant of their class to `PromptyRuntime::rejectCall()`, which throws a
   `BadMethodCallException` that names the module of a missing method. It's empty
-  in `src/` and in a full build. `embed.php` writes the methods a reduced build
+  in the source and in a full build. `embed.php` writes the methods a reduced build
   lost into it, and keeps the ones it already lists, so never fill it by hand. A
   class that has `MISSING` is a public API class. `configure()` accepts the
   options of every module in every build.
@@ -255,16 +255,17 @@ git-ignored), `PromptyTestTrait.php` (test helper).
 
 ### Assembled `Prompty.php`
 
-Edit `src/`, never the root `Prompty.php`. The root file is a git-ignored build
-output of `composer build`: never commit it, and never tell a consumer to fetch
-it from the repository. `release.yml` builds it from `src/` at the tag.
-`scripts/build.php` joins every file in `src/`: `Prompty.php` first, then the
-others by path, with each class after the class it extends. It fails when a file
-doesn't hold exactly 1 declaration, when a name doesn't start with `Prompty` or
-match its file, when a class extends one that `src/` doesn't have, or when
-`MODULES` and the tags differ. The embedded code has no namespace, so the prefix
-keeps its names apart from the ones in a script, and `embed.php` stops when a
-script takes one of them. `Prompty` comes first, because
+The root `Prompty.php` is source: edit and commit it. It needs the classes in
+`src/`, so never tell a consumer to fetch it from the repository. The assembled
+file is `build/Prompty.php`, a git-ignored output of `composer build`: never
+edit it. `release.yml` builds it from the source at the tag.
+`scripts/build.php` joins `Prompty.php` and every file in `src/`: `Prompty.php`
+first, then the others by path, with each class after the class it extends. It
+fails when a file doesn't hold exactly 1 declaration, when a name doesn't start
+with `Prompty` or match its file, when a class extends one that the source
+doesn't have, or when `MODULES` and the tags differ. The embedded code has no
+namespace, so the prefix keeps its names apart from the ones in a script, and
+`embed.php` stops when a script takes one of them. `Prompty` comes first, because
 `embed.php` keeps only the docblock of the first class. A parent comes before
 its child, because PHP declares a class early only after its parent. Run
 `composer dump-autoload` after you add or move a file.
@@ -272,25 +273,30 @@ its child, because PHP declares a class early only after its parent. Run
 `FILE_HEADER` in `scripts/build.php` holds the title and the license notice of
 the files that people embed or download. The build replaces the summary line of
 the `Prompty` docblock with it, and fails when it can't. Never add either to
-`src/`: the Composer package has `LICENSE`. Never pass a file of `src/` to
+the source: the Composer package has `LICENSE`. Never pass a source file to
 `embed.php --source`, because it holds 1 class and no notice.
 
-`composer build` also writes every release file to the git-ignored `build/`,
-through `scripts/build-release.php`, which empties the directory first. The
-release workflow publishes from there. A call of `scripts/build.php` with paths,
-or with `--edition` or `--modules`, leaves `build/` alone, so the tests and the
-recorder pass paths. `--version` is the only way to imprint a version.
+`composer build` also writes every other release file to `build/`, through
+`scripts/build-release.php`, which first removes every file there but
+`Prompty.php`. The release workflow publishes from there. A call of
+`scripts/build.php` with paths, or with `--edition` or `--modules`, leaves
+`build/` alone. `--version` is the only way to imprint a version.
 
 Each class file and payload has a `// Bundle:` line with its version, edition,
 modules and rebuild command. `embed_bundle_line()` in `embed.php` is the only
 code that writes it, from the class file, the modules and the mode alone, so
 `embed.php --check` can rebuild it. A class file without the line gets none.
 
-A local root file can be stale, so whatever loads it rebuilds it first:
+The files in `build/` can be stale, so whatever loads them rebuilds them first:
 `composer lint`, `FunctionalTestCase::setUpBeforeClass()` and
-`scripts/update-assets.php`. Run `composer build` yourself before `embed.php`,
-`starter.php`, a playground script or `update-assets.php --record`. Extend
-`FunctionalTestCase` in a test that loads the root file.
+`scripts/update-assets.php`. Run `composer build` yourself before
+`build/embed.php`, `build/starter.php`, a playground script or
+`update-assets.php --record`. Extend `FunctionalTestCase` in a test that loads
+a file in `build/`.
+
+`embed.php` and `starter.php` load the `Prompty.php` beside them, so in the
+repository run only their copies in `build/`. The root copies would load the
+root `Prompty.php`, which doesn't work without `src/`.
 
 `composer build -- --edition=<name>` or `-- --modules=<list>` builds some of the
 modules into `.artifacts/build/`, which is git-ignored. The `--` is required:
@@ -323,17 +329,18 @@ have, set to their current sizes. The test fails 1 byte over and passes under,
 so a change that saves bytes lowers the ceiling itself, in the same pull
 request.
 
-Composer autoloads `src/`, and unit tests, coverage and linting use it.
-`embed.php`, `starter.php`, the playground, the functional fixtures and the
-release use the root `Prompty.php`. The classmap leaves that file out, because
-it declares the same classes.
+Composer autoloads the root `Prompty.php` and `src/`, and unit tests, coverage
+and linting use them. The playground, the functional tests and their fixtures,
+and the release use the files in `build/`. The classmap leaves `build/` out,
+because it declares the same classes.
 
 `.gitattributes` is an allowlist: `/* export-ignore` leaves every root path out
 of the Composer package and source archives, and a `-export-ignore` line keeps 1.
-The package has no root `Prompty.php`, so never add `starter.php` or
-`playground/`, which need it. It has `embed.php`, because the ZIP file that
-GitHub offers is the same archive, and its error says where to download
-`Prompty.php`. `PackageTest` checks the exact file list.
+The package has no `build/`, so never add `starter.php` or `playground/`, which
+need the assembled file. It has `embed.php`, because the ZIP file that GitHub
+offers is the same archive. `embed.php` rejects the root `Prompty.php`, and its
+error says where to download the assembled one. `PackageTest` checks the exact
+file list.
 
 ### Scripts
 
@@ -393,7 +400,7 @@ if a demo needs a concept it does not cover, add it there first.
 ## Commands
 
 ```bash
-composer build         # Assemble Prompty.php from src/, and the release files in build/
+composer build         # Assemble build/Prompty.php, and the other release files in build/
 composer lint          # Build + PHPCS + PHPStan + Rector dry-run + embed check
 composer lint-fix      # Rector + PHPCBF
 composer test          # PHPUnit (no coverage)
@@ -421,8 +428,8 @@ composer reset         # rm vendor/, composer.lock
 - Base class: `PromptyTestCase` (uses `PromptyTestTrait`)
 - PHPUnit 12: `#[CoversClass()]`, `#[DataProvider()]`
 - Unit tests in `tests/phpunit/Unit/Prompty/`
-- Tag each unit test class with the modules it calls, `#[Group('module:<name>')]`, and a method that needs more than its class. `module:base` marks a test that calls no module, `source` one that reads `src/`. `composer test-builds` skips the groups a build leaves out, through `tests/phpunit/bootstrap-build.php`. A data row that needs 1 more module than its test goes inside `if (Prompty::has('<name>'))` in the provider
-- Functional tests in `tests/phpunit/Functional/` - these run `scripts/build.php`, `embed.php`, `starter.php` and the scripts in `tests/phpunit/Fixtures/` in real subprocesses, the fixtures in a pseudo-terminal
+- Tag each unit test class with the modules it calls, `#[Group('module:<name>')]`, and a method that needs more than its class. `module:base` marks a test that calls no module, `source` one that reads the source files. `composer test-builds` skips the groups a build leaves out, through `tests/phpunit/bootstrap-build.php`. A data row that needs 1 more module than its test goes inside `if (Prompty::has('<name>'))` in the provider
+- Functional tests in `tests/phpunit/Functional/` - these run `scripts/build.php`, `build/embed.php`, `build/starter.php` and the scripts in `tests/phpunit/Fixtures/` in real subprocesses, the fixtures in a pseudo-terminal
 - Autoload: classmap (no PSR-4)
 
 ## Releasing

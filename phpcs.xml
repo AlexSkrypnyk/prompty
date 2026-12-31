@@ -15,6 +15,7 @@
     <arg name="colors"/>
 
     <file>src</file>
+    <file>Prompty.php</file>
     <file>PromptyTestTrait.php</file>
     <file>playground</file>
     <file>embed.php</file>

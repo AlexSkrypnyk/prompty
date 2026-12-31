@@ -164,7 +164,7 @@ final class EmbedScriptTest extends EmbedTestCase {
   #[DataProvider('dataProviderReEmbedWithoutKillswitch')]
   public function testReEmbedWithoutKillswitch(bool $is_marker_bare): void {
     $target = self::$tmp . '/target.no-killswitch.php';
-    $source = "<?php\n// @embed-start\nrequire_once '" . self::$root . "/Prompty.php';\nuse AlexSkrypnyk\\Prompty\\Prompty;\n// @embed-end\n\n\n\necho 'VERSION:' . Prompty::version() . PHP_EOL;\n";
+    $source = "<?php\n// @embed-start\nrequire_once '" . self::$root . "/build/Prompty.php';\nuse AlexSkrypnyk\\Prompty\\Prompty;\n// @embed-end\n\n\n\necho 'VERSION:' . Prompty::version() . PHP_EOL;\n";
     file_put_contents($target, $source);
 
     $this->runEmbed('--no-killswitch', $target);
@@ -204,7 +204,7 @@ final class EmbedScriptTest extends EmbedTestCase {
     $this->assertStringContainsString('Zero-dependency interactive CLI prompt library', $content);
     $this->assertStringContainsString('\033[', $content);
 
-    $this->assertLessThan(filesize(self::$root . '/Prompty.php'), filesize($output_path));
+    $this->assertLessThan(filesize(self::$root . '/build/Prompty.php'), filesize($output_path));
   }
 
   public function testStdoutCompact(): void {
@@ -259,14 +259,14 @@ final class EmbedScriptTest extends EmbedTestCase {
 
     $this->assertFileDoesNotExist(self::$tmp . '/Prompty.min.payload');
     $this->assertStringNotContainsString('Wrote the embeddable', $output);
-    $this->assertStatsRow($output, 'Prompty embeddable', $this->readRegion($target), $this->payloadNote($this->readRegion($target), $this->readFile(self::$root . '/Prompty.php')) . ' (not written to a file)');
+    $this->assertStatsRow($output, 'Prompty embeddable', $this->readRegion($target), $this->payloadNote($this->readRegion($target), $this->readFile(self::$root . '/build/Prompty.php')) . ' (not written to a file)');
   }
 
   #[DataProvider('dataProviderStats')]
   public function testStats(bool $is_compact): void {
     $target = $this->prepareTarget();
     $before = $this->readFile($target);
-    $source = $this->readFile(self::$root . '/Prompty.php');
+    $source = $this->readFile(self::$root . '/build/Prompty.php');
     $payload_file = self::$tmp . '/Prompty.' . ($is_compact ? 'compact' : 'min') . '.payload';
 
     $output = $this->runEmbedWithOutput(...$this->withMode($is_compact, ['--no-verify', $target]));
@@ -276,7 +276,7 @@ final class EmbedScriptTest extends EmbedTestCase {
 
     $this->assertStringContainsString(PHP_EOL . 'Sizes:' . PHP_EOL, $output);
     $this->assertStatsRow($output, 'Target script before', $before, $target);
-    $this->assertStatsRow($output, 'Prompty source', $source, self::$root . '/Prompty.php');
+    $this->assertStatsRow($output, 'Prompty source', $source, self::$root . '/build/Prompty.php');
     $this->assertStatsRow($output, 'Prompty embeddable', $payload, $payload_file . ' ' . $this->payloadNote($payload, $source));
     $this->assertStatsRow($output, 'Target script after', $after, $target . ' (+' . number_format(strlen($after) - strlen($before)) . ' bytes)');
   }
@@ -300,12 +300,12 @@ final class EmbedScriptTest extends EmbedTestCase {
   #[DataProvider('dataProviderStatsWithoutTarget')]
   public function testStatsWithoutTarget(string $flag, string $label): void {
     $path = self::$tmp . '/Prompty.out';
-    $source = $this->readFile(self::$root . '/Prompty.php');
+    $source = $this->readFile(self::$root . '/build/Prompty.php');
 
     $output = $this->runEmbedWithOutput($flag, $path);
 
     $written = $this->readFile($path);
-    $this->assertStatsRow($output, 'Prompty source', $source, self::$root . '/Prompty.php');
+    $this->assertStatsRow($output, 'Prompty source', $source, self::$root . '/build/Prompty.php');
     $this->assertStatsRow($output, $label, $written, $path . ($flag === '--payload' ? ' ' . $this->payloadNote($written, $source) : ''));
     $this->assertStringNotContainsString('Target script', $output);
   }
@@ -536,7 +536,7 @@ final class EmbedScriptTest extends EmbedTestCase {
       };
     }
 
-    $this->processRun('php', array_merge([self::$root . '/embed.php'], $resolved));
+    $this->processRun('php', array_merge([self::$root . '/build/embed.php'], $resolved));
     $this->assertProcessFailed();
     $this->assertProcessAnyOutputContains($expected_output);
   }
@@ -716,7 +716,7 @@ final class EmbedScriptTest extends EmbedTestCase {
       $this->markTestSkipped('A read-only file mode does not stop this process from writing.');
     }
 
-    $this->processRun('php', array_merge([self::$root . '/embed.php'], $resolved));
+    $this->processRun('php', array_merge([self::$root . '/build/embed.php'], $resolved));
 
     $this->assertProcessFailed();
     $this->assertProcessErrorOutputContains(str_replace('<tmp>', self::$tmp, $expected_error));

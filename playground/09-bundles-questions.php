@@ -4,8 +4,8 @@
  * @file
  * Playground - 1 order asked with any bundle.
  *
- * Takes the path of the class file to load, and loads the root Prompty.php
- * without one:
+ * Takes the path of the class file to load, and loads
+ * build/Prompty.php without one:
  *
  * @code
  * php playground/09-bundles-questions.php build/Prompty.slim.min.php
@@ -19,7 +19,7 @@ declare(strict_types=1);
 
 use AlexSkrypnyk\Prompty\Prompty;
 
-require $argv[1] ?? __DIR__ . '/../Prompty.php';
+require $argv[1] ?? __DIR__ . '/../build/Prompty.php';
 
 Prompty::configure(legend: TRUE);
 

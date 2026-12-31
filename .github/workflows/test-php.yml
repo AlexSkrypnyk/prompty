@@ -71,12 +71,12 @@ jobs:
 
       # These steps run what the release workflow runs up to the attestation, so
       # change both together.
-      - name: Build the release assets and their checksums from src/
+      - name: Build the release assets and their checksums from the source
         run: php scripts/build.php --version=0.0.0-ci
 
       - name: Verify starter script
         run: |
-          echo -e "test\n\n\n\n" | php starter.php
+          echo -e "test\n\n\n\n" | php build/starter.php
           echo "Starter script verified."
 
       - name: Check embedding each edition

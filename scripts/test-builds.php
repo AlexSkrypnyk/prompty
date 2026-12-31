@@ -70,7 +70,7 @@ function main(array $argv): void {
       throw new \RuntimeException(sprintf('Could not create %s.', dirname($path)));
     }
 
-    run(['php', $project_dir . '/scripts/build.php', $builds[$name]['flag'], $project_dir . '/src', $path]);
+    run(['php', $project_dir . '/scripts/build.php', $builds[$name]['flag'], $project_dir, $path]);
 
     if (!test($project_dir, $path, array_values(array_diff($available, $builds[$name]['modules'])))) {
       $failed[] = $name;
@@ -133,7 +133,7 @@ function test(string $project_dir, string $build_path, array $missing): bool {
     '--do-not-cache-result',
     '--fail-on-empty-test-suite',
     '--exclude-group=functional',
-    // These tests read the files in src/.
+    // These tests read the source files.
     '--exclude-group=source',
     ...array_map(static fn(string $module): string => '--exclude-group=module:' . $module, $missing),
   ];

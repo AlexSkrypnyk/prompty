@@ -8,9 +8,6 @@
 # Code coverage and test logs.
 /.logs
 
-# Assembled from src/ by 'composer build'.
-/Prompty.php
-
 # The files of a release, written by 'composer build'.
 /build/
 

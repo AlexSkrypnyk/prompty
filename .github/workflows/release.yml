@@ -59,14 +59,14 @@ jobs:
 
       # scripts/lib/release.php holds the only list of the assets. SHA256SUMS
       # names each of them, and the steps after this one read the names from there.
-      - name: Build the release assets and their checksums from src/
+      - name: Build the release assets and their checksums from the source
         env:
           TAG: ${{ github.ref_name }}
         run: php scripts/build.php --version="${TAG}"
 
       - name: Verify starter script
         run: |
-          echo -e "test\n\n\n\n" | php starter.php
+          echo -e "test\n\n\n\n" | php build/starter.php
           echo "Starter script verified."
 
       # Embeds the demos with each edition, and compares what they print.

@@ -12,8 +12,6 @@ declare(strict_types=1);
 
 use AlexSkrypnyk\Prompty\Prompty;
 
-require __DIR__ . '/../Prompty.php';
-
 $dir = __DIR__ . '/../build';
 $bundles = [];
 
@@ -32,6 +30,8 @@ if ($bundles === []) {
   fwrite(STDERR, 'build/ holds no bundles. Run "composer build" first.' . PHP_EOL);
   exit(1);
 }
+
+require $dir . '/Prompty.php';
 
 // The bundles of 1 edition have the same modules, so they sort together.
 uasort($bundles, fn(array $a, array $b): int => [$b['modules'], $b['bytes']] <=> [$a['modules'], $a['bytes']]);

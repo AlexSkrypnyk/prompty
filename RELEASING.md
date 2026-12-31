@@ -8,7 +8,7 @@ A version tag is 3 numbers with an optional suffix, such as `2.3.4` or `2.3.4-rc
 
 | Asset | Contents |
 |-------|----------|
-| `Prompty.php` | The class with every module, with comments, built from `src/` at the tag |
+| `Prompty.php` | The class with every module, with comments, built from the source at the tag |
 | `Prompty.slim.php`, `Prompty.output.php` | The class with the modules of the `slim` or `output` edition, with comments |
 | `Prompty.min.php`, `Prompty.slim.min.php`, `Prompty.output.min.php` | Each edition with comments stripped and its body on 1 line |
 | `Prompty.compact.php`, `Prompty.slim.compact.php`, `Prompty.output.compact.php` | Each minified edition with shortened internal names |
@@ -96,9 +96,9 @@ Release runs queue behind each other, so tags pushed together release 1 at a tim
 The `build` job has read-only access to the repository and no access to the signing key. It runs these steps:
 
 1. Checks that the tag is a version, isn't a 1.x version and points to a commit on the default branch.
-2. Builds `Prompty.php` from `src/` at the tag with [`scripts/build.php --version=<tag>`](scripts/build.php), so `Prompty::version()` reports the release instead of `development`. The repository doesn't track the file, so the release publishes only this build.
+2. Builds `build/Prompty.php` from the root `Prompty.php` and `src/` at the tag with [`scripts/build.php --version=<tag>`](scripts/build.php), so `Prompty::version()` reports the release instead of `development`. The repository doesn't track `build/`, so the release publishes only this build.
 
-   The script then runs [`scripts/build-release.php`](scripts/build-release.php), which builds the assets and `SHA256SUMS` in `build/`. It takes the code of every edition from the built `Prompty.php`, so all of them carry the same version. `embed.php --stdout` writes the minified and compact files, and `embed.php --payload` writes the payloads.
+   The script then runs [`scripts/build-release.php`](scripts/build-release.php), which builds the other assets and `SHA256SUMS` in `build/`. It takes the code of every edition from the built `Prompty.php`, so all of them carry the same version. `embed.php --stdout` writes the minified and compact files, and `embed.php --payload` writes the payloads.
 3. Runs `starter.php` once as a smoke test.
 4. Runs [`scripts/check-embed.php`](scripts/check-embed.php), which embeds a demo with each edition in both modes and confirms that it prints what it printed before.
 5. Checks the files against `SHA256SUMS` with `sha256sum`.

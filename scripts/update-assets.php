@@ -302,16 +302,16 @@ function render_svg(string $cast_file, string $svg_file, ?int $at = NULL): void 
 }
 
 /**
- * Build the Prompty.php that the playground scripts load.
+ * Build the files in build/ that the playground scripts load.
  *
- * Workers run at the same time and read the file, so only the orchestrator
- * builds it.
+ * Workers run at the same time and read them, so only the orchestrator
+ * builds them.
  *
  * @throws \RuntimeException
  *   When the build fails.
  */
 function build_library(): void {
-  run('php', __DIR__ . '/build.php', PROJECT_DIR . '/src', PROJECT_DIR . '/Prompty.php');
+  run('php', __DIR__ . '/build.php');
 }
 
 /**
@@ -324,7 +324,7 @@ function build_library(): void {
  *   When the embedder fails.
  */
 function build_embedded_script(): void {
-  run('php', PROJECT_DIR . '/embed.php', '--no-verify', '--no-payload-file', PROJECT_DIR . '/playground/05-flows-embed.php', PROJECT_DIR . '/playground/' . EMBEDDED_SCRIPT);
+  run('php', PROJECT_DIR . '/build/embed.php', '--no-verify', '--no-payload-file', PROJECT_DIR . '/playground/05-flows-embed.php', PROJECT_DIR . '/playground/' . EMBEDDED_SCRIPT);
 }
 
 /**

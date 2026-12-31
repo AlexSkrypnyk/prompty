@@ -333,16 +333,16 @@ final class EmbedCompactTest extends EmbedTestCase {
     $renamed = array_map(strtolower(...), $names['renamed']);
 
     foreach ($names['php'] as $class => $methods) {
-      $this->assertSame([], array_values(array_intersect(array_map(strtolower(...), $methods), $renamed)), sprintf('Methods of src/ that --compact renames and that \%s has. Give them another name.', $class));
+      $this->assertSame([], array_values(array_intersect(array_map(strtolower(...), $methods), $renamed)), sprintf('Methods of the source that --compact renames and that \%s has. Give them another name.', $class));
     }
   }
 
   public function testClassesAreInternal(): void {
-    $paths = array_filter($this->listSources(), fn(string $path): bool => preg_match('/^(?:Control\/(?:.*Control|PromptyInputBuffer|PromptyKeyReader)|(?:Core|Task|Terminal|Text|Display)\/.*|Flow\/Prompty(?:Flow(?:Runner|Step|Tree)|StepBack|StepContext))\.php$/', $path) === 1);
+    $paths = array_filter($this->listSources(), fn(string $path): bool => preg_match('/^src\/(?:Control\/(?:.*Control|PromptyInputBuffer|PromptyKeyReader)|(?:Core|Task|Terminal|Text|Display)\/.*|Flow\/Prompty(?:Flow(?:Runner|Step|Tree)|StepBack|StepContext))\.php$/', $path) === 1);
     $this->assertCount(33, $paths);
 
     foreach ($paths as $path) {
-      $this->assertStringContainsString("\n * @prompty-internal\n", $this->readFile(self::$root . '/src/' . $path), $path);
+      $this->assertStringContainsString("\n * @prompty-internal\n", $this->readFile(self::$root . '/' . $path), $path);
     }
   }
 

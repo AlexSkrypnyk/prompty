@@ -48,14 +48,14 @@ final class PromptyModulesTest extends PromptyTestCase {
    */
   #[Group('source')]
   public function testSourceRules(): void {
-    $paths = [];
+    $root = dirname(__DIR__, 4);
+    $paths = ['Prompty' => $root . '/Prompty.php'];
 
-    foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 4) . '/src', \FilesystemIterator::SKIP_DOTS)) as $file) {
+    foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . '/src', \FilesystemIterator::SKIP_DOTS)) as $file) {
       $this->assertInstanceOf(\SplFileInfo::class, $file);
       $paths[$file->getBasename('.php')] = $file->getPathname();
     }
 
-    $this->assertArrayHasKey('Prompty', $paths);
     $this->assertArrayHasKey('PromptyFlowRunner', $paths);
     $public = ['Prompty', 'PromptyFlow', 'PromptyStepInterface'];
     $interfaces = [];

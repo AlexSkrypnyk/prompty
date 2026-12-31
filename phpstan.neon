@@ -8,6 +8,7 @@ parameters:
 
   paths:
     - src
+    - Prompty.php
     - PromptyTestTrait.php
     - playground
     - embed.php

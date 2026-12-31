@@ -23,6 +23,7 @@
             ignoreIndirectDeprecations="true">
         <include>
             <directory>src</directory>
+            <file>Prompty.php</file>
         </include>
         <exclude>
             <directory>tests</directory>
