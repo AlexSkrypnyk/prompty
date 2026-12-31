@@ -298,7 +298,7 @@ final class PromptyPlainTest extends PromptyTestCase {
   public function testStepBackFromTextareaWithSubmitKey(): void {
     $this->clearEnvVars(['dish', 'note']);
 
-    $r = $this->promptyRun(static fn(): ?array => Prompty::flow()->text('dish', 'Dish name')->textarea('note', 'Kitchen note')->run(plain: TRUE, back_key: 'ctrl-d'), "soup\nNo nuts.\n:back\nstew\nCream.\n.\n");
+    $r = $this->promptyRun(static fn(): ?array => Prompty::flow()->text('dish', 'Dish name')->textarea('note', 'Kitchen note')->run(back_key: 'ctrl-d', plain: TRUE), "soup\nNo nuts.\n:back\nstew\nCream.\n.\n");
 
     $this->assertSame(['dish' => 'stew', 'note' => 'Cream.'], $r['result']);
   }
@@ -335,7 +335,9 @@ final class PromptyPlainTest extends PromptyTestCase {
 
   #[DataProvider('dataProviderNote')]
   public function testNote(string $type, string $expected): void {
-    $r = $this->promptyRun(static fn(): mixed => Prompty::note("Low heat.\nCheck it.", $type), '', ['plain' => TRUE]);
+    $r = $this->promptyRun(static function () use ($type): void {
+      Prompty::note("Low heat.\nCheck it.", $type);
+    }, '', ['plain' => TRUE]);
 
     $this->assertSame($expected, $r['output']);
   }
@@ -350,7 +352,9 @@ final class PromptyPlainTest extends PromptyTestCase {
   #[DataProvider('dataProviderTable')]
   #[Group('module:table-box')]
   public function testTable(array $rows, array $headers, string $expected): void {
-    $r = $this->promptyRun(static fn(): mixed => Prompty::table($rows, $headers), '', ['plain' => TRUE]);
+    $r = $this->promptyRun(static function () use ($rows, $headers): void {
+      Prompty::table($rows, $headers);
+    }, '', ['plain' => TRUE]);
 
     $this->assertSame($expected, $r['output']);
   }
@@ -397,7 +401,7 @@ final class PromptyPlainTest extends PromptyTestCase {
    *   Its arguments after the label.
    * @param string $lines
    *   The lines typed.
-   * @param array<string, mixed> $config
+   * @param array $config
    *   The options to configure.
    *
    * @return array{result: mixed, output: string, raw: string}

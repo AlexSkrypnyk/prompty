@@ -82,7 +82,7 @@ class PromptyTable extends PromptyFrame {
   /**
    * Renders the rows as sentences, with the header before each cell.
    *
-   * @param non-empty-list<array{cells: list<string>|null, text: string, base: string}> $items
+   * @param list<array{cells: list<string>|null, text: string, base: string}> $items
    *   The cell rows and section rows of the table.
    * @param bool $has_headers
    *   Whether the first item holds the headers.

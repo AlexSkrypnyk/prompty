@@ -94,15 +94,12 @@ class PromptyKeyReader {
     $stream = $this->runtime->input() ?? STDIN;
     $line = '';
 
-    while (($byte = $this->readByte($stream)) !== '' && $byte !== "\n") {
-      if ($byte === "\x03") {
-        return NULL;
-      }
-
+    do {
+      $byte = $this->readByte($stream);
       $line .= $byte;
-    }
+    } while (!in_array($byte, ['', "\n", "\x03"], TRUE));
 
-    return $byte === '' && $line === '' ? NULL : preg_replace('/\r$/D', '', $line);
+    return $line === '' || $byte === "\x03" ? NULL : preg_replace('/\r?\n$|\r$/D', '', $line);
   }
 
   /**
