@@ -4,7 +4,7 @@
  * @file
  * Playground - the bundles of a release, compared.
  *
- * Asks which bundles in build/ to try, then runs 09-bundles-questions.php with
+ * Asks which bundles in dist/ to try, then runs 09-bundles-questions.php with
  * each one. 'composer build' writes the bundles.
  */
 
@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 use AlexSkrypnyk\Prompty\Prompty;
 
-$dir = __DIR__ . '/../build';
+$dir = __DIR__ . '/../dist';
 $bundles = [];
 
 foreach (glob($dir . '/Prompty*.php') ?: [] as $path) {
@@ -27,7 +27,7 @@ foreach (glob($dir . '/Prompty*.php') ?: [] as $path) {
 }
 
 if ($bundles === []) {
-  fwrite(STDERR, 'build/ holds no bundles. Run "composer build" first.' . PHP_EOL);
+  fwrite(STDERR, 'dist/ holds no bundles. Run "composer build" first.' . PHP_EOL);
   exit(1);
 }
 

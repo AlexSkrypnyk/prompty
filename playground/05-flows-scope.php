@@ -25,7 +25,7 @@
 
 declare(strict_types=1);
 
-require __DIR__ . '/../build/Prompty.php';
+require __DIR__ . '/../dist/Prompty.php';
 
 use AlexSkrypnyk\Prompty\Prompty;
 

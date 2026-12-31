@@ -17,8 +17,8 @@
  * php scripts/build-release.php [<directory> [<class file>]]
  * @endcode
  *
- * The class file defaults to build/Prompty.php in the project. The directory
- * defaults to build/, where every file but the class file is removed first. Any
+ * The class file defaults to dist/Prompty.php in the project. The directory
+ * defaults to dist/, where every file but the class file is removed first. Any
  * other directory must be empty or not exist.
  */
 

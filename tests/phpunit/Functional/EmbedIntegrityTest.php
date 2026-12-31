@@ -86,7 +86,7 @@ final class EmbedIntegrityTest extends EmbedTestCase {
 
     $this->runEmbed('--source', $source, '--payload', self::$tmp . '/Kitchen.min.payload');
 
-    $this->processRun('php', [self::$root . '/build/embed.php', '--compact', '--source', $source, '--payload', self::$tmp . '/Kitchen.compact.payload']);
+    $this->processRun('php', [self::$root . '/dist/embed.php', '--compact', '--source', $source, '--payload', self::$tmp . '/Kitchen.compact.payload']);
     $this->assertProcessFailed();
     $this->assertProcessErrorOutputContains($expected_error);
     $this->assertFileDoesNotExist(self::$tmp . '/Kitchen.compact.payload');
@@ -165,7 +165,7 @@ final class EmbedIntegrityTest extends EmbedTestCase {
   public function testMarkerAttributes(string $source, string $expected_version): void {
     $target = $this->prepareTarget();
     $source_path = match ($source) {
-      'repository' => self::$root . '/build/Prompty.php',
+      'repository' => self::$root . '/dist/Prompty.php',
       'released' => $this->copyReleasedSource(),
       'no constant' => $this->copySourceWithoutVersion(),
       default => self::$root . '/' . self::FIXTURE . '.php',
@@ -179,7 +179,7 @@ final class EmbedIntegrityTest extends EmbedTestCase {
     $this->assertSame($expected_version, $marker['version']);
     $this->assertSame('min', $marker['mode']);
     $this->assertSame(hash('sha256', $this->readRegion($target)), $marker['sha256']);
-    $this->assertSame(hash_file('sha256', self::$root . '/build/embed.php'), $marker['embedder']);
+    $this->assertSame(hash_file('sha256', self::$root . '/dist/embed.php'), $marker['embedder']);
   }
 
   public static function dataProviderMarkerAttributes(): \Iterator {
@@ -239,7 +239,7 @@ final class EmbedIntegrityTest extends EmbedTestCase {
     $this->runEmbed('--no-verify', '--source', $source, $target);
 
     $source_sum = hash_file('sha256', $source);
-    $embedder_sum = hash_file('sha256', self::$root . '/build/embed.php');
+    $embedder_sum = hash_file('sha256', self::$root . '/dist/embed.php');
     $this->assertIsString($source_sum);
     $this->assertIsString($embedder_sum);
 
@@ -302,7 +302,7 @@ final class EmbedIntegrityTest extends EmbedTestCase {
 
     $source_arg = $mutation === 'missing class file' ? self::$tmp . '/missing/Prompty.php' : $source;
     $script_arg = $mutation === 'missing script' ? self::$tmp . '/missing.php' : $target;
-    $this->processRun('php', array_merge([self::$root . '/build/embed.php', '--check', $script_arg], $has_sums ? ['--sums', $sums, '--source', $source_arg] : []));
+    $this->processRun('php', array_merge([self::$root . '/dist/embed.php', '--check', $script_arg], $has_sums ? ['--sums', $sums, '--source', $source_arg] : []));
 
     $output = $this->processGet()->getOutput() . $this->processGet()->getErrorOutput();
     $this->assertSame($expected_exit, $this->processGet()->getExitCode(), $output);
@@ -515,7 +515,7 @@ final class EmbedIntegrityTest extends EmbedTestCase {
    *   Combined stdout+stderr output.
    */
   protected function runEmbedOutsideRepository(string ...$args): string {
-    $this->processRun('php', array_merge([self::$root . '/build/embed.php'], $args), [], ['GIT_CEILING_DIRECTORIES' => dirname(self::$tmp)]);
+    $this->processRun('php', array_merge([self::$root . '/dist/embed.php'], $args), [], ['GIT_CEILING_DIRECTORIES' => dirname(self::$tmp)]);
     $this->assertProcessSuccessful();
 
     return $this->processGet()->getOutput() . $this->processGet()->getErrorOutput();
@@ -523,7 +523,7 @@ final class EmbedIntegrityTest extends EmbedTestCase {
 
   protected function copySourceWithoutVersion(): string {
     $path = self::$tmp . '/Prompty.no-version.php';
-    $content = str_replace("  public const string VERSION = '__PROMPTY_VERSION__';\n", '', $this->readFile(self::$root . '/build/Prompty.php'));
+    $content = str_replace("  public const string VERSION = '__PROMPTY_VERSION__';\n", '', $this->readFile(self::$root . '/dist/Prompty.php'));
     $this->assertStringNotContainsString(' VERSION =', $content);
     file_put_contents($path, $content);
 

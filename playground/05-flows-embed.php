@@ -23,7 +23,7 @@ declare(strict_types=1);
 // @embed-start
 // The import sits inside the markers together with the require. The embedded
 // class is emitted without a namespace, so both lines must be removed.
-require_once __DIR__ . '/../build/Prompty.php';
+require_once __DIR__ . '/../dist/Prompty.php';
 use AlexSkrypnyk\Prompty\Prompty;
 // @embed-end
 // phpcs:enable

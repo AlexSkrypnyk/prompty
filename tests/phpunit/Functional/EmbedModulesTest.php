@@ -386,7 +386,7 @@ final class EmbedModulesTest extends EmbedTestCase {
     $source = $this->copyReleasedSource();
     $target = $this->prepareTarget('install.php');
     $sums = self::$tmp . '/SHA256SUMS';
-    file_put_contents($sums, sprintf("%s  Prompty.php\n%s  embed.php\n", hash_file('sha256', $source), hash_file('sha256', self::$root . '/build/embed.php')));
+    file_put_contents($sums, sprintf("%s  Prompty.php\n%s  embed.php\n", hash_file('sha256', $source), hash_file('sha256', self::$root . '/dist/embed.php')));
     $this->runEmbed(...$this->withMode($is_compact, ['--no-verify', '--source', $source, ...$flags, $target]));
 
     $output = $this->runEmbedWithOutput('--check', $target, '--sums', $sums, '--source', $source);
@@ -594,7 +594,7 @@ final class EmbedModulesTest extends EmbedTestCase {
    * Run embed.php and assert that it fails with an error.
    */
   protected function assertEmbedFails(string $expected, string ...$args): void {
-    $this->processRun('php', [self::$root . '/build/embed.php', ...$args]);
+    $this->processRun('php', [self::$root . '/dist/embed.php', ...$args]);
     $this->assertProcessFailed();
     $this->assertStringContainsString($expected, $this->processGet()->getOutput() . $this->processGet()->getErrorOutput());
   }

@@ -54,12 +54,12 @@ HEADER;
   protected const string SOURCE_SUMMARY = 'The static API of the library.';
 
   /**
-   * Whether this process has built the files in build/.
+   * Whether this process has built the files in dist/.
    */
   protected static bool $isBuilt = FALSE;
 
   /**
-   * Build the files in build/, once per process.
+   * Build the files in dist/, once per process.
    *
    * Git ignores them, so the ones left by an earlier build can be stale.
    */
@@ -76,7 +76,7 @@ HEADER;
     exec(sprintf('php %s 2>&1', escapeshellarg($root . '/scripts/build.php')), $output, $exit);
 
     if ($exit !== 0) {
-      throw new \RuntimeException('Could not build the files in build/: ' . implode(PHP_EOL, $output));
+      throw new \RuntimeException('Could not build the files in dist/: ' . implode(PHP_EOL, $output));
     }
 
     self::$isBuilt = TRUE;

@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 // phpcs:disable
 // @embed-start
-require_once __DIR__ . '/../build/Prompty.php';
+require_once __DIR__ . '/../dist/Prompty.php';
 use AlexSkrypnyk\Prompty\Prompty;
 // @embed-end
 // phpcs:enable

@@ -5,10 +5,10 @@
  * Playground - 1 order asked with any bundle.
  *
  * Takes the path of the class file to load, and loads
- * build/Prompty.php without one:
+ * dist/Prompty.php without one:
  *
  * @code
- * php playground/09-bundles-questions.php build/Prompty.slim.min.php
+ * php playground/09-bundles-questions.php dist/Prompty.slim.min.php
  * @endcode
  *
  * Every bundle runs the same calls. Prompty::has() guards the calls to a module
@@ -19,7 +19,7 @@ declare(strict_types=1);
 
 use AlexSkrypnyk\Prompty\Prompty;
 
-require $argv[1] ?? __DIR__ . '/../build/Prompty.php';
+require $argv[1] ?? __DIR__ . '/../dist/Prompty.php';
 
 Prompty::configure(legend: TRUE);
 

@@ -5,7 +5,7 @@
 Prompty is a zero-dependency, single-file PHP CLI prompt library.
 Namespace: `AlexSkrypnyk\Prompty`. Key files: `Prompty.php` (the static API),
 `src/` (every other class, 1 declaration per file, in 1 folder per module),
-`build/Prompty.php` (the single file consumers download from a release,
+`dist/Prompty.php` (the single file consumers download from a release,
 assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
 
 `main` holds 2.x. The `1.x` branch gets security fixes only, until
@@ -257,7 +257,7 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
 
 The root `Prompty.php` is source: edit and commit it. It needs the classes in
 `src/`, so never tell a consumer to fetch it from the repository. The assembled
-file is `build/Prompty.php`, a git-ignored output of `composer build`: never
+file is `dist/Prompty.php`, a git-ignored output of `composer build`: never
 edit it. `release.yml` builds it from the source at the tag.
 `scripts/build.php` joins `Prompty.php` and every file in `src/`: `Prompty.php`
 first, then the others by path, with each class after the class it extends. It
@@ -276,26 +276,26 @@ the `Prompty` docblock with it, and fails when it can't. Never add either to
 the source: the Composer package has `LICENSE`. Never pass a source file to
 `embed.php --source`, because it holds 1 class and no notice.
 
-`composer build` also writes every other release file to `build/`, through
+`composer build` also writes every other release file to `dist/`, through
 `scripts/build-release.php`, which first removes every file there but
 `Prompty.php`. The release workflow publishes from there. A call of
 `scripts/build.php` with paths, or with `--edition` or `--modules`, leaves
-`build/` alone. `--version` is the only way to imprint a version.
+`dist/` alone. `--version` is the only way to imprint a version.
 
 Each class file and payload has a `// Bundle:` line with its version, edition,
 modules and rebuild command. `embed_bundle_line()` in `embed.php` is the only
 code that writes it, from the class file, the modules and the mode alone, so
 `embed.php --check` can rebuild it. A class file without the line gets none.
 
-The files in `build/` can be stale, so whatever loads them rebuilds them first:
+The files in `dist/` can be stale, so whatever loads them rebuilds them first:
 `composer lint`, `FunctionalTestCase::setUpBeforeClass()` and
 `scripts/update-assets.php`. Run `composer build` yourself before
-`build/embed.php`, `build/starter.php`, a playground script or
+`dist/embed.php`, `dist/starter.php`, a playground script or
 `update-assets.php --record`. Extend `FunctionalTestCase` in a test that loads
-a file in `build/`.
+a file in `dist/`.
 
 `embed.php` and `starter.php` load the `Prompty.php` beside them, so in the
-repository run only their copies in `build/`. The root copies would load the
+repository run only their copies in `dist/`. The root copies would load the
 root `Prompty.php`, which doesn't work without `src/`.
 
 `composer build -- --edition=<name>` or `-- --modules=<list>` builds some of the
@@ -331,12 +331,12 @@ request.
 
 Composer autoloads the root `Prompty.php` and `src/`, and unit tests, coverage
 and linting use them. The playground, the functional tests and their fixtures,
-and the release use the files in `build/`. The classmap leaves `build/` out,
+and the release use the files in `dist/`. The classmap leaves `dist/` out,
 because it declares the same classes.
 
 `.gitattributes` is an allowlist: `/* export-ignore` leaves every root path out
 of the Composer package and source archives, and a `-export-ignore` line keeps 1.
-The package has no `build/`, so never add `starter.php` or `playground/`, which
+The package has no `dist/`, so never add `starter.php` or `playground/`, which
 need the assembled file. It has `embed.php`, because the ZIP file that GitHub
 offers is the same archive. `embed.php` rejects the root `Prompty.php`, and its
 error says where to download the assembled one. `PackageTest` checks the exact
@@ -355,7 +355,7 @@ recording types, edit its file in `scripts/recorder/sessions/`.
 `playground/` holds runnable demos named `NN-topic-name.php`, numbered in
 the order of the pages in `docs/`: `01`-`02` widgets, `03` notes, tables and boxes, `04` tasks,
 `05` flows, `06` answer sources, validation and transforms, `07` long lists
-and the legend, `08` configuration, `09` the bundles in `build/`. Related demos
+and the legend, `08` configuration, `09` the bundles in `dist/`. Related demos
 share 1 script whose sections run top to bottom; a script never branches on a
 flag to pick what it shows. `CONTRIBUTING.md` lists what each one shows and
 which accept `--no-unicode` / `--no-ansi`.
@@ -400,7 +400,7 @@ if a demo needs a concept it does not cover, add it there first.
 ## Commands
 
 ```bash
-composer build         # Assemble build/Prompty.php, and the other release files in build/
+composer build         # Assemble dist/Prompty.php, and the other release files in dist/
 composer lint          # Build + PHPCS + PHPStan + Rector dry-run + embed check
 composer lint-fix      # Rector + PHPCBF
 composer test          # PHPUnit (no coverage)
@@ -429,7 +429,7 @@ composer reset         # rm vendor/, composer.lock
 - PHPUnit 12: `#[CoversClass()]`, `#[DataProvider()]`
 - Unit tests in `tests/phpunit/Unit/Prompty/`
 - Tag each unit test class with the modules it calls, `#[Group('module:<name>')]`, and a method that needs more than its class. `module:base` marks a test that calls no module, `source` one that reads the source files. `composer test-builds` skips the groups a build leaves out, through `tests/phpunit/bootstrap-build.php`. A data row that needs 1 more module than its test goes inside `if (Prompty::has('<name>'))` in the provider
-- Functional tests in `tests/phpunit/Functional/` - these run `scripts/build.php`, `build/embed.php`, `build/starter.php` and the scripts in `tests/phpunit/Fixtures/` in real subprocesses, the fixtures in a pseudo-terminal
+- Functional tests in `tests/phpunit/Functional/` - these run `scripts/build.php`, `dist/embed.php`, `dist/starter.php` and the scripts in `tests/phpunit/Fixtures/` in real subprocesses, the fixtures in a pseudo-terminal
 - Autoload: classmap (no PSR-4)
 
 ## Releasing

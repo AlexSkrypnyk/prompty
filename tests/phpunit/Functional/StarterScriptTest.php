@@ -22,7 +22,7 @@ final class StarterScriptTest extends FunctionalTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $this->starterScript = self::$root . '/build/starter.php';
+    $this->starterScript = self::$root . '/dist/starter.php';
   }
 
   public function testStarterFlowCompletes(): void {

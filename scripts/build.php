@@ -20,7 +20,7 @@
  * command that builds it again. embed.php writes the line of every file it
  * derives from this one.
  *
- * Without paths, a build with every module goes to build/Prompty.php, and
+ * Without paths, a build with every module goes to dist/Prompty.php, and
  * scripts/build-release.php then writes the other files of a release beside it.
  * A build that --edition or --modules names goes to
  * .artifacts/build/<name>/Prompty.php, where <name> is the edition, or 'custom'

@@ -62,7 +62,7 @@ abstract class EmbedTestCase extends FunctionalTestCase {
    *   Combined stdout+stderr output.
    */
   protected function runEmbedWithOutput(string ...$args): string {
-    $this->processRun('php', array_merge([self::$root . '/build/embed.php'], $args));
+    $this->processRun('php', array_merge([self::$root . '/dist/embed.php'], $args));
     $this->assertProcessSuccessful();
 
     return $this->processGet()->getOutput() . $this->processGet()->getErrorOutput();
@@ -75,7 +75,7 @@ abstract class EmbedTestCase extends FunctionalTestCase {
 
   protected function copyPromptySource(): string {
     $path = self::$tmp . '/Prompty.php';
-    copy(self::$root . '/build/Prompty.php', $path);
+    copy(self::$root . '/dist/Prompty.php', $path);
 
     return $path;
   }
@@ -84,7 +84,7 @@ abstract class EmbedTestCase extends FunctionalTestCase {
    * Copy Prompty.php with the version token replaced, as a release does.
    */
   protected function copyReleasedSource(string $version = '1.2.3'): string {
-    $content = file_get_contents(self::$root . '/build/Prompty.php');
+    $content = file_get_contents(self::$root . '/dist/Prompty.php');
     $this->assertIsString($content);
 
     $path = self::$tmp . '/released/Prompty.php';

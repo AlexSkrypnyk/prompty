@@ -68,14 +68,14 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->copyScripts($project_dir);
     rename($this->sourceDir . '/src', $project_dir . '/src');
     rename($this->sourceDir . '/Prompty.php', $project_dir . '/Prompty.php');
-    mkdir($project_dir . '/build');
-    file_put_contents($project_dir . '/build/Prompty.php', "<?php\n// Stale.\n");
+    mkdir($project_dir . '/dist');
+    file_put_contents($project_dir . '/dist/Prompty.php', "<?php\n// Stale.\n");
 
     $this->processRun('php', [$project_dir . '/scripts/build.php']);
 
     $this->assertProcessSuccessful();
-    $this->assertFileEquals($this->output, $project_dir . '/build/Prompty.php');
-    $this->assertSame([], glob($project_dir . '/build/Prompty.php.*'));
+    $this->assertFileEquals($this->output, $project_dir . '/dist/Prompty.php');
+    $this->assertSame([], glob($project_dir . '/dist/Prompty.php.*'));
     $this->assertFileEquals(self::$root . '/Prompty.php', $project_dir . '/Prompty.php');
   }
 
@@ -153,7 +153,7 @@ final class BuildScriptTest extends FunctionalTestCase {
     $this->runBuild($source_dir, $this->output);
 
     $this->assertProcessSuccessful();
-    $this->assertFileEquals(self::$root . '/build/Prompty.php', $this->output);
+    $this->assertFileEquals(self::$root . '/dist/Prompty.php', $this->output);
   }
 
   /**

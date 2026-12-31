@@ -25,7 +25,7 @@ The project's commands run through Composer:
 
 | Command                     | What it does                                          |
 |-----------------------------|-------------------------------------------------------|
-| `composer build`            | Assembles `build/Prompty.php`, and writes the other release files to `build/`.   |
+| `composer build`            | Assembles `dist/Prompty.php`, and writes the other release files to `dist/`.     |
 | `composer lint`             | Runs `composer build`, then runs PHPCS, PHPStan, Rector in dry-run mode and the embedded playground demos check. |
 | `composer lint-fix`         | Rector, then PHPCBF. Fixes what can be fixed.          |
 | `composer test`             | PHPUnit without coverage.                              |
@@ -59,7 +59,7 @@ Consumers get the library as 1 file with no dependencies, by design. A change th
 
 ## Library source
 
-The source is `Prompty.php` in the root and the files in `src/`, with 1 class or interface per file. `Prompty.php` is the main class, and every other file is in the folder of its module. 4 more folders hold what the modules share. `src/Core/` has the configuration and the objects that hold it. `src/Terminal/` has raw mode and output, `src/Text/` has wrapping and styling, and `src/Display/` has the classes that render rows. The build reads every folder in `src/`, so it accepts a file in any of them. All the files share 1 namespace. Start the name of every class and interface with `Prompty`, and give its file the same name. `embed.php` removes the namespace, so the prefix keeps the names apart from the ones in a consumer's script. The build rejects any other name. `composer build` assembles them into `build/Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from the source at the tag. The root `Prompty.php` doesn't work without `src/`.
+The source is `Prompty.php` in the root and the files in `src/`, with 1 class or interface per file. `Prompty.php` is the main class, and every other file is in the folder of its module. 4 more folders hold what the modules share. `src/Core/` has the configuration and the objects that hold it. `src/Terminal/` has raw mode and output, `src/Text/` has wrapping and styling, and `src/Display/` has the classes that render rows. The build reads every folder in `src/`, so it accepts a file in any of them. All the files share 1 namespace. Start the name of every class and interface with `Prompty`, and give its file the same name. `embed.php` removes the namespace, so the prefix keeps the names apart from the ones in a consumer's script. The build rejects any other name. `composer build` assembles the source into `dist/Prompty.php`, which is git-ignored. Consumers download the copy that the release workflow builds from the source at the tag. The root `Prompty.php` doesn't work without `src/`.
 
 The source files hold no license notice, because the Composer package includes `LICENSE`. The files that people embed or download open with a header: the title of the library and the notice. `scripts/build.php` replaces the summary of the `Prompty` docblock with that header, and `embed.php` keeps it. To change the text, edit `FILE_HEADER` in `scripts/build.php`. Keep the summary in the root `Prompty.php` on 1 line, or the build fails.
 
@@ -109,17 +109,17 @@ To change the library:
    composer dump-autoload
    ```
 
-3. Assemble `build/Prompty.php`:
+3. Assemble `dist/Prompty.php`:
 
    ```bash
    composer build
    ```
 
-4. Commit your change to `Prompty.php` and `src/`. Git ignores `build/`.
+4. Commit your change to `Prompty.php` and `src/`. Git ignores `dist/`.
 
 ### The release files
 
-`composer build` also writes the files of a release to `build/`, which is git-ignored: each edition with its minified copies and payloads, `embed.php`, `starter.php`, `PromptyTestTrait.php` and `SHA256SUMS`. The release workflow runs the same script and publishes the files from `build/`. Each build replaces every file in the directory.
+`composer build` also writes the files of a release to `dist/`, which is git-ignored: each edition with its minified copies and payloads, `embed.php`, `starter.php`, `PromptyTestTrait.php` and `SHA256SUMS`. The release workflow runs the same script and publishes the files from `dist/`. Each build replaces every file in the directory.
 
 A local build reports the version `development`. To build the files of a version, check out its tag and pass the version:
 
@@ -127,7 +127,7 @@ A local build reports the version `development`. To build the files of a version
 composer build -- --version=2.0.0
 ```
 
-Every class file and payload has a `// Bundle:` line that names its version, edition, modules and the command that builds it again. `scripts/build.php` writes the line into `build/Prompty.php`, and `embed.php` writes it into every file it derives from that file. To compare the bundles on screen, run [`playground/09-bundles.php`](playground/09-bundles.php).
+Every class file and payload has a `// Bundle:` line that names its version, edition, modules and the command that builds it again. `scripts/build.php` writes the line into `dist/Prompty.php`, and `embed.php` writes it into every file it derives from that file. To compare the bundles on screen, run [`playground/09-bundles.php`](playground/09-bundles.php).
 
 ### Editions and other builds
 
@@ -138,13 +138,13 @@ composer build -- --edition=slim
 composer build -- --modules=input,text,pause
 ```
 
-Composer drops an option that comes before `--` without a message, and `composer build` then builds every module. These builds go to `.artifacts/build/slim/Prompty.php` and `.artifacts/build/custom/Prompty.php`, which are git-ignored. To write elsewhere, add the directory that holds `Prompty.php` and `src/`, and an output path. None of these builds change `build/`.
+Composer drops an option that comes before `--` without a message, and `composer build` then builds every module. These builds go to `.artifacts/build/slim/Prompty.php` and `.artifacts/build/custom/Prompty.php`, which are git-ignored. To write elsewhere, add the directory that holds `Prompty.php` and `src/`, and an output path. None of these builds change `dist/`.
 
 The functions that resolve modules are in `embed.php`, because it ships as 1 file. `scripts/build.php` loads them from there, so a build and an embed of the same modules hold the same code. The editions are in the `EMBED_EDITIONS` constant of `embed.php`.
 
-Unit tests load the root `Prompty.php` and `src/`. The functional tests and the playground load `build/Prompty.php`. `composer lint` and the functional tests build it again on each run, so they never use an old copy. Before you run a playground script yourself, run `composer build`.
+Unit tests load the root `Prompty.php` and `src/`. The functional tests and the playground load `dist/Prompty.php`. `composer lint` and the functional tests build it again on each run, so they never use an old copy. Before you run a playground script yourself, run `composer build`.
 
-`embed.php` and `starter.php` load the `Prompty.php` beside them. In a clone, run `build/embed.php` and `build/starter.php`, because the root `Prompty.php` holds only 1 class of the library.
+`embed.php` and `starter.php` load the `Prompty.php` beside them. In a clone, run `dist/embed.php` and `dist/starter.php`, because the root `Prompty.php` holds only 1 class of the library.
 
 ## Tests
 
@@ -152,7 +152,7 @@ The tests and their fixtures live in 3 directories:
 
 ```text
 tests/phpunit/Unit/Prompty/   Unit tests, driven through PromptyTestTrait.
-tests/phpunit/Functional/     Runs build.php, the files in build/ and fixtures as subprocesses.
+tests/phpunit/Functional/     Runs build.php, the files in dist/ and fixtures as subprocesses.
 tests/phpunit/Fixtures/       Scripts the functional tests run.
 ```
 
@@ -215,7 +215,7 @@ The [`playground/`](playground) directory holds runnable demos. Each filename st
 | `06-answers-control-chars.php` | What a control character in a value draws as.                                              |
 | `07-display.php`               | Long lists shown a few options at a time, then the key legend under each widget.           |
 | `08-config.php`                | What `configure()` accepts, how a flow adds to it, what it turns down.                     |
-| `09-bundles.php`               | The bundles in `build/`: pick some, and answer the same questions in each one.             |
+| `09-bundles.php`               | The bundles in `dist/`: pick some, and answer the same questions in each one.              |
 | `09-bundles-questions.php`     | 1 order with 3 questions, a task and a table, asked with any class file.                   |
 
 To run a demo on the current source:
@@ -228,7 +228,7 @@ php playground/05-flows-nested.php
 To try 1 bundle, pass its path to `09-bundles-questions.php`. The output shows what the bundle leaves out, such as the task and the table in `slim`:
 
 ```bash
-php playground/09-bundles-questions.php build/Prompty.slim.min.php
+php playground/09-bundles-questions.php dist/Prompty.slim.min.php
 ```
 
 Every demo except the `09-bundles` pair accepts `--no-unicode` and `--no-ansi` to force a display mode:
@@ -247,7 +247,7 @@ Consumer scripts run an embedded copy of Prompty, so that copy has to keep worki
 
 ```bash
 composer build
-php build/embed.php --no-verify \
+php dist/embed.php --no-verify \
   playground/05-flows-embed.php playground/05-flows-embed.dist.php
 php playground/05-flows-embed.php
 cp playground/05-flows-embed.dist.php ~/order.php
@@ -291,7 +291,7 @@ The SVGs under `scripts/assets/` are recorded from the playground scripts. Regen
 php scripts/update-assets.php
 ```
 
-The command builds the files in `build/`, then records 11 scripts in 4 flag variants each, plus the embedded copy of the flow. It runs a few recordings at a time. To record 1 asset again, run `composer build` and pass the asset's filename without `.svg`:
+The command builds the files in `dist/`, then records 11 scripts in 4 flag variants each, plus the embedded copy of the flow. It runs a few recordings at a time. To record 1 asset again, run `composer build` and pass the asset's filename without `.svg`:
 
 ```bash
 composer build

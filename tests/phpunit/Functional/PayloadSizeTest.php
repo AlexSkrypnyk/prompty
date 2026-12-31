@@ -33,9 +33,9 @@ final class PayloadSizeTest extends EmbedTestCase {
    */
   #[DataProvider('dataProviderPayloadCeiling')]
   public function testPayloadCeiling(string $edition, string $mode): void {
-    $this->assertWithinCeiling($edition, $mode, self::$root . '/build/Prompty.php');
+    $this->assertWithinCeiling($edition, $mode, self::$root . '/dist/Prompty.php');
 
-    $room = self::CEILINGS[$edition][$mode] - $this->measure($edition, $mode, self::$root . '/build/Prompty.php');
+    $room = self::CEILINGS[$edition][$mode] - $this->measure($edition, $mode, self::$root . '/dist/Prompty.php');
 
     $this->assertWithinCeiling($edition, $mode, $this->padSource($room));
 
@@ -53,7 +53,7 @@ final class PayloadSizeTest extends EmbedTestCase {
   }
 
   public function testEveryEditionHasCeilings(): void {
-    $this->processRun('php', ['-r', 'define("EMBED_LIBRARY", TRUE); require $argv[1]; echo implode(",", [EMBED_FULL_EDITION, ...array_keys(EMBED_EDITIONS)]);', self::$root . '/build/embed.php']);
+    $this->processRun('php', ['-r', 'define("EMBED_LIBRARY", TRUE); require $argv[1]; echo implode(",", [EMBED_FULL_EDITION, ...array_keys(EMBED_EDITIONS)]);', self::$root . '/dist/embed.php']);
     $this->assertProcessSuccessful();
 
     $this->assertSame(array_keys(self::CEILINGS), explode(',', $this->processGet()->getOutput()));
