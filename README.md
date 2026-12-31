@@ -35,6 +35,7 @@ Prompty asks questions in the terminal for PHP command-line scripts, from a sing
 - 🔀 [**Flows**](docs/flows.md) - wizards with nested conditional steps, step numbers, sections and step back
 - 🌍 [**Answers**](docs/answers.md) - answers from environment variables, script values or defaults for CI, transformed and validated
 - ⚙️ [**Configuration**](docs/configuration.md) - Unicode or ASCII, colors, labels, symbols, a key legend and the output target
+- ♿ [**Plain mode**](docs/plain-mode.md) - questions answered line by line, for screen readers and basic terminals
 - 🚀 [**Embedding**](docs/embedding.md) - a script that ships as 1 file, with only the modules it uses
 - 🧪 [**Test harness**](docs/testing.md) - a PHPUnit trait that types keystrokes and captures output
 
@@ -110,7 +111,7 @@ The [documentation index](docs/README.md) lists every page by task:
 
 - **Get Prompty**: [Install](docs/installation.md), [Upgrade from 1.x](UPGRADING.md)
 - **Build a script**: [Widgets](docs/widgets.md), [Output](docs/output.md), [Flows](docs/flows.md), [Answers](docs/answers.md)
-- **Adjust and look up**: [Configuration](docs/configuration.md), [Display](docs/display.md), [Methods](docs/methods.md)
+- **Adjust and look up**: [Configuration](docs/configuration.md), [Display](docs/display.md), [Plain mode](docs/plain-mode.md), [Methods](docs/methods.md)
 - **Ship and test**: [Embed](docs/embedding.md), [Verify](docs/verifying.md), [Test](docs/testing.md)
 
 ## Contributing

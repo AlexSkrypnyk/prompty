@@ -223,6 +223,7 @@ The [`playground/`](playground) directory holds runnable demos. Each filename st
 | `06-answers-timeout.php`       | Prompts that count down and take their default, alone and in a flow.                       |
 | `06-answers-control-chars.php` | What a control character in a value draws as.                                              |
 | `07-display.php`               | Long lists that scroll, have headings or filter as you type, then the key legend.          |
+| `07-display-plain.php`         | Every widget, a note, a table and a flow in plain mode.                                    |
 | `08-config.php`                | What `configure()` accepts, how a flow adds to it, what it turns down.                     |
 | `09-bundles.php`               | The bundles in `dist/`: pick some, and answer the same questions in each one.              |
 | `09-bundles-questions.php`     | 1 order with 3 questions, a task and a table, asked with any class file.                   |
