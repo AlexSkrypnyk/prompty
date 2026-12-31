@@ -276,7 +276,7 @@ final class EmbedScriptTest extends EmbedTestCase {
 
     $this->assertStringContainsString(PHP_EOL . 'Sizes:' . PHP_EOL, $output);
     $this->assertStatsRow($output, 'Target script before', $before, $target);
-    $this->assertStatsRow($output, 'Prompty source', $source, self::$root . '/dist/Prompty.php');
+    $this->assertStatsRow($output, 'Prompty source', $source, self::$root . DIRECTORY_SEPARATOR . 'dist/Prompty.php');
     $this->assertStatsRow($output, 'Prompty embeddable', $payload, $payload_file . ' ' . $this->payloadNote($payload, $source));
     $this->assertStatsRow($output, 'Target script after', $after, $target . ' (+' . number_format(strlen($after) - strlen($before)) . ' bytes)');
   }
@@ -305,7 +305,7 @@ final class EmbedScriptTest extends EmbedTestCase {
     $output = $this->runEmbedWithOutput($flag, $path);
 
     $written = $this->readFile($path);
-    $this->assertStatsRow($output, 'Prompty source', $source, self::$root . '/dist/Prompty.php');
+    $this->assertStatsRow($output, 'Prompty source', $source, self::$root . DIRECTORY_SEPARATOR . 'dist/Prompty.php');
     $this->assertStatsRow($output, $label, $written, $path . ($flag === '--payload' ? ' ' . $this->payloadNote($written, $source) : ''));
     $this->assertStringNotContainsString('Target script', $output);
   }
