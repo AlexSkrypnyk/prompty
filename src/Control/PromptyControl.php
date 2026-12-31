@@ -244,6 +244,8 @@ abstract class PromptyControl {
    * @param string $text
    *   The text as the editor saved it. Only a control that sets $editor
    *   receives one.
+   *
+   * @codeCoverageIgnore
    */
   protected function replaceInput(#[\SensitiveParameter] string $text): void {
   }
@@ -509,6 +511,11 @@ abstract class PromptyControl {
         }
       }
       elseif ($key === PromptyEditor::KEY && $this->editor?->isAvailable()) {
+        // The editor would run the rest of a paste as its commands.
+        if ($this->reader->isKeyPending()) {
+          continue;
+        }
+
         $this->runtime->output->clearRows($rows);
         $rows = 0;
         $input = $this->displayInput();

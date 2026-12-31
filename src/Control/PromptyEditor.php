@@ -60,9 +60,11 @@ class PromptyEditor {
     // which exit() and a fatal error also do.
     $file = @tmpfile();
 
+    // @codeCoverageIgnoreStart
     if ($file === FALSE) {
       return NULL;
     }
+    // @codeCoverageIgnoreEnd
 
     $path = stream_get_meta_data($file)['uri'] ?? '';
 

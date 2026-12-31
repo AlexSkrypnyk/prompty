@@ -303,8 +303,7 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   ```
   label, [options], default, [placeholder], description, [hints], [disabled],
   [scroll], [filter], [rows], [editor], [order], [min], [max], [step],
-  [cancel_on_no],
-  help, discovered, transform, required, validate, timeout
+  [cancel_on_no], help, discovered, transform, required, validate, timeout
   ```
 
   Bracketed parameters appear only where they apply: `options` and `scroll`

@@ -21,6 +21,21 @@ final class FlowTerminalTest extends FunctionalTestCase {
   protected const string FIXTURE = '/tests/phpunit/Fixtures/flow-terminal.php';
 
   /**
+   * What the script writes once the terminal is in raw mode after an editor.
+   */
+  protected const string EDITOR_CLOSED = "\033[?25l\r\033[J";
+
+  /**
+   * The editor of the environment, restored after each test.
+   */
+  protected string|false $visual = FALSE;
+
+  protected function setUp(): void {
+    parent::setUp();
+    $this->visual = getenv('VISUAL');
+  }
+
+  /**
    * Tests that stepping back leaves the screen of a run straight through.
    *
    * @param string $scenario
@@ -142,7 +157,7 @@ final class FlowTerminalTest extends FunctionalTestCase {
    */
   public function testEditor(): void {
     $this->useEditor('report');
-    $r = $this->runScenario('editor', ["No nuts\x07\x04", self::KEYS['ENTER']]);
+    $r = $this->runScenario('editor', ['Question 1.' => "No nuts\x07", self::EDITOR_CLOSED => "\x04", 'Question 2.' => self::KEYS['ENTER']]);
 
     $line = (string) strtok((string) strstr($r['screen'], 'Answers: '), "\n");
     /** @var array{note: string, send: bool} $answers */
@@ -162,10 +177,22 @@ final class FlowTerminalTest extends FunctionalTestCase {
    */
   public function testEditorScreen(): void {
     $this->useEditor('draw', "Cream\n");
-    $r = $this->runScenario('editor', ["No nuts\x07\x04", self::KEYS['ENTER']]);
+    $r = $this->runScenario('editor', ['Question 1.' => "No nuts\x07", self::EDITOR_CLOSED => "\x04", 'Question 2.' => self::KEYS['ENTER']]);
 
-    $this->assertStringStartsWith("Order book\nPage 1\n+  (1/2) Kitchen note\n|  Cream\n|\n", $r['screen']);
+    $this->assertStringStartsWith("Order book\nPage 1\n+  Kitchen note\n|  Cream\n|\n", $r['screen']);
     $this->assertStringContainsString("Restored: yes\n", $r['screen']);
+  }
+
+  /**
+   * Tests that text pasted without markers never opens the editor.
+   *
+   * The editor would read the rest of the text as its commands.
+   */
+  public function testEditorPaste(): void {
+    $this->useEditor('save', 'Opened');
+    $r = $this->runScenario('editor', ["No\x07 nuts\x04", self::KEYS['ENTER']]);
+
+    $this->assertStringContainsString('Answers: {"note":"No nuts","send":false}' . "\n", $r['screen']);
   }
 
   /**
@@ -189,7 +216,7 @@ final class FlowTerminalTest extends FunctionalTestCase {
   }
 
   protected function tearDown(): void {
-    putenv('VISUAL');
+    putenv($this->visual === FALSE ? 'VISUAL' : 'VISUAL=' . $this->visual);
     parent::tearDown();
   }
 
@@ -198,8 +225,9 @@ final class FlowTerminalTest extends FunctionalTestCase {
    *
    * @param string $scenario
    *   The flow to run.
-   * @param list<string> $keystrokes
-   *   The keys for each question, in the order the questions are asked.
+   * @param array<int|string, string> $keystrokes
+   *   The keys for each question, in the order the questions are asked, or the
+   *   keys after each text that the script prints.
    * @param int $exit_code
    *   The exit code to expect. A fatal error ends the script with 255.
    *
@@ -207,7 +235,7 @@ final class FlowTerminalTest extends FunctionalTestCase {
    *   The raw output, and the rows left on the screen.
    */
   protected function runScenario(string $scenario, array $keystrokes, int $exit_code = 0): array {
-    $ready = array_map(static fn(int $index): string => 'Question ' . ($index + 1) . '.', array_keys($keystrokes));
+    $ready = array_map(static fn(int|string $index): string => is_int($index) ? 'Question ' . ($index + 1) . '.' : $index, array_keys($keystrokes));
     $r = $this->runOnTerminal(self::$root . self::FIXTURE, array_combine($ready, $keystrokes), ['--scenario=' . $scenario]);
 
     $this->assertSame($exit_code, $r['exit_code'], 'Script failed: ' . $r['stderr']);

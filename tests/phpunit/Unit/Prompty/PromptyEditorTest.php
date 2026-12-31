@@ -9,6 +9,7 @@ use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyEditor;
 use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
+use AlexSkrypnyk\Prompty\PromptyKeyReader;
 use AlexSkrypnyk\Prompty\PromptyTextareaBuffer;
 use AlexSkrypnyk\Prompty\PromptyTextareaControl;
 use AlexSkrypnyk\Prompty\PromptyTextControl;
@@ -24,6 +25,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(PromptyEditor::class)]
 #[CoversClass(PromptyFlow::class)]
 #[CoversClass(PromptyInputBuffer::class)]
+#[CoversClass(PromptyKeyReader::class)]
 #[CoversClass(PromptyTextareaBuffer::class)]
 #[CoversClass(PromptyTextareaControl::class)]
 #[CoversClass(PromptyTextControl::class)]
@@ -90,6 +92,7 @@ final class PromptyEditorTest extends PromptyTestCase {
     yield 'failed editor keeps a default' => [self::editor('fail', 'no nuts'), $open . 'x', 'x', ['default' => 'soup']];
     yield 'deleted file' => [self::editor('delete'), 'cream' . $open . '!', 'cream!'];
     yield 'unknown command' => ['exit 127;', 'cream' . $open . '!', 'cream!'];
+    yield 'editor within the timeout' => [self::editor('save', 'no nuts'), $open, 'no nuts', ['timeout' => 5]];
     yield 'transform' => [self::editor('save', 'no nuts'), $open, 'NO NUTS', ['transform' => strtoupper(...)]];
   }
 
@@ -247,6 +250,24 @@ final class PromptyEditorTest extends PromptyTestCase {
   }
 
   /**
+   * Tests that the key opens nothing while more input is waiting.
+   */
+  public function testPendingInput(): void {
+    putenv('VISUAL=' . self::editor('save', 'no nuts'));
+    $this->installKeystrokes(self::KEY_ENTER);
+    $p = $this->getStaticProperty('instance');
+    $this->assertInstanceOf(Prompty::class, $p);
+    $this->promptyRuntime($p)->unread = self::KEY_CTRL_G . 'cream';
+    $result = NULL;
+
+    $this->captureOutput(static function () use (&$result): void {
+      $result = Prompty::text('Kitchen note', editor: TRUE);
+    });
+
+    $this->assertSame('cream', $result);
+  }
+
+  /**
    * Tests that Ctrl+C ends the editor alone, and keeps the script's handler.
    */
   public function testInterrupt(): void {
@@ -287,10 +308,13 @@ final class PromptyEditorTest extends PromptyTestCase {
     $runtime = $this->promptyRuntime($p);
     $this->setProperty($runtime->terminal, 'saved', '');
 
-    $this->assertSame('no nuts', (new PromptyEditor($runtime))->open('cream'));
-    $this->assertSame("\033[?2004l\033[?25h\033[?2004h\033[?25l\r\033[J", $output);
-
-    $this->setProperty($runtime->terminal, 'saved', NULL);
+    try {
+      $this->assertSame('no nuts', (new PromptyEditor($runtime))->open('cream'));
+      $this->assertSame("\033[?2004l\033[?25h\033[?2004h\033[?25l\r\033[J", $output);
+    }
+    finally {
+      $this->setProperty($runtime->terminal, 'saved', NULL);
+    }
   }
 
 }
