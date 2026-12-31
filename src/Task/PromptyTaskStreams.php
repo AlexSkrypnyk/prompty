@@ -202,6 +202,18 @@ class PromptyTaskStreams extends PromptyCapture {
       return TRUE;
     }
 
+    // The paste mode of a flow inside the action has to reach the terminal.
+    // An echo would go into the stream.
+    if ($this->isCapturing() && in_array($chunk, [PromptyTerminal::PASTE_ON, PromptyTerminal::PASTE_OFF], TRUE)) {
+      if ($this->target() !== NULL) {
+        return FALSE;
+      }
+
+      fwrite(STDOUT, $chunk);
+
+      return TRUE;
+    }
+
     // Echoed output reaches the stream through its buffer, so only writes to
     // a stream or callable target are streamed here.
     if ($this->target() === NULL) {

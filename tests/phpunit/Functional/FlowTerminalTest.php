@@ -80,8 +80,8 @@ final class FlowTerminalTest extends FunctionalTestCase {
    * Tests that a flow that ends early gives the terminal back.
    */
   #[DataProvider('dataProviderEndsEarly')]
-  public function testEndsEarly(string $scenario, string $expected): void {
-    $r = $this->runScenario($scenario, ['tart' . self::KEYS['ENTER']]);
+  public function testEndsEarly(string $scenario, string $keystrokes, string $expected, int $exit_code): void {
+    $r = $this->runScenario($scenario, [$keystrokes], $exit_code);
 
     $this->assertStringContainsString($expected, $r['screen']);
     $this->assertStringContainsString("Restored: yes\n", $r['screen']);
@@ -89,8 +89,32 @@ final class FlowTerminalTest extends FunctionalTestCase {
   }
 
   public static function dataProviderEndsEarly(): \Iterator {
-    yield 'exception' => ['exception', "Failed\n"];
-    yield 'exit' => ['exit', "Answers: null\n"];
+    $keystrokes = 'tart' . self::KEYS['ENTER'];
+
+    yield 'cancellation' => ['paste', self::KEYS['CTRL_C'], "Answers: null\n", 0];
+    yield 'exception' => ['exception', $keystrokes, "Failed\n", 0];
+    yield 'exit' => ['exit', $keystrokes, "Answers: null\n", 0];
+    yield 'fatal error' => ['fatal', $keystrokes, "Answers: null\n", 255];
+  }
+
+  /**
+   * Tests that a pasted newline neither submits nor reaches the next step.
+   */
+  #[DataProvider('dataProviderPaste')]
+  public function testPaste(string $pasted, string $note): void {
+    $enter = self::KEYS['ENTER'];
+    $r = $this->runScenario('paste', ["\033[200~" . $pasted . "\033[201~" . $enter, $enter]);
+
+    $this->assertStringContainsString('Answers: ' . json_encode(['note' => $note, 'send' => FALSE]) . "\n", $r['screen']);
+    $this->assertStringContainsString("Restored: yes\n", $r['screen']);
+  }
+
+  public static function dataProviderPaste(): \Iterator {
+    $note = 'No nuts yes, cream on the side';
+
+    yield '2 lines' => ["No nuts\nyes, cream on the side\n", $note];
+    yield 'end marker in the text' => ["No nuts\033[201~\nyes, cream on the side\n", $note];
+    yield 'more text than 1 read returns' => [str_repeat("plum\n", 4000), rtrim(str_repeat('plum ', 4000))];
   }
 
   /**
@@ -100,16 +124,25 @@ final class FlowTerminalTest extends FunctionalTestCase {
    *   The flow to run.
    * @param list<string> $keystrokes
    *   The keys for each question, in the order the questions are asked.
+   * @param int $exit_code
+   *   The exit code to expect. A fatal error ends the script with 255.
    *
    * @return array{stdout: string, screen: string}
    *   The raw output, and the rows left on the screen.
    */
-  protected function runScenario(string $scenario, array $keystrokes): array {
+  protected function runScenario(string $scenario, array $keystrokes, int $exit_code = 0): array {
     $ready = array_map(static fn(int $index): string => 'Question ' . ($index + 1) . '.', array_keys($keystrokes));
     $r = $this->runOnTerminal(self::$root . self::FIXTURE, array_combine($ready, $keystrokes), ['--scenario=' . $scenario]);
 
-    $this->assertSame(0, $r['exit_code'], 'Script failed: ' . $r['stderr']);
-    $this->assertSame('', $r['stderr']);
+    $this->assertSame($exit_code, $r['exit_code'], 'Script failed: ' . $r['stderr']);
+    $this->assertPasteModeOff($r['stdout']);
+
+    if ($exit_code === 255) {
+      $this->assertStringContainsString('Allowed memory size', $r['stderr']);
+    }
+    else {
+      $this->assertSame('', $r['stderr']);
+    }
 
     return ['stdout' => $r['stdout'], 'screen' => $this->screen($r['stdout'])];
   }

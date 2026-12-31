@@ -180,6 +180,11 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   action, and `resume()` after it when `suspend()` returned `TRUE`. A flow or a
   control inside that action begins a session of its own. Every `stty` call goes through `stty()`, which
   `PromptyTerminalTest` overrides.
+- **Paste** - raw mode turns bracketed paste on, and `suspend()` and `release()`
+  turn it off. `readKey()` returns `paste` and `pasted()` the text, which
+  `PromptyControl::paste()` ignores unless a control overrides it. `readPaste()`
+  reads ahead to find an end marker inside the text, and keeps the bytes in
+  `PromptyRuntime::$unread`, because the next control has its own reader.
 - **Flow builder** - `Prompty::flow()` returns a `PromptyFlow`. Its widget
   methods take the step key first, then the static widget's arguments; a
   `\Closure` given for a value argument runs with the answers when the step

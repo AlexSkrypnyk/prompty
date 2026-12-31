@@ -73,6 +73,11 @@ class PromptyRuntime {
   public bool $hasDrawn = FALSE;
 
   /**
+   * Bytes read ahead from the input stream, which the next read returns.
+   */
+  public string $unread = '';
+
+  /**
    * Input stream for reading keystrokes (NULL = STDIN).
    *
    * @var resource|null
@@ -134,6 +139,7 @@ class PromptyRuntime {
    */
   public function readFrom($input): void {
     $this->input = $input;
+    $this->unread = '';
   }
 
   /**

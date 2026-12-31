@@ -138,6 +138,21 @@ class PromptySuggestControl extends PromptyOptionsControl {
 
   /**
    * {@inheritdoc}
+   */
+  #[\Override]
+  protected function paste(string $text): bool {
+    if (!$this->buffer->paste($text)) {
+      return FALSE;
+    }
+
+    $this->refreshMatches();
+    $this->error = NULL;
+
+    return TRUE;
+  }
+
+  /**
+   * {@inheritdoc}
    *
    * @param string $input
    *   The input.

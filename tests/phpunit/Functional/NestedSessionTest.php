@@ -36,6 +36,20 @@ final class NestedSessionTest extends FunctionalTestCase {
     $this->assertStringContainsString('Error: ' . $error . "\n", $plain);
     $this->assertStringContainsString("Restored: yes\n", $plain);
     $this->assertGreaterThan(strrpos($r['stdout'], "\033[?25l"), strrpos($r['stdout'], "\033[?25h"), 'The cursor is still hidden.');
+    $this->assertPasteModeOff($r['stdout']);
+  }
+
+  /**
+   * Tests that a flow in a streamed action turns the paste mode on and off.
+   */
+  public function testStreamedActionPassesThePasteMode(): void {
+    $r = $this->runOnTerminal(self::$root . '/tests/phpunit/Fixtures/nested-session.php', ['Press any key to start' => self::KEY, 'Press any key to send' => self::KEY], ['--scenario=flow', '--stream']);
+
+    $this->assertSame(0, $r['exit_code'], 'Script failed: ' . $r['stderr']);
+    $this->assertSame('', $r['stderr']);
+
+    preg_match_all('/\033\[\?2004([hl])/', $r['stdout'], $matches);
+    $this->assertSame('hlhlhl', implode('', $matches[1]));
   }
 
   public static function dataProviderNestedSession(): \Iterator {

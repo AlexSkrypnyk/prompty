@@ -44,6 +44,10 @@ The same keys edit the input of [`suggest`](#suggest). Words are separated by sp
 
 Prompty ignores any other <kbd>Alt</kbd> combination. <kbd>Escape</kbd> cancels only when you press it on its own.
 
+Text you paste goes in at the cursor as 1 line, or replaces an untouched default. Each newline or tab becomes a space, and trailing newlines are dropped, so a paste never submits the answer. `suggest` takes a paste the same way, and every other widget ignores it.
+
+Prompty recognizes a paste when the terminal supports bracketed paste, a mode that marks where pasted text starts and ends. In a terminal without that mode, pasted text arrives as key presses, and a newline submits the answer.
+
 To draw the default dim and italic, override the `input_default` color:
 
 ```php

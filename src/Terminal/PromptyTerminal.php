@@ -34,12 +34,22 @@ class PromptyTerminal {
   protected const COLUMNS_REFRESH = 1;
 
   /**
+   * Makes the terminal wrap pasted text in markers.
+   */
+  public const PASTE_ON = "\033[?2004h";
+
+  /**
+   * Makes the terminal send pasted text as if it was typed.
+   */
+  public const PASTE_OFF = "\033[?2004l";
+
+  /**
    * The configuration in force.
    */
   protected PromptySettings $settings;
 
   /**
-   * Receives the escape sequences that show and hide the cursor.
+   * Receives the escape sequences that set the cursor and the paste mode.
    */
   protected \Closure $write;
 
@@ -116,8 +126,8 @@ class PromptyTerminal {
     if ($saved !== '') {
       // Hidden first, because an output target can throw.
       $this->hideCursor();
-      $this->saved = $saved;
       $this->enterRawMode();
+      $this->saved = $saved;
       // A fatal error skips the caller's finally.
       register_shutdown_function($this->release(...));
     }
@@ -182,8 +192,11 @@ class PromptyTerminal {
       return FALSE;
     }
 
+    // Written after the settings and the state change, because an output
+    // target can throw.
     $this->stty($this->saved);
     $this->isSuspended = TRUE;
+    ($this->write)(static::PASTE_OFF);
 
     return TRUE;
   }
@@ -290,14 +303,24 @@ class PromptyTerminal {
     // settings.
     $this->stty($this->saved);
     $this->saved = NULL;
+    $was_suspended = $this->isSuspended;
     $this->isSuspended = FALSE;
+
+    if (!$was_suspended) {
+      ($this->write)(static::PASTE_OFF);
+    }
+
     $this->showCursor();
   }
 
   /**
    * Switches the terminal to unbuffered input without echo or signals.
+   *
+   * Pasted text arrives between markers, so it can be told from typed keys.
    */
   protected function enterRawMode(): void {
+    // Written before the settings change, because an output target can throw.
+    ($this->write)(static::PASTE_ON);
     // -isig delivers Ctrl+C to readKey() as a byte rather than as SIGINT,
     // which would end the process before the terminal is restored. -ixon and
     // -iexten deliver Ctrl+S, Ctrl+Q, Ctrl+V and Ctrl+O, which the terminal
