@@ -44,7 +44,7 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   ```
 
 - **Controls** - `text`, `textarea`, `password`, `number`, `select`,
-  `multiselect`, `suggest`, `confirm` and `pause` are controls: 1 class each,
+  `multiselect`, `suggest`, `path`, `confirm` and `pause` are controls: 1 class each,
   extending the abstract `PromptyControl`. It owns the lifecycle in `ask()` and
   `readAnswer()`: transform, required and validate checks, key loop, frame,
   cancel, step back and tty. The constructor
@@ -104,6 +104,13 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   cooked mode of the terminal. A control overrides `parseLine()`, `promptText()`,
   `defaultText()` and `choiceLines()`. `submitted()` runs the checks in both
   modes. `clearRows()` does nothing, so no code may depend on a redraw.
+- **Path** - `PromptyPathControl` extends the control of `suggest` and gives it
+  the entries of the typed directory. `listEntries()` is the only code of the
+  library that lists directories. It keeps `./` in front of a relative path,
+  so PHP opens no stream wrapper, and leaves out names that `printable()`
+  changes. 1 listing serves all the names typed in a directory. `transformed()`
+  replaces `~`, so the input keeps it and every check gets the full path. Tests
+  override `separators()` to run the Windows rules.
 - **Legend** - `legendKeys()` of a control lists its keys, and
   `PromptyControl::legendLines()` draws them. It adds the back key when
   `canStepBack()` of the context is true.
@@ -157,7 +164,7 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   one, and `PromptyFlowStep` passes it the keys and inputs of a control.
 - **Singleton** - `Prompty::runtime()`, never `new Prompty()`.
 - **Widgets** - `text`, `textarea`, `password`, `number`, `select`,
-  `multiselect`, `suggest`, `confirm`, `pause` and `task` always run and return their answer.
+  `multiselect`, `suggest`, `path`, `confirm`, `pause` and `task` always run and return their answer.
 - **Tasks** - `PromptyTask` runs 1 task. It takes the runtime and a
   `PromptyStepContext`, then the arguments of `Prompty::task()` in the same
   order. A flow passes the context of the step. `Prompty::task()` passes a
@@ -306,21 +313,22 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   checks only a string type up front.
 - **Tree rendering** - nested children use bar connectors; `open` array
   tracks continuing siblings.
-- **Widget signatures** - all 7 widgets share one parameter order, and any
+- **Widget signatures** - all 9 widgets share one parameter order, and any
   new widget follows it:
 
   ```
   label, [options], default, [placeholder], description, [hints], [disabled],
-  [scroll], [filter], [rows], [editor], [order], [min], [max], [step],
-  [cancel_on_no], help, discovered, transform, required, validate, timeout
+  [scroll], [directories_only], [filter], [rows], [editor], [order], [min],
+  [max], [step], [cancel_on_no], help, discovered, transform, required, validate, timeout
   ```
 
-  Bracketed parameters appear only where they apply: `options` and `scroll`
-  on `select`/`multiselect`/`suggest`, `hints`, `disabled` and `filter` on
-  `select`/`multiselect`, `placeholder` on `text`/`textarea`/`suggest`, `rows`
-  on `textarea`, `editor` on `text`/`textarea`, `order` on `multiselect`, `min`
-  and `max` on `multiselect`/`number`, `step` on `number`, `cancel_on_no` on
-  `confirm`.
+  Bracketed parameters appear only where they apply: `options` on
+  `select`/`multiselect`/`suggest`, `scroll` on those and `path`,
+  `directories_only` on `path`, `hints`, `disabled` and `filter` on
+  `select`/`multiselect`, `placeholder` on
+  `text`/`textarea`/`suggest`/`path`, `rows` on `textarea`, `editor` on
+  `text`/`textarea`, `order` on `multiselect`, `min` and `max` on
+  `multiselect`/`number`, `step` on `number`, `cancel_on_no` on `confirm`.
   `password` has no `default`, because a default secret would be in the source.
   `help`, `discovered`, `transform`, `required`, `validate` and `timeout` are
   common to every widget.

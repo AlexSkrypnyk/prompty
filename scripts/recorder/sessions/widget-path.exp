@@ -1,0 +1,29 @@
+# Answers playground/02-widgets-path.php.
+
+source [file join [file dirname [info script]] common.exp]
+
+spawn php {*}$argv
+
+# Path: Menu file from a directory - type "su", focus an entry and press enter.
+expect "from a directory ---" {
+    sleep $prompt_delay
+    type_text "su"
+    arrow_down
+    wait_and_enter
+}
+
+# Path: Menu folder - complete the only directory and press enter.
+expect "directories only ---" {
+    sleep $prompt_delay
+    safe_send "\t"
+    wait_and_enter
+}
+
+# Path: Menu file that exists - type its path and press enter.
+expect "existing file ---" {
+    sleep $prompt_delay
+    type_text "menus/summer.txt"
+    wait_and_enter
+}
+
+expect eof

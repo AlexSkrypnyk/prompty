@@ -65,7 +65,7 @@ The following table shows a nested flow in each mode:
 
 ## Long option lists
 
-`select`, `multiselect` and `suggest` draw every option by default. For a long list, pass `scroll` with the number of options to show at once:
+`select`, `multiselect` and `suggest` draw every option by default, and [`path`](widgets.md#path) draws 10 entries. For a long list, pass `scroll` with the number of options to show at once:
 
 ```php
 $dish = Prompty::select('Menu',
@@ -113,7 +113,7 @@ In a list with [headings](widgets.md#group-options-under-headings), `scroll` and
 │
 ```
 
-In `suggest`, the window holds the matches for the typed text. It opens at the top of the matches each time the typed text changes.
+In `suggest` and `path`, the window holds the matches for the typed text. It opens at the top of the matches each time the typed text changes.
 
 A `scroll` of `0`, or one at or above the number of options, draws every option. A negative `scroll` throws an `InvalidArgumentException` before the widget draws anything:
 
@@ -121,7 +121,7 @@ A `scroll` of `0`, or one at or above the number of options, draws every option.
 Scroll size -1 for "Menu" is not valid. Use 0 to show every option, or the number of options to show at once.
 ```
 
-To set the size for every `select`, `multiselect` and `suggest`, pass `scroll` to [`Prompty::configure()`](configuration.md). To set it for 1 flow, pass it to the flow's `run()`, which wins over `configure()`. A widget's own `scroll` wins over both:
+To set the size for every `select`, `multiselect`, `suggest` and `path`, pass `scroll` to [`Prompty::configure()`](configuration.md). To set it for 1 flow, pass it to the flow's `run()`, which wins over `configure()`. A widget's own `scroll` wins over both. For `path`, only its own `scroll: 0` draws every entry:
 
 ```php
 Prompty::configure(scroll: 10);
@@ -224,6 +224,7 @@ Each widget type lists its own keys:
 | `select`      | `↑↓ move · enter confirm`                  |
 | `multiselect` | `↑↓ move · space toggle · ctrl+a all · ctrl+r invert · enter confirm`   |
 | `suggest`     | `type to filter · ↑↓ move · enter confirm` |
+| `path`        | `type to filter · ↑↓ move · tab complete · enter confirm` |
 | `confirm`     | `←→ toggle · y/n choose · enter confirm`   |
 | `pause`       | `any key continue`                         |
 | `pause` with `enter_only: TRUE` | `enter continue`         |

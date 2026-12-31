@@ -151,7 +151,7 @@ final class PromptyPlainTest extends PromptyTestCase {
   }
 
   public static function dataProviderCancel(): \Iterator {
-    foreach (['text', 'textarea', 'password', 'number', 'select', 'multiselect', 'suggest', 'confirm', 'pause'] as $widget) {
+    foreach (['text', 'textarea', 'password', 'number', 'select', 'multiselect', 'suggest', 'path', 'confirm', 'pause'] as $widget) {
       // A provider has to yield a row in every build.
       if ($widget === 'text' || Prompty::has($widget)) {
         $arguments = in_array($widget, ['select', 'multiselect', 'suggest'], TRUE) ? ['options' => self::COURSES] : [];

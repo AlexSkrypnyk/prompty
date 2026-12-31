@@ -180,6 +180,7 @@ class PromptyConfig {
     'legend_all' => 'ctrl+a all',
     'legend_invert' => 'ctrl+r invert',
     'legend_type' => 'type to filter',
+    'legend_complete' => 'tab complete',
     'legend_yes_no' => 'y/n choose',
     'legend_any_key' => 'any key continue',
     'legend_continue' => 'enter continue',
@@ -336,7 +337,7 @@ class PromptyConfig {
   /**
    * Options or suggestions a widget draws at once (0 = all).
    *
-   * Applies to select, multiselect and suggest.
+   * Applies to select, multiselect, suggest and path. In path, 0 draws 10.
    */
   public readonly int $scroll;
 

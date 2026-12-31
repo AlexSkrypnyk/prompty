@@ -23,7 +23,7 @@ $results = Prompty::flow()
   ->run(intro: 'Compose an order', outro: 'Order sent!');
 ```
 
-The chain has a method for each widget: `->text()`, `->password()`, `->number()`, `->select()`, `->multiselect()`, `->suggest()`, `->confirm()`, `->pause()`, `->task()` and `->progress()`. `->note()` and `->section()` add a [note](output.md#notes) and a [heading](#section-headings), and take no key. Each key can appear once in the flow, so a reused key throws an `InvalidArgumentException` where you add it.
+The chain has a method for each widget: `->text()`, `->password()`, `->number()`, `->select()`, `->multiselect()`, `->suggest()`, `->path()`, `->confirm()`, `->pause()`, `->task()` and `->progress()`. `->note()` and `->section()` add a [note](output.md#notes) and a [heading](#section-headings), and take no key. Each key can appear once in the flow, so a reused key throws an `InvalidArgumentException` where you add it.
 
 A script can mix standalone widgets and flows:
 
@@ -203,7 +203,7 @@ An app that already describes its questions as objects can pass them into the ch
 | Method                          | Returns                                                                 |
 |---------------------------------|-------------------------------------------------------------------------|
 | `key(): string`                 | The step key the answer is stored under.                                |
-| `widget(): string`              | `'text'`, `'textarea'`, `'password'`, `'number'`, `'select'`, `'multiselect'`, `'suggest'` or `'confirm'`. |
+| `widget(): string`              | `'text'`, `'textarea'`, `'password'`, `'number'`, `'select'`, `'multiselect'`, `'suggest'`, `'path'` or `'confirm'`. |
 | `arguments(array $results): array` | The widget's named arguments for the answers so far, including `label`. |
 | `condition(array $results): bool`  | `false` to skip the step and its children.                           |
 
@@ -250,7 +250,7 @@ $results = Prompty::flow()
   ->run();
 ```
 
-The flow calls `key()` when you add the step, and the other 3 methods when it reaches the step. A `->when()` after `->add()` replaces the provider's `condition()`. A `widget()` outside the 7 names, or `arguments()` holding a `runtime` or `context` key or no string `label`, throws an `UnexpectedValueException` when the flow reaches the step.
+The flow calls `key()` when you add the step, and the other 3 methods when it reaches the step. A `->when()` after `->add()` replaces the provider's `condition()`. A `widget()` outside the 9 names, or `arguments()` holding a `runtime` or `context` key or no string `label`, throws an `UnexpectedValueException` when the flow reaches the step.
 
 ## Step numbers and sections
 

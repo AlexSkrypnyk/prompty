@@ -100,12 +100,14 @@ Comparing fingerprints does catch a key swap after you've trusted the key. Recor
 
 Prompty reads keystrokes from a stream and writes ANSI escape sequences to stdout. It runs `stty` through the shell to switch the terminal into raw mode and back. To restore the terminal, it passes only the value it read from `stty -g`, never a value from a caller or an environment variable.
 
-The library makes no network requests and runs no input as code. It writes a file and runs a command besides `stty` in 1 case, which is off by default. A script turns it on for a `text` or `textarea` widget with [`editor: TRUE`](docs/widgets.md#your-own-editor), and the user then presses <kbd>Ctrl+G</kbd>:
+The library opens no network connections and runs no input as code. It writes a file and runs a command besides `stty` in 1 case, which is off by default. A script turns it on for a `text` or `textarea` widget with [`editor: TRUE`](docs/widgets.md#your-own-editor), and the user then presses <kbd>Ctrl+G</kbd>:
 
 - Prompty writes the typed text to a new file in the temporary directory of the system. Only its owner can read the file.
 - It runs the command in the `VISUAL` or `EDITOR` environment variable through the shell, with the escaped path of the file as the last argument. The command never holds the text or a value from the script. Anyone who can set these variables can run a command as the user, as with `git commit`.
 - Prompty removes the file after the editor exits. It also removes the file when the script exits or fails with a fatal error. A signal that ends PHP, such as `SIGKILL` or `SIGHUP`, leaves the file behind.
 - The saved text goes through the same filter as typed text.
+
+The `path` widget lists the directory of a typed path. When that directory is on a network drive, or the path goes through a link to one, the operating system contacts that server.
 
 `embed.php` is a build-time tool that does more. It reads a class file, minifies it and embeds it in the script you name. Then it runs these commands:
 

@@ -41,6 +41,7 @@ final class PromptyLegendTest extends PromptyTestCase {
   #[Group('module:number')]
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
+  #[Group('module:path')]
   #[Group('module:confirm')]
   #[Group('module:pause')]
   #[Group('module:select')]
@@ -62,6 +63,7 @@ final class PromptyLegendTest extends PromptyTestCase {
     yield 'select ascii' => ['select', FALSE, [], 0, [], ['|', '|  up/down move - enter confirm']];
     yield 'multiselect ascii' => ['multiselect', FALSE, [], 0, [], ['|', '|  up/down move - space toggle - ctrl+a all - ctrl+r invert - enter confirm']];
     yield 'suggest ascii' => ['suggest', FALSE, [], 0, [], ['|', '|  type to filter - up/down move - enter confirm']];
+    yield 'path ascii' => ['path', FALSE, [], 0, [], ['|', '|  type to filter - up/down move - tab complete - enter confirm']];
     yield 'confirm ascii' => ['confirm', FALSE, [], 0, [], ['|', '|  left/right toggle - y/n choose - enter confirm']];
     yield 'pause ascii' => ['pause', FALSE, [], 0, [], ['|', '|  any key continue']];
     yield 'pause enter only ascii' => ['pause_enter', FALSE, [], 0, [], ['|', '|  enter continue']];

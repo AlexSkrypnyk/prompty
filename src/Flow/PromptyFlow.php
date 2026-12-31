@@ -498,6 +498,62 @@ final class PromptyFlow {
   }
 
   /**
+   * Adds a text input step that completes file and directory names.
+   *
+   * @param string $key
+   *   The step key the answer is stored under.
+   * @param string|\Closure $label
+   *   The widget label.
+   * @param string|\Closure $default
+   *   Pre-filled path. Typing adds to one that ends with a separator.
+   * @param string|\Closure $placeholder
+   *   Placeholder text shown while the input is empty. It is never the answer.
+   * @param string|\Closure $description
+   *   Optional description rendered below the label.
+   * @param int|\Closure|null $scroll
+   *   Entries drawn at once. NULL uses the configured value, or 10.
+   * @param bool|\Closure $directories_only
+   *   Suggest only directories.
+   * @param string|\Closure $help
+   *   Optional help rendered below the suggestions.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input.
+   * @param callable|null $transform
+   *   Optional transform of the answer.
+   * @param bool|string|\Closure $required
+   *   TRUE or a message to reject a blank answer.
+   * @param callable|null $validate
+   *   Optional validator of the answer.
+   * @param int|\Closure|null $timeout
+   *   Seconds to wait for a key before the default answers. NULL uses the
+   *   configured value.
+   *
+   * @return static
+   *   The flow.
+   *
+   * @see \AlexSkrypnyk\Prompty\Prompty::path()
+   *
+   * @prompty-module path
+   */
+  public function path(
+    string $key,
+    string|\Closure $label,
+    #[\SensitiveParameter] string|\Closure $default = '',
+    string|\Closure $placeholder = '',
+    string|\Closure $description = '',
+    int|\Closure|null $scroll = NULL,
+    bool|\Closure $directories_only = FALSE,
+    string|\Closure $help = '',
+    #[\SensitiveParameter] mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string|\Closure $required = FALSE,
+    ?callable $validate = NULL,
+    int|\Closure|null $timeout = NULL,
+  ): static {
+    return $this->addWidget($key, PromptyPathControl::class, get_defined_vars());
+  }
+
+  /**
    * Adds a yes/no step.
    *
    * @param string $key
@@ -712,6 +768,7 @@ final class PromptyFlow {
         'select' => PromptySelectControl::class,
         'multiselect' => PromptyMultiselectControl::class,
         'suggest' => PromptySuggestControl::class,
+        'path' => PromptyPathControl::class,
         'confirm' => PromptyConfirmControl::class,
       ];
 

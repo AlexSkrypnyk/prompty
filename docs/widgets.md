@@ -1,10 +1,10 @@
 # Widgets
 
-Prompty has 7 widgets that ask a question, and `pause`, which waits for a key. Use this page to pick a widget for each question in your script and to look up its arguments. Each question widget returns the answer, and `pause` returns `true`. Every widget returns `null` after <kbd>Escape</kbd> or <kbd>Ctrl+C</kbd>.
+Prompty has 9 widgets that ask a question, and `pause`, which waits for a key. Use this page to pick a widget for each question in your script and to look up its arguments. Each question widget returns the answer, and `pause` returns `true`. Every widget returns `null` after <kbd>Escape</kbd> or <kbd>Ctrl+C</kbd>.
 
 To ask several questions in 1 wizard, add the same widgets to a [flow](flows.md).
 
-Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Prompty removes escape sequences such as colors, cursor moves and window titles, and drops every other control character, so a value can't break the tree or control the terminal. `text`, `textarea` and `suggest` return the same printable text they drew, and `password` returns printable text too. There are 2 exceptions: `textarea` keeps the newlines of its text, and a [description](#descriptions-hints-and-help) keeps its text styling.
+Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Prompty removes escape sequences such as colors, cursor moves and window titles, and drops every other control character, so a value can't break the tree or control the terminal. `text`, `textarea`, `suggest` and `path` return the same printable text they drew, and `password` returns printable text too. There are 2 exceptions: `textarea` keeps the newlines of its text, and a [description](#descriptions-hints-and-help) keeps its text styling.
 
 <p align="center">
   <img src="../scripts/assets/widgets.svg" width="100%" alt="Text, select, multiselect and confirm widgets in sequence">
@@ -40,11 +40,11 @@ Prompty draws an untouched default dim. <kbd>Enter</kbd> accepts it, and the fir
 | <kbd>Ctrl+K</kbd>                                                                                               | Deletes from the cursor to the end.                              |
 | Any printable character                                                                                         | Replaces an untouched default. Otherwise, goes in at the cursor. |
 
-The same keys edit the input of [`suggest`](#suggest). Words are separated by spaces, so `sugar-free` is 1 word. A key set as the [`back_key`](flows.md#step-back-to-an-earlier-step) steps back and never edits.
+The same keys edit the input of [`suggest`](#suggest) and [`path`](#path). Words are separated by spaces, so `sugar-free` is 1 word. A key set as the [`back_key`](flows.md#step-back-to-an-earlier-step) steps back and never edits.
 
 Prompty ignores any other <kbd>Alt</kbd> combination. <kbd>Escape</kbd> cancels only when you press it on its own.
 
-Text you paste goes in at the cursor as 1 line, or replaces an untouched default. Each newline or tab becomes a space, and trailing newlines are dropped, so a paste never submits the answer. `password`, `suggest` and a [filtered list](display.md#filter-a-list) take a paste the same way, and [`textarea`](#textarea) keeps the newlines. [`number`](#number) takes a pasted whole number, and every other widget ignores a paste.
+Text you paste goes in at the cursor as 1 line, or replaces an untouched default. Each newline or tab becomes a space, and trailing newlines are dropped, so a paste never submits the answer. `password`, `suggest`, `path` and a [filtered list](display.md#filter-a-list) take a paste the same way, and [`textarea`](#textarea) keeps the newlines. [`number`](#number) takes a pasted whole number, and every other widget ignores a paste.
 
 Prompty recognizes a paste when the terminal supports bracketed paste, a mode that marks where pasted text starts and ends. In a terminal without that mode, pasted text arrives as key presses, and a newline works as <kbd>Enter</kbd>. It submits the answer, except in `textarea`.
 
@@ -54,7 +54,7 @@ To draw the default dim and italic, override the `input_default` color:
 Prompty::configure(colors: ['input_default' => "\e[2;3m"]);
 ```
 
-Submitting an empty input returns `''`. To make `text`, `textarea` or `suggest` re-prompt on an empty answer, pass [`required`](answers.md#required-answers).
+Submitting an empty input returns `''`. To make `text`, `textarea`, `suggest` or `path` re-prompt on an empty answer, pass [`required`](answers.md#required-answers).
 
 Prompty trims a [discovered](answers.md#environment-variable-discovery) value, and an empty result takes the `default`:
 
@@ -630,6 +630,80 @@ $dish = Prompty::suggest('Dish', options: $starts_with);
 
 </details>
 
+## Path
+
+<img src="../scripts/assets/widget-path.svg" alt="Path: Unicode + ANSI">
+
+Text input for a file or directory path. Under the input, the widget suggests the entries of the typed directory that start with the rest of the text, ignoring the case of ASCII letters:
+
+```php
+$menu = Prompty::path('Menu file', default: './menus/');
+```
+
+After typing `su` and pressing <kbd>↓</kbd>:
+
+```text
+◇  Menu file
+│
+│  ./menus/su█
+│❯ summer.txt
+│  sunday/
+│
+```
+
+The following keys use the suggestions. The other keys edit the path as in [`text`](#text):
+
+| Key                                                                     | Effect                                                                      |
+|-------------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| <kbd>Tab</kbd>                                                          | Completes the focused entry, or the first one when none has focus. A completed directory opens, so its entries show next. |
+| <kbd>↑</kbd> / <kbd>↓</kbd>, <kbd>Page Up</kbd> / <kbd>Page Down</kbd> | Moves the focus, as in [`suggest`](#suggest).                               |
+| <kbd>Enter</kbd>                                                        | Answers with the focused entry, or with the typed path when none has focus. |
+
+Entries whose names start with a dot show after you type the dot. To suggest only directories, pass `directories_only: TRUE`.
+
+Typing adds to a `default` that ends with a separator, such as `./menus/`. It replaces any other untouched default, as in `text`.
+
+A `~` before the first separator, or on its own, stands for the home directory. The input keeps the `~`, and the answer holds the full path: `~/menus/summer.txt` returns `/home/jane/menus/summer.txt`. The home directory comes from the `HOME` environment variable, or from `USERPROFILE` when `HOME` isn't set.
+
+The answer can be a path that doesn't exist, so the widget also works for a file to create. To accept only an existing file, pass [`validate`](answers.md#validation):
+
+```php
+$menu = Prompty::path('Menu file',
+  default: './menus/',
+  validate: fn(string $path): ?string => is_file($path)
+    ? NULL : 'Pick a menu that exists.',
+);
+```
+
+The widget shows 10 entries at a time. To change that, pass [`scroll`](display.md#long-option-lists).
+
+On Windows, both `/` and `\` separate the parts of a path. The widget suggests a link to a directory as a file there, because following the link can contact another computer. To open the link, type a separator after its name.
+
+The widget lists local directories and opens no file. It suggests nothing for a directory it can't read, a URL or a Windows network path such as `\\host\share`. It leaves out names with control characters or escape sequences. You can still type any of these paths, except for the characters that Prompty [removes](#widgets). The widget reads a directory once, when you open it, so a file created later shows only after you open the directory again.
+
+<details>
+<summary><strong>Display modes:</strong> Unicode and ASCII, with and without ANSI</summary>
+
+<table>
+  <tr>
+    <td></td>
+    <td align="center"><strong>ANSI</strong></td>
+    <td align="center"><strong>No ANSI</strong></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>Unicode</strong></td>
+    <td><img src="../scripts/assets/widget-path.svg" alt="Path: Unicode + ANSI"></td>
+    <td><img src="../scripts/assets/widget-path-no-ansi.svg" alt="Path: Unicode + No ANSI"></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>ASCII</strong></td>
+    <td><img src="../scripts/assets/widget-path-ascii.svg" alt="Path: ASCII + ANSI"></td>
+    <td><img src="../scripts/assets/widget-path-ascii-no-ansi.svg" alt="Path: ASCII + No ANSI"></td>
+  </tr>
+</table>
+
+</details>
+
 ## Confirm
 
 <img src="../scripts/assets/widget-confirm.svg" alt="Confirm: Unicode + ANSI">
@@ -714,7 +788,7 @@ In [non-interactive mode](answers.md#non-interactive-mode), `pause()` returns `t
 
 ## Common arguments
 
-The question widgets are `text`, `textarea`, `password`, `number`, `select`, `multiselect`, `suggest` and `confirm`. The **Widgets** column lists which widgets take each argument:
+The question widgets are `text`, `textarea`, `password`, `number`, `select`, `multiselect`, `suggest`, `path` and `confirm`. The **Widgets** column lists which widgets take each argument:
 
 | Argument                          | Widgets                   | Effect                                            |
 |-----------------------------------|---------------------------|---------------------------------------------------|

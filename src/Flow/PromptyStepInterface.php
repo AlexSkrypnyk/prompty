@@ -27,7 +27,7 @@ interface PromptyStepInterface {
    *
    * @return string
    *   'text', 'textarea', 'password', 'number', 'select', 'multiselect',
-   *   'suggest' or 'confirm'.
+   *   'suggest', 'path' or 'confirm'.
    */
   public function widget(): string;
 

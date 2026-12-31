@@ -281,10 +281,13 @@ final class EmbedCompactTest extends EmbedTestCase {
     $compacted = self::$tmp . '/Prompty.compact.php';
     $this->runEmbed('--compact', '--source', $build, '--stdout', $compacted);
 
+    $directory = self::$tmp . '/paths';
+    mkdir($directory . '/menus/summer', 0755, TRUE);
+    mkdir($directory . '/menus/sunday');
     $runs = [];
 
     foreach ([$build, $compacted] as $path) {
-      $runs[] = $this->runWithKeystrokes(sprintf('php %s %s', escapeshellarg(self::$root . '/tests/phpunit/Fixtures/edition-calls.php'), escapeshellarg($path)), $keystrokes);
+      $runs[] = $this->runWithKeystrokes(sprintf('php %s %s %s', escapeshellarg(self::$root . '/tests/phpunit/Fixtures/edition-calls.php'), escapeshellarg($path), escapeshellarg($directory)), $keystrokes);
     }
 
     $this->assertSame(['', 0], [$runs[0]['stderr'], $runs[0]['exit_code']]);
@@ -308,9 +311,12 @@ final class EmbedCompactTest extends EmbedTestCase {
     // The list opens on 'Herbs', which is checked. Clearing it is rejected.
     $multiselect = ' ' . $enter . $down . ' ' . $down . ' ' . $enter;
 
+    // A directory completed with Tab, then 1 completed from the focused entry.
+    $path = './me' . self::KEYS['TAB'] . 's' . $down . self::KEYS['TAB'] . $enter;
+
     yield 'full' => [
-      'full', $text . $textarea . $password . $number . $select . $multiselect . 'pea' . $down . $down . $enter . $enter . $enter . $enter . $down . $enter . $enter,
-      '{"text":"tart","discovered":"tart","textarea":"nuts!\\nno?\\ncream","password":"spice","number":6,"select":"dessert","multiselect":["olives","bread"],"suggest":"Pear sorbet","confirm":true,"pause":true,"flow":{"dish":"soup","course":"main","warm":true},"task":"pear","stream":false,"progress":{"main":"STEW","dessert":"TART"}}',
+      'full', $text . $textarea . $password . $number . $select . $multiselect . 'pea' . $down . $down . $enter . $path . $enter . $enter . $enter . $down . $enter . $enter,
+      '{"text":"tart","discovered":"tart","textarea":"nuts!\\nno?\\ncream","password":"spice","number":6,"select":"dessert","multiselect":["olives","bread"],"suggest":"Pear sorbet","path":".\\/menus\\/summer\\/","confirm":true,"pause":true,"flow":{"dish":"soup","course":"main","warm":true},"task":"pear","stream":false,"progress":{"main":"STEW","dessert":"TART"}}',
     ];
 
     yield 'slim' => [
@@ -346,7 +352,7 @@ final class EmbedCompactTest extends EmbedTestCase {
 
   public function testClassesAreInternal(): void {
     $paths = array_filter($this->listSources(), fn(string $path): bool => preg_match('/^src\/(?:Control\/(?:.*Control|PromptyEditor|PromptyInputBuffer|PromptyTextareaBuffer|PromptyMaskedBuffer|PromptyKeyReader)|(?:Core|Task|Terminal|Text|Display)\/.*|Flow\/Prompty(?:Flow(?:Runner|Step|Tree)|StepBack|StepContext))\.php$/', $path) === 1);
-    $this->assertCount(40, $paths);
+    $this->assertCount(41, $paths);
 
     foreach ($paths as $path) {
       $this->assertStringContainsString("\n * @prompty-internal\n", $this->readFile(self::$root . '/' . $path), $path);

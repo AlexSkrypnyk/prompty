@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('functional')]
 final class EmbedModulesTest extends EmbedTestCase {
 
-  protected const string ALL = 'base,input,text,textarea,password,number,select,multiselect,suggest,confirm,pause,flow,tasks,table-box';
+  protected const string ALL = 'base,input,text,textarea,password,number,select,multiselect,suggest,path,confirm,pause,flow,tasks,table-box';
 
   protected const string SLIM = 'base,input,text,select,multiselect,confirm,flow';
 
@@ -49,7 +49,7 @@ final class EmbedModulesTest extends EmbedTestCase {
 
     yield '--with alone' => [['--with=tasks'], self::ALL];
 
-    yield '--without alone' => [['--without=suggest,tasks'], 'base,input,text,textarea,password,number,select,multiselect,confirm,pause,flow,table-box'];
+    yield '--without alone' => [['--without=suggest,path,tasks'], 'base,input,text,textarea,password,number,select,multiselect,confirm,pause,flow,table-box'];
 
     yield 'edition and --with' => [['--edition=slim', '--with=tasks,pause'], 'base,input,text,select,multiselect,confirm,pause,flow,tasks'];
 
@@ -96,7 +96,7 @@ final class EmbedModulesTest extends EmbedTestCase {
   }
 
   public static function dataProviderErrors(): \Iterator {
-    $known = 'The modules in the class file are: base, input, text, textarea, password, number, select, multiselect, suggest, confirm, pause, flow, tasks, table-box.';
+    $known = 'The modules in the class file are: base, input, text, textarea, password, number, select, multiselect, suggest, path, confirm, pause, flow, tasks, table-box.';
 
     yield 'unknown edition' => [['--edition=soup'], 'Error: Unknown edition "soup". The editions are: full, slim, output.'];
 

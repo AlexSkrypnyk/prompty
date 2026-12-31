@@ -5,7 +5,7 @@
  * @file
  * Record the documentation assets from the playground scripts.
  *
- * Records terminal sessions for 15 playground scripts in 4 flag variants
+ * Records terminal sessions for 16 playground scripts in 4 flag variants
  * each, plus the embedded copy of the flow. The widgets, flow, flow-nested
  * and flow-embed recordings render as animated SVGs; the widget-* recordings
  * render as static single-frame SVGs.
@@ -62,6 +62,7 @@ define('STATIC_FRAMES', [
   'widget-multiselect' => ['script' => '02-widgets-multiselect.php', 'at' => 500, 'rows' => 10, 'cols' => 40],
   'widget-confirm' => ['script' => '02-widgets-confirm.php', 'at' => 500, 'rows' => 7, 'cols' => 40],
   'widget-suggest' => ['script' => '02-widgets-suggest.php', 'at' => 500, 'rows' => 18, 'cols' => 40],
+  'widget-path' => ['script' => '02-widgets-path.php', 'at' => 1300, 'rows' => 9, 'cols' => 40],
   'widget-pause' => ['script' => '02-widgets-pause.php', 'at' => 500, 'rows' => 7, 'cols' => 40],
   'widget-note' => ['script' => '03-output.php', 'at' => 500, 'rows' => 26, 'cols' => 40],
   // The spinner redraws a varying number of times, so the frame is taken past
