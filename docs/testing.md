@@ -139,6 +139,7 @@ Pass these constants to `promptyKeys()`:
 | `KEY_CTRL_C`        | <kbd>Ctrl+C</kbd>        |
 | `KEY_CTRL_D`        | <kbd>Ctrl+D</kbd>        |
 | `KEY_CTRL_E`        | <kbd>Ctrl+E</kbd>        |
+| `KEY_CTRL_G`        | <kbd>Ctrl+G</kbd>        |
 | `KEY_CTRL_K`        | <kbd>Ctrl+K</kbd>        |
 | `KEY_CTRL_R`        | <kbd>Ctrl+R</kbd>        |
 | `KEY_CTRL_U`        | <kbd>Ctrl+U</kbd>        |

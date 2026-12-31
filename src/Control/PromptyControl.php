@@ -126,6 +126,11 @@ abstract class PromptyControl {
   protected array $open;
 
   /**
+   * Opens the input in the editor of the user, or NULL when it is off.
+   */
+  protected ?PromptyEditor $editor = NULL;
+
+  /**
    * Why the last submitted answer was rejected, or NULL.
    */
   protected ?string $error = NULL;
@@ -234,6 +239,18 @@ abstract class PromptyControl {
   }
 
   /**
+   * Takes the text that the editor saved as the input.
+   *
+   * @param string $text
+   *   The text as the editor saved it. Only a control that sets $editor
+   *   receives one.
+   *
+   * @codeCoverageIgnore
+   */
+  protected function replaceInput(#[\SensitiveParameter] string $text): void {
+  }
+
+  /**
    * Applies the transform to an input.
    *
    * @param T $input
@@ -315,8 +332,9 @@ abstract class PromptyControl {
   /**
    * Renders the keys the control accepts, drawn like help.
    *
-   * An entry with a blank label is left out. The back key is last, and only
-   * where it steps back.
+   * An entry with a blank label is left out. The editor key follows the keys of
+   * the control, and only where it opens an editor. The back key is last, and
+   * only where it steps back.
    *
    * @return array<int, string>
    *   The lines, or none when the legend is off.
@@ -329,6 +347,11 @@ abstract class PromptyControl {
     }
 
     $keys = $this->legendKeys();
+
+    if ($this->editor?->isAvailable()) {
+      $keys[] = $this->style->label('legend_editor');
+    }
+
     $back = $this->style->label('legend_back');
 
     if ($back !== '' && $this->canStepBack()) {
@@ -484,6 +507,25 @@ abstract class PromptyControl {
             $this->context->recordInput($input);
 
             return $this->accept($answer, $rows);
+          }
+        }
+      }
+      elseif ($key === PromptyEditor::KEY && $this->editor?->isAvailable()) {
+        // The editor would run the rest of a paste as its commands.
+        if ($this->reader->isKeyPending()) {
+          continue;
+        }
+
+        $this->runtime->output->clearRows($rows);
+        $rows = 0;
+        $input = $this->displayInput();
+        $text = $this->editor->open($input);
+
+        if ($text !== NULL) {
+          $this->replaceInput($text);
+
+          if ($this->displayInput() !== $input) {
+            $this->error = NULL;
           }
         }
       }

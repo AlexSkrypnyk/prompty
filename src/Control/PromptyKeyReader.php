@@ -150,6 +150,22 @@ class PromptyKeyReader {
   }
 
   /**
+   * Checks whether more input follows the last key at once.
+   *
+   * A terminal without the paste mode sends pasted text as keys, with no pause
+   * between them.
+   *
+   * @return bool
+   *   TRUE when input is waiting, or arrives within ESCAPE_TIMEOUT. Input that
+   *   does not come from a terminal is never waiting.
+   */
+  public function isKeyPending(): bool {
+    $stream = $this->runtime->input() ?? STDIN;
+
+    return $this->runtime->unread !== '' || (stream_isatty($stream) && $this->isReadable($stream, static::ESCAPE_TIMEOUT));
+  }
+
+  /**
    * Reads the rest of an escape sequence and returns the key it encodes.
    *
    * A terminal sends a cursor key as ESC followed by a CSI ('[') or SS3 ('O')

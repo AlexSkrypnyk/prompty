@@ -388,6 +388,11 @@ final class Prompty {
    *   Placeholder text shown when the input is empty. It is never the answer.
    * @param string $description
    *   Optional description rendered below the label.
+   * @param bool $editor
+   *   TRUE to let Ctrl+G open the text in the editor that the VISUAL or EDITOR
+   *   environment variable names. The text is written to a temporary file
+   *   while the editor runs. The key does nothing when neither variable is
+   *   set, or when Ctrl+G is the back key.
    * @param string $help
    *   Optional help rendered below the input while the widget is active.
    * @param mixed $discovered
@@ -426,6 +431,7 @@ final class Prompty {
     string $default = '',
     string $placeholder = '',
     string $description = '',
+    bool $editor = FALSE,
     string $help = '',
     mixed $discovered = NULL,
     ?callable $transform = NULL,
@@ -454,6 +460,11 @@ final class Prompty {
    *   Optional description rendered below the label.
    * @param int $rows
    *   The rows of text shown at once. A longer text scrolls.
+   * @param bool $editor
+   *   TRUE to let Ctrl+G open the text in the editor that the VISUAL or EDITOR
+   *   environment variable names. The text is written to a temporary file
+   *   while the editor runs. The key does nothing when neither variable is
+   *   set, or when Ctrl+G is the back key.
    * @param string $help
    *   Optional help rendered below the input while the widget is active.
    * @param mixed $discovered
@@ -494,6 +505,7 @@ final class Prompty {
     string $placeholder = '',
     string $description = '',
     int $rows = 5,
+    bool $editor = FALSE,
     string $help = '',
     #[\SensitiveParameter] mixed $discovered = NULL,
     ?callable $transform = NULL,

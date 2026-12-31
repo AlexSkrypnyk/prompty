@@ -156,6 +156,18 @@ class PromptyInputBuffer {
   }
 
   /**
+   * Replaces the whole text and moves the cursor to its end.
+   *
+   * @param string $text
+   *   The printable text.
+   */
+  public function replace(#[\SensitiveParameter] string $text): void {
+    $this->before = $text;
+    $this->after = '';
+    $this->isDefaultUntouched = FALSE;
+  }
+
+  /**
    * Inserts text at the cursor, or in place of an untouched default.
    *
    * @param string $text

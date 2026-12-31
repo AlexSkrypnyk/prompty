@@ -111,6 +111,8 @@ final class PromptyFlow {
    *   Placeholder text shown while the input is empty. It is never the answer.
    * @param string|\Closure $description
    *   Optional description rendered below the label.
+   * @param bool|\Closure $editor
+   *   Whether Ctrl+G opens the text in the editor of the user.
    * @param string|\Closure $help
    *   Optional help rendered below the input.
    * @param mixed $discovered
@@ -138,6 +140,7 @@ final class PromptyFlow {
     string|\Closure $default = '',
     string|\Closure $placeholder = '',
     string|\Closure $description = '',
+    bool|\Closure $editor = FALSE,
     string|\Closure $help = '',
     mixed $discovered = NULL,
     ?callable $transform = NULL,
@@ -163,6 +166,8 @@ final class PromptyFlow {
    *   Optional description rendered below the label.
    * @param int|\Closure $rows
    *   The rows of text shown at once.
+   * @param bool|\Closure $editor
+   *   Whether Ctrl+G opens the text in the editor of the user.
    * @param string|\Closure $help
    *   Optional help rendered below the input.
    * @param mixed $discovered
@@ -191,6 +196,7 @@ final class PromptyFlow {
     string|\Closure $placeholder = '',
     string|\Closure $description = '',
     int|\Closure $rows = 5,
+    bool|\Closure $editor = FALSE,
     string|\Closure $help = '',
     #[\SensitiveParameter] mixed $discovered = NULL,
     ?callable $transform = NULL,

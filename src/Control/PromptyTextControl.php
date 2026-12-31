@@ -35,6 +35,8 @@ class PromptyTextControl extends PromptyControl {
    *   The text to start from, and the answer when no input is read.
    * @param string $placeholder
    *   The text shown while the input is empty.
+   * @param bool $editor
+   *   Whether a key opens the text in the editor of the user.
    * @param mixed ...$shared
    *   The arguments after the label that PromptyControl takes, by name.
    */
@@ -44,6 +46,7 @@ class PromptyTextControl extends PromptyControl {
     string $label,
     string $default = '',
     string $placeholder = '',
+    bool $editor = FALSE,
     mixed ...$shared,
   ) {
     /** @var PromptySharedArguments $shared */
@@ -55,6 +58,7 @@ class PromptyTextControl extends PromptyControl {
     // An answer replayed by stepping back is edited, not replaced.
     $this->buffer = new PromptyInputBuffer($this->text, $this->style, $default, $this->text->printable($placeholder), !$context->hasPrevious(is_string(...)));
     $this->given = $this->givenText($default);
+    $this->editor = $editor ? new PromptyEditor($runtime) : NULL;
   }
 
   /**
@@ -92,6 +96,14 @@ class PromptyTextControl extends PromptyControl {
     $this->error = NULL;
 
     return TRUE;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function replaceInput(#[\SensitiveParameter] string $text): void {
+    $this->buffer->replace($this->text->printable(rtrim($text, "\r\n")));
   }
 
   /**

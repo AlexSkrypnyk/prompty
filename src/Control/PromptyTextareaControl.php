@@ -54,6 +54,8 @@ class PromptyTextareaControl extends PromptyControl {
    *   The text shown while the input is empty.
    * @param int $rows
    *   The rows of text to draw at once.
+   * @param bool $editor
+   *   Whether a key opens the text in the editor of the user.
    * @param mixed ...$shared
    *   The arguments after the label that PromptyControl takes, by name.
    *
@@ -67,6 +69,7 @@ class PromptyTextareaControl extends PromptyControl {
     #[\SensitiveParameter] string $default = '',
     string $placeholder = '',
     int $rows = 5,
+    bool $editor = FALSE,
     #[\SensitiveParameter] mixed ...$shared,
   ) {
     /** @var PromptySharedArguments $shared */
@@ -77,6 +80,7 @@ class PromptyTextareaControl extends PromptyControl {
     }
 
     $this->rows = $rows;
+    $this->editor = $editor ? new PromptyEditor($runtime) : NULL;
     /** @var string $default */
     $default = $context->previous($default, is_string(...));
     $default = $this->text->printableLines($default);
@@ -132,6 +136,14 @@ class PromptyTextareaControl extends PromptyControl {
     $this->error = NULL;
 
     return TRUE;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function replaceInput(#[\SensitiveParameter] string $text): void {
+    $this->buffer->replace($this->text->printableLines($text));
   }
 
   /**

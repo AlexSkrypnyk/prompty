@@ -175,6 +175,7 @@ class PromptyConfig {
     'legend_enter' => 'enter confirm',
     'legend_newline' => 'enter new line',
     'legend_submit' => 'ctrl+d submit',
+    'legend_editor' => 'ctrl+g editor',
     'legend_space' => 'space toggle',
     'legend_all' => 'ctrl+a all',
     'legend_invert' => 'ctrl+r invert',

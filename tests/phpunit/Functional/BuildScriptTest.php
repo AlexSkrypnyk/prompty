@@ -343,7 +343,7 @@ final class BuildScriptTest extends FunctionalTestCase {
   public static function dataProviderBuildModules(): \Iterator {
     $core = ['Prompty', 'PromptyConfig', 'PromptySettings', 'PromptyRuntime', 'PromptyTerminal', 'PromptyOutput', 'PromptyCapture', 'PromptyText', 'PromptyStyle', 'PromptyLayout', 'PromptyBanner', 'PromptyNote', 'PromptyStepContext'];
     $flow = [...$core, 'PromptyFlow', 'PromptyFlowRunner', 'PromptyFlowStep', 'PromptyFlowTree', 'PromptyStepBack', 'PromptyStepInterface'];
-    $input = ['PromptyControl', 'PromptyInputBuffer', 'PromptyKeyReader'];
+    $input = ['PromptyControl', 'PromptyEditor', 'PromptyInputBuffer', 'PromptyKeyReader'];
     $frames = ['PromptyFrame', 'PromptyTable', 'PromptyBox'];
     $tasks = ['PromptyProgress', 'PromptyRunningTasks', 'PromptySpinner', 'PromptyTask', 'PromptyTaskStreams'];
     $select = ['PromptyOptionsControl', 'PromptySelectControl', 'PromptyMultiselectControl'];

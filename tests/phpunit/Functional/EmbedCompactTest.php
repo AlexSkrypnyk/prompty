@@ -295,8 +295,9 @@ final class EmbedCompactTest extends EmbedTestCase {
   public static function dataProviderEditionRunsCompacted(): \Iterator {
     $enter = self::KEYS['ENTER'];
     $down = self::KEYS['DOWN'];
-    // A rejected answer, then the cursor moved into the text of a valid one.
-    $text = 'stew' . $enter . "\177\177\177\177" . 'art' . "\033[D\033[D\033[D" . 't' . $enter;
+    // A rejected answer from the editor, then the cursor moved into the text
+    // of a valid one.
+    $text = "\x07" . $enter . "\177\177\177\177" . 'art' . "\033[D\033[D\033[D" . 't' . $enter;
     // A rejected answer, then the cursor moved to the row above and back.
     $textarea = "burnt\x04\177\177\177\177\177" . 'nuts' . $enter . 'no' . $enter . 'cream' . "\033[A\033[A" . '!' . $down . '?' . "\x04";
     // A rejected answer, then the cursor moved into the text of a valid one.
@@ -344,8 +345,8 @@ final class EmbedCompactTest extends EmbedTestCase {
   }
 
   public function testClassesAreInternal(): void {
-    $paths = array_filter($this->listSources(), fn(string $path): bool => preg_match('/^src\/(?:Control\/(?:.*Control|PromptyInputBuffer|PromptyTextareaBuffer|PromptyMaskedBuffer|PromptyKeyReader)|(?:Core|Task|Terminal|Text|Display)\/.*|Flow\/Prompty(?:Flow(?:Runner|Step|Tree)|StepBack|StepContext))\.php$/', $path) === 1);
-    $this->assertCount(39, $paths);
+    $paths = array_filter($this->listSources(), fn(string $path): bool => preg_match('/^src\/(?:Control\/(?:.*Control|PromptyEditor|PromptyInputBuffer|PromptyTextareaBuffer|PromptyMaskedBuffer|PromptyKeyReader)|(?:Core|Task|Terminal|Text|Display)\/.*|Flow\/Prompty(?:Flow(?:Runner|Step|Tree)|StepBack|StepContext))\.php$/', $path) === 1);
+    $this->assertCount(40, $paths);
 
     foreach ($paths as $path) {
       $this->assertStringContainsString("\n * @prompty-internal\n", $this->readFile(self::$root . '/' . $path), $path);

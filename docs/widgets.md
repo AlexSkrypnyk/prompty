@@ -174,6 +174,28 @@ When the [`back_key`](flows.md#step-back-to-an-earlier-step) is `ctrl-d`, the ke
 
 </details>
 
+## Your own editor
+
+To let people write a long answer in the editor they already use, pass `editor: TRUE` to `text` or `textarea`. It's off by default:
+
+```php
+$note = Prompty::textarea('Kitchen note', editor: TRUE);
+```
+
+<kbd>Ctrl+G</kbd> opens the typed text in the command that the `VISUAL` environment variable names, or `EDITOR` when `VISUAL` isn't set. After you save and close the editor, the widget shows the saved text. You can still change it before you submit.
+
+The command can have arguments. A graphical editor needs the one that makes it wait until you close the file:
+
+```bash
+export VISUAL='code --wait'
+```
+
+Prompty drops the newline that editors add at the end of the file. In `text`, which holds 1 line, every other newline becomes a space. When the editor exits with an error, the widget keeps the text it had.
+
+The [key legend](display.md#key-legend) lists `ctrl+g editor`. When neither variable is set, or when the [`back_key`](flows.md#step-back-to-an-earlier-step) is `ctrl-g`, the key doesn't open an editor and the legend leaves it out.
+
+While the editor is open, the text is in a file in the temporary directory of the system. Only your user can read the file, and Prompty removes it when the editor closes. The file stays behind when a signal ends the script first, for example when you close the terminal window. On PHP without the `pcntl` extension, so does <kbd>Ctrl+C</kbd> in the terminal while a graphical editor is open. Don't ask for a secret this way: use [`password`](#password), which has no `editor` argument.
+
 ## Password
 
 <img src="../scripts/assets/widget-password.svg" alt="Password: Unicode + ANSI">
