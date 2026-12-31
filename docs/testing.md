@@ -47,6 +47,8 @@ class MyFlowTest extends TestCase {
 
 ## Test a whole script
 
+Test the script before you [embed](embedding.md) Prompty in it. The trait drives the namespaced `Prompty` class, and an embedded class has no namespace.
+
 To test a whole script, use `promptyRunScript()`. The [kill switch](embedding.md#starter-script) of the script stops it before its real work, as long as `SHOULD_PROCEED` isn't set. Then read the answers from `Prompty::results()`:
 
 ```php

@@ -210,12 +210,13 @@ $degrees = Prompty::task('Preheating the oven',
 
 Without `success` or `failure`, the result line shows the `done` or `failed` [label](configuration.md#option-keys). When the action returns a list of strings, each string is drawn as a dim detail line under the label.
 
-An exception from the action draws a failure line, and then `task()` rethrows it. The failure line is the exception message, unless you pass `failure`. A `failure` callable receives the exception, so it can reword the message:
+An exception from the action draws a failure line, and then `task()` rethrows it. The failure line is the exception message, unless you pass `failure`. A `failure` callable receives the exception, so it can reword the message. It receives `false` when the action returns `false`:
 
 ```php
 Prompty::task('Lighting the grill',
   action: fn(): bool => $grill->light(),
-  failure: fn(\Throwable $e): string => 'Grill not lit: ' . $e->getMessage(),
+  failure: fn(\Throwable|false $reason): string => $reason === FALSE
+    ? 'Grill not lit' : 'Grill not lit: ' . $reason->getMessage(),
 );
 ```
 

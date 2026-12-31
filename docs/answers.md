@@ -154,7 +154,7 @@ A blank value is empty or holds only whitespace. An exported variable that was n
 | Widget        | A blank value resolves to                                       |
 |---------------|-----------------------------------------------------------------|
 | `text`        | The [`default`](widgets.md#text), or `''` without one                     |
-| `suggest`     | The [`default`](widgets.md#text), or `''` without one                     |
+| `suggest`     | The [`default`](widgets.md#suggest), or `''` without one                     |
 | `multiselect` | An empty selection, `[]`                                        |
 | `select`      | Rejected - one choice has no answer that means "nothing chosen" |
 | `confirm`     | Rejected - yes and no are the only answers                      |

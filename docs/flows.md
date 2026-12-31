@@ -375,10 +375,9 @@ A section's group is the steps and notes up to the next section. The flow draws 
 
 In a flow, press <kbd>Ctrl+U</kbd> to go back. The widget you're on disappears, and the previous step opens again with your answer filled in, as you gave it before any `transform`. The previous step is the latest earlier step at the same depth or shallower that asked something: a previous sibling, else the parent. The children of a previous sibling don't count. When no such step asked anything, the key reopens the latest step that did, such as a child of a parent answered from an environment variable.
 
-Answers you gave after the reopened step become those steps' defaults, so you only press <kbd>Enter</kbd> to move forward again. A step starts from its declared `default` instead in 2 cases:
+Answers you gave after the reopened step become those steps' defaults, so you only press <kbd>Enter</kbd> to move forward again. When an old answer no longer fits its step, such as when a [closure argument](#steps-built-from-earlier-answers) returns `options` without it, the step starts from its declared `default`.
 
-- The new answer makes the step's condition false. The flow skips the step, and it answers `null`. When a later change shows the step again, it starts from the answer it had before it was skipped.
-- The old answer no longer fits the step, such as when a [closure argument](#steps-built-from-earlier-answers) returns `options` without it.
+When your new answer makes a later step's condition false, the flow skips that step, and it answers `null`. If another change shows the step again, it starts from the answer it had before it was skipped.
 
 Steps answered from a [discovered](answers.md#environment-variable-discovery) value or an environment variable asked nothing, so the key skips them. [`task()`](output.md#tasks) and [`pause()`](widgets.md#pause) steps ask nothing either. A task after the reopened step runs its action again when you move forward, and a task before it keeps its outcome. At a pause, the back key steps back instead of continuing. On the first asked step, and outside a flow, the key does nothing.
 

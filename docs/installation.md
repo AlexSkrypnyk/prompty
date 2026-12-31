@@ -42,7 +42,7 @@ Every edition, copy and payload file has a `// Bundle:` line near the top. The l
 // Bundle: Prompty 2.0.0, slim edition, min. Modules: base,input,text,select,multiselect,confirm,flow. Rebuild: php embed.php --edition=slim --stdout Prompty.slim.min.php
 ```
 
-To run a command that starts with `php embed.php`, put `embed.php` and `Prompty.php` of the release that the line names in 1 directory. For a payload file, replace `--stdout` with `--payload`. To run a command that starts with `php scripts/build.php`, check out the tag of the version in a clone of the repository. The command writes to the `.artifacts/build/` directory.
+To run a command that starts with `php embed.php`, put `embed.php` and `Prompty.php` of the release that the line names in 1 directory. To build a payload file, replace `--stdout` with `--payload` and the filename with the name of the payload, such as `Prompty.slim.min.payload`. To run a command that starts with `php scripts/build.php`, check out the tag of the version in a clone of the repository. The command writes to the `.artifacts/build/` directory.
 
 ### Payload files
 
