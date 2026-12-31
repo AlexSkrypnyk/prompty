@@ -875,23 +875,6 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
   }
 
   /**
-   * Run a callable and return its raw output.
-   */
-  protected function captureRaw(callable $fn): string {
-    ob_start();
-    $fn();
-
-    return (string) ob_get_clean();
-  }
-
-  /**
-   * Strip SGR sequences and keep cursor movement.
-   */
-  protected function stripColors(string $text): string {
-    return preg_replace('/\033\[[0-9;]*m/', '', $text) ?? $text;
-  }
-
-  /**
    * Return the streams that an instance draws its tasks with.
    */
   protected function streams(Prompty $p): PromptyTaskStreams {

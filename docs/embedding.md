@@ -65,9 +65,9 @@ Prompty is made of modules, and a first embed takes all of them. To make the emb
 
 | Edition  | Modules                                                                 | Size    | With `--compact` |
 |----------|-------------------------------------------------------------------------|---------|------------------|
-| `full`   | Every module                                                            | 135 KB  | 92 KB            |
-| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 101 KB  | 70 KB            |
-| `output` | `base`, `tasks`, `table-box`                                            | 63 KB   | 42 KB            |
+| `full`   | Every module                                                            | 139 KB  | 94 KB            |
+| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 102 KB  | 70 KB            |
+| `output` | `base`, `tasks`, `table-box`                                            | 66 KB   | 44 KB            |
 
 For example, [`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) runs on `slim`:
 
@@ -96,7 +96,7 @@ The following table lists the modules:
 | `confirm`     | [`confirm`](widgets.md#confirm)                                         | `input`           |
 | `pause`       | [`pause`](widgets.md#pause)                                             | `input`           |
 | `flow`        | [`flow`](flows.md), and the step method of each widget in the build | `input`       |
-| `tasks`       | [`task`](output.md#tasks)                                              | None              |
+| `tasks`       | [`task`](output.md#tasks) and [`progress`](output.md#progress-bars)    | None              |
 | `table-box`   | [`table` and `box`](output.md#tables-and-boxes)                        | None              |
 
 `base` is in every build. `embed.php` adds no other module by itself: when a module needs one that the set leaves out, `embed.php` names it and writes nothing.

@@ -2,10 +2,10 @@
 
 /**
  * @file
- * Fixture - a spinner task and a streamed task drawn to a terminal.
+ * Fixture - a spinner task, a streamed task and a bar drawn to a terminal.
  *
  * Pass --signal=<path> for the file that ends the action of the spinner task.
- * Prints EXITED once both tasks have drawn their result.
+ * Prints EXITED once all 3 have drawn their result.
  */
 
 declare(strict_types=1);
@@ -39,5 +39,7 @@ $tart = Prompty::task('Baking the tart', action: function () use ($command): boo
   return TRUE;
 }, success: 'Tart baked', stream: TRUE);
 
-echo 'Answers: ' . var_export([$oven, $tart], TRUE) . PHP_EOL;
+$plates = Prompty::progress('Plating the orders', items: ['soup', 'stew'], action: strtoupper(...), success: 'All orders plated');
+
+echo 'Answers: ' . var_export([$oven, $tart, implode(' ', array_filter($plates, is_string(...)))], TRUE) . PHP_EOL;
 echo 'EXITED' . PHP_EOL;

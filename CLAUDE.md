@@ -38,9 +38,9 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
                                PromptyKeyReader of the `input` module, and
                                Prompty<Name>Control of each widget.
                                PromptyOptionsControl is in the `select` module.
-  src/Task/                    PromptyTask, PromptyRunningTasks,
-                               PromptyTaskStreams and PromptySpinner, of the
-                               `tasks` module.
+  src/Task/                    PromptyTask, PromptyProgress,
+                               PromptyRunningTasks, PromptyTaskStreams and
+                               PromptySpinner, of the `tasks` module.
   ```
 
 - **Controls** - `text`, `password`, `select`, `multiselect`, `suggest`,
@@ -88,8 +88,8 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
 - **Interfaces** - `PromptyStepInterface` is the only one, because applications
   implement it. It belongs to `flow`.
 - **Modules** - each widget module is a method of `Prompty`, a method of
-  `PromptyFlow` and its control class. `tasks` is `task()` in both classes and
-  the classes in `src/Task/`. `table-box` is `table()` and `box()`, and `flow` is
+  `PromptyFlow` and its control class. `tasks` is `task()` and
+  `progress()` in both classes, and the classes in `src/Task/`. `table-box` is `table()` and `box()`, and `flow` is
   `flow()` and the classes in `src/Flow/`. `input` is `Prompty::ask()` and the
   classes that read keys.
 - **Module manifest** - the docblock of each class of a module, and of
@@ -130,6 +130,11 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   stream, print the label first. A flow calls a task's action with the answers and
   stores its outcome as a bool. An action's exception draws the failure line,
   then is rethrown. `PromptySpinner` runs in a `pcntl_fork()` child.
+- **Progress bars** - `PromptyProgress` extends `PromptyTask` and overrides 4
+  hooks: `perform()` runs the action for each item and redraws after it,
+  `frame()` draws the bar, `details()` draws no results, and `animate()` starts
+  no child process, which would draw the count it was forked with. Only an
+  exception fails it. A flow passes the item, then the answers, to the action.
 - **Task streams** - `PromptyTaskStreams` holds the open streams, and is the
   `PromptyCapture` of the output while there is one. A stream captures echoed
   output with `ob_start()` at chunk size 1; a buffer handler can't echo, so

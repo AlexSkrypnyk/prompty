@@ -851,6 +851,61 @@ final class Prompty {
   }
 
   /**
+   * Runs an action for each item, and draws a bar of how many are done.
+   *
+   * While the items are worked through, a bar under the label shows the number
+   * of finished items and the total. Once the last one is done, the label, the
+   * hint and a result line replace the bar.
+   *
+   * Without a live terminal, and inside a streamed task's action, no bar is
+   * drawn. The rest is printed as it is for task().
+   *
+   * An exception from the action stops the work and draws the failure line,
+   * then is rethrown. FALSE is a result like any other, not a failure.
+   *
+   * @param string $label
+   *   The label shown to the user.
+   * @param array<mixed> $items
+   *   The items to work through, in order. With no items, the action is not
+   *   called, no bar is drawn and the work succeeds.
+   * @param callable $action
+   *   The work to run for 1 item, which it receives.
+   * @param string|callable $hint
+   *   Optional dim line under the label once the work ends, or a callable that
+   *   receives the results and returns the line. A callable is not called when
+   *   the action throws.
+   * @param string|callable $success
+   *   The result line on success, or a callable that receives the results and
+   *   returns the line. '' draws the 'done' label.
+   * @param string|callable $failure
+   *   The result line on failure, or a callable that receives the exception
+   *   and returns the line. '' draws the exception message, or the 'failed'
+   *   label when there is none.
+   *
+   * @return array<mixed>
+   *   The action's return values, in the order of the items and under their
+   *   keys.
+   *
+   * @throws \UnexpectedValueException
+   *   When a $hint, $success or $failure callable returns anything other than
+   *   a string.
+   *
+   * @prompty-module tasks
+   */
+  public static function progress(
+    string $label,
+    array $items,
+    callable $action,
+    string|callable $hint = '',
+    string|callable $success = '',
+    string|callable $failure = '',
+  ): array {
+    $r = self::runtime();
+
+    return (array) (new PromptyProgress($r, new PromptyStepContext($r->text), $label, $items, $action, $hint, $success, $failure))->run();
+  }
+
+  /**
    * Starts a flow, returning the builder that declares and runs its steps.
    *
    * @return \AlexSkrypnyk\Prompty\PromptyFlow

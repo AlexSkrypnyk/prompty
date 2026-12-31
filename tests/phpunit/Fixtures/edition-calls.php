@@ -70,6 +70,7 @@ if (Prompty::has('tasks')) {
 
     return FALSE;
   }, failure: 'Burnt', stream: TRUE);
+  $answers['progress'] = Prompty::progress('Serving', items: ['main' => 'stew', 'dessert' => 'tart'], action: fn(string $dish): string => strtoupper($dish), hint: 'Hot', success: fn(array $plates): string => 'Served ' . implode(' and ', $plates));
 }
 
 if (Prompty::has('table-box')) {

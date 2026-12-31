@@ -406,14 +406,4 @@ final class PromptyNoteTest extends PromptyTestCase {
 EXPECTED, $output);
   }
 
-  /**
-   * Run a callable and return its raw output.
-   */
-  protected function captureRaw(callable $fn): string {
-    ob_start();
-    $fn();
-
-    return (string) ob_get_clean();
-  }
-
 }

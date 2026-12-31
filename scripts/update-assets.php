@@ -65,6 +65,8 @@ define('STATIC_FRAMES', [
   // The spinner redraws a varying number of times, so the frame is taken past
   // the end of the recording, where every task has finished.
   'widget-task' => ['script' => '04-tasks.php', 'at' => 3600000, 'rows' => 37, 'cols' => 44],
+  // The second bar is part of the way, below the first one's result.
+  'widget-progress' => ['script' => '04-tasks-progress.php', 'at' => 8300, 'rows' => 12, 'cols' => 40],
 ]);
 
 // The display modes, keyed by the suffix of the asset.

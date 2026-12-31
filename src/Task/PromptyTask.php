@@ -147,7 +147,7 @@ class PromptyTask {
     }
 
     try {
-      return $this->isStreamed ? $this->runStreamed($is_live) : $this->runSpinner($is_live);
+      return $this->isStreamed ? $this->runStreamed($is_live) : $this->runDrawn($is_live);
     }
     finally {
       if ($is_cursor_hidden) {
@@ -186,7 +186,7 @@ class PromptyTask {
     $outcome = [
       'ok' => $has_succeeded,
       'hint' => !$thrown instanceof \Throwable || is_string($this->hint) ? $this->text('hint', $this->hint, $value) : '',
-      'details' => is_array($value) && array_is_list($value) && count(array_filter($value, is_string(...))) === count($value) ? $value : [],
+      'details' => $this->details($value),
       'message' => $message !== '' ? $message : $this->runtime->style->label($has_succeeded ? 'done' : 'failed'),
     ];
 
@@ -197,6 +197,19 @@ class PromptyTask {
     }
 
     return $outcome;
+  }
+
+  /**
+   * Returns the detail lines to draw for what the action returned.
+   *
+   * @param mixed $value
+   *   The action's return value, or NULL when it threw.
+   *
+   * @return list<string>
+   *   The value when it is a list of strings, or no lines.
+   */
+  protected function details(mixed $value): array {
+    return is_array($value) && array_is_list($value) && count(array_filter($value, is_string(...))) === count($value) ? $value : [];
   }
 
   /**
@@ -231,7 +244,51 @@ class PromptyTask {
   }
 
   /**
-   * Runs a task's action behind a spinner and draws the outcome.
+   * Renders the rows drawn while the action runs.
+   *
+   * @param int $index
+   *   The number of frames drawn before this one.
+   *
+   * @return list<string>
+   *   The label rows, with a frame of the spinner as the symbol.
+   */
+  protected function frame(int $index): array {
+    $spinner = $this->runtime->style->symbol('spinner');
+    $frames = preg_split('//u', $spinner, -1, PREG_SPLIT_NO_EMPTY) ?: [$spinner];
+
+    return $this->runtime->layout->markedLabel($this->drawnLabel, $this->runtime->style->color($frames[$index % count($frames)], 'cyan'), $this->context->depth(), $this->context->open());
+  }
+
+  /**
+   * Starts to redraw the frames from a child process.
+   *
+   * @param resource|\Closure|null $output
+   *   The output target the first frame is drawn on (NULL = echo).
+   * @param int $rows
+   *   The number of terminal rows each frame occupies.
+   *
+   * @return int|null
+   *   The child's process ID, or NULL when no child draws.
+   */
+  protected function animate($output, int $rows): ?int {
+    return $this->tasks->spinner->animate($output, $this->frame(...), $rows);
+  }
+
+  /**
+   * Does the work.
+   *
+   * @param \Closure $redraw
+   *   Draws frame(0) again in place, or does nothing without a live terminal.
+   *
+   * @return mixed
+   *   The action's return value.
+   */
+  protected function perform(\Closure $redraw): mixed {
+    return ($this->action)();
+  }
+
+  /**
+   * Runs the action under the drawn frames and draws the outcome.
    *
    * @param bool $is_live
    *   Whether the output can be redrawn in place.
@@ -239,27 +296,32 @@ class PromptyTask {
    * @return mixed
    *   The action's return value.
    */
-  protected function runSpinner(bool $is_live): mixed {
+  protected function runDrawn(bool $is_live): mixed {
     $output = $this->runtime->settings->current()->output;
-    $frames = preg_split('//u', $this->runtime->style->symbol('spinner'), -1, PREG_SPLIT_NO_EMPTY) ?: [$this->runtime->style->symbol('spinner')];
-    $frame = fn(int $index): array => $this->runtime->layout->markedLabel($this->drawnLabel, $this->runtime->style->color($frames[$index % count($frames)], 'cyan'), $this->context->depth(), $this->context->open());
 
     // Without redraw, the label is printed after the action, so it shows the
     // final symbol. An enclosing stream shows each line as it arrives, so the
     // label is printed first there.
     $is_label_held = !$is_live && !$this->tasks->streams->isCapturing();
     $rows = match (TRUE) {
-      $is_live => $this->runtime->output->printLines($frame(0)),
+      $is_live => $this->runtime->output->printLines($this->frame(0)),
       $is_label_held => 0,
       default => $this->runtime->output->printLines($this->renderLabel('active', 'cyan')),
     };
-    $spinner = $is_live ? $this->tasks->spinner->animate($output, $frame, $rows) : NULL;
+    $spinner = $is_live ? $this->animate($output, $rows) : NULL;
+    $redraw = function () use ($is_live, $output, &$rows): void {
+      if ($is_live) {
+        $this->runtime->output->drawTo($output, function () use (&$rows): void {
+          $rows = $this->runtime->output->redraw($rows, $this->frame(0));
+        });
+      }
+    };
     $value = NULL;
     $thrown = NULL;
 
     try {
       try {
-        $value = ($this->action)();
+        $value = $this->perform($redraw);
       }
       catch (\Throwable $thrown) {
         // Drawn as the failure, then rethrown.

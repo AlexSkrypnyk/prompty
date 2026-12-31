@@ -1,6 +1,6 @@
 # Output
 
-Use the methods on this page to print messages between your questions and to run work with a visible result. Between questions, Prompty prints notes, tables, boxes and lines you style yourself. It also runs tasks that report their result. All of them draw in the same tree as the [widgets](widgets.md), joined by the vertical bar on the left.
+Use the methods on this page to print messages between your questions and to run work with a visible result. Between questions, Prompty prints notes, tables, boxes and lines you style yourself. It also runs tasks and progress bars that report their result. All of them draw in the same tree as the [widgets](widgets.md), joined by the vertical bar on the left.
 
 ## Notes
 
@@ -369,6 +369,96 @@ Without a live terminal, the tasks print:
     <td align="right"><strong>ASCII</strong></td>
     <td><img src="../scripts/assets/widget-task-ascii.svg" alt="Tasks: ASCII + ANSI"></td>
     <td><img src="../scripts/assets/widget-task-ascii-no-ansi.svg" alt="Tasks: ASCII + No ANSI"></td>
+  </tr>
+</table>
+
+</details>
+
+## Progress bars
+
+<img src="../scripts/assets/widget-progress.svg" alt="Progress bars: Unicode + ANSI">
+
+`progress()` runs an action for each item of an array and shows how many items are done. Use it when you know the number of steps, such as a list of orders to plate:
+
+```php
+$plates = Prompty::progress('Plating the orders',
+  items: $orders,
+  action: fn(string $order): Plate => $kitchen->plate($order),
+  success: 'All orders plated',
+);
+```
+
+While the action runs, a bar under the label shows the finished items and the total:
+
+```text
+◇  Plating the orders
+│  ████████████░░░░░░░░  12/20
+```
+
+After the last item, the result line replaces the bar:
+
+```text
+◆  Plating the orders
+│  ✓ All orders plated
+│
+```
+
+`progress()` returns what the action returned for each item, in order and under the keys of `items`. `hint`, `success` and `failure` each take a string or a callable. The `hint` and `success` callables receive the array of results:
+
+```php
+Prompty::progress('Setting the tables',
+  items: [4, 7, 12],
+  action: fn(int $table): string => $room->set($table),
+  success: fn(array $tables): string => sprintf('%d tables set', count($tables)),
+);
+```
+
+An exception from the action stops the work. Prompty draws a failure line, and then `progress()` rethrows the exception, as [`task()`](#task-results) does. A `failure` callable receives the exception. An action that returns `false` doesn't fail: `false` is stored as the result of its item.
+
+With an empty `items` array, `progress()` returns an empty array and draws the success line. It doesn't call the action or draw a bar.
+
+### Bar size and symbols
+
+The bar is up to 20 columns wide. It shrinks on a narrow terminal, and a terminal with no room for a bar shows only the count. To change how it looks, override the `progress_filled` and `progress_empty` [symbols](configuration.md#available-options). In ASCII mode they're `#` and `-`.
+
+The bar needs a live terminal, as [the spinner](#spinner-and-terminal) does. Without one, `progress()` prints the label with its final symbol and the result after the last item. Inside a [streamed task](#streamed-output), it prints the label first and the result at the end, with no bar.
+
+On a live terminal, output that the action prints breaks up the bar. To show that output, call `progress()` inside a streamed task.
+
+### Progress bars in a flow
+
+Inside a [flow](flows.md), `->progress()` adds a keyed step. The action receives the item, and then an array of the answers collected so far. To build the items from earlier answers, pass a closure:
+
+```php
+$results = Prompty::flow()
+  ->multiselect('extras', 'Extras', options: ['bread' => 'Bread', 'olives' => 'Olives'])
+  ->progress('plates', 'Plating the extras',
+    items: fn(array $r): array => $r['extras'],
+    action: fn(string $extra, array $r): bool => $kitchen->plate($extra),
+  )
+  ->run();
+```
+
+The flow stores `true` after the last item. To keep the results, collect them in the action. Wrap a built-in function that takes 1 argument, such as `trim`, in a closure, because the flow passes 2 arguments.
+
+<details>
+<summary><strong>Display modes:</strong> Unicode and ASCII, with and without ANSI</summary>
+
+<table>
+  <tr>
+    <td></td>
+    <td align="center"><strong>ANSI</strong></td>
+    <td align="center"><strong>No ANSI</strong></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>Unicode</strong></td>
+    <td><img src="../scripts/assets/widget-progress.svg" alt="Progress bars: Unicode + ANSI"></td>
+    <td><img src="../scripts/assets/widget-progress-no-ansi.svg" alt="Progress bars: Unicode + No ANSI"></td>
+  </tr>
+  <tr>
+    <td align="right"><strong>ASCII</strong></td>
+    <td><img src="../scripts/assets/widget-progress-ascii.svg" alt="Progress bars: ASCII + ANSI"></td>
+    <td><img src="../scripts/assets/widget-progress-ascii-no-ansi.svg" alt="Progress bars: ASCII + No ANSI"></td>
   </tr>
 </table>
 

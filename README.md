@@ -31,7 +31,7 @@ Prompty asks questions in the terminal for PHP command-line scripts, from a sing
 
 - 📦 [**Zero dependencies**](docs/installation.md) - 1 file for PHP 8.3 or later
 - 🧩 [**Widgets**](docs/widgets.md) - `text`, `password`, `select`, `multiselect`, `suggest`, `confirm` and `pause`, with descriptions, hints and help
-- 📣 [**Output**](docs/output.md) - notes, tables, boxes and tasks that run work behind a spinner or stream its output
+- 📣 [**Output**](docs/output.md) - notes, tables, boxes, progress bars and tasks that run work behind a spinner or stream its output
 - 🔀 [**Flows**](docs/flows.md) - wizards with nested conditional steps, step numbers, sections and step back
 - 🌍 [**Answers**](docs/answers.md) - answers from environment variables, script values or defaults for CI, transformed and validated
 - ⚙️ [**Configuration**](docs/configuration.md) - Unicode or ASCII, colors, labels, symbols, a key legend and the output target

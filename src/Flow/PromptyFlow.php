@@ -14,8 +14,8 @@ namespace AlexSkrypnyk\Prompty;
  * A widget argument given as a closure receives the answers collected so far
  * when the step is reached, and its return value is the argument. Arguments
  * that take a callable on the widget itself keep their meaning: transform,
- * validate, order, a suggest's options and a task's action, hint, success
- * and failure.
+ * validate, order, a suggest's options and the action, hint, success and
+ * failure of a task or a progress bar.
  *
  * @phpstan-import-type PromptyAnswers from Prompty
  * @phpstan-import-type PromptyFlowOptions from Prompty
@@ -481,14 +481,59 @@ final class PromptyFlow {
       'stream' => $stream,
     ];
 
-    $start = static function (PromptyRuntime $runtime, PromptyStepContext $context, array $arguments): mixed {
-      /** @var array{label: string, action: \Closure, hint: string|callable, success: string|callable, failure: string|callable, stream: bool} $arguments */
-      return (new PromptyTask($runtime, $context, ...$arguments))->run();
-    };
+    return $this->addTask($key, PromptyTask::class, $arguments);
+  }
 
-    // A flow stores the outcome rather than the return value, which can be
-    // NULL, the value a cancelled step answers with.
-    return $this->addWidget($key, $start, $arguments, ['hint', 'success', 'failure'], static fn(mixed $value): bool => $value !== FALSE);
+  /**
+   * Adds a step that runs an action for each item under a progress bar.
+   *
+   * The flow stores TRUE once every item is done.
+   *
+   * @param string $key
+   *   The step key the outcome is stored under.
+   * @param string|\Closure $label
+   *   The label.
+   * @param array<mixed>|\Closure $items
+   *   The items to work through, in order.
+   * @param callable $action
+   *   The work to run for 1 item. Receives the item, then the answers
+   *   collected so far, with NULL for a skipped step.
+   * @param string|callable $hint
+   *   Optional dim line under the label, or a callable that receives the
+   *   results.
+   * @param string|callable $success
+   *   The result line on success, or a callable that receives the results.
+   * @param string|callable $failure
+   *   The result line on failure, or a callable that receives the exception.
+   *
+   * @return static
+   *   The flow.
+   *
+   * @see \AlexSkrypnyk\Prompty\Prompty::progress()
+   *
+   * @prompty-module tasks
+   */
+  public function progress(
+    string $key,
+    string|\Closure $label,
+    array|\Closure $items,
+    callable $action,
+    string|callable $hint = '',
+    string|callable $success = '',
+    string|callable $failure = '',
+  ): static {
+    // PromptyProgress calls the action with the item alone, so the action is
+    // resolved to a closure bound to the answers.
+    $arguments = [
+      'label' => $label,
+      'items' => $items,
+      'action' => static fn(array $results): \Closure => static fn(mixed $item): mixed => $action($item, $results),
+      'hint' => $hint,
+      'success' => $success,
+      'failure' => $failure,
+    ];
+
+    return $this->addTask($key, PromptyProgress::class, $arguments);
   }
 
   /**
@@ -864,6 +909,30 @@ final class PromptyFlow {
     };
 
     return $this->addStep($key, $call);
+  }
+
+  /**
+   * Adds a step that runs a task and stores whether it succeeded.
+   *
+   * @param string $key
+   *   The step key.
+   * @param class-string<\AlexSkrypnyk\Prompty\PromptyTask> $task
+   *   The class of the task.
+   * @param array<string, mixed> $arguments
+   *   The arguments of the task, keyed by name. A closure is replaced by what
+   *   it returns, apart from the hint and the result lines.
+   *
+   * @return static
+   *   The flow.
+   *
+   * @prompty-module tasks
+   */
+  protected function addTask(string $key, string $task, array $arguments): static {
+    $start = static fn(PromptyRuntime $runtime, PromptyStepContext $context, array $arguments): mixed => (new $task($runtime, $context, ...$arguments))->run();
+
+    // A flow stores the outcome rather than the return value, which can be
+    // NULL, the value a cancelled step answers with.
+    return $this->addWidget($key, $start, $arguments, ['hint', 'success', 'failure'], static fn(mixed $value): bool => $value !== FALSE);
   }
 
   /**
