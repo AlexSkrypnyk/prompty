@@ -112,22 +112,35 @@ class PromptyNumberControl extends PromptyControl {
   protected function inputError(): ?string {
     $contents = $this->buffer->contents();
 
-    if ($this->number($contents) !== NULL) {
-      return NULL;
-    }
+    return $this->number($contents) === NULL ? $this->rejectInput($contents, $this->problem($contents)) : NULL;
+  }
 
-    $error = $this->problem($contents);
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function typed(string $line): ?int {
+    $line = trim($line);
+    $number = $this->number($line);
+    $this->error = $number === NULL ? $this->rejectInput($line, $this->problem($line)) : NULL;
 
-    try {
-      $this->runtime->reportInvalid($this->label, $contents, $error);
-    }
-    catch (\Throwable $throwable) {
-      $this->runtime->terminal->restore();
+    return $number;
+  }
 
-      throw $throwable;
-    }
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function promptText(): string {
+    return rtrim($this->limitsText(), '.');
+  }
 
-    return $error;
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function defaultText(): string {
+    return $this->buffer->contents();
   }
 
   /**
@@ -301,6 +314,13 @@ class PromptyNumberControl extends PromptyControl {
       return $this->requiredError();
     }
 
+    return $this->limitsText();
+  }
+
+  /**
+   * Returns the text that asks for a number and names the limits.
+   */
+  protected function limitsText(): string {
     return match (TRUE) {
       $this->min === PHP_INT_MIN && $this->max === PHP_INT_MAX => $this->style->label('number'),
       $this->max === PHP_INT_MAX => sprintf($this->style->label('number_min'), $this->min),

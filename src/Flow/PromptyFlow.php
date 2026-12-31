@@ -953,6 +953,9 @@ final class PromptyFlow {
    * @param int|null $timeout
    *   Seconds each step waits for a key before it answers from its default. 0
    *   waits forever.
+   * @param bool|null $plain
+   *   Print each question once and read a typed line for the answer (TRUE), or
+   *   draw widgets that redraw in place (FALSE).
    *
    * @return PromptyAnswers|null
    *   The answers keyed by step key, with NULL for a skipped step, or NULL
@@ -992,6 +995,7 @@ final class PromptyFlow {
     ?bool $legend = NULL,
     ?string $back_key = NULL,
     ?int $timeout = NULL,
+    ?bool $plain = NULL,
   ): ?array {
     $this->assertClosed();
 

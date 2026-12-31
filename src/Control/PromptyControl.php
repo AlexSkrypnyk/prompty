@@ -136,6 +136,11 @@ abstract class PromptyControl {
   protected ?string $error = NULL;
 
   /**
+   * Whether the answer was typed on a line, which stays on screen.
+   */
+  protected bool $isTyped = FALSE;
+
+  /**
    * Constructs a control.
    *
    * @param PromptyRuntime $runtime
@@ -449,6 +454,10 @@ abstract class PromptyControl {
    *   When the time is up and the default is not a valid answer.
    */
   protected function readAnswer(): string|int|bool|array|null {
+    if ($this->runtime->settings->current()->isPlain) {
+      return $this->readTyped();
+    }
+
     $rows = 0;
 
     if ($this->timeout > 0) {
@@ -496,18 +505,10 @@ abstract class PromptyControl {
         }
       }
       elseif ($this->isSubmitted($key)) {
-        $this->error = $this->inputError();
+        $answer = $this->submitted();
 
-        if ($this->error === NULL) {
-          $input = $this->input();
-          $answer = $this->transformed($input);
-          $this->error = $this->check($answer);
-
-          if ($this->error === NULL) {
-            $this->context->recordInput($input);
-
-            return $this->accept($answer, $rows);
-          }
+        if ($answer !== NULL) {
+          return $this->accept($answer, $rows);
         }
       }
       elseif ($key === PromptyEditor::KEY && $this->editor?->isAvailable()) {
@@ -540,6 +541,254 @@ abstract class PromptyControl {
   }
 
   /**
+   * Returns the answer for an input the user submits, or sets the error.
+   *
+   * @param T|null $input
+   *   The input, or NULL for the one the control holds.
+   *
+   * @return T|null
+   *   The answer after the transform, or NULL when it is rejected.
+   */
+  protected function submitted(#[\SensitiveParameter] mixed $input = NULL): string|int|bool|array|null {
+    if ($input === NULL) {
+      $this->error = $this->inputError();
+
+      if ($this->error !== NULL) {
+        return NULL;
+      }
+
+      $input = $this->input();
+    }
+
+    $answer = $this->transformed($input);
+    $this->error = $this->check($answer);
+
+    if ($this->error !== NULL) {
+      return NULL;
+    }
+
+    $this->context->recordInput($input);
+
+    return $answer;
+  }
+
+  /**
+   * Prints the question once and reads lines until one answers or leaves.
+   *
+   * An empty line answers with the default. A rejected line is followed by its
+   * error and the last line of the question.
+   *
+   * @return T|null
+   *   The answer, or NULL when the user cancels or steps back.
+   *
+   * @throws \InvalidArgumentException
+   *   When the time is up and the default is not a valid answer.
+   */
+  protected function readTyped(): string|int|bool|array|null {
+    $output = $this->runtime->output;
+    $output->printLines($this->questionLines());
+    $timeout = $this->timeout;
+    // A flow that reads keys can call a widget in plain mode from a callback.
+    $is_suspended = $this->runtime->terminal->suspend();
+
+    try {
+      while (TRUE) {
+        if ($this->isAsking()) {
+          $this->context->recordAsked();
+        }
+
+        $line = $this->readLine($timeout);
+        $timeout = 0;
+
+        if ($line === FALSE) {
+          return $this->accept($this->answerWith($this->input()), 0);
+        }
+
+        // Control characters left in a line, such as those of an arrow key, are
+        // not an answer.
+        $line = $line === NULL ? NULL : $this->printableLine($line);
+
+        if ($line === NULL || $this->isCommand('cancel', $line)) {
+          $output->printLines([$this->style->label('cancelled'), '']);
+
+          return NULL;
+        }
+
+        if ($this->isCommand('back', $line)) {
+          if ($this->context->requestBack($this->runtime->settings->current()->backKey)) {
+            $output->printLines(['']);
+
+            return NULL;
+          }
+
+          $this->error = $this->style->label('plain_no_back');
+        }
+        else {
+          $input = $line === '' ? NULL : $this->typed($line);
+          $answer = $line === '' || $input !== NULL ? $this->submitted($input) : NULL;
+
+          if ($answer !== NULL) {
+            $this->isTyped = TRUE;
+
+            return $this->accept($answer, 0);
+          }
+        }
+
+        $output->printLines($this->runtime->layout->error($this->error, $this->depth, $this->open));
+      }
+    }
+    finally {
+      if ($is_suspended) {
+        $this->runtime->terminal->resume();
+      }
+    }
+  }
+
+  /**
+   * Prints the last line of the question and reads the line after it.
+   *
+   * @param int $timeout
+   *   Seconds to wait for the line, or 0 to wait forever.
+   *
+   * @return string|false|null
+   *   The line, NULL when the input has ended, or FALSE when the time is up.
+   */
+  protected function readLine(int $timeout): string|false|null {
+    $default = $this->defaultText();
+    $this->runtime->output->write($this->promptText() . ($default === '' ? '' : ' [' . $default . ']') . ': ');
+
+    $has_line = $timeout === 0 || $this->reader->waitForKey($timeout, static function (): void {});
+    $line = $has_line ? $this->reader->readLine() : FALSE;
+
+    // The terminal ends the row only when it shows a typed newline.
+    if (!is_string($line) || !$this->isEchoed()) {
+      $this->runtime->output->write(PHP_EOL);
+    }
+
+    return $line;
+  }
+
+  /**
+   * Removes the control characters from a typed line.
+   *
+   * @param string $line
+   *   The line as read.
+   *
+   * @return string
+   *   The printable line.
+   */
+  protected function printableLine(#[\SensitiveParameter] string $line): string {
+    return $this->text->printable($line);
+  }
+
+  /**
+   * Checks whether the terminal shows what is typed.
+   *
+   * @return bool
+   *   FALSE when the input is not a terminal.
+   */
+  protected function isEchoed(): bool {
+    return stream_isatty($this->runtime->input() ?? STDIN);
+  }
+
+  /**
+   * Checks whether a line is a command instead of an answer.
+   *
+   * @param string $name
+   *   The label name after 'plain_': 'cancel' or 'back'.
+   * @param string $line
+   *   The line.
+   *
+   * @return bool
+   *   TRUE when it is. A blank label turns the command off, and so does a blank
+   *   back key for 'back'.
+   */
+  protected function isCommand(string $name, #[\SensitiveParameter] string $line): bool {
+    $command = $this->style->label('plain_' . $name);
+
+    return $command !== '' && trim($line) === $command && ($name !== 'back' || $this->runtime->settings->current()->backKey !== '');
+  }
+
+  /**
+   * Reads the input from a typed line.
+   *
+   * @param string $line
+   *   The line, printable and not empty.
+   *
+   * @return T|null
+   *   The input, or NULL after setting the error. By default it is the line, or
+   *   '' for a line of spaces, which is how a default is cleared.
+   */
+  protected function typed(#[\SensitiveParameter] string $line): string|int|bool|array|null {
+    // @phpstan-ignore return.type
+    return trim($line) === '' ? '' : $line;
+  }
+
+  /**
+   * Returns what the last line of the question asks for in plain mode.
+   */
+  protected function promptText(): string {
+    return $this->style->label('plain_text');
+  }
+
+  /**
+   * Returns the text that shows what an empty line answers with.
+   *
+   * @return string
+   *   The text, or '' for none.
+   */
+  protected function defaultText(): string {
+    return $this->display($this->input());
+  }
+
+  /**
+   * Renders the question of plain mode, without its last line.
+   *
+   * @return list<string>
+   *   The lines.
+   */
+  protected function questionLines(): array {
+    $texts = [$this->help, $this->timeout === 0 ? '' : sprintf($this->style->label('timeout'), $this->timeout)];
+
+    if ($this->runtime->settings->current()->showLegend) {
+      foreach ($this->context->canStepBack() ? ['cancel', 'back'] : ['cancel'] as $name) {
+        $command = $this->style->label('plain_' . $name);
+        $texts[] = $command === '' ? '' : sprintf($this->style->label('plain_' . $name . '_hint'), $command);
+      }
+    }
+
+    return [
+      ...$this->runtime->layout->label($this->drawnLabel, 'active', 'cyan', $this->depth, $this->open),
+      ...$this->textLines($this->description),
+      ...$this->choiceLines(),
+      ...array_merge(...array_map($this->textLines(...), $texts)),
+    ];
+  }
+
+  /**
+   * Renders what can be answered in plain mode, below the description.
+   *
+   * @return list<string>
+   *   The lines, or none by default.
+   */
+  protected function choiceLines(): array {
+    return [];
+  }
+
+  /**
+   * Renders text of the question in plain mode.
+   *
+   * @param string $content
+   *   The text. A newline starts another line.
+   *
+   * @return list<string>
+   *   The lines, or none for an empty text.
+   */
+  protected function textLines(string $content): array {
+    return $content === '' ? [] : $this->runtime->layout->body($content, 'dim', $this->depth, $this->open, TRUE);
+  }
+
+  /**
    * Draws a valid answer and returns it.
    *
    * @param T $answer
@@ -559,7 +808,7 @@ abstract class PromptyControl {
       $this->open = $this->context->settle($answer);
     }
 
-    $this->runtime->output->redraw($rows, $this->completedLines($answer));
+    $this->runtime->output->redraw($rows, $this->isTyped ? [''] : $this->completedLines($answer));
 
     return $is_cancelling ? NULL : $answer;
   }
@@ -799,6 +1048,30 @@ abstract class PromptyControl {
       if ($error !== NULL) {
         $this->runtime->reportInvalid($this->label, $this->reported($answer), $error);
       }
+    }
+    catch (\Throwable $throwable) {
+      $this->runtime->terminal->restore();
+
+      throw $throwable;
+    }
+
+    return $error;
+  }
+
+  /**
+   * Reports an input that has no answer to the onInvalid() handler.
+   *
+   * @param string $input
+   *   The input as typed.
+   * @param string $error
+   *   The error message.
+   *
+   * @return string
+   *   The error message.
+   */
+  protected function rejectInput(#[\SensitiveParameter] string $input, string $error): string {
+    try {
+      $this->runtime->reportInvalid($this->label, $input, $error);
     }
     catch (\Throwable $throwable) {
       $this->runtime->terminal->restore();

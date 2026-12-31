@@ -249,7 +249,7 @@ class PromptyLayout {
     }
 
     $gutter = $this->gutter($depth, $open);
-    $marker = $this->style->symbol('error') . ' ';
+    $marker = ltrim($this->style->symbol('error') . ' ');
 
     return $this->text->wrap($gutter, $this->style->color($marker . $this->text->printable($error), 'red'), $gutter . $this->text->pad($marker));
   }

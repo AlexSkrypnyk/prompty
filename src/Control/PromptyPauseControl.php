@@ -135,6 +135,22 @@ class PromptyPauseControl extends PromptyControl {
    * {@inheritdoc}
    */
   #[\Override]
+  protected function typed(string $line): bool {
+    return TRUE;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function promptText(): string {
+    return $this->style->label('plain_pause');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
   protected function inputLines(): array {
     return [];
   }

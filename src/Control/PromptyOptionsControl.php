@@ -156,6 +156,71 @@ abstract class PromptyOptionsControl extends PromptyControl {
    * {@inheritdoc}
    */
   #[\Override]
+  protected function choiceLines(): array {
+    $lines = [];
+
+    foreach (array_keys($this->optionLabels) as $index) {
+      $indent = ($this->groups[$index] ?? 0) === 0 ? '  ' : '    ';
+      $gutter = $indent . ($index + 1) . '. ';
+      $continuation = $this->text->pad($gutter);
+      array_push($lines, ...$this->headingLines($index, FALSE), ...$this->text->wrap($gutter, $this->optionText($index), $continuation));
+
+      foreach (($this->hints[$index] ?? '') === '' ? [] : explode("\n", $this->hints[$index]) as $hint) {
+        array_push($lines, ...$this->text->wrapIndented($continuation, $this->text->printable($hint), $continuation));
+      }
+    }
+
+    return $lines;
+  }
+
+  /**
+   * Returns the label of an option, and whether it is disabled.
+   *
+   * @param int $index
+   *   The index of the option.
+   *
+   * @return string
+   *   The label. The state of a disabled option and its reason follow in
+   *   parentheses.
+   */
+  protected function optionText(int $index): string {
+    $disabled = $this->disabled[$index] ?? NULL;
+
+    if ($disabled === NULL) {
+      return $this->optionLabels[$index];
+    }
+
+    $reason = substr($disabled, 2, -1);
+
+    return $this->optionLabels[$index] . ' (' . $this->style->label('plain_disabled') . ($reason === '' ? '' : ': ' . $reason) . ')';
+  }
+
+  /**
+   * Returns the option that a typed number stands for, or sets the error.
+   *
+   * @param string $number
+   *   The number as typed, from 1 for the first option.
+   *
+   * @return string|null
+   *   The key of an enabled option, or NULL when the number has none.
+   */
+  protected function numberedKey(string $number): ?string {
+    $index = preg_match('/^\d+$/D', $number) === 1 ? (int) $number - 1 : -1;
+    $count = count($this->optionLabels);
+
+    $this->error = match (TRUE) {
+      $index < 0 || $index >= $count => $this->rejectInput($number, sprintf($this->style->label('number_range'), 1, $count)),
+      isset($this->disabled[$index]) => $this->rejectInput($number, $this->optionText($index)),
+      default => NULL,
+    };
+
+    return $this->error === NULL ? $this->optionKeys()[$index] : NULL;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
   protected function legendKeys(): array {
     $type = $this->buffer instanceof PromptyInputBuffer ? $this->style->label('legend_type') : '';
 

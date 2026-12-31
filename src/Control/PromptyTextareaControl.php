@@ -40,6 +40,11 @@ class PromptyTextareaControl extends PromptyControl {
   protected int $first = 0;
 
   /**
+   * The line that ends the text in plain mode.
+   */
+  protected const string LAST_LINE = '.';
+
+  /**
    * Constructs a textarea control.
    *
    * @param PromptyRuntime $runtime
@@ -172,6 +177,73 @@ class PromptyTextareaControl extends PromptyControl {
   protected function canStepBack(): bool {
     // A back key that is also the submit key submits.
     return $this->runtime->settings->current()->backKey !== static::SUBMIT_KEY && parent::canStepBack();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function choiceLines(): array {
+    return $this->textLines($this->buffer->visiblePlaceholder());
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function promptText(): string {
+    return $this->style->label('plain_textarea');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function defaultText(): string {
+    return str_replace("\n", ' / ', parent::defaultText());
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * The end of the input ends the text too, once it has a line.
+   *
+   * @return string|false|null
+   *   The lines, or 1 of them alone when it is a command. '' when the first
+   *   line ends the text.
+   */
+  #[\Override]
+  protected function readLine(int $timeout): string|false|null {
+    $line = parent::readLine($timeout);
+    $lines = [];
+
+    while (is_string($line) && trim($line) !== static::LAST_LINE) {
+      if ($this->isCommand('cancel', $line) || $this->isCommand('back', $line)) {
+        return $line;
+      }
+
+      $lines[] = $line;
+      $line = $this->reader->readLine();
+
+      if ($line === NULL) {
+        $this->runtime->output->write(PHP_EOL);
+      }
+    }
+
+    if ($lines === []) {
+      return is_string($line) ? '' : $line;
+    }
+
+    // An empty string stands for the default, which 1 empty line does not.
+    return $lines === [''] ? ' ' : implode("\n", $lines);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function printableLine(string $line): string {
+    return $this->text->printableLines($line);
   }
 
   /**

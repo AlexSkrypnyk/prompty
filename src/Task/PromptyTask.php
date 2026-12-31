@@ -301,8 +301,8 @@ class PromptyTask {
 
     // Without redraw, the label is printed after the action, so it shows the
     // final symbol. An enclosing stream shows each line as it arrives, so the
-    // label is printed first there.
-    $is_label_held = !$is_live && !$this->tasks->streams->isCapturing();
+    // label is printed first there. Plain mode has no symbols to wait for.
+    $is_label_held = !$is_live && !$this->tasks->streams->isCapturing() && !$this->runtime->settings->current()->isPlain;
     $rows = match (TRUE) {
       $is_live => $this->runtime->output->printLines($this->frame(0)),
       $is_label_held => 0,
@@ -492,7 +492,7 @@ class PromptyTask {
     $lines = $hint === '' ? [] : $this->runtime->layout->body($hint, 'dim', $this->context->depth(), $this->context->open());
     $lines = array_merge($lines, $this->renderLines($details));
 
-    $marker = $this->runtime->style->symbol($has_succeeded ? 'success' : 'error') . ' ';
+    $marker = ltrim($this->runtime->style->symbol($has_succeeded ? 'success' : 'error') . ' ');
     $result = $this->runtime->style->color($marker . $this->runtime->text->printable($message), $has_succeeded ? 'green' : 'red') . ($note !== '' ? $this->runtime->style->color($note, 'dim') : '');
     $lines = array_merge($lines, $this->runtime->text->wrap($gutter, $result, $gutter . $this->runtime->text->pad($marker)));
     $lines[] = $this->blank();

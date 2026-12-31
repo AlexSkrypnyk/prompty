@@ -120,15 +120,18 @@ class PromptyRuntime {
   }
 
   /**
-   * Checks whether widgets read their keys from STDIN.
+   * Checks whether widgets read single keys from STDIN.
    *
    * @return bool
-   *   FALSE when no input is read, or when a stream is injected.
+   *   FALSE when no input is read, when a stream is injected, or in plain mode,
+   *   which reads lines.
    *
    * @prompty-module input
    */
   public function isReadingTerminal(): bool {
-    return $this->settings->current()->isInteractive && $this->input === NULL;
+    $config = $this->settings->current();
+
+    return $config->isInteractive && !$config->isPlain && $this->input === NULL;
   }
 
   /**

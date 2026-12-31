@@ -130,6 +130,30 @@ class PromptySelectControl extends PromptyOptionsControl {
    * {@inheritdoc}
    */
   #[\Override]
+  protected function typed(string $line): ?string {
+    return $this->numberedKey(trim($line));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function promptText(): string {
+    return $this->style->label('plain_select');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  protected function defaultText(): string {
+    return (string) ((int) $this->focused + 1);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  #[\Override]
   protected function marker(int $index): string {
     $is_focused = $index === $this->focused;
 

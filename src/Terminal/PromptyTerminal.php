@@ -212,6 +212,41 @@ class PromptyTerminal {
   }
 
   /**
+   * Stops the terminal from showing what is typed on a line.
+   *
+   * Ctrl+C ends the line as a byte. As SIGINT it would end the process and
+   * leave the terminal without echo.
+   *
+   * @return string
+   *   The settings to hand to showInput(), or '' when nothing was changed.
+   *
+   * @prompty-module password
+   */
+  public function hideInput(): string {
+    $saved = $this->stty('-g');
+
+    if ($saved !== '') {
+      $this->stty("-echo -isig eol '^C'");
+    }
+
+    return $saved;
+  }
+
+  /**
+   * Restores the settings that hideInput() replaced.
+   *
+   * @param string $saved
+   *   The value hideInput() returned.
+   *
+   * @prompty-module password
+   */
+  public function showInput(string $saved): void {
+    if ($saved !== '') {
+      $this->stty($saved);
+    }
+  }
+
+  /**
    * Shows the terminal cursor.
    */
   public function showCursor(): void {

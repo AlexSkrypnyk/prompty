@@ -189,6 +189,47 @@ final class PromptyTerminalTest extends PromptyTestCase {
     $this->setProperty($p, 'runtime', $runtime);
   }
 
+  #[DataProvider('dataProviderHideInput')]
+  #[Group('module:password')]
+  public function testHideInput(string $settings, array $expected): void {
+    $terminal = $this->createTerminal($settings);
+
+    $saved = $terminal->hideInput();
+    $terminal->showInput($saved);
+
+    $this->assertSame($settings, $saved);
+    $this->assertSame($expected, $this->log->getArrayCopy());
+  }
+
+  public static function dataProviderHideInput(): \Iterator {
+    yield 'terminal' => ['cooked', ['stty -g', "stty -echo -isig eol '^C'", 'stty cooked']];
+    yield 'no terminal' => ['', ['stty -g']];
+  }
+
+  /**
+   * Tests a plain question that a callback asks while keys are read.
+   */
+  #[Group('module:text')]
+  public function testPlainQuestionLeavesRawMode(): void {
+    $stream = $this->installKeystrokes("pear tart\n");
+    $p = $this->getStaticProperty('instance');
+    $this->assertInstanceOf(Prompty::class, $p);
+    $terminal = $this->createTerminal('cooked');
+    $this->replaceTerminal($p, $terminal);
+    $terminal->begin(TRUE);
+    $this->log->exchangeArray([]);
+    Prompty::configure(plain: TRUE);
+
+    $this->captureOutput(fn(): mixed => Prompty::text('Dish name', validate: function (): null {
+      $this->log->append('validate');
+
+      return NULL;
+    }));
+
+    $this->assertSame(['stty cooked', self::PASTE_OFF, 'validate', self::PASTE_ON, self::RAW], $this->log->getArrayCopy());
+    fclose($stream);
+  }
+
   public function testReleaseWhileSuspendedRestoresTheTerminal(): void {
     $terminal = $this->createTerminal('cooked');
     $terminal->begin(TRUE);
