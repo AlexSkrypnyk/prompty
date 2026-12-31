@@ -115,6 +115,28 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
       ->text('note', 'Note for the kitchen');
   }
 
+  #[DataProvider('dataProviderBackKeyWinsOverEditing')]
+  #[Group('module:text')]
+  #[Group('module:flow')]
+  public function testBackKeyWinsOverEditing(string $back_key, string $keystrokes, array $expected): void {
+    $r = $this->runFlow(self::textSteps(), $keystrokes, $back_key);
+
+    $this->assertSame($expected, $r['result']);
+    $this->assertSame('', $r['unread']);
+  }
+
+  public static function dataProviderBackKeyWinsOverEditing(): \Iterator {
+    $enter = self::KEY_ENTER;
+    $w = self::KEY_CTRL_W;
+    $expected = ['guest' => 'Anne', 'table' => '7', 'note' => 'Hot'];
+
+    yield 'steps back' => ['ctrl-w', 'Ann' . $enter . '4' . $w . 'e' . $enter . '7' . $enter . 'Hot' . $enter, $expected];
+    yield 'does nothing on the first step' => ['ctrl-w', 'Ann' . $w . 'e' . $enter . '7' . $enter . 'Hot' . $enter, $expected];
+    yield 'leaves alt backspace to edit' => ['ctrl-w', 'Anne' . $enter . '4' . self::KEY_ALT_BACKSPACE . '7' . $enter . 'Hot' . $enter, $expected];
+    yield 'ctrl-u edits nothing when another key steps back' => ['ctrl-a', 'Ann' . self::KEY_CTRL_U . 'e' . $enter . '7' . $enter . 'Hot' . $enter, $expected];
+    yield 'no back key leaves ctrl-w to edit' => ['', 'Bob' . $w . 'Anne' . $enter . '7' . $enter . 'Hot' . $enter, $expected];
+  }
+
   #[DataProvider('dataProviderStepBack')]
   #[Group('module:text')]
   #[Group('module:multiselect')]

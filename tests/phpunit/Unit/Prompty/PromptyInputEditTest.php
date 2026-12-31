@@ -53,6 +53,9 @@ final class PromptyInputEditTest extends PromptyTestCase {
     yield 'utf8 byte replaces the buffer' => ["\xC4", ["\xC4", '']];
     yield 'left still moves' => ['left', ['p', 'ear']];
     yield 'backspace still deletes' => ['backspace', ['p', 'ar']];
+    yield 'word left still moves' => ['word-left', ['', 'pear']];
+    yield 'word backspace still deletes' => ['word-backspace', ['', 'ar']];
+    yield 'ctrl-k still deletes' => ['ctrl-k', ['pe', '']];
     yield 'control byte is still rejected' => ["\x1c", ['pe', 'ar']];
   }
 
@@ -93,6 +96,14 @@ final class PromptyInputEditTest extends PromptyTestCase {
     yield 'end' => ['end', TRUE];
     yield 'backspace' => ['backspace', TRUE];
     yield 'delete' => ['delete', TRUE];
+    yield 'word left' => ['word-left', TRUE];
+    yield 'word right' => ['word-right', TRUE];
+    yield 'word backspace' => ['word-backspace', TRUE];
+    yield 'ctrl-a' => ['ctrl-a', TRUE];
+    yield 'ctrl-e' => ['ctrl-e', TRUE];
+    yield 'ctrl-k' => ['ctrl-k', TRUE];
+    yield 'ctrl-w' => ['ctrl-w', TRUE];
+    yield 'other ctrl key' => ['ctrl-u', FALSE];
     yield 'up' => ['up', FALSE];
     yield 'down' => ['down', FALSE];
     yield 'tab' => ['tab', FALSE];
@@ -130,6 +141,29 @@ final class PromptyInputEditTest extends PromptyTestCase {
     yield 'backspace removes a flag' => ['backspace', "a\u{1F1EB}\u{1F1F7}", '', ['a', '']];
     yield 'left steps over 1 byte of text that is not utf8' => ['left', "ab\xFF", '', ['ab', "\xFF"]];
     yield 'delete removes 1 byte of text that is not utf8' => ['delete', '', "\xFFab", ['', 'ab']];
+    yield 'ctrl-a jumps to the start' => ['ctrl-a', 'ab', 'c', ['', 'abc']];
+    yield 'ctrl-e jumps to the end' => ['ctrl-e', 'a', 'bc', ['abc', '']];
+    yield 'ctrl-k deletes to the end' => ['ctrl-k', 'pear', ' tart', ['pear', '']];
+    yield 'ctrl-k at the end does nothing' => ['ctrl-k', 'pear', '', ['pear', '']];
+    yield 'word left moves to the start of the word' => ['word-left', 'pear tart', '', ['pear ', 'tart']];
+    yield 'word left inside a word' => ['word-left', 'pear ta', 'rt', ['pear ', 'tart']];
+    yield 'word left passes the spaces' => ['word-left', 'pear  ', 'tart', ['', 'pear  tart']];
+    yield 'word left at the start does nothing' => ['word-left', '', 'pear', ['', 'pear']];
+    yield 'word left over leading spaces' => ['word-left', '  ', 'pear', ['', '  pear']];
+    yield 'word right moves to the end of the word' => ['word-right', '', 'pear tart', ['pear', ' tart']];
+    yield 'word right passes the spaces' => ['word-right', 'pear', '  tart loaf', ['pear  tart', ' loaf']];
+    yield 'word right at the end does nothing' => ['word-right', 'pear', '', ['pear', '']];
+    yield 'word right over trailing spaces' => ['word-right', 'pear', '  ', ['pear  ', '']];
+    yield 'word backspace deletes the word' => ['word-backspace', 'plum pear', ' tart', ['plum ', ' tart']];
+    yield 'word backspace deletes the spaces after the word' => ['word-backspace', 'plum pear  ', 'tart', ['plum ', 'tart']];
+    yield 'word backspace inside a word' => ['word-backspace', 'pe', 'ar', ['', 'ar']];
+    yield 'word backspace at the start does nothing' => ['word-backspace', '', 'pear', ['', 'pear']];
+    yield 'ctrl-w deletes the word' => ['ctrl-w', 'pear tart', '', ['pear ', '']];
+    yield 'word left over accented letters' => ['word-left', "pi\u{0105}tek cr\u{00E8}me", '', ["pi\u{0105}tek ", "cr\u{00E8}me"]];
+    yield 'word right over combining marks' => ['word-right', '', "cafe\u{0301} noir", ["cafe\u{0301}", ' noir']];
+    yield 'word backspace over wide characters' => ['word-backspace', "\u{6D0B}\u{68A8} \u{679C}\u{4ED6}", '', ["\u{6D0B}\u{68A8} ", '']];
+    yield 'word backspace over a joined emoji' => ['word-backspace', "pear \u{1F469}\u{200D}\u{1F373}", '', ['pear ', '']];
+    yield 'word backspace over text that is not utf8' => ['word-backspace', "pear t\xFFrt", '', ['pear ', '']];
   }
 
   #[DataProvider('dataProviderRenderInput')]
@@ -211,6 +245,22 @@ final class PromptyInputEditTest extends PromptyTestCase {
     yield 'insert before a multibyte character' => ["pi\u{0105}" . self::KEY_LEFT . 'x', '', "pix\u{0105}"];
     yield 'utf8 typed in the middle' => ['ab' . self::KEY_LEFT . "\u{0105}", '', "a\u{0105}b"];
     yield 'edit inside the default' => [self::KEY_HOME . 'ripe ', 'pear tart', 'ripe pear tart'];
+    yield 'alt backspace' => ['pear tart' . self::KEY_ALT_BACKSPACE . 'loaf', '', 'pear loaf'];
+    yield 'ctrl-w' => ['pear tart' . self::KEY_CTRL_W . 'loaf', '', 'pear loaf'];
+    yield 'alt left' => ['pear tart' . self::KEY_ALT_LEFT . 'x', '', 'pear xtart'];
+    yield 'ctrl left' => ['pear tart' . self::KEY_CTRL_LEFT . 'x', '', 'pear xtart'];
+    yield 'alt b' => ['pear tart' . self::KEY_ALT_B . 'x', '', 'pear xtart'];
+    yield 'alt right' => ['pear tart' . self::KEY_HOME . self::KEY_ALT_RIGHT . 'x', '', 'pearx tart'];
+    yield 'ctrl right' => ['pear tart' . self::KEY_HOME . self::KEY_CTRL_RIGHT . 'x', '', 'pearx tart'];
+    yield 'alt f' => ['pear tart' . self::KEY_HOME . self::KEY_ALT_F . 'x', '', 'pearx tart'];
+    yield 'ctrl-a and ctrl-e' => ['ear' . self::KEY_CTRL_A . 'p' . self::KEY_CTRL_E . 's', '', 'pears'];
+    yield 'ctrl-k' => ['pear tart' . self::KEY_ALT_LEFT . self::KEY_CTRL_K . 'loaf', '', 'pear loaf'];
+    yield 'ctrl-u changes nothing' => ['pear' . self::KEY_CTRL_U . 's', '', 'pears'];
+    yield 'typed accented word' => ["tarte cr\u{00E8}me" . self::KEY_CTRL_W . 'noix', '', 'tarte noix'];
+    yield 'delete a word of the default' => [self::KEY_ALT_BACKSPACE . 'loaf', 'pear tart', 'pear loaf'];
+    yield 'move by a word in the default' => [self::KEY_ALT_LEFT . 'ripe ', 'pear tart', 'pear ripe tart'];
+    yield 'ctrl-e keeps the default' => [self::KEY_CTRL_E . 's', 'pear tart', 'pear tarts'];
+    yield 'ctrl-k at the end keeps the default' => [self::KEY_CTRL_K . 's', 'pear tart', 'pear tarts'];
     yield 'replace a word in the default' => [str_repeat(self::KEY_LEFT, 5) . str_repeat(self::KEY_BACKSPACE, 4) . 'plum', 'pear tart', 'plum tart'];
   }
 
@@ -234,6 +284,14 @@ final class PromptyInputEditTest extends PromptyTestCase {
   public static function dataProviderSuggestEdit(): \Iterator {
     yield 'insert in the middle' => ['Par' . self::KEY_LEFT . self::KEY_LEFT . 'e', '', 'Pear'];
     yield 'edit inside the default' => [self::KEY_HOME . self::KEY_DELETE . 'R', 'pear', 'Rear'];
+    yield 'delete a word' => ['Pear Tart' . self::KEY_ALT_BACKSPACE . 'Loaf', '', 'Pear Loaf'];
+    yield 'ctrl-w' => ['Pear Tart' . self::KEY_CTRL_W . 'Loaf', '', 'Pear Loaf'];
+    yield 'move by a word' => ['Pear Tart' . self::KEY_ALT_LEFT . self::KEY_ALT_LEFT . self::KEY_ALT_RIGHT . 's', '', 'Pears Tart'];
+    yield 'ctrl-a and ctrl-e' => ['ear' . self::KEY_CTRL_A . 'P' . self::KEY_CTRL_E . 's', '', 'Pears'];
+    yield 'delete a word of the default' => [self::KEY_CTRL_W . 'Loaf', 'Pear Tart', 'Pear Loaf'];
+    yield 'ctrl-k refreshes the matches' => ['Plumx' . self::KEY_LEFT . self::KEY_CTRL_K . self::KEY_DOWN, '', 'Plum Compote'];
+    yield 'moving by a word keeps the focused match' => ['P' . self::KEY_DOWN . self::KEY_ALT_LEFT, '', 'Pear Tart'];
+    yield 'deleting a word clears the focused match' => ['Pear T' . self::KEY_DOWN . self::KEY_CTRL_W, '', 'Pear '];
     yield 'moving keeps the focused match' => ['P' . self::KEY_DOWN . self::KEY_LEFT, '', 'Pear Tart'];
     yield 'editing clears the focused match' => ['P' . self::KEY_DOWN . self::KEY_END . 'l', '', 'Pl'];
   }

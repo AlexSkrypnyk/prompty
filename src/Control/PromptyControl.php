@@ -374,7 +374,9 @@ abstract class PromptyControl {
           return $this->accept($answer, $rows);
         }
       }
-      elseif (!$this->press($key)) {
+      // A back key with no step to reopen does nothing, also when the control
+      // has another use for it.
+      elseif ($key === $this->runtime->settings->current()->backKey || !$this->press($key)) {
         continue;
       }
 

@@ -128,19 +128,32 @@ The setting lasts across `promptyRun()` calls until `promptyTearDown()` resets i
 
 Pass these constants to `promptyKeys()`:
 
-| Constant         | Key                  |
-|------------------|----------------------|
-| `KEY_ENTER`      | <kbd>Enter</kbd>     |
-| `KEY_SPACE`      | <kbd>Space</kbd>     |
-| `KEY_BACKSPACE`  | <kbd>Backspace</kbd> |
-| `KEY_TAB`        | <kbd>Tab</kbd>       |
-| `KEY_ESCAPE`     | <kbd>Escape</kbd>    |
-| `KEY_CTRL_C`     | <kbd>Ctrl+C</kbd>    |
-| `KEY_CTRL_U`     | <kbd>Ctrl+U</kbd>    |
-| `KEY_UP`         | <kbd>↑</kbd>         |
-| `KEY_DOWN`       | <kbd>↓</kbd>         |
-| `KEY_LEFT`       | <kbd>←</kbd>         |
-| `KEY_RIGHT`      | <kbd>→</kbd>         |
-| `KEY_HOME`       | <kbd>Home</kbd>      |
-| `KEY_END`        | <kbd>End</kbd>       |
-| `KEY_DELETE`     | <kbd>Delete</kbd>    |
+| Constant            | Key                      |
+|---------------------|--------------------------|
+| `KEY_ENTER`         | <kbd>Enter</kbd>         |
+| `KEY_SPACE`         | <kbd>Space</kbd>         |
+| `KEY_BACKSPACE`     | <kbd>Backspace</kbd>     |
+| `KEY_TAB`           | <kbd>Tab</kbd>           |
+| `KEY_ESCAPE`        | <kbd>Escape</kbd>        |
+| `KEY_CTRL_A`        | <kbd>Ctrl+A</kbd>        |
+| `KEY_CTRL_C`        | <kbd>Ctrl+C</kbd>        |
+| `KEY_CTRL_E`        | <kbd>Ctrl+E</kbd>        |
+| `KEY_CTRL_K`        | <kbd>Ctrl+K</kbd>        |
+| `KEY_CTRL_U`        | <kbd>Ctrl+U</kbd>        |
+| `KEY_CTRL_W`        | <kbd>Ctrl+W</kbd>        |
+| `KEY_UP`            | <kbd>↑</kbd>             |
+| `KEY_DOWN`          | <kbd>↓</kbd>             |
+| `KEY_LEFT`          | <kbd>←</kbd>             |
+| `KEY_RIGHT`         | <kbd>→</kbd>             |
+| `KEY_HOME`          | <kbd>Home</kbd>          |
+| `KEY_END`           | <kbd>End</kbd>           |
+| `KEY_DELETE`        | <kbd>Delete</kbd>        |
+| `KEY_CTRL_LEFT`     | <kbd>Ctrl+←</kbd>        |
+| `KEY_CTRL_RIGHT`    | <kbd>Ctrl+→</kbd>        |
+| `KEY_ALT_LEFT`      | <kbd>Alt+←</kbd>         |
+| `KEY_ALT_RIGHT`     | <kbd>Alt+→</kbd>         |
+| `KEY_ALT_B`         | <kbd>Alt+B</kbd>         |
+| `KEY_ALT_F`         | <kbd>Alt+F</kbd>         |
+| `KEY_ALT_BACKSPACE` | <kbd>Alt+Backspace</kbd> |
+
+A terminal sends <kbd>Alt</kbd> with a key as an escape byte followed by that key. In a test, `KEY_ESCAPE` followed by another key therefore reads as an <kbd>Alt</kbd> combination, so make it the last key.

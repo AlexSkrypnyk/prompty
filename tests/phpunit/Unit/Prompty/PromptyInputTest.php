@@ -320,7 +320,32 @@ final class PromptyInputTest extends PromptyTestCase {
     yield 'printable character' => ['x', ['x', 'eof']];
     yield 'multibyte character' => ["\u{0105}", ["\xC4", "\x85", 'eof']];
     yield 'lone escape' => [self::KEY_ESCAPE, ['escape', 'eof']];
-    yield 'escape and a key together' => ["\x1bx", ['escape', 'eof']];
+    yield 'alt and a letter' => ["\x1bx", ['unknown', 'eof']];
+    yield 'alt and a letter, then a key' => ["\x1bxy", ['unknown', 'y', 'eof']];
+    yield 'alt and a multibyte character, then a key' => ["\x1b\u{0105}y", ['unknown', 'y', 'eof']];
+    yield 'alt and enter' => ["\x1b\r", ['unknown', 'eof']];
+    yield 'alt and space' => ["\x1b ", ['unknown', 'eof']];
+    yield 'alt and tab' => ["\x1b\t", ['unknown', 'eof']];
+    yield 'alt and ctrl-c' => ["\x1b\x03", ['unknown', 'eof']];
+    yield 'alt and ctrl-w' => ["\x1b\x17", ['unknown', 'eof']];
+    yield 'alt and escape' => ["\x1b\x1b", ['unknown', 'eof']];
+    yield 'alt and backspace' => [self::KEY_ALT_BACKSPACE, ['word-backspace', 'eof']];
+    yield 'alt and the backspace byte' => ["\x1b\x08", ['word-backspace', 'eof']];
+    yield 'alt and b' => [self::KEY_ALT_B, ['word-left', 'eof']];
+    yield 'alt, shift and b' => ["\x1bB", ['word-left', 'eof']];
+    yield 'alt and f' => [self::KEY_ALT_F, ['word-right', 'eof']];
+    yield 'alt, shift and f' => ["\x1bF", ['word-right', 'eof']];
+    yield 'alt and left' => [self::KEY_ALT_LEFT, ['word-left', 'eof']];
+    yield 'alt and right' => [self::KEY_ALT_RIGHT, ['word-right', 'eof']];
+    yield 'alt and left as meta' => ["\x1b[1;9D", ['word-left', 'eof']];
+    yield 'alt and right as meta' => ["\x1b[1;9C", ['word-right', 'eof']];
+    yield 'alt and left after a second escape byte' => ["\x1b" . self::KEY_LEFT, ['word-left', 'eof']];
+    yield 'alt and right after a second escape byte' => ["\x1b\x1bOC", ['word-right', 'eof']];
+    yield 'alt and up after a second escape byte' => ["\x1b" . self::KEY_UP, ['unknown', 'eof']];
+    yield 'ctrl and left' => [self::KEY_CTRL_LEFT, ['word-left', 'eof']];
+    yield 'ctrl and right' => [self::KEY_CTRL_RIGHT, ['word-right', 'eof']];
+    yield 'shift and left' => ["\x1b[1;2D", ['unknown', 'eof']];
+    yield 'ctrl editing keys' => [self::KEY_CTRL_A . self::KEY_CTRL_E . self::KEY_CTRL_K . self::KEY_CTRL_W, ['ctrl-a', 'ctrl-e', 'ctrl-k', 'ctrl-w', 'eof']];
     yield 'up' => [self::KEY_UP, ['up', 'eof']];
     yield 'down' => [self::KEY_DOWN, ['down', 'eof']];
     yield 'right' => [self::KEY_RIGHT, ['right', 'eof']];
@@ -343,9 +368,9 @@ final class PromptyInputTest extends PromptyTestCase {
     yield 'function key' => ["\x1bOP", ['unknown', 'eof']];
     yield 'key after a cursor key' => [self::KEY_DOWN . 'x', ['down', 'x', 'eof']];
     yield 'key after an unrecognised sequence' => ["\x1b[2~x", ['unknown', 'x', 'eof']];
-    yield 'sequence cut short' => ["\x1b[", ['escape', 'eof']];
-    yield 'sequence cut short after a parameter' => ["\x1b[1;", ['escape', 'eof']];
-    yield 'application mode sequence cut short' => ["\x1bO", ['escape', 'eof']];
+    yield 'sequence cut short' => ["\x1b[", ['unknown', 'eof']];
+    yield 'sequence cut short after a parameter' => ["\x1b[1;", ['unknown', 'eof']];
+    yield 'application mode sequence cut short' => ["\x1bO", ['unknown', 'eof']];
   }
 
   /**
@@ -390,8 +415,36 @@ final class PromptyInputTest extends PromptyTestCase {
   public static function dataProviderReadKeyFromLiveStream(): \Iterator {
     yield 'lone escape, then a key' => [[self::KEY_ESCAPE, 'x'], ['escape', 'x']];
     yield 'cursor key' => [[self::KEY_UP], ['up']];
-    yield 'escape and a key together' => [["\x1bx"], ['escape']];
-    yield 'sequence cut short, then the rest' => [["\x1b[", 'A'], ['escape', 'A']];
+    yield 'alt and a letter' => [["\x1bx"], ['unknown']];
+    yield 'alt and a multibyte character, then a key' => [["\x1b\u{0105}", 'x'], ['unknown', 'x']];
+    yield 'alt and backspace, then a key' => [[self::KEY_ALT_BACKSPACE, 'x'], ['word-backspace', 'x']];
+    yield 'alt and escape, then a key' => [["\x1b\x1b", 'x'], ['unknown', 'x']];
+    yield 'sequence cut short, then the rest' => [["\x1b[", 'A'], ['unknown', 'A']];
+  }
+
+  #[DataProvider('dataProviderAltKeyDoesNotCancel')]
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:suggest')]
+  #[Group('module:confirm')]
+  #[Group('module:select')]
+  #[Group('module:pause')]
+  public function testAltKeyDoesNotCancel(\Closure $widget, mixed $expected): void {
+    foreach (["\x1bx", "\x1by", "\x1b ", "\x1b\r", "\x1b\t", "\x1b\x03", "\x1b\u{0105}", self::KEY_ALT_LEFT, self::KEY_ALT_RIGHT, self::KEY_ALT_B, self::KEY_ALT_F] as $key) {
+      $r = $this->promptyRun($widget, $key . self::KEY_ENTER);
+
+      $this->assertSame($expected, $r['result'], sprintf('Key %s changed the answer.', bin2hex($key)));
+    }
+  }
+
+  public static function dataProviderAltKeyDoesNotCancel(): \Iterator {
+    yield 'text' => [static fn(): mixed => Prompty::text('Dish name', default: 'pear tart'), 'pear tart'];
+    yield 'suggest' => [static fn(): mixed => Prompty::suggest('Dish', options: ['Onion Soup'], default: 'pear tart'), 'pear tart'];
+    yield 'select' => [static fn(): mixed => Prompty::select('Course', options: self::COURSES), 'starter'];
+    yield 'multiselect' => [static fn(): mixed => Prompty::multiselect('Extras', options: self::EXTRAS), []];
+    yield 'confirm' => [static fn(): mixed => Prompty::confirm('Send order?', default: FALSE), FALSE];
+    yield 'pause' => [static fn(): mixed => Prompty::pause('Press any key'), TRUE];
+    yield 'pause, enter only' => [static fn(): mixed => Prompty::pause('Press Enter', enter_only: TRUE), TRUE];
   }
 
   #[DataProvider('dataProviderCancelKey')]

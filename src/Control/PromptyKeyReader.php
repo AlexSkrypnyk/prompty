@@ -71,33 +71,50 @@ class PromptyKeyReader {
    * Reads the rest of an escape sequence and returns the key it encodes.
    *
    * A terminal sends a cursor key as ESC followed by a CSI ('[') or SS3 ('O')
-   * sequence. Any other ESC reads as the Escape key, including ESC followed
-   * by a plain byte, which a terminal sends for a key pressed with Alt.
+   * sequence, and a key pressed with Alt as ESC followed by that key. An ESC
+   * with nothing after it is the Escape key.
    *
    * @param resource $stream
    *   The input stream, positioned after the ESC byte.
    *
    * @return string
    *   'up', 'down', 'right', 'left', 'home' or 'end' for a cursor key,
-   *   'delete' for the Delete key, 'unknown' for any other complete
-   *   sequence, or 'escape'.
+   *   'delete' for the Delete key, 'word-left', 'word-right' or
+   *   'word-backspace' for a key that edits by word, 'escape' for the Escape
+   *   key, or 'unknown' for any other sequence.
    */
   protected function readEscapeSequence($stream): string {
-    $introducer = $this->readSequenceByte($stream);
+    $sequence = '';
 
-    if ($introducer !== '[' && $introducer !== 'O') {
-      return 'escape';
+    // Some terminals send Alt with a cursor key as ESC before the sequence of
+    // that key.
+    while (($introducer = $this->readSequenceByte($stream)) === "\x1b") {
+      $sequence = 'alt-';
     }
 
-    $sequence = '';
+    if ($introducer === '') {
+      return $sequence === '' ? 'escape' : 'unknown';
+    }
+
+    if ($introducer !== '[' && $introducer !== 'O') {
+      $this->readCharacterRest($introducer);
+
+      return match ($introducer) {
+        'b', 'B' => 'word-left',
+        'f', 'F' => 'word-right',
+        "\x7f", "\x08" => 'word-backspace',
+        default => 'unknown',
+      };
+    }
 
     // An SS3 sequence ends after 1 byte. A CSI sequence continues through
     // bytes in 0x20-0x3F and ends with the first byte outside that range.
     do {
       $byte = $this->readSequenceByte($stream);
 
+      // Alt with '[' or 'O' sends the introducer alone.
       if ($byte === '') {
-        return 'escape';
+        return 'unknown';
       }
 
       $sequence .= $byte;
@@ -113,6 +130,9 @@ class PromptyKeyReader {
       'H', '1~', '7~' => 'home',
       'F', '4~', '8~' => 'end',
       '3~' => 'delete',
+      // The number after ';' is the modifier: 3 or 9 for Alt, 5 for Ctrl.
+      'alt-D', '1;3D', '1;5D', '1;9D' => 'word-left',
+      'alt-C', '1;3C', '1;5C', '1;9C' => 'word-right',
       default => 'unknown',
     };
   }
