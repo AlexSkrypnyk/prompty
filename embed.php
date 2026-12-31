@@ -2286,8 +2286,14 @@ function embed_region_find(string $content): array {
  *   at the end of the code.
  */
 function embed_names_taken(string $code): array {
-  $is_comment = static fn(array|string $token): bool => is_array($token) && in_array($token[0], [T_COMMENT, T_DOC_COMMENT], TRUE);
-  $tokens = array_map(static fn(array|string $token): array|string => $is_comment($token) ? [T_WHITESPACE, ' ', $token[2]] : $token, token_get_all($code));
+  $tokens = token_get_all($code);
+
+  foreach ($tokens as $index => $token) {
+    if (is_array($token) && in_array($token[0], [T_COMMENT, T_DOC_COMMENT], TRUE)) {
+      $tokens[$index] = [T_WHITESPACE, ' ', $token[2]];
+    }
+  }
+
   $token_count = count($tokens);
   $declared = [];
   $imported = [];
