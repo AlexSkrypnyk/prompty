@@ -79,7 +79,7 @@ Before it publishes the release, the workflow runs 3 more checks on the uploaded
 
 [`RELEASING.md`](RELEASING.md) lists every step.
 
-To check a script that already embeds Prompty, see [Verify an embedded script](README.md#verify-an-embedded-script). A script can embed any set of modules, so a release can't list a checksum for each one. `embed.php --check --sums` checks `embed.php` and `Prompty.php` against `SHA256SUMS`, then builds the embedded code again from them and compares every byte. An `embed.php` that was tampered with can report anything, so run `sha256sum -c` on it before you use it for a check.
+To check a script that already embeds Prompty, see [Verify an embedded script](docs/verifying.md). A script can embed any set of modules, so a release can't list a checksum for each one. `embed.php --check --sums` checks `embed.php` and `Prompty.php` against `SHA256SUMS`, then builds the embedded code again from them and compares every byte. An `embed.php` that was tampered with can report anything, so run `sha256sum -c` on it before you use it for a check.
 
 ### What this does and does not prove
 
@@ -108,14 +108,14 @@ The library makes no network requests, writes no files and runs no input as code
 - `git`, to find the repository's GitHub remote for the snippets it prints
 - `php` on the embedded script, to confirm that it runs
 
-The last command runs your script, so point `embed.php` only at scripts you trust. `embed.php` runs the embedded script only when the script has a [kill switch](README.md#kill-switch). The kill switch returns before the real work unless the `SHOULD_PROCEED` environment variable is set. Without a kill switch, `embed.php` prints a warning and skips the run. `--check` only reads the script, `SHA256SUMS`, `Prompty.php` and `embed.php` itself, and runs nothing.
+The last command runs your script, so point `embed.php` only at scripts you trust. `embed.php` runs the embedded script only when the script has a [kill switch](docs/embedding.md#kill-switch). The kill switch returns before the real work unless the `SHOULD_PROCEED` environment variable is set. Without a kill switch, `embed.php` prints a warning and skips the run. `--check` only reads the script, `SHA256SUMS`, `Prompty.php` and `embed.php` itself, and runs nothing.
 
 Everything under `scripts/` is maintainer tooling, outside the library. It holds these scripts:
 
 - The drift check that `composer lint`, CI and the release workflow run against the embedded playground demos
 - The scripts that build and check the release assets, which CI and the release workflow run
 - The bundler that assembles `Prompty.php`, and the script that tests each edition and module
-- The scripts that record and render the README demos
+- The scripts that record and render the demos in the documentation
 
 `.gitattributes` marks `scripts/` as `export-ignore`, so source archives and Composer's default dist installs leave it out. They also leave out `starter.php` and `playground/`. A `--prefer-source` install clones the whole repository and includes all 3.
 

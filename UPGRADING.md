@@ -23,7 +23,7 @@ The Composer package also leaves out `starter.php` and `playground/`. Download `
 A script embedded with 1.x keeps every feature when you embed 2.x into it. To upgrade the script:
 
 1. Replace `embed.php` and `Prompty.php` with the files from the newest 2.x [release](https://github.com/AlexSkrypnyk/prompty/releases).
-2. Embed the new version. `--no-verify` stops `embed.php` from [running your script](README.md#verification-run) after it writes the file:
+2. Embed the new version. `--no-verify` stops `embed.php` from [running your script](docs/embedding.md#verification-run) after it writes the file:
 
    ```bash
    php embed.php --no-verify my-script.php
@@ -36,7 +36,7 @@ A script embedded with 1.x keeps every feature when you embed 2.x into it. To up
    php embed.php --check my-script.php
    ```
 
-Optional: to make the script smaller, embed only the [modules](README.md#modules) it calls.
+Optional: to make the script smaller, embed only the [modules](docs/embedding.md#modules) it calls.
 
 ## Check widgets that a step calls
 
@@ -61,13 +61,13 @@ A condition or a closure can read the answer of an earlier step that its own con
 `Prompty` and `PromptyFlow` are final in 2.x, so a class can't extend them. Replace each kind of class you have:
 
 - For a class that extends `Prompty` to add helpers, remove the `extends` part and call `Prompty` by name from its methods.
-- For a class that extends `PromptyFlow` to reuse steps, implement [`PromptyStepInterface`](README.md#step-providers) and add the step with `add()`.
+- For a class that extends `PromptyFlow` to reuse steps, implement [`PromptyStepInterface`](docs/flows.md#step-providers) and add the step with `add()`.
 
 ## Check calls to is_callable()
 
 In 2.x, `is_callable()` returns `TRUE` for any method name of `Prompty` or `PromptyFlow`, including a misspelled one. Calling a method that doesn't exist throws a `BadMethodCallException`. If your script uses `is_callable()` to find out what Prompty can do, replace it:
 
-- To check for a [module](README.md#modules), call `Prompty::has('tasks')`.
+- To check for a [module](docs/embedding.md#modules), call `Prompty::has('tasks')`.
 - To check for a method, call `method_exists(Prompty::class, 'task')`. For a flow, pass the flow object in place of the class.
 
 ## Check nested flows with a custom indent

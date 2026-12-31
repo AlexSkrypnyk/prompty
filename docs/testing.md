@@ -1,0 +1,146 @@
+# Test a script
+
+`PromptyTestTrait` drives widgets from PHPUnit. It feeds keystrokes from a memory stream and captures the output, so tests run without a terminal. Use this page to test a flow, a whole script or a rejected answer.
+
+Composer autoloads `PromptyTestTrait`. Without Composer, download `PromptyTestTrait.php` from the same [release](installation.md#download-from-releases) as `Prompty.php`.
+
+## Test a flow
+
+To assert on what a flow returns, use `promptyRun()`. With Composer, leave out the 2 `require_once` lines:
+
+```php
+use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyTestTrait;
+use PHPUnit\Framework\TestCase;
+
+require_once 'Prompty.php';
+require_once 'PromptyTestTrait.php';
+
+class MyFlowTest extends TestCase {
+  use PromptyTestTrait;
+
+  protected function tearDown(): void {
+    $this->promptyTearDown();
+    parent::tearDown();
+  }
+
+  public function testMyFlow(): void {
+    $keystrokes = $this->promptyKeys(
+      'plum compote', self::KEY_ENTER,  // type dish + submit
+      self::KEY_DOWN, self::KEY_ENTER,  // select second option
+    );
+
+    $run = $this->promptyRun(fn(): mixed => Prompty::flow()
+      ->text('dish', 'Dish name')
+      ->select('course', 'Course', options: [
+        'starter' => 'Starter',
+        'main' => 'Main',
+      ])
+      ->run(), $keystrokes);
+
+    $this->assertSame('plum compote', $run['result']['dish']);
+    $this->assertSame('main', $run['result']['course']);
+    $this->assertStringContainsString('Dish name', $run['output']);
+  }
+}
+```
+
+## Test a whole script
+
+Test the script before you [embed](embedding.md) Prompty in it. The trait drives the namespaced `Prompty` class, and an embedded class has no namespace.
+
+To test a whole script, use `promptyRunScript()`. The [kill switch](embedding.md#starter-script) of the script stops it before its real work, as long as `SHOULD_PROCEED` isn't set. Then read the answers from `Prompty::results()`:
+
+```php
+public function testMyScript(): void {
+  $keystrokes = $this->promptyKeys(
+    'plum compote', self::KEY_ENTER,
+    self::KEY_DOWN, self::KEY_ENTER,
+  );
+
+  $this->promptyRunScript(function (): void {
+    require 'my-script.php';
+  }, $keystrokes);
+
+  $results = Prompty::results();
+  $this->assertSame('plum compote', $results['dish']);
+  $this->assertSame('main', $results['course']);
+}
+```
+
+## Results and display settings
+
+Both helpers return an array whose `output` key holds the output with ANSI codes stripped. `promptyRun()` adds a `result` key with the callback's return value.
+
+Under both helpers, widgets draw ASCII symbols and wrap lines at 80 columns, so the output doesn't depend on the terminal that runs the tests. To change either in `promptyRun()`, pass a configuration array such as `['unicode' => TRUE, 'width' => 120]` as its third argument.
+
+A widget that reads past the last keystroke cancels, so with too few keystrokes the flow returns `null`.
+
+## Test a script that configures Prompty
+
+`promptyRun()` and `promptyRunScript()` each install a new instance, so they drop any settings passed to `Prompty::configure()` before the helper runs. To keep those settings, let the script configure Prompty first, then pass the keystrokes to `promptyInput()`:
+
+```php
+public function testTakeOrder(): void {
+  // Calls Prompty::configure() with the script's own settings.
+  Kitchen::bootstrap();
+
+  $this->promptyInput($this->promptyKeys(
+    'pear tart', self::KEY_ENTER,
+    self::KEY_DOWN, self::KEY_ENTER,
+  ));
+
+  $order = Kitchen::takeOrder();
+
+  $this->assertSame('pear tart', $order['dish']);
+}
+```
+
+`promptyInput()` sets the keystrokes as the input of the current instance and changes no other setting. With no instance yet, it creates one that draws ASCII symbols and wraps lines at 80 columns. A later `Prompty::configure()` call changes that same instance. Calling `promptyInput()` again replaces the keystrokes.
+
+`promptyInput()` captures no output. Widgets write to the script's `output` target, or with `echo` when the script sets none. `promptyTearDown()` closes the keystroke stream and resets the instance.
+
+## Test a rejected answer
+
+A widget whose [`validate`](answers.md#validation) callback rejects an answer asks again. In a test, it then reads past the last keystroke and cancels, so the test gets `null`. To assert on the message instead, call `promptyThrowOnInvalid()` first:
+
+```php
+public function testRejectsSingleWord(): void {
+  $this->promptyThrowOnInvalid();
+
+  $this->expectException(\AlexSkrypnyk\Prompty\PromptyValidationException::class);
+  $this->expectExceptionMessage('Name the whole dish');
+
+  $this->promptyRun(fn(): mixed => Prompty::text('Dish name',
+    validate: fn(string $dish): ?string => str_contains($dish, ' ')
+      ? NULL : 'Name the whole dish, such as "pear tart".',
+  ), $this->promptyKeys('pear', self::KEY_ENTER));
+}
+```
+
+The first rejected answer throws `AlexSkrypnyk\Prompty\PromptyValidationException`, which `PromptyTestTrait.php` defines. Its `label`, `value` and `reason` properties hold the widget label, the rejected answer and the callback's message. Its message reads `Value "pear" for "Dish name" is not valid.`, followed by the callback's message.
+
+A rejected `discovered:` value or [non-interactive](answers.md#non-interactive-mode) default throws the same class. Without `promptyThrowOnInvalid()`, those rejections throw an `InvalidArgumentException`, the parent of this class.
+
+The setting lasts across `promptyRun()` calls until `promptyTearDown()` resets it. To switch it off sooner, call `promptyThrowOnInvalid(FALSE)`.
+
+## Available key constants
+
+Pass these constants to `promptyKeys()`:
+
+| Constant         | Key                  |
+|------------------|----------------------|
+| `KEY_ENTER`      | <kbd>Enter</kbd>     |
+| `KEY_SPACE`      | <kbd>Space</kbd>     |
+| `KEY_BACKSPACE`  | <kbd>Backspace</kbd> |
+| `KEY_TAB`        | <kbd>Tab</kbd>       |
+| `KEY_ESCAPE`     | <kbd>Escape</kbd>    |
+| `KEY_CTRL_C`     | <kbd>Ctrl+C</kbd>    |
+| `KEY_CTRL_U`     | <kbd>Ctrl+U</kbd>    |
+| `KEY_UP`         | <kbd>↑</kbd>         |
+| `KEY_DOWN`       | <kbd>↓</kbd>         |
+| `KEY_LEFT`       | <kbd>←</kbd>         |
+| `KEY_RIGHT`      | <kbd>→</kbd>         |
+| `KEY_HOME`       | <kbd>Home</kbd>      |
+| `KEY_END`        | <kbd>End</kbd>       |
+| `KEY_DELETE`     | <kbd>Delete</kbd>    |

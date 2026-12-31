@@ -493,7 +493,7 @@ final class EmbedIntegrityTest extends EmbedTestCase {
     yield '--check' => ['--check'];
   }
 
-  public function testReadmeShowsGuidance(): void {
+  public function testDocumentationShowsGuidance(): void {
     $target = self::$tmp . '/my-script.php';
     copy(self::$root . '/starter.php', $target);
 
@@ -501,10 +501,10 @@ final class EmbedIntegrityTest extends EmbedTestCase {
 
     $this->assertSame(3, preg_match_all('/^-- Snippet \d of 3: [^\n]*\n(.*?)(?=^-- (?:Snippet|End of snippets))/ms', $output, $matches));
 
-    $readme = $this->readFile(self::$root . '/README.md');
+    $page = $this->readFile(self::$root . '/docs/verifying.md');
 
     foreach ($matches[1] as $index => $snippet) {
-      $this->assertStringContainsString(rtrim($snippet), $readme, sprintf("README.md does not show snippet %d as embed.php prints it for my-script.php:\n%s", $index + 1, $snippet));
+      $this->assertStringContainsString(rtrim($snippet), $page, sprintf("docs/verifying.md does not show snippet %d as embed.php prints it for my-script.php:\n%s", $index + 1, $snippet));
     }
   }
 

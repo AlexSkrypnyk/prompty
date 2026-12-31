@@ -337,7 +337,7 @@ recording types, edit its file in `scripts/recorder/sessions/`.
 ### Playground
 
 `playground/` holds runnable demos named `NN-topic-name.php`, numbered in
-README order: `01`-`02` widgets, `03` notes, tables and boxes, `04` tasks,
+the order of the pages in `docs/`: `01`-`02` widgets, `03` notes, tables and boxes, `04` tasks,
 `05` flows, `06` answer sources, validation and transforms, `07` long lists
 and the legend, `08` configuration, `09` the bundles in `build/`. Related demos
 share 1 script whose sections run top to bottom; a script never branches on a
@@ -366,10 +366,17 @@ helpers. Add a method to its group. A boolean method about state is named `is*`.
   parameter and a `toArray()` entry in `PromptyConfig`, then a parameter in the
   same place in `configure()` and `run()`.
 
+## Documentation
+
+`README.md` stays short: the animation, features, installation, a quick start,
+embedding and links. Everything else is in `docs/`, 1 page per topic, and
+`docs/README.md` is its index. State each fact on 1 page and link to it.
+`CONTRIBUTING.md` describes the layout and what a new page or widget needs.
+
 ## Demo content
 
-All example content - playground demos, `starter.php`, README snippets, recorded
-assets - uses the kitchen-order theme defined in
+All example content - playground demos, `starter.php`, snippets in `README.md` and
+`docs/`, recorded assets - uses the kitchen-order theme defined in
 `.claude/demo_content_reference.md`, and contains no software, product or
 technology references. Take vocabulary from that file rather than inventing it;
 if a demo needs a concept it does not cover, add it there first.
