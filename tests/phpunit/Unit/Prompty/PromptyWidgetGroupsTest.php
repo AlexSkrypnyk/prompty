@@ -182,6 +182,8 @@ final class PromptyWidgetGroupsTest extends PromptyTestCase {
   /**
    * Tests that every frame of a scrolled list has the same height.
    *
+   * @param string $widget
+   *   The widget.
    * @param array<int|string, string|array<int|string, string>> $options
    *   The options.
    * @param int $scroll
