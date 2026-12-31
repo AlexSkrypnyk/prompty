@@ -677,7 +677,7 @@ $menu = Prompty::path('Menu file',
 
 The widget shows 10 entries at a time. To change that, pass [`scroll`](display.md#long-option-lists).
 
-On Windows, both `/` and `\` separate the parts of a path. The widget suggests a link to a directory as a file there, because following the link can contact another computer. To open the link, type a separator after its name. A path such as `C:menus`, with no separator after the drive, gets no suggestions. Type `C:\menus` instead.
+On Windows, both `/` and `\` separate the parts of a path. The widget suggests a link to a directory as a file there, because following the link can contact another computer. To open the link, type a separator after its name. A path such as `C:menus`, with no separator after the drive, gets no suggestions. Type the full path instead, such as `C:\kitchen\menus`.
 
 The widget lists local directories and opens no file. It suggests nothing for a directory it can't read, a URL or a Windows network path such as `\\host\share`. It leaves out names with control characters or escape sequences. You can still type any of these paths, except for the characters that Prompty [removes](#widgets). The widget reads a directory once, when you open it, so a file created later shows only after you open the directory again.
 
