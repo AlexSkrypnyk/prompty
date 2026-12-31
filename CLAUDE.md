@@ -220,6 +220,12 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   `suggest`, the first printable key replaces an untouched default
   (`PromptyInputBuffer::edit()`); an answer replayed by stepping back is
   edited, not replaced. `placeholder` is a hint and never an answer.
+- **Editing keys** - `PromptyKeyReader` reads an escape byte followed by another
+  byte as <kbd>Alt</kbd> with that key, and only a lone one as `escape`. It
+  names the word keys `word-left`, `word-right` and `word-backspace`, and any
+  other <kbd>Alt</kbd> key `unknown`. `PromptyInputBuffer::edit()` applies them
+  and the Ctrl keys. `readAnswer()` drops the back key when no step can reopen,
+  so it never edits.
 - **Step providers** - `PromptyFlow::add()` takes a `PromptyStepInterface`;
   its `widget()` and `arguments()` are asked when the step is reached.
 - **Sections** - `drawEntry()` draws a section only when a step in its group

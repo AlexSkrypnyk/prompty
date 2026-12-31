@@ -77,7 +77,9 @@ class PromptyInputBuffer {
    * Applies a key to the buffer.
    *
    * Moving and deleting step over 1 character, as firstCluster() and
-   * lastCluster() measure it. A key that does not edit changes nothing.
+   * lastCluster() measure it, or over 1 word and the spaces between it and the
+   * cursor. Words are separated by spaces. A key that does not edit changes
+   * nothing.
    *
    * @param string $key
    *   A key name returned by readKey().
@@ -95,24 +97,36 @@ class PromptyInputBuffer {
       return TRUE;
     }
 
-    if (!in_array($key, ['left', 'right', 'home', 'end', 'backspace', 'delete'], TRUE)) {
-      return FALSE;
-    }
-
     $last = $this->text->lastCluster($this->before);
     $next = $this->text->firstCluster($this->after);
     $shortened = substr($this->before, 0, strlen($this->before) - strlen($last));
     $remaining = substr($this->after, strlen($next));
 
-    [$this->before, $this->after] = match ($key) {
+    // The space added in front makes the position that of the word's first
+    // byte, and 0 for the first word.
+    $word_start = (int) strrpos(' ' . rtrim($this->before, ' '), ' ');
+    $spaces = strspn($this->after, ' ');
+    $word_end = $spaces + strcspn($this->after, ' ', $spaces);
+
+    $edited = match ($key) {
       'left' => [$shortened, $last . $this->after],
       'right' => [$this->before . $next, $remaining],
-      'home' => ['', $this->contents()],
-      'end' => [$this->contents(), ''],
+      'home', 'ctrl-a' => ['', $this->contents()],
+      'end', 'ctrl-e' => [$this->contents(), ''],
       'backspace' => [$shortened, $this->after],
       'delete' => [$this->before, $remaining],
+      'word-left' => [substr($this->before, 0, $word_start), substr($this->before, $word_start) . $this->after],
+      'word-right' => [$this->before . substr($this->after, 0, $word_end), substr($this->after, $word_end)],
+      'word-backspace', 'ctrl-w' => [substr($this->before, 0, $word_start), $this->after],
+      'ctrl-k' => [$this->before, ''],
+      default => NULL,
     };
 
+    if ($edited === NULL) {
+      return FALSE;
+    }
+
+    [$this->before, $this->after] = $edited;
     $this->isDefaultUntouched = FALSE;
 
     return FALSE;

@@ -59,8 +59,12 @@ trait PromptyTestTrait {
   public const KEY_BACKSPACE = "\x7f";
   public const KEY_TAB = "\t";
   public const KEY_ESCAPE = "\x1b";
+  public const KEY_CTRL_A = "\x01";
   public const KEY_CTRL_C = "\x03";
+  public const KEY_CTRL_E = "\x05";
+  public const KEY_CTRL_K = "\x0b";
   public const KEY_CTRL_U = "\x15";
+  public const KEY_CTRL_W = "\x17";
   public const KEY_UP = "\x1b[A";
   public const KEY_DOWN = "\x1b[B";
   public const KEY_RIGHT = "\x1b[C";
@@ -68,6 +72,13 @@ trait PromptyTestTrait {
   public const KEY_HOME = "\x1b[H";
   public const KEY_END = "\x1b[F";
   public const KEY_DELETE = "\x1b[3~";
+  public const KEY_CTRL_LEFT = "\x1b[1;5D";
+  public const KEY_CTRL_RIGHT = "\x1b[1;5C";
+  public const KEY_ALT_LEFT = "\x1b[1;3D";
+  public const KEY_ALT_RIGHT = "\x1b[1;3C";
+  public const KEY_ALT_B = "\x1bb";
+  public const KEY_ALT_F = "\x1bf";
+  public const KEY_ALT_BACKSPACE = "\x1b\x7f";
 
   /**
    * The keystroke stream of the singleton, closed by promptyTearDown().

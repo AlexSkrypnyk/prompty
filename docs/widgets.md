@@ -29,13 +29,20 @@ $dish = Prompty::text('Dish name',
 
 Prompty draws an untouched default dim. <kbd>Enter</kbd> accepts it, and the first printable character replaces it. To edit the default instead, move the cursor or delete a character first:
 
-| Key                              | Effect                                  |
-|----------------------------------|-----------------------------------------|
-| <kbd>←</kbd> / <kbd>→</kbd>      | Moves the cursor 1 character.           |
-| <kbd>Home</kbd> / <kbd>End</kbd> | Moves the cursor to the start or end.   |
-| <kbd>Backspace</kbd>             | Deletes the character before the cursor. |
-| <kbd>Delete</kbd>                | Deletes the character under the cursor. |
-| Any printable character          | Replaces an untouched default. Otherwise, goes in at the cursor. |
+| Key                                                                                                             | Effect                                                           |
+|-----------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------|
+| <kbd>←</kbd> / <kbd>→</kbd>                                                                                     | Moves the cursor 1 character.                                    |
+| <kbd>Alt+←</kbd> / <kbd>Alt+→</kbd>, <kbd>Ctrl+←</kbd> / <kbd>Ctrl+→</kbd>, <kbd>Alt+B</kbd> / <kbd>Alt+F</kbd> | Moves the cursor 1 word.                                         |
+| <kbd>Home</kbd> / <kbd>End</kbd>, <kbd>Ctrl+A</kbd> / <kbd>Ctrl+E</kbd>                                         | Moves the cursor to the start or end.                            |
+| <kbd>Backspace</kbd>                                                                                            | Deletes the character before the cursor.                         |
+| <kbd>Alt+Backspace</kbd>, <kbd>Ctrl+W</kbd>                                                                     | Deletes the word before the cursor.                              |
+| <kbd>Delete</kbd>                                                                                               | Deletes the character under the cursor.                          |
+| <kbd>Ctrl+K</kbd>                                                                                               | Deletes from the cursor to the end.                              |
+| Any printable character                                                                                         | Replaces an untouched default. Otherwise, goes in at the cursor. |
+
+The same keys edit the input of [`suggest`](#suggest). Words are separated by spaces, so `sugar-free` is 1 word. A key set as the [`back_key`](flows.md#step-back-to-an-earlier-step) steps back and never edits.
+
+Prompty ignores any other <kbd>Alt</kbd> combination. <kbd>Escape</kbd> cancels only when you press it on its own.
 
 To draw the default dim and italic, override the `input_default` color:
 

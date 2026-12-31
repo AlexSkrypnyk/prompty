@@ -33,7 +33,26 @@ final class TerminalInputTest extends FunctionalTestCase {
     yield 'interrupt' => [self::KEYS['CTRL_C'], 'NULL'];
     yield 'cursor key' => [self::KEYS['DOWN'] . self::KEYS['ENTER'], "'main'"];
     yield 'cursor key in application mode' => [self::KEYS['DOWN_ARROW'] . self::KEYS['ENTER'], "'main'"];
+    yield 'alt and a letter' => ["\x1bx" . self::KEYS['ENTER'], "'starter'"];
     yield 'unrecognised key' => [self::KEYS['DELETE'] . self::KEYS['ENTER'], "'starter'"];
+  }
+
+  #[DataProvider('dataProviderTextInTerminal')]
+  public function testTextInTerminal(string $keystrokes, string $expected): void {
+    $r = $this->runInTerminal(self::$root . '/tests/phpunit/Fixtures/text.php', 'Dish name', $keystrokes);
+
+    $this->assertSame(0, $r['exit_code'], 'Script failed: ' . $r['stderr']);
+    $this->assertSame('', $r['stderr']);
+    $this->assertStringContainsString('Answer: ' . $expected, $this->stripAnsi($r['stdout']));
+  }
+
+  public static function dataProviderTextInTerminal(): \Iterator {
+    // The terminal driver deletes a word on Ctrl+W in its default mode.
+    yield 'ctrl-w' => ["pear tart\x17loaf" . self::KEYS['ENTER'], "'pear loaf'"];
+    yield 'alt and backspace' => ["pear tart\x1b\x7floaf" . self::KEYS['ENTER'], "'pear loaf'"];
+    yield 'alt and left' => ["pear tart\x1b[1;3Dripe " . self::KEYS['ENTER'], "'pear ripe tart'"];
+    yield 'ctrl-a and ctrl-k' => ["pear tart\x01\x0bplum" . self::KEYS['ENTER'], "'plum'"];
+    yield 'escape' => ['pear' . self::KEYS['ESCAPE'], 'NULL'];
   }
 
   #[DataProvider('dataProviderPauseInTerminal')]
