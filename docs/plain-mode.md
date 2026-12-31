@@ -45,10 +45,11 @@ Every widget returns the same value as in normal mode, after the same [`transfor
 | `select`      | The number of an option.                                                      |
 | `multiselect` | Numbers separated by commas or spaces, such as `1,3`. `0` chooses no options. |
 | `suggest`     | A line of text. The question lists the suggestions.                          |
+| `path`        | A path. The question lists the entries of the default's directory, or of the working directory. |
 | `confirm`     | The yes or no label, `y`, `n` or a value from `truthy` or `falsy`, in any case. |
 | `pause`       | <kbd>Enter</kbd>.                                                             |
 
-To clear the default of a `text` or `suggest`, type a space and press <kbd>Enter</kbd>. In a `textarea`, leave 1 line empty, then type the line with the period.
+To clear the default of a `text`, `suggest` or `path`, type a space and press <kbd>Enter</kbd>. In a `textarea`, leave 1 line empty, then type the line with the period.
 
 When an answer isn't valid, Prompty prints the message and asks again:
 
@@ -98,6 +99,6 @@ Plain mode differs from normal mode in these ways:
 - A [`timeout`](answers.md#answer-after-a-timeout) prints the number of seconds once, without counting down. It applies until the first <kbd>Enter</kbd>. Text typed without <kbd>Enter</kbd> is dropped.
 - Where `stty` isn't available, such as in a Windows console, the terminal shows a `password` as you type it. The prompt then says so.
 - [`editor`](widgets.md#your-own-editor) has no effect, so <kbd>Ctrl+G</kbd> opens no editor.
-- A `suggest` lists its suggestions once, before you type. `scroll` limits how many it lists. A `select` or `multiselect` ignores `scroll` and `filter`, and lists every option.
+- A `suggest` or `path` lists its suggestions once, before you type. `scroll` limits how many it lists. In a `path`, <kbd>Tab</kbd> completes nothing. A `select` or `multiselect` ignores `scroll` and `filter`, and lists every option.
 
 To see every widget in plain mode, run [`playground/07-display-plain.php`](../playground/07-display-plain.php) in a clone of the repository.

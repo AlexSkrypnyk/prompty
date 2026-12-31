@@ -4,8 +4,9 @@
  * @file
  * Fixture - calls what the edition in a class file offers and prints it.
  *
- * Pass the path of the class file to load: a build or a compacted copy. Each
- * widget reads keys from stdin, in the order the script calls them.
+ * Pass the path of the class file to load, a build or a compacted copy of one,
+ * and the directory where the path widget starts. Each widget reads keys from
+ * stdin, in the order the script calls them.
  */
 
 declare(strict_types=1);
@@ -53,6 +54,11 @@ if (Prompty::has('multiselect')) {
 
 if (Prompty::has('suggest')) {
   $answers['suggest'] = Prompty::suggest('Dessert', options: ['Pear tart', 'Plum compote', 'Pear sorbet'], placeholder: 'pear');
+}
+
+if (Prompty::has('path')) {
+  chdir($argv[2]);
+  $answers['path'] = Prompty::path('Menu file', placeholder: './menus/', scroll: 2, directories_only: TRUE, required: TRUE, validate: fn(string $path): ?string => is_dir($path) ? NULL : 'Not a directory', timeout: 60);
 }
 
 if (Prompty::has('confirm')) {

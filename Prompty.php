@@ -38,6 +38,7 @@ final class Prompty {
     'select',
     'multiselect',
     'suggest',
+    'path',
     'confirm',
     'pause',
     'flow',
@@ -910,6 +911,79 @@ final class Prompty {
     ?int $timeout = NULL,
   ): ?string {
     return self::ask(PromptySuggestControl::class, get_defined_vars());
+  }
+
+  /**
+   * Renders a text input that completes file and directory names.
+   *
+   * The suggestions are the entries of the typed directory that start with the
+   * rest of the text. The widget lists directories and opens no file. A path
+   * that does not exist is a valid answer.
+   *
+   * @param string $label
+   *   The widget label shown to the user.
+   * @param string $default
+   *   Pre-filled path, and the answer when it is submitted unedited or no input
+   *   is read. Typing adds to a default that ends with a separator, and
+   *   replaces any other one.
+   * @param string $placeholder
+   *   Placeholder text shown when the input is empty. It is never the answer.
+   * @param string $description
+   *   Optional description rendered below the label.
+   * @param int|null $scroll
+   *   Entries drawn at once. 0 draws every entry, and NULL uses the configured
+   *   value, or 10 when that value is 0.
+   * @param bool $directories_only
+   *   Suggest only directories. It does not reject a path to a file.
+   * @param string $help
+   *   Optional help rendered below the suggestions while the widget is active.
+   * @param mixed $discovered
+   *   Pre-filled value that bypasses interactive input. It is trimmed, and an
+   *   empty result resolves to $default.
+   * @param callable|null $transform
+   *   Optional transform. Receives the path and returns the string the widget
+   *   answers with.
+   * @param bool|string $required
+   *   TRUE to reject a blank answer with the 'required' label, or the message
+   *   to reject it with.
+   * @param callable|null $validate
+   *   Optional validator. Receives the path and the flow results collected so
+   *   far, and returns NULL when the answer is valid or an error message when
+   *   it is not.
+   * @param int|null $timeout
+   *   Seconds to wait for a key before the widget answers as it does when no
+   *   input is read. They are counted down below the input, and any key stops
+   *   the countdown. 0 waits forever, and NULL uses the configured value.
+   *
+   * @return string|null
+   *   The path, with a '~' at its start replaced by the home directory, or
+   *   NULL when the widget is cancelled.
+   *
+   * @throws \InvalidArgumentException
+   *   When $scroll is negative, or the answer resolved without input is blank
+   *   while $required is set or fails $validate. Also when $timeout is
+   *   negative.
+   * @throws \UnexpectedValueException
+   *   When $transform returns anything other than a string, or $validate
+   *   returns neither NULL nor a string.
+   *
+   * @prompty-module path
+   */
+  public static function path(
+    string $label,
+    #[\SensitiveParameter] string $default = '',
+    string $placeholder = '',
+    string $description = '',
+    ?int $scroll = NULL,
+    bool $directories_only = FALSE,
+    string $help = '',
+    #[\SensitiveParameter] mixed $discovered = NULL,
+    ?callable $transform = NULL,
+    bool|string $required = FALSE,
+    ?callable $validate = NULL,
+    ?int $timeout = NULL,
+  ): ?string {
+    return self::ask(PromptyPathControl::class, get_defined_vars());
   }
 
   /**

@@ -58,6 +58,10 @@ show(Prompty::select('Dish',
 echo "\n--- Plain: suggest ---\n";
 show(Prompty::suggest('Dish', options: ['Pear Tart', 'Apple Crumble', 'Onion Soup', 'Lentil Stew']));
 
+echo "\n--- Plain: path ---\n";
+chdir(__DIR__);
+show(Prompty::path('Menu file', default: './menus/'));
+
 echo "\n--- Plain: pause ---\n";
 show(Prompty::pause('Press Enter to send the order to the kitchen'));
 

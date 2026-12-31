@@ -65,7 +65,7 @@ Prompty is made of modules, and a first embed takes all of them. To make the emb
 
 | Edition  | Modules                                                                 | Size    | With `--compact` |
 |----------|-------------------------------------------------------------------------|---------|------------------|
-| `full`   | Every module                                                            | 183 KB  | 124 KB           |
+| `full`   | Every module                                                            | 188 KB  | 128 KB           |
 | `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 128 KB  | 88 KB            |
 | `output` | `base`, `tasks`, `table-box`                                            | 71 KB   | 48 KB            |
 
@@ -95,6 +95,7 @@ The following table lists the modules:
 | `select`      | [`select`](widgets.md#select)                                           | `input`           |
 | `multiselect` | [`multiselect`](widgets.md#multiselect)                                 | `input`, `select` |
 | `suggest`     | [`suggest`](widgets.md#suggest)                                         | `input`, `select` |
+| `path`        | [`path`](widgets.md#path)                                               | `input`, `select`, `suggest` |
 | `confirm`     | [`confirm`](widgets.md#confirm)                                         | `input`           |
 | `pause`       | [`pause`](widgets.md#pause)                                             | `input`           |
 | `flow`        | [`flow`](flows.md), and the step method of each widget in the build | `input`       |

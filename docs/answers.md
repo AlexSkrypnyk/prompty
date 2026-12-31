@@ -71,9 +71,10 @@ Every widget except `password` takes a `default` that sets its starting state:
 | `select`      | `string` (option key)      | Focuses that option instead of the first enabled one. |
 | `multiselect` | `list<int\|string>` (keys) | Pre-checks those options.                  |
 | `suggest`     | `string`                   | Pre-fills the editable input buffer.       |
+| `path`        | `string`                   | Pre-fills the input. Typing adds to a default that ends with a separator. |
 | `confirm`     | `bool`                     | Starts on Yes (`true`) or No (`false`).    |
 
-A `discovered:` value or a `PROMPTY_*` variable wins over `default` and skips the prompt. The exception is a blank value for `text`, `textarea`, `number` or `suggest`, which takes the default. In [non-interactive mode](#non-interactive-mode), `default` is the answer when neither is set.
+A `discovered:` value or a `PROMPTY_*` variable wins over `default` and skips the prompt. The exception is a blank value for `text`, `textarea`, `number`, `suggest` or `path`, which takes the default. In [non-interactive mode](#non-interactive-mode), `default` is the answer when neither is set.
 
 For `select` and `multiselect`, every key in `default` must be the key of an enabled option. See [Discovered and default values must be valid answers](#discovered-and-default-values-must-be-valid-answers).
 
@@ -119,9 +120,10 @@ The following table lists the answer each widget gives when its `default` is lef
 | `select`      | The first enabled option |
 | `multiselect` | An empty selection, `[]` |
 | `suggest`     | An empty string, `''`    |
+| `path`        | An empty string, `''`    |
 | `confirm`     | Yes, `true`              |
 
-Submitting without another key in a terminal gives the same answers, except that `number` shows a message and asks again. For `text`, `textarea`, `number` and `suggest`, a blank discovered value takes the `default`.
+Submitting without another key in a terminal gives the same answers, except that `number` shows a message and asks again. For `text`, `textarea`, `number`, `suggest` and `path`, a blank discovered value takes the `default`.
 
 The checks in [Discovered and default values must be valid answers](#discovered-and-default-values-must-be-valid-answers) still run, so an invalid `default` throws an `InvalidArgumentException`.
 
@@ -181,7 +183,7 @@ Any other value throws an `InvalidArgumentException` that names the widget and t
 Discovered value "pudding" for "Course" is not a valid option. Available options: starter, main, dessert.
 ```
 
-The check covers both the `discovered:` argument and the `PROMPTY_*` variable, with or without a terminal. Without `validate` or `required`, `text` and `textarea` accept any value, and an empty one falls back to the [default](widgets.md#text).
+The check covers both the `discovered:` argument and the `PROMPTY_*` variable, with or without a terminal. Without `validate` or `required`, `text`, `textarea` and `path` accept any value, and an empty one falls back to the [default](widgets.md#text).
 
 `select` and `multiselect` check `default` against `options` too, and the message names the parameter:
 
@@ -210,6 +212,7 @@ A blank value is empty or holds only whitespace. An exported variable that was n
 | `password`    | An empty string, `''`                                           |
 | `number`      | The [`default`](widgets.md#number). Rejected without one        |
 | `suggest`     | The [`default`](widgets.md#suggest), or `''` without one                     |
+| `path`        | The [`default`](widgets.md#path), or `''` without one                     |
 | `multiselect` | An empty selection, `[]`                                        |
 | `select`      | Rejected - one choice has no answer that means "nothing chosen" |
 | `confirm`     | Rejected - yes and no are the only answers                      |
@@ -250,6 +253,7 @@ The callback returns the type its widget answers with:
 | `select`      | `string` (option key)      | The option's label for a key of `options`, otherwise the string.      |
 | `multiselect` | `list<string>` (keys)      | Each entry as for `select`, joined by commas. `None` for no entries.  |
 | `suggest`     | `string`                   | The returned text, with control characters removed.                   |
+| `path`        | `string`                   | The returned path, with control characters removed.                   |
 | `confirm`     | `bool`                     | Yes or No.                                                            |
 
 A return value of any other type throws an `UnexpectedValueException` that names the widget:
@@ -269,7 +273,7 @@ $guest = Prompty::text('Guest name',
 $extras = Prompty::multiselect('Extras', options: $extras, required: TRUE);
 ```
 
-An empty answer is a blank string, including one of only spaces, or a `multiselect` with nothing selected. A `text`, `textarea` or `suggest` answer that takes its `default` isn't empty. `select` and `confirm` always have an answer, so `required` rejects only a `select` whose `transform` returns `''`. `number` rejects an empty input even without `required`, which only changes the message.
+An empty answer is a blank string, including one of only spaces, or a `multiselect` with nothing selected. A `text`, `textarea`, `suggest` or `path` answer that takes its `default` isn't empty. `select` and `confirm` always have an answer, so `required` rejects only a `select` whose `transform` returns `''`. `number` rejects an empty input even without `required`, which only changes the message.
 
 The check runs after `transform` and before `validate`, so with `required` set, `validate` receives only answers that aren't empty. `required` also checks `discovered:` values, `PROMPTY_*` variables and the `default` in non-interactive mode. It throws for an empty one, as `validate` does for a rejected one:
 
@@ -312,6 +316,7 @@ The answer has the type the widget returns:
 | `select`      | The option key                                                          |
 | `multiselect` | The list of option keys                                                 |
 | `suggest`     | The focused suggestion, or the string as for `text`                     |
+| `path`        | The path, with `~` replaced by the home directory                       |
 | `confirm`     | `true` or `false`                                                       |
 
 On a widget with a [`transform`](#transform-answers), `validate` receives the transformed answer, so the rule checks what the widget returns.

@@ -259,6 +259,7 @@ final class PromptyModulesTest extends PromptyTestCase {
     'select' => 'select',
     'multiselect' => 'multiselect',
     'suggest' => 'suggest',
+    'path' => 'path',
     'confirm' => 'confirm',
     'pause' => 'pause',
     'task' => 'tasks',

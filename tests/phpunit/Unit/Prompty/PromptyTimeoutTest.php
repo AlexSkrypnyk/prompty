@@ -94,6 +94,11 @@ final class PromptyTimeoutTest extends PromptyTestCase {
       yield 'suggest' => ['suggest', ['options' => self::COURSES, 'default' => 'Main'], 'Main'];
     }
 
+    if (Prompty::has('path')) {
+      yield 'path' => ['path', ['default' => './menus/'], './menus/'];
+      yield 'path, home directory' => ['path', ['default' => '~'], getenv('HOME') ?: getenv('USERPROFILE') ?: '~'];
+    }
+
     if (Prompty::has('confirm')) {
       yield 'confirm' => ['confirm', ['default' => FALSE], FALSE];
     }

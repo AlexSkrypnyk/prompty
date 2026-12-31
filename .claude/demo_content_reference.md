@@ -208,6 +208,16 @@ Use these exact labels, keys, values, hints and help lines. Keys are lowercase s
 - Help: `Up and down to pick, enter to confirm.`
 - Scroll: `4`
 
+### Menu file (path)
+
+- Label: `Menu file`
+- Key: `file`
+- Default: `./menus/`
+- Placeholder: `./menus/summer.txt`
+- Description: `Printed for every table.`
+- Files, in `playground/menus/`: `summer.txt`, `winter.txt` and `sunday/brunch.txt`, plus the hidden `.draft.txt`. Each one lists dishes from the vocabulary.
+- A variant asks for a directory, with the label `Menu folder` and the key `folder`.
+
 ### Send order (confirm)
 
 - Label: `Send order?`
@@ -393,6 +403,7 @@ Messages a `validate` callback returns in demos and documentation snippets:
 - Guest name rejects an empty answer: `Enter a name for the ticket.`
 - Pantry code rejects a short answer: `The code has at least 8 characters.`
 - Dish (suggest) rejects a dish that is not on the menu: `Pick a dish from the menu.`
+- Menu file rejects a path with no file: `Pick a menu that exists.`
 - Course rejects `starter`: `The kitchen has stopped serving starters.`
 - Seats rejects an empty selection: `Pick at least one seat.`
 - Extras rejects `olives` when the course is `dessert`: `Olives are not served with dessert.`
@@ -470,4 +481,5 @@ Values typed into text and confirm widgets by the asset recordings and functiona
 - `02-widgets-text.php`: `onion soup`, `Jane Doe`, `no nuts`
 - `02-widgets-textarea.php`: `No nuts, please.`, then `Cream on the side.`
 - `02-widgets-password.php`: `quince73`
+- `02-widgets-path.php`: `su`, then the down arrow
 - Functional tests type `plum compote`, `walnut loaf` and `onion soup` as dish names.

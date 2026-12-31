@@ -75,13 +75,14 @@ Scripts call 2 classes. `Prompty` holds the static methods, and `PromptyFlow` th
 | `select`      | `src/Control/` | `select()`            | `select()`                       |
 | `multiselect` | `src/Control/` | `multiselect()`       | `multiselect()`                  |
 | `suggest`     | `src/Control/` | `suggest()`           | `suggest()`                      |
+| `path`        | `src/Control/` | `path()`              | `path()`                         |
 | `confirm`     | `src/Control/` | `confirm()`           | `confirm()`                      |
 | `pause`       | `src/Control/` | `pause()`             | `pause()`                        |
 | `flow`        | `src/Flow/`    | `flow()`              | The class and its other methods  |
 | `tasks`       | `src/Task/`    | `task()` and `progress()` | `task()` and `progress()`    |
 | `table-box`   | `src/Display/` | `table()` and `box()` | None                             |
 
-A control is a widget that waits for a key: `text`, `textarea`, `password`, `number`, `select`, `multiselect`, `suggest`, `confirm` and `pause`. Each control has its own class in `src/Control/`, such as `PromptyTextControl`. Every control extends the abstract `PromptyControl`, which checks the answer, reads the keys and draws the lines around the input. `select`, `multiselect` and `suggest` extend it through `PromptyOptionsControl`, which adds the scrolling list and its filter. `PromptyKeyReader` turns the bytes of the input into key names, and `PromptyInputBuffer` holds the text typed into `text`, `number`, `suggest` and a filter. `password` uses `PromptyMaskedBuffer`, which draws the same text as a mask, and `textarea` uses `PromptyTextareaBuffer`, which lays the text out in rows. `PromptyEditor` opens the text of `text` and `textarea` in the user's own editor. The widget method in `Prompty` passes its arguments by name to `Prompty::ask()`, which creates the control and calls its `ask()` method. A control declares the parameters that only its widget has, and passes the others on to `PromptyControl` through `...$shared`. A control lists its keys for the legend in `legendKeys()`.
+A control is a widget that waits for a key: `text`, `textarea`, `password`, `number`, `select`, `multiselect`, `suggest`, `path`, `confirm` and `pause`. Each control has its own class in `src/Control/`, such as `PromptyTextControl`. Every control extends the abstract `PromptyControl`, which checks the answer, reads the keys and draws the lines around the input. `select`, `multiselect` and `suggest` extend it through `PromptyOptionsControl`, which adds the scrolling list and its filter. `path` extends the control of `suggest`, and its suggestions are the entries of a directory. `PromptyKeyReader` turns the bytes of the input into key names, and `PromptyInputBuffer` holds the text typed into `text`, `number`, `suggest`, `path` and a filter. `password` uses `PromptyMaskedBuffer`, which draws the same text as a mask, and `textarea` uses `PromptyTextareaBuffer`, which lays the text out in rows. `PromptyEditor` opens the text of `text` and `textarea` in the user's own editor. The widget method in `Prompty` passes its arguments by name to `Prompty::ask()`, which creates the control and calls its `ask()` method. A control declares the parameters that only its widget has, and passes the others on to `PromptyControl` through `...$shared`. A control lists its keys for the legend in `legendKeys()`.
 
 A control asks a `PromptyStepContext` about the step it runs in: its depth, its number, the earlier answers and stepping back. A flow passes a subclass, `PromptyFlowStep`, that knows the step. A widget method passes the neutral `PromptyStepContext`, so a widget that a callback calls leaves the step around it alone.
 
@@ -204,6 +205,7 @@ The [`playground/`](playground) directory holds runnable demos. Each filename st
 | `02-widgets-select.php`        | Select widget variants.                                                                    |
 | `02-widgets-multiselect.php`   | Multiselect widget variants.                                                               |
 | `02-widgets-suggest.php`       | Suggest widget variants, from a list and from a closure.                                   |
+| `02-widgets-path.php`          | Path widget variants, on the files in `playground/menus/`.                                 |
 | `02-widgets-confirm.php`       | Confirm widget variants.                                                                   |
 | `02-widgets-pause.php`         | Pauses that wait for any key or for Enter only, or erase the message.                      |
 | `03-output.php`                | Notes of each type, standalone and in a nested flow, then summary tables and titled boxes. |
@@ -301,7 +303,7 @@ The SVGs under `scripts/assets/` are recorded from the playground scripts. Regen
 php scripts/update-assets.php
 ```
 
-The command builds the files in `dist/`, then records 15 scripts in 4 flag variants each, plus the embedded copy of the flow. It runs a few recordings at a time. To record 1 asset again, run `composer build` and pass the asset's filename without `.svg`:
+The command builds the files in `dist/`, then records 16 scripts in 4 flag variants each, plus the embedded copy of the flow. It runs a few recordings at a time. To record 1 asset again, run `composer build` and pass the asset's filename without `.svg`:
 
 ```bash
 composer build

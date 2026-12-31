@@ -12,6 +12,7 @@ use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptyMultiselectControl;
 use AlexSkrypnyk\Prompty\PromptyNumberControl;
 use AlexSkrypnyk\Prompty\PromptyPasswordControl;
+use AlexSkrypnyk\Prompty\PromptyPathControl;
 use AlexSkrypnyk\Prompty\PromptyPauseControl;
 use AlexSkrypnyk\Prompty\PromptyProgress;
 use AlexSkrypnyk\Prompty\PromptySelectControl;
@@ -36,7 +37,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('module:base')]
 final class PromptyFlowSignatureTest extends PromptyTestCase {
 
-  protected const array WIDGETS = ['text', 'textarea', 'password', 'number', 'select', 'multiselect', 'suggest', 'confirm', 'pause', 'task', 'progress'];
+  protected const array WIDGETS = ['text', 'textarea', 'password', 'number', 'select', 'multiselect', 'suggest', 'path', 'confirm', 'pause', 'task', 'progress'];
 
   #[DataProvider('dataProviderStepMatchesWidget')]
   #[Group('module:text')]
@@ -45,6 +46,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
   #[Group('module:number')]
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
+  #[Group('module:path')]
   #[Group('module:confirm')]
   #[Group('module:pause')]
   #[Group('module:flow')]
@@ -93,6 +95,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
   #[Group('module:number')]
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
+  #[Group('module:path')]
   #[Group('module:confirm')]
   #[Group('module:pause')]
   #[Group('module:tasks')]
@@ -128,6 +131,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
   #[Group('module:number')]
   #[Group('module:multiselect')]
   #[Group('module:suggest')]
+  #[Group('module:path')]
   #[Group('module:confirm')]
   #[Group('module:pause')]
   public function testControlMatchesWidget(string $name, string $control): void {
@@ -163,6 +167,7 @@ final class PromptyFlowSignatureTest extends PromptyTestCase {
     yield 'select' => ['select', PromptySelectControl::class];
     yield 'multiselect' => ['multiselect', PromptyMultiselectControl::class];
     yield 'suggest' => ['suggest', PromptySuggestControl::class];
+    yield 'path' => ['path', PromptyPathControl::class];
     yield 'confirm' => ['confirm', PromptyConfirmControl::class];
     yield 'pause' => ['pause', PromptyPauseControl::class];
   }
