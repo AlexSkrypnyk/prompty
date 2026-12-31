@@ -265,11 +265,14 @@ HEADER;
    *   them. They are sent in order.
    * @param list<string> $arguments
    *   Arguments passed to the script.
+   * @param \Closure|null $on_read
+   *   Receives what the script has printed after the keystrokes, without escape
+   *   sequences and with "\n" line ends, each time there is more of it.
    *
    * @return array{stdout: string, stderr: string, exit_code: int}
    *   Process output. It holds the keystrokes that the terminal echoed.
    */
-  protected function runOnTerminal(string $script_path, array $keystrokes = [], array $arguments = []): array {
+  protected function runOnTerminal(string $script_path, array $keystrokes = [], array $arguments = [], ?\Closure $on_read = NULL): array {
     $descriptors = [0 => ['pty'], 1 => ['pty'], 2 => ['pipe', 'w']];
 
     $process = @proc_open(['php', '-d', 'display_errors=stderr', $script_path, ...$arguments], $descriptors, $pipes);
@@ -286,7 +289,7 @@ HEADER;
       fwrite($pipes[0], $bytes);
     }
 
-    $stdout .= $this->readPipe($pipes[1], $deadline, 'EXITED');
+    $stdout .= $this->readPipe($pipes[1], $deadline, 'EXITED', $on_read);
 
     // A script still running at the deadline holds stderr open.
     if (!str_contains($stdout, 'EXITED')) {
@@ -313,11 +316,14 @@ HEADER;
    *   Unix timestamp to stop waiting at.
    * @param string|null $needle
    *   Text to stop at, or NULL to read until the pipe closes.
+   * @param \Closure|null $on_read
+   *   Receives everything read so far, without escape sequences and with "\n"
+   *   line ends, after each read.
    *
    * @return string
    *   Everything read.
    */
-  protected function readPipe($pipe, float $deadline, ?string $needle = NULL): string {
+  protected function readPipe($pipe, float $deadline, ?string $needle = NULL, ?\Closure $on_read = NULL): string {
     $output = '';
 
     while (!feof($pipe) && microtime(TRUE) < $deadline && ($needle === NULL || !str_contains($output, $needle))) {
@@ -327,6 +333,10 @@ HEADER;
 
       if (stream_select($read, $write, $except, 0, 100000) > 0) {
         $output .= (string) fread($pipe, 8192);
+
+        if ($on_read instanceof \Closure) {
+          $on_read(str_replace("\r\n", "\n", $this->stripAnsi($output)));
+        }
       }
     }
 

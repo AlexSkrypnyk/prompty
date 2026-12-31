@@ -6,20 +6,24 @@
  *
  * Pass --tasks=<list> for the tasks, outermost first and each 'stream' or
  * 'spinner', --end=<name> for how the innermost action ends, and --flow to run
- * them in a flow. The tasks run in a child process, because only another
- * process sees what PHP does after exit() and a fatal error. Prints the child's
- * exit code, whether the terminal settings are back, then EXITED.
+ * them in a flow. With --signal=<path>, the action waits for that file, and the
+ * 'fork' end also for <path>.fork. The tasks run in a child process, because
+ * only another process sees what PHP does after exit() and a fatal error.
+ * Prints the child's exit code, whether the terminal settings are back, then
+ * EXITED.
  */
 
 declare(strict_types=1);
 
 require __DIR__ . '/../../../Prompty.php';
+require __DIR__ . '/wait-for-file.php';
 
 use AlexSkrypnyk\Prompty\Prompty;
 
-$opts = getopt('', ['tasks:', 'end:', 'flow', 'child']);
+$opts = getopt('', ['tasks:', 'end:', 'signal:', 'flow', 'child']);
 $tasks = isset($opts['tasks']) && is_string($opts['tasks']) ? explode(',', $opts['tasks']) : [];
 $end = isset($opts['end']) && is_string($opts['end']) ? $opts['end'] : '';
+$signal = isset($opts['signal']) && is_string($opts['signal']) ? $opts['signal'] : NULL;
 
 if (!isset($opts['child'])) {
   // macOS sets 'pendin' when a terminal leaves raw mode, and clears it at the
@@ -50,7 +54,7 @@ $ends = [
 
     return strlen(str_repeat('Onion soup ', 10000000));
   },
-  'fork' => function (): bool {
+  'fork' => function () use ($signal): bool {
     $pid = pcntl_fork();
 
     if ($pid === 0) {
@@ -59,7 +63,7 @@ $ends = [
 
     pcntl_waitpid($pid, $status);
     echo "The kitchen hand left\n";
-    usleep(400000);
+    wait_for_file($signal . '.fork');
 
     return TRUE;
   },
@@ -67,11 +71,17 @@ $ends = [
 
 $labels = ['Preparing the order', 'Baking the tart', 'Making the pastry'];
 
-$run = function (int $index) use (&$run, $tasks, $labels, $ends, $end): mixed {
+$run = function (int $index) use (&$run, $tasks, $labels, $ends, $end, $signal): mixed {
   if (!isset($tasks[$index])) {
     echo $tasks[$index - 1] === 'stream' ? "Butter rubbed in\n" : '';
-    // Several frames long, so a spinner draws on a busy machine too.
-    usleep(in_array('spinner', $tasks, TRUE) ? 400000 : 0);
+
+    if ($signal !== NULL) {
+      wait_for_file($signal);
+    }
+    elseif (in_array('spinner', $tasks, TRUE)) {
+      // Several frames long, so a spinner that has to stay still would draw.
+      usleep(400000);
+    }
 
     return $ends[$end]();
   }

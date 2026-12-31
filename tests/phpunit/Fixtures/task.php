@@ -4,19 +4,26 @@
  * @file
  * Fixture - a spinner task and a streamed task drawn to a terminal.
  *
+ * Pass --signal=<path> for the file that ends the action of the spinner task.
  * Prints EXITED once both tasks have drawn their result.
  */
 
 declare(strict_types=1);
 
 require __DIR__ . '/../../../Prompty.php';
+require __DIR__ . '/wait-for-file.php';
 
 use AlexSkrypnyk\Prompty\Prompty;
 
+$opts = getopt('', ['signal:']);
+$signal = isset($opts['signal']) && is_string($opts['signal']) ? $opts['signal'] : NULL;
+
 Prompty::configure(unicode: FALSE, width: 80);
 
-$oven = Prompty::task('Preheating the oven', action: function (): string {
-  usleep(400000);
+$oven = Prompty::task('Preheating the oven', action: function () use ($signal): string {
+  if ($signal !== NULL) {
+    wait_for_file($signal);
+  }
 
   return '180';
 }, success: fn(string $degrees): string => sprintf('Oven at %s', $degrees));

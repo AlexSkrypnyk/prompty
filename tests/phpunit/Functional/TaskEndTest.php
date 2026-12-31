@@ -131,7 +131,23 @@ final class TaskEndTest extends FunctionalTestCase {
       $this->skipWithoutFork();
     }
 
-    $r = $this->runOnTerminal(self::$root . '/tests/phpunit/Fixtures/task-end.php', [], ['--tasks=' . $tasks, '--end=' . $end, ...$arguments]);
+    // A spinner inside a stream draws no frames: its output is buffered.
+    $frames = array_slice(["/  Preparing the order\n", "/  Baking the tart\n"], 0, (int) array_search('stream', [...explode(',', $tasks), 'stream'], TRUE));
+    $signal = self::$tmp . '/drawn';
+
+    if ($frames !== []) {
+      $arguments[] = '--signal=' . $signal;
+    }
+
+    $r = $this->runOnTerminal(self::$root . '/tests/phpunit/Fixtures/task-end.php', [], ['--tasks=' . $tasks, '--end=' . $end, ...$arguments], static function (string $plain) use ($frames, $signal): void {
+      if (array_filter($frames, static fn(string $frame): bool => !str_contains($plain, $frame)) === []) {
+        touch($signal);
+      }
+
+      if (str_contains((string) strstr($plain, "The kitchen hand left\n"), "  Preparing the order\n")) {
+        touch($signal . '.fork');
+      }
+    });
     $stdout = str_replace("\r\n", "\n", $r['stdout']);
 
     if ($end === 'fatal') {
