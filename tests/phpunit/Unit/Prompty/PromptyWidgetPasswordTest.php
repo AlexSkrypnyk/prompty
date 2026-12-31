@@ -92,7 +92,7 @@ final class PromptyWidgetPasswordTest extends PromptyTestCase {
   protected function assertArgumentsHidden(\Throwable $throwable): void {
     foreach ($throwable->getTrace() as $frame) {
       // The closures of an application receive the answers.
-      if (str_contains($frame['function'], __NAMESPACE__) || !str_starts_with($frame['class'] ?? '', 'AlexSkrypnyk\Prompty\Prompty')) {
+      if (str_contains($frame['function'], __NAMESPACE__) || !str_starts_with($frame['class'] ?? '', Prompty::class)) {
         continue;
       }
 
