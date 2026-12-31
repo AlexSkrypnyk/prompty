@@ -171,7 +171,7 @@ The keys work as follows in a list with a filter:
 - [Pasted text](widgets.md#text) goes into the typed text in both widgets, with its spaces.
 - The [editing keys of `text`](widgets.md#text), such as <kbd>←</kbd>, <kbd>Home</kbd> and <kbd>Backspace</kbd>, edit the typed text.
 
-The focused option keeps the focus while it matches. Otherwise, the first match takes the focus until the option matches again. In `multiselect`, checked options stay checked while the filter hides them, and the answer includes them.
+The focused option keeps the focus while it matches. Otherwise, the first match takes the focus until the option matches again. In `multiselect`, checked options stay checked while the filter hides them, and the answer includes them. They also count toward [`min` and `max`](widgets.md#limit-how-many-options-to-choose).
 
 When nothing matches, the list shows `No matches.` and <kbd>Enter</kbd> does nothing. <kbd>Enter</kbd> also does nothing while only [disabled options](widgets.md#disabled-options) match. To reword the message, override the `no_matches` [label](configuration.md#option-keys).
 

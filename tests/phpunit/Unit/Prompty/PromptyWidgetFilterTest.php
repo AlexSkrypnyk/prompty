@@ -256,6 +256,10 @@ final class PromptyWidgetFilterTest extends PromptyTestCase {
     yield 'space does nothing while nothing matches' => ['zz' . self::KEY_SPACE . self::KEY_CTRL_W, [], []];
     yield 'space does nothing while only disabled options match' => ['soup' . self::KEY_SPACE . self::KEY_ENTER . self::KEY_CTRL_W, ['disabled' => ['soup' => 'Sold out']], []];
     yield 'enter does nothing while nothing matches' => ['zz' . self::KEY_ENTER . self::KEY_CTRL_W . self::KEY_SPACE, [], ['tart']];
+    yield 'space counts hidden options toward the maximum' => ['onion' . self::KEY_SPACE, ['default' => ['stew'], 'max' => 1], ['stew']];
+    yield 'ctrl-a counts hidden options toward the maximum' => ['onion' . self::KEY_CTRL_A, ['default' => ['stew'], 'max' => 2], ['stew']];
+    yield 'ctrl-a checks the matches that fit the maximum' => ['onion' . self::KEY_CTRL_A, ['default' => ['stew'], 'max' => 3], ['soup', 'stew', 'tartlet']];
+    yield 'hidden options count toward the minimum' => ['onion' . self::KEY_SPACE, ['default' => ['stew'], 'min' => 2], ['soup', 'stew']];
   }
 
   #[DataProvider('dataProviderMultiselectFrame')]
@@ -281,6 +285,13 @@ final class PromptyWidgetFilterTest extends PromptyTestCase {
       ['o  Dish', '|', '|  l█', '|', '|> [ ] Apple Crumble', '|  [ ] Lentil Stew', '|  v 4 more', '|'],
     ];
     yield 'nothing matches' => ['zz', ['default' => ['tart']], [], ['o  Dish', '|', '|  zz█', '|  No matches.', '|']];
+    yield 'limits while nothing matches' => ['zz', ['max' => 1], [], ['o  Dish', '|', '|  zz█', '|  No matches.', '|', '|  Choose at most 1.', '|']];
+    yield 'maximum reached by a hidden option' => [
+      'onion' . self::KEY_SPACE,
+      ['default' => ['stew'], 'max' => 1],
+      [],
+      ['o  Dish', '|', '|  onion█', '|> [ ] Onion Soup', '|  [ ] Onion Tartlet', '|', '|  Choose at most 1.', '|  ! Choose at most 1.', '|'],
+    ];
     yield 'legend' => [
       'plum',
       [],
