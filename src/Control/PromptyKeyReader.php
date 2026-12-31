@@ -23,11 +23,6 @@ class PromptyKeyReader {
   protected const ESCAPE_TIMEOUT = 50000;
 
   /**
-   * What a terminal sends before pasted text.
-   */
-  protected const PASTE_START = "\033[200~";
-
-  /**
    * What a terminal sends after pasted text.
    */
   protected const PASTE_END = "\033[201~";
@@ -171,9 +166,9 @@ class PromptyKeyReader {
    * Waits for the marker without a timeout, so the rest of a slow paste is
    * never read as keys. The end of the stream also ends the paste.
    *
-   * Not every terminal removes an end marker from the text it pastes. An end
-   * marker is part of the text when another one follows it in the same burst
-   * with no start marker between them.
+   * Not every terminal removes an end marker from the text it pastes, so only
+   * the last one of a burst ends the paste. A seekable stream holds all its
+   * keys from the start, and there the first end marker ends the paste.
    *
    * @param resource $stream
    *   The input stream, positioned after the start marker.
@@ -191,7 +186,7 @@ class PromptyKeyReader {
 
     $ahead = '';
 
-    while (!str_ends_with($ahead, static::PASTE_START) && ($byte = $this->readSequenceByte($stream)) !== '') {
+    while (!stream_get_meta_data($stream)['seekable'] && ($byte = $this->readSequenceByte($stream)) !== '') {
       $ahead .= $byte;
 
       if (str_ends_with($ahead, static::PASTE_END)) {
@@ -201,12 +196,7 @@ class PromptyKeyReader {
     }
 
     // The bytes belong to the next key, which another control can read.
-    if (stream_get_meta_data($stream)['seekable']) {
-      fseek($stream, -strlen($ahead), SEEK_CUR);
-    }
-    else {
-      $this->runtime->unread = $ahead . $this->runtime->unread;
-    }
+    $this->runtime->unread = $ahead;
 
     $this->pasted = str_ends_with($text, static::PASTE_END) ? substr($text, 0, -strlen(static::PASTE_END)) : $text;
 

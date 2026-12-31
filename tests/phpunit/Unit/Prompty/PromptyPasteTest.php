@@ -51,7 +51,7 @@ final class PromptyPasteTest extends PromptyTestCase {
   }
 
   /**
-   * Tests the same bytes from a stream that can't be rewound.
+   * Tests a stream that delivers bytes as a terminal does.
    *
    * @param string $input
    *   Raw bytes in the stream.
@@ -70,7 +70,13 @@ final class PromptyPasteTest extends PromptyTestCase {
   }
 
   public static function dataProviderReadPasteFromLiveStream(): \Iterator {
-    return self::dataProviderReadPaste();
+    $keys = self::KEY_ENTER . 'y' . self::KEY_ENTER;
+
+    yield '2 lines, then keys' => [self::START . "No nuts\nyes" . self::END . 'x' . self::KEY_DOWN, ["[No nuts\nyes]", 'x', 'down', 'eof']];
+    yield 'end marker in the text' => [self::START . 'a' . self::END . $keys . self::END . 'x', ['[a' . self::END . $keys . ']', 'x', 'eof']];
+    yield '2 end markers in the text' => [self::START . 'a' . self::END . 'b' . self::END . $keys . self::END, ['[a' . self::END . 'b' . self::END . $keys . ']', 'eof']];
+    yield 'end and start markers in the text' => [self::START . 'a' . self::END . $keys . self::START . 'b' . self::END, ['[a' . self::END . $keys . self::START . 'b]', 'eof']];
+    yield 'paste cut short' => [self::START . "a\nb", ["[a\nb]", 'eof']];
   }
 
   public static function dataProviderReadPaste(): \Iterator {
@@ -85,8 +91,6 @@ final class PromptyPasteTest extends PromptyTestCase {
     yield 'interrupt and escape' => [$paste("a\x03b\x1bc"), ["[a\x03b\x1bc]", 'eof']];
     yield 'start marker' => [$paste('a' . self::START . 'b'), ['[a' . self::START . 'b]', 'eof']];
     yield 'end marker cut short' => [$paste("a\033[201b"), ["[a\033[201b]", 'eof']];
-    yield 'end marker' => [$paste('a' . self::END . "\nyes\n") . 'x', ['[a' . self::END . "\nyes\n]", 'x', 'eof']];
-    yield '2 end markers' => [$paste('a' . self::END . 'b' . self::END . 'c'), ['[a' . self::END . 'b' . self::END . 'c]', 'eof']];
     yield 'paste cut short' => [self::START . "a\nb", ["[a\nb]", 'eof']];
     yield 'end marker without a paste' => [self::END . 'x', ['unknown', 'x', 'eof']];
   }

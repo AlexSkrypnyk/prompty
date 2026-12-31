@@ -114,6 +114,7 @@ final class FlowTerminalTest extends FunctionalTestCase {
 
     yield '2 lines' => ["No nuts\nyes, cream on the side\n", $note];
     yield 'end marker in the text' => ["No nuts\033[201~\nyes, cream on the side\n", $note];
+    yield 'end and start markers in the text' => ["No nuts\033[201~\nyes,\033[200~ cream on the side\n", $note];
     yield 'more text than 1 read returns' => [str_repeat("plum\n", 4000), rtrim(str_repeat('plum ', 4000))];
   }
 
