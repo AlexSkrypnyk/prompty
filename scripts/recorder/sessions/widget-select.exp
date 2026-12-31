@@ -29,4 +29,9 @@ expect "Table" {
     wait_and_enter
 }
 
+# Select: Course with a disabled option - press enter (Starter).
+expect "Course" {
+    wait_and_enter
+}
+
 expect eof

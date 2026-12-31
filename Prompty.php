@@ -430,21 +430,25 @@ final class Prompty {
    * @param array<int|string, string> $options
    *   Map of option key to display label. Must not be empty.
    * @param string $default
-   *   Option key to focus initially. An empty string focuses the first option;
-   *   anything else must be a key of $options.
+   *   Option key to focus initially. An empty string focuses the first enabled
+   *   option; anything else must be the key of an enabled option.
    * @param string $description
    *   Optional description rendered below the label.
    * @param array<int|string, string> $hints
    *   Map of option key to hint text.
+   * @param array<int|string, string> $disabled
+   *   Map of option key to the reason the option can't be chosen. The option
+   *   is drawn with its reason, and never takes focus. Every key must be a key
+   *   of $options, and at least 1 option must stay enabled.
    * @param int|null $scroll
    *   Options drawn at once; the window shifts to keep the focused option in
    *   view. 0 draws every option, and NULL uses the configured value.
    * @param string $help
    *   Optional help rendered below the options while the widget is active.
    * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input. Must be a key of
-   *   $options. A blank value is rejected: a single choice has no answer that
-   *   means "nothing chosen".
+   *   Pre-filled value that bypasses interactive input. Must be the key of an
+   *   enabled option. A blank value is rejected: a single choice has no answer
+   *   that means "nothing chosen".
    * @param callable|null $transform
    *   Optional transform. Receives the selected option key and returns the
    *   string the widget answers with. The completed line shows the option
@@ -462,9 +466,10 @@ final class Prompty {
    *   The selected option key, or NULL when the widget is cancelled.
    *
    * @throws \InvalidArgumentException
-   *   When $options is empty, a default or discovered value is not a key of
-   *   $options, $scroll is negative, or the answer resolved without input is
-   *   blank while $required is set, or fails $validate.
+   *   When $options is empty, every option is disabled, a key of $disabled is
+   *   not a key of $options, a default or discovered value is not the key of
+   *   an enabled option, $scroll is negative, or the answer resolved without
+   *   input is blank while $required is set, or fails $validate.
    * @throws \UnexpectedValueException
    *   When $transform returns anything other than a string, or $validate
    *   returns neither NULL nor a string.
@@ -477,6 +482,7 @@ final class Prompty {
     string $default = '',
     string $description = '',
     array $hints = [],
+    array $disabled = [],
     ?int $scroll = NULL,
     string $help = '',
     mixed $discovered = NULL,
@@ -496,12 +502,16 @@ final class Prompty {
    *   Map of option key to display label. Must not be empty.
    * @param list<int|string> $default
    *   Option keys pre-checked when the widget is rendered interactively, and
-   *   the answer when it is not. Every entry must be a key of $options; an
-   *   empty list pre-checks nothing.
+   *   the answer when it is not. Every entry must be the key of an enabled
+   *   option; an empty list pre-checks nothing.
    * @param string $description
    *   Optional description rendered below the label.
    * @param array<int|string, string> $hints
    *   Map of option key to hint text.
+   * @param array<int|string, string> $disabled
+   *   Map of option key to the reason the option can't be chosen. The option
+   *   is drawn with its reason, and never takes focus. Every key must be a key
+   *   of $options, and at least 1 option must stay enabled.
    * @param int|null $scroll
    *   Options drawn at once; the window shifts to keep the focused option in
    *   view, and opens on the first pre-checked option. 0 draws every option,
@@ -516,8 +526,8 @@ final class Prompty {
    * @param string $help
    *   Optional help rendered below the options while the widget is active.
    * @param mixed $discovered
-   *   Pre-filled value that bypasses interactive input. Every entry must be a
-   *   key of $options. A blank value selects nothing.
+   *   Pre-filled value that bypasses interactive input. Every entry must be
+   *   the key of an enabled option. A blank value selects nothing.
    * @param callable|null $transform
    *   Optional transform. Receives the list of selected option keys and
    *   returns the list of strings the widget answers with. The completed line
@@ -537,10 +547,11 @@ final class Prompty {
    *   widget is cancelled.
    *
    * @throws \InvalidArgumentException
-   *   When $options is empty, a default or discovered entry is not a key of
-   *   $options, $scroll is negative, $order is not a known order, or the
-   *   answer resolved without input is empty while $required is set, or fails
-   *   $validate.
+   *   When $options is empty, every option is disabled, a key of $disabled is
+   *   not a key of $options, a default or discovered entry is not the key of
+   *   an enabled option, $scroll is negative, $order is not a known order, or
+   *   the answer resolved without input is empty while $required is set, or
+   *   fails $validate.
    * @throws \UnexpectedValueException
    *   When $transform returns anything other than a list of strings, an
    *   $order closure returns anything other than an int, or $validate returns
@@ -554,6 +565,7 @@ final class Prompty {
     array $default = [],
     string $description = '',
     array $hints = [],
+    array $disabled = [],
     ?int $scroll = NULL,
     string|\Closure $order = 'options',
     string $help = '',

@@ -241,12 +241,14 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   new widget follows it:
 
   ```
-  label, [options], default, [placeholder], description, [hints], [scroll],
-  [order], [cancel_on_no], help, discovered, transform, required, validate
+  label, [options], default, [placeholder], description, [hints], [disabled],
+  [scroll], [order], [cancel_on_no], help, discovered, transform, required,
+  validate
   ```
 
   Bracketed parameters appear only where they apply: `options` and `scroll`
-  on `select`/`multiselect`/`suggest`, `hints` on `select`/`multiselect`,
+  on `select`/`multiselect`/`suggest`, `hints` and `disabled` on
+  `select`/`multiselect`,
   `placeholder` on `text`/`suggest`, `order` on `multiselect`,
   `cancel_on_no` on `confirm`. `help`,
   `discovered`, `transform`, `required` and `validate` are common to

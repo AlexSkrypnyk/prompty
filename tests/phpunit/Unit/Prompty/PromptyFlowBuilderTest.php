@@ -150,6 +150,20 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
       'baked',
       ['For the tart'],
     ];
+    yield 'disabled' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow->select('method', 'Method', options: ['baked' => 'Baked', 'poached' => 'Poached'], disabled: static fn(array $r): array => ['baked' => 'No oven for the ' . $dish($r)]),
+      self::KEY_ENTER,
+      'method',
+      'poached',
+      ['Baked (No oven for the tart)'],
+    ];
+    yield 'multiselect disabled' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow->multiselect('extras', 'Extras', options: ['bread' => 'Bread', 'cream' => 'Cream'], disabled: static fn(array $r): array => ['bread' => 'Not with ' . $dish($r)]),
+      self::KEY_SPACE . self::KEY_ENTER,
+      'extras',
+      ['cream'],
+      ['Bread (Not with tart)'],
+    ];
     yield 'multiselect default' => [
       static fn(PromptyFlow $flow): PromptyFlow => $flow->multiselect('extras', 'Extras', options: ['bread' => 'Bread', 'cream' => 'Cream'], default: static fn(array $r): array => $dish($r) === 'tart' ? ['cream'] : []),
       self::KEY_ENTER,

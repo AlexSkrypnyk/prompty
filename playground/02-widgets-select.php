@@ -57,3 +57,10 @@ $r = Prompty::select('Table',
   ],
 );
 echo '  Result: ' . (is_string($r) ? var_export($r, TRUE) : 'cancelled') . "\n";
+
+echo "\n--- Select: disabled option with a reason ---\n";
+$r = Prompty::select('Course',
+  options: ['starter' => 'Starter', 'main' => 'Main', 'dessert' => 'Dessert'],
+  disabled: ['dessert' => 'The pastry oven is off'],
+);
+echo '  Result: ' . (is_string($r) ? $r : 'cancelled') . "\n";

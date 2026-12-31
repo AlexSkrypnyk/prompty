@@ -473,6 +473,16 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
       ['olives'],
     ];
 
+    yield 'select whose option is now disabled' => [
+      static fn(int $build): array => ['select', ['label' => 'Course', 'options' => self::COURSES, 'disabled' => $build === 0 ? [] : ['starter' => 'Sold out']]],
+      'main',
+    ];
+
+    yield 'multiselect whose option is now disabled' => [
+      static fn(int $build): array => ['multiselect', ['label' => 'Extras', 'options' => self::EXTRAS, 'default' => $build === 0 ? ['bread'] : ['olives'], 'disabled' => $build === 0 ? [] : ['bread' => 'Sold out']]],
+      ['olives'],
+    ];
+
     yield 'confirm now built as a text' => [
       static fn(int $build): array => $build === 0 ? ['confirm', ['label' => 'Send to the kitchen?']] : ['text', ['label' => 'Note', 'default' => 'Hot']],
       'Hot',
