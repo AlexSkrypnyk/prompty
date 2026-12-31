@@ -126,6 +126,7 @@ Prompty hides the answer only in what it draws and throws. Keep these limits in 
 
 - `password()`, `run()` and `Prompty::results()` return the answer as plain text. Your script must not print it.
 - Prompty draws the message of your `validate` callback, and doesn't change an exception that your callback throws. Leave the answer out of both.
+- `getTraceAsString()` hides the answer in the calls of Prompty. A dump that expands the objects in a trace, such as `print_r($exception->getTrace())`, can show it when `zend.exception_ignore_args` is off. Don't log such a dump.
 - Other processes of the same user can often read an environment variable, and child processes inherit it.
 - Prompty turns off the echo of the terminal with `stty`. Where `stty` isn't available, such as in a Windows console, the terminal itself can show the typed characters.
 

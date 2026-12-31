@@ -42,6 +42,21 @@ final class PromptyWidgetPasswordTest extends PromptyTestCase {
 
   protected const string MESSAGE = 'Ask the head chef.';
 
+  protected function setUp(): void {
+    parent::setUp();
+
+    // A trace without arguments, or with cut ones, hides every answer.
+    ini_set('zend.exception_ignore_args', '0');
+    ini_set('zend.exception_string_param_max_len', '100');
+  }
+
+  protected function tearDown(): void {
+    ini_restore('zend.exception_ignore_args');
+    ini_restore('zend.exception_string_param_max_len');
+
+    parent::tearDown();
+  }
+
   protected static function reject(): \Closure {
     return static fn(): string => self::MESSAGE;
   }
