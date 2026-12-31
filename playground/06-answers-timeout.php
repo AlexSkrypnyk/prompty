@@ -48,8 +48,14 @@ $results = Prompty::flow()
   ->run(intro: 'Compose an order', outro: 'Order sent!', cancelled: 'Order cancelled.', labels: ['timeout' => 'The kitchen picks in %d s.'], timeout: 5);
 
 if ($results !== NULL) {
-  echo "\nCollected answers:\n";
-  echo '  course: ' . $results['course'] . "\n";
-  echo '  extras: ' . implode(', ', $results['extras']) . "\n";
-  echo '  send: ' . ($results['send'] ? 'yes' : 'no') . "\n";
+  echo PHP_EOL . 'Collected answers:' . PHP_EOL;
+
+  foreach ($results as $key => $value) {
+    $display = match (TRUE) {
+      is_array($value) => count($value) > 0 ? implode(', ', array_filter($value, is_string(...))) : 'none',
+      is_bool($value) => $value ? 'yes' : 'no',
+      default => $value,
+    };
+    echo sprintf('  %s: %s%s', $key, $display, PHP_EOL);
+  }
 }

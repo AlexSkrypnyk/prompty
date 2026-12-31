@@ -334,12 +334,11 @@ class PromptyKeyReader {
 
     try {
       do {
-        $is_interrupted = FALSE;
         $read = [$stream];
         $write = NULL;
         $except = NULL;
         $count = stream_select($read, $write, $except, 0, (int) max(0, $end - hrtime(TRUE) / 1e3));
-      } while ($is_interrupted);
+      } while ($count === FALSE && $is_interrupted);
     }
     finally {
       restore_error_handler();

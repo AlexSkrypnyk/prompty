@@ -43,7 +43,7 @@ final class PromptyTimeoutTest extends PromptyTestCase {
     $this->assertSame($expected, $without_input['result']);
     $this->assertSame(1, substr_count($r['output'], "|\n|  Continuing in 2 s.\n"));
     $this->assertSame(1, substr_count($r['output'], "|\n|  Continuing in 1 s.\n"));
-    $this->assertStringEndsWith($without_input['output'], $r['output']);
+    $this->assertSame($without_input['output'], substr($r['output'], -strlen($without_input['output'])));
   }
 
   #[DataProvider('dataProviderWidget')]
