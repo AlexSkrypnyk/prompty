@@ -205,6 +205,7 @@ final class PromptyWidgetNumberTest extends PromptyTestCase {
     yield 'negative string' => ['-5', NULL, -5];
     yield 'leading zero' => ['07', NULL, 7];
     yield 'whole float' => [7.0, NULL, 7];
+    yield 'negative whole float' => [-5.0, NULL, -5];
     yield 'zero over a default' => [0, 2, 0];
     yield 'blank takes the default' => ['  ', 2, 2];
   }
@@ -244,6 +245,9 @@ final class PromptyWidgetNumberTest extends PromptyTestCase {
     yield 'discovered word' => [['discovered' => 'two'] + $range, $discovered('two')];
     yield 'discovered decimal string' => [['discovered' => '2.5'] + $range, $discovered('2.5')];
     yield 'discovered float' => [['discovered' => 2.5] + $range, $discovered('2.5')];
+    yield 'discovered float close to a whole number' => [['discovered' => 1.000000000000001] + $range, $discovered('1.000000000000001')];
+    yield 'discovered float too large for an integer' => [['discovered' => 1e20] + $range, $discovered('100000000000000000000')];
+    yield 'discovered infinity' => [['discovered' => INF] + $range, $discovered('INF')];
     yield 'discovered exponent' => [['discovered' => '1e1'] + $range, $discovered('1e1')];
     yield 'discovered plus sign' => [['discovered' => '+2'] + $range, $discovered('+2')];
     yield 'discovered boolean' => [['discovered' => TRUE] + $range, $discovered('bool')];

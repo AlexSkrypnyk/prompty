@@ -117,7 +117,15 @@ class PromptyNumberControl extends PromptyControl {
     }
 
     $error = $this->problem($contents);
-    $this->runtime->reportInvalid($this->label, $contents, $error);
+
+    try {
+      $this->runtime->reportInvalid($this->label, $contents, $error);
+    }
+    catch (\Throwable $throwable) {
+      $this->runtime->terminal->restore();
+
+      throw $throwable;
+    }
 
     return $error;
   }
@@ -336,7 +344,13 @@ class PromptyNumberControl extends PromptyControl {
    *   When the value is not a whole number within the limits.
    */
   protected function discoveredNumber(mixed $value, ?int $default): int {
-    $text = is_string($value) || is_int($value) || is_float($value) ? trim($this->text->printable((string) $value)) : get_debug_type($value);
+    // A cast rounds a float to the 'precision' setting, so a fraction could
+    // read as a whole number.
+    if (is_float($value)) {
+      $value = fmod($value, 1) === 0.0 ? sprintf('%.0F', $value) : var_export($value, TRUE);
+    }
+
+    $text = is_string($value) || is_int($value) ? trim($this->text->printable((string) $value)) : get_debug_type($value);
 
     return $text === '' && $default !== NULL ? $default : $this->assertNumber('Discovered', $text);
   }

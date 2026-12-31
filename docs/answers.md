@@ -316,4 +316,4 @@ Discovered value "pear" for "Dish name" is not valid. Name the whole dish, such 
 
 In [non-interactive mode](#non-interactive-mode), the `default` that answers a widget goes through `validate` the same way, and the message opens with `Default value`.
 
-The exception message shows a `multiselect` answer comma-separated, a `confirm` answer as `true` or `false` and a `password` answer as its mask. The checks against `options`, the limits of a `number` and the `truthy` and `falsy` lists run first, so `validate` receives only answers the widget accepts.
+The exception message shows a `multiselect` answer comma-separated, a `confirm` answer as `true` or `false` and a `password` answer as its mask. The checks against `options`, the limits of a `number` and the `truthy` and `falsy` lists run first, so `validate` receives only answers the widget accepts. The limits apply before `transform`, so `validate` can receive a transformed number that is outside them.

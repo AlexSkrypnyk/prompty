@@ -23,7 +23,7 @@ $results = Prompty::flow()
   ->run(intro: 'Compose an order', outro: 'Order sent!');
 ```
 
-The chain has a method for each widget: `->text()`, `->select()`, `->multiselect()`, `->suggest()`, `->confirm()`, `->pause()`, `->task()` and `->progress()`. `->note()` and `->section()` add a [note](output.md#notes) and a [heading](#section-headings), and take no key. Each key can appear once in the flow, so a reused key throws an `InvalidArgumentException` where you add it.
+The chain has a method for each widget: `->text()`, `->password()`, `->number()`, `->select()`, `->multiselect()`, `->suggest()`, `->confirm()`, `->pause()`, `->task()` and `->progress()`. `->note()` and `->section()` add a [note](output.md#notes) and a [heading](#section-headings), and take no key. Each key can appear once in the flow, so a reused key throws an `InvalidArgumentException` where you add it.
 
 A script can mix standalone widgets and flows:
 
