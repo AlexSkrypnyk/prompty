@@ -85,6 +85,14 @@ trait PromptyTestTrait {
   public const KEY_ALT_BACKSPACE = "\x1b\x7f";
 
   /**
+   * Lets the time of a widget with a timeout run out, without waiting for it.
+   *
+   * A widget with no timeout, or whose countdown has stopped, reads it as a
+   * key.
+   */
+  public const KEY_TIMEOUT = "\0";
+
+  /**
    * The keystroke stream of the singleton, closed by promptyTearDown().
    *
    * @var resource|null

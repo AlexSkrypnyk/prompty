@@ -87,6 +87,24 @@ final class TerminalInputTest extends FunctionalTestCase {
     yield 'enter only, after a letter' => ['x' . self::KEYS['ENTER'], TRUE, 'true'];
   }
 
+  #[DataProvider('dataProviderTimeoutInTerminal')]
+  public function testTimeoutInTerminal(string $keystrokes, string $timeout, string $expected, int $frames): void {
+    $r = $this->runInTerminal(self::$root . '/tests/phpunit/Fixtures/pause.php', 'Press any key', $keystrokes, ['--enter-only', '--timeout=' . $timeout]);
+
+    $this->assertSame(0, $r['exit_code'], 'Script failed: ' . $r['stderr']);
+    $this->assertSame('', $r['stderr']);
+    $this->assertStringContainsString('Answer: ' . $expected, $this->stripAnsi($r['stdout']));
+    $this->assertSame($frames, substr_count($r['stdout'], 'Continuing in'));
+    $this->assertStringContainsString("\033[?25h", $r['stdout'], 'The cursor is shown again.');
+  }
+
+  public static function dataProviderTimeoutInTerminal(): \Iterator {
+    yield 'no key' => ['', '2', 'true', 2];
+    // The time limit of the run fails the test if the countdown goes on.
+    yield 'key' => ['x' . self::KEYS['ENTER'], '900', 'true', 1];
+    yield 'escape' => [self::KEYS['ESCAPE'], '900', 'NULL', 1];
+  }
+
   #[DataProvider('dataProviderStepBackInTerminal')]
   public function testStepBackInTerminal(string $back_key, string $byte): void {
     $keystrokes = self::KEYS['DOWN'] . self::KEYS['ENTER'] . $byte . self::KEYS['DOWN'] . self::KEYS['ENTER'] . self::KEYS['ENTER'];

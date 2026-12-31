@@ -169,7 +169,7 @@ class PromptyStepContext {
    * Notes that the step reads a key as part of its question.
    *
    * Stepping back reopens only a step that did. Call it before each such key
-   * is read. A pause asks nothing and does not call it, and neither does a
+   * is read, and when the time to press one is up. A pause asks nothing and does not call it, and neither does a
    * task. Calling it again changes nothing.
    */
   public function recordAsked(): void {

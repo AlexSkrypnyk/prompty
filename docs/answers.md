@@ -129,6 +129,42 @@ Each widget still draws its completed lines, so the output logs every answer. A 
 
 The default is `interactive: TRUE`. A flow then cancels at its first prompt when it has no input to read.
 
+### Answer after a timeout
+
+A prompt waits for a key forever by default. To let it answer on its own when nobody is there, pass `timeout` with the number of seconds to wait:
+
+```php
+Prompty::confirm('Send order?', default: TRUE, timeout: 30);
+```
+
+The widget counts the seconds down under its input:
+
+```text
+◇  Send order?
+│
+│  ● Yes / ○ No
+│
+│  Continuing in 30 s.
+│
+```
+
+The first key press stops the countdown, and the widget then waits as long as the answer takes. When the time is up, the widget gives the same answer as in [non-interactive mode](#non-interactive-mode). An invalid `default` also throws the same exception.
+
+To set the timeout for every widget, pass `timeout` to [`Prompty::configure()`](configuration.md). To set it for 1 flow, pass it to the flow's `run()`. A widget's own `timeout` wins over both, and `0` makes the widget wait forever:
+
+```php
+$results = Prompty::flow()
+  ->text('dish', 'Dish name', default: 'pear tart')
+  ->confirm('send', 'Send order?', timeout: 0)
+  ->run(timeout: 30);
+```
+
+A negative `timeout` throws an `InvalidArgumentException`. To reword the countdown, override the `timeout` [label](configuration.md#option-keys), a `sprintf()` format that receives the seconds left. A label set to `''` hides the countdown.
+
+A step that timed out can still be reopened with the [back key](flows.md#step-back-to-an-earlier-step), and then counts down again.
+
+In a Windows console, the countdown can stop before you press a key, and the widget then waits for one.
+
 ### Discovered and default values must be valid answers
 
 A discovered value must be an answer the widget accepts interactively:

@@ -23,6 +23,7 @@ namespace AlexSkrypnyk\Prompty;
  *   transform?: callable|null,
  *   required?: bool|string,
  *   validate?: callable|null,
+ *   timeout?: int|null,
  * }
  *
  * @prompty-module input
@@ -98,6 +99,16 @@ abstract class PromptyControl {
   protected ?\Closure $validate;
 
   /**
+   * Seconds to wait for the first key, or 0 to wait forever.
+   */
+  protected int $timeout;
+
+  /**
+   * Seconds left before the default answers, or 0 when none are counted.
+   */
+  protected int $secondsLeft = 0;
+
+  /**
    * The context of the step, or a neutral one outside a flow.
    */
   protected PromptyStepContext $context;
@@ -140,6 +151,12 @@ abstract class PromptyControl {
    *   TRUE or a message to reject an empty answer.
    * @param callable|null $validate
    *   Receives the answer and the flow results, and returns NULL or an error.
+   * @param int|null $timeout
+   *   Seconds to wait for the first key, or NULL for the configured number. 0
+   *   waits forever.
+   *
+   * @throws \InvalidArgumentException
+   *   When $timeout is negative.
    */
   public function __construct(
     PromptyRuntime $runtime,
@@ -151,6 +168,7 @@ abstract class PromptyControl {
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
+    ?int $timeout = NULL,
   ) {
     $this->runtime = $runtime;
     $this->text = $runtime->text;
@@ -165,6 +183,8 @@ abstract class PromptyControl {
     $this->transform = $transform === NULL ? NULL : $transform(...);
     $this->required = $required;
     $this->validate = $validate === NULL ? NULL : $validate(...);
+    $this->timeout = $timeout ?? $runtime->settings->current()->timeout;
+    PromptyConfig::assertTimeout($this->timeout, $this->text->printable($label));
     $this->depth = $context->depth();
     $this->open = $context->open();
   }
@@ -359,8 +379,7 @@ abstract class PromptyControl {
     // Checked before raw mode is entered, so a rejected value cannot leave the
     // terminal unrestored.
     if ($input !== NULL) {
-      $answer = $this->transformed($input);
-      $this->assertAnswer($answer);
+      $answer = $this->answerWith($input);
     }
 
     $is_owner = $this->runtime->terminal->begin($this->runtime->isReadingTerminal());
@@ -376,13 +395,60 @@ abstract class PromptyControl {
   }
 
   /**
+   * Returns the answer for an input that no key submitted.
+   *
+   * @param T $input
+   *   The input.
+   *
+   * @return T
+   *   The answer after the transform.
+   *
+   * @throws \InvalidArgumentException
+   *   When the answer is not valid.
+   */
+  protected function answerWith(#[\SensitiveParameter] mixed $input): string|int|bool|array {
+    $answer = $this->transformed($input);
+    $this->assertAnswer($answer);
+
+    return $answer;
+  }
+
+  /**
    * Draws the control and reads keys until the user submits or leaves.
+   *
+   * With a timeout, the seconds are counted down until the first key. When
+   * none arrives, the control answers as if no input was read.
    *
    * @return T|null
    *   The answer, or NULL when the user cancels or steps back.
+   *
+   * @throws \InvalidArgumentException
+   *   When the time is up and the default is not a valid answer.
    */
   protected function readAnswer(): string|int|bool|array|null {
-    $rows = $this->runtime->output->printLines($this->activeLines());
+    $rows = 0;
+
+    if ($this->timeout > 0) {
+      $has_key = $this->reader->waitForKey($this->timeout, function (int $seconds) use (&$rows): void {
+        $this->secondsLeft = $seconds;
+        $rows = $this->runtime->output->redraw($rows, $this->activeLines());
+      });
+      $this->secondsLeft = 0;
+
+      if (!$has_key) {
+        if ($this->isAsking()) {
+          $this->context->recordAsked();
+        }
+
+        // Erased first, so a rejected default leaves the same rows as it does
+        // when no input is read.
+        $this->runtime->output->clearRows($rows);
+
+        return $this->accept($this->answerWith($this->input()), 0);
+      }
+    }
+
+    $rows = $this->runtime->output->redraw($rows, $this->activeLines());
 
     while (TRUE) {
       if ($this->isAsking()) {
@@ -523,9 +589,20 @@ abstract class PromptyControl {
       ...$this->inputLines(),
       ...$this->runtime->layout->error($this->error, $this->depth, $this->open),
       ...$this->runtime->layout->help($this->help, $this->depth, $this->open),
+      ...$this->countdownLines(),
       ...$this->legendLines(),
       $this->prefix(),
     ];
+  }
+
+  /**
+   * Renders the seconds left before the default answers.
+   *
+   * @return array<int, string>
+   *   The lines, or none when no seconds are counted or the label is empty.
+   */
+  protected function countdownLines(): array {
+    return $this->secondsLeft === 0 ? [] : $this->runtime->layout->help(sprintf($this->style->label('timeout'), $this->secondsLeft), $this->depth, $this->open);
   }
 
   /**

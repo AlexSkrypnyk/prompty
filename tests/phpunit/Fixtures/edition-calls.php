@@ -53,11 +53,11 @@ if (Prompty::has('suggest')) {
 }
 
 if (Prompty::has('confirm')) {
-  $answers['confirm'] = Prompty::confirm('Send order?', default: TRUE, cancel_on_no: TRUE);
+  $answers['confirm'] = Prompty::confirm('Send order?', default: TRUE, cancel_on_no: TRUE, timeout: 60);
 }
 
 if (Prompty::has('pause')) {
-  $answers['pause'] = Prompty::pause('Plate the dish', description: 'Then ring the bell.', enter_only: TRUE, erase: TRUE);
+  $answers['pause'] = Prompty::pause('Plate the dish', description: 'Then ring the bell.', enter_only: TRUE, erase: TRUE, timeout: 60);
 }
 
 if (Prompty::has('flow')) {

@@ -75,6 +75,13 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   input that has no answer, before the transform. Only `number` overrides it. A
   number that comes from anywhere goes through `PromptyNumberControl::number()`,
   and `transform` and `validate` receive an `int`.
+- **Timeout** - before its key loop, `readAnswer()` calls
+  `PromptyKeyReader::waitForKey()`, which redraws the control each second and
+  leaves the first key unread. When the time is up, the control erases its rows
+  and answers through `answerWith()`, as `ask()` does without input. A seekable
+  stream holds all its keys from the start, so there a NUL byte, `KEY_TIMEOUT` of
+  the test trait, stands for the wait. A terminal is not seekable, so a NUL typed
+  there is a key.
 - **Legend** - `legendKeys()` of a control lists its keys, and
   `PromptyControl::legendLines()` draws them. It adds the back key when
   `canStepBack()` of the context is true.
@@ -280,7 +287,7 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   ```
   label, [options], default, [placeholder], description, [hints], [disabled],
   [scroll], [rows], [order], [min], [max], [step], [cancel_on_no], help,
-  discovered, transform, required, validate
+  discovered, transform, required, validate, timeout
   ```
 
   Bracketed parameters appear only where they apply: `options` and `scroll`
@@ -289,12 +296,12 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   on `textarea`, `order` on `multiselect`, `min` and `max` on
   `multiselect`/`number`, `step` on `number`, `cancel_on_no` on `confirm`.
   `password` has no `default`, because a default secret would be in the source.
-  `help`, `discovered`, `transform`, `required` and `validate` are common to
-  every widget.
+  `help`, `discovered`, `transform`, `required`, `validate` and `timeout` are
+  common to every widget.
   `required` sits between `transform` and `validate` because it runs between
   them. The limits of a `multiselect` run after `required`, through
   `limitError()`. `pause` has no answer to resolve, so it takes only `label`,
-  `description`, `help` and its own `enter_only` and `erase`.
+  `description`, `help`, its own `enter_only` and `erase`, and `timeout`.
   Callers pass `label` positionally and everything else by name, so the order
   matters to the signature, not to call sites. Each `PromptyFlow` widget
   method takes `key` first, then the same parameters. `addWidget()` takes the

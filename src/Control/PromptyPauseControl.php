@@ -42,6 +42,8 @@ class PromptyPauseControl extends PromptyControl {
    *   Whether only Enter continues.
    * @param bool $erase
    *   Whether to erase the control once the user continues.
+   * @param int|null $timeout
+   *   Seconds to wait for a key, or NULL for the configured number.
    */
   public function __construct(
     PromptyRuntime $runtime,
@@ -51,8 +53,9 @@ class PromptyPauseControl extends PromptyControl {
     string $help = '',
     bool $enter_only = FALSE,
     bool $erase = FALSE,
+    ?int $timeout = NULL,
   ) {
-    parent::__construct($runtime, $context, $label, $description, $help);
+    parent::__construct($runtime, $context, $label, $description, $help, timeout: $timeout);
 
     $this->isEnterOnly = $enter_only;
     $this->shouldErase = $erase;

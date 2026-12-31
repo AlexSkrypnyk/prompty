@@ -121,6 +121,9 @@ final class PromptyFlow {
    *   TRUE or a message to reject a blank answer.
    * @param callable|null $validate
    *   Optional validator of the answer.
+   * @param int|\Closure|null $timeout
+   *   Seconds to wait for a key before the default answers. NULL uses the
+   *   configured value.
    *
    * @return static
    *   The flow.
@@ -140,6 +143,7 @@ final class PromptyFlow {
     ?callable $transform = NULL,
     bool|string|\Closure $required = FALSE,
     ?callable $validate = NULL,
+    int|\Closure|null $timeout = NULL,
   ): static {
     return $this->addWidget($key, PromptyTextControl::class, get_defined_vars());
   }
@@ -169,6 +173,9 @@ final class PromptyFlow {
    *   TRUE or a message to reject a blank answer.
    * @param callable|null $validate
    *   Optional validator of the answer.
+   * @param int|\Closure|null $timeout
+   *   Seconds to wait for a key before the default answers. NULL uses the
+   *   configured value.
    *
    * @return static
    *   The flow.
@@ -189,6 +196,7 @@ final class PromptyFlow {
     ?callable $transform = NULL,
     bool|string|\Closure $required = FALSE,
     ?callable $validate = NULL,
+    int|\Closure|null $timeout = NULL,
   ): static {
     return $this->addWidget($key, PromptyTextareaControl::class, get_defined_vars());
   }
@@ -212,6 +220,9 @@ final class PromptyFlow {
    *   TRUE or a message to reject a blank answer.
    * @param callable|null $validate
    *   Optional validator of the answer.
+   * @param int|\Closure|null $timeout
+   *   Seconds to wait for a key before the default answers. NULL uses the
+   *   configured value.
    *
    * @return static
    *   The flow.
@@ -229,6 +240,7 @@ final class PromptyFlow {
     ?callable $transform = NULL,
     bool|string|\Closure $required = FALSE,
     ?callable $validate = NULL,
+    int|\Closure|null $timeout = NULL,
   ): static {
     return $this->addWidget($key, PromptyPasswordControl::class, get_defined_vars());
   }
@@ -260,6 +272,9 @@ final class PromptyFlow {
    *   TRUE or a message to show for an empty input, which is always rejected.
    * @param callable|null $validate
    *   Optional validator of the answer.
+   * @param int|\Closure|null $timeout
+   *   Seconds to wait for a key before the default answers. NULL uses the
+   *   configured value.
    *
    * @return static
    *   The flow.
@@ -281,6 +296,7 @@ final class PromptyFlow {
     ?callable $transform = NULL,
     bool|string|\Closure $required = FALSE,
     ?callable $validate = NULL,
+    int|\Closure|null $timeout = NULL,
   ): static {
     return $this->addWidget($key, PromptyNumberControl::class, get_defined_vars());
   }
@@ -314,6 +330,9 @@ final class PromptyFlow {
    *   TRUE or a message to reject a blank answer.
    * @param callable|null $validate
    *   Optional validator of the answer.
+   * @param int|\Closure|null $timeout
+   *   Seconds to wait for a key before the default answers. NULL uses the
+   *   configured value.
    *
    * @return static
    *   The flow.
@@ -336,6 +355,7 @@ final class PromptyFlow {
     ?callable $transform = NULL,
     bool|string|\Closure $required = FALSE,
     ?callable $validate = NULL,
+    int|\Closure|null $timeout = NULL,
   ): static {
     return $this->addWidget($key, PromptySelectControl::class, get_defined_vars());
   }
@@ -375,6 +395,9 @@ final class PromptyFlow {
    *   TRUE or a message to reject an empty answer.
    * @param callable|null $validate
    *   Optional validator of the answer.
+   * @param int|\Closure|null $timeout
+   *   Seconds to wait for a key before the default answers. NULL uses the
+   *   configured value.
    *
    * @return static
    *   The flow.
@@ -400,6 +423,7 @@ final class PromptyFlow {
     ?callable $transform = NULL,
     bool|string|\Closure $required = FALSE,
     ?callable $validate = NULL,
+    int|\Closure|null $timeout = NULL,
   ): static {
     return $this->addWidget($key, PromptyMultiselectControl::class, get_defined_vars());
   }
@@ -432,6 +456,9 @@ final class PromptyFlow {
    *   TRUE or a message to reject a blank answer.
    * @param callable|null $validate
    *   Optional validator of the answer.
+   * @param int|\Closure|null $timeout
+   *   Seconds to wait for a key before the default answers. NULL uses the
+   *   configured value.
    *
    * @return static
    *   The flow.
@@ -453,6 +480,7 @@ final class PromptyFlow {
     ?callable $transform = NULL,
     bool|string|\Closure $required = FALSE,
     ?callable $validate = NULL,
+    int|\Closure|null $timeout = NULL,
   ): static {
     return $this->addWidget($key, PromptySuggestControl::class, get_defined_vars(), ['options', 'transform', 'validate']);
   }
@@ -480,6 +508,9 @@ final class PromptyFlow {
    *   Accepted so every widget shares 1 signature.
    * @param callable|null $validate
    *   Optional validator of the answer.
+   * @param int|\Closure|null $timeout
+   *   Seconds to wait for a key before the default answers. NULL uses the
+   *   configured value.
    *
    * @return static
    *   The flow.
@@ -499,6 +530,7 @@ final class PromptyFlow {
     ?callable $transform = NULL,
     bool|string|\Closure $required = FALSE,
     ?callable $validate = NULL,
+    int|\Closure|null $timeout = NULL,
   ): static {
     return $this->addWidget($key, PromptyConfirmControl::class, get_defined_vars());
   }
@@ -518,6 +550,9 @@ final class PromptyFlow {
    *   Continue only on Enter.
    * @param bool|\Closure $erase
    *   Remove the pause from the screen once it continues.
+   * @param int|\Closure|null $timeout
+   *   Seconds to wait for a key before the default answers. NULL uses the
+   *   configured value.
    *
    * @return static
    *   The flow.
@@ -533,6 +568,7 @@ final class PromptyFlow {
     string|\Closure $help = '',
     bool|\Closure $enter_only = FALSE,
     bool|\Closure $erase = FALSE,
+    int|\Closure|null $timeout = NULL,
   ): static {
     return $this->addWidget($key, PromptyPauseControl::class, get_defined_vars());
   }
@@ -902,6 +938,9 @@ final class PromptyFlow {
    * @param string|null $back_key
    *   The key that steps back to the previous step, from 'ctrl-a' to
    *   'ctrl-z'. '' turns stepping back off.
+   * @param int|null $timeout
+   *   Seconds each step waits for a key before it answers from its default. 0
+   *   waits forever.
    *
    * @return PromptyAnswers|null
    *   The answers keyed by step key, with NULL for a skipped step, or NULL
@@ -940,6 +979,7 @@ final class PromptyFlow {
     ?int $width = NULL,
     ?bool $legend = NULL,
     ?string $back_key = NULL,
+    ?int $timeout = NULL,
   ): ?array {
     $this->assertClosed();
 

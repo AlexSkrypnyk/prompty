@@ -28,6 +28,11 @@ class PromptyKeyReader {
   protected const PASTE_END = "\033[201~";
 
   /**
+   * A byte in a seekable stream that stands for a wait with no key.
+   */
+  protected const WAIT = "\0";
+
+  /**
    * Holds the input stream, which can be replaced between 2 reads.
    */
   protected PromptyRuntime $runtime;
@@ -76,6 +81,62 @@ class PromptyKeyReader {
       ord($char) >= 0x01 && ord($char) <= 0x1A => 'ctrl-' . chr(ord($char) + 0x60),
       default => $char,
     };
+  }
+
+  /**
+   * Waits for the first byte of a key, which stays unread.
+   *
+   * A seekable stream holds all its keys from the start, so nothing is waited
+   * for. There, a WAIT byte lets the time run out at once.
+   *
+   * @param int $seconds
+   *   The seconds to wait.
+   * @param \Closure $tick
+   *   Receives the seconds left, from $seconds down to 1, as each one starts.
+   *
+   * @return bool
+   *   TRUE when a key arrived or the stream has ended, or FALSE when the time
+   *   is up.
+   */
+  public function waitForKey(int $seconds, \Closure $tick): bool {
+    $end = hrtime(TRUE) / 1e9 + $seconds;
+
+    for ($left = $seconds; $left > 0; $left--) {
+      $tick($left);
+
+      // Measured from the end, so the time that a tick takes does not add up.
+      if ($this->isKeyReady($end - $left + 1 - hrtime(TRUE) / 1e9)) {
+        return TRUE;
+      }
+    }
+
+    // Only a WAIT byte is still unread when the time is up.
+    $this->runtime->unread = '';
+
+    return FALSE;
+  }
+
+  /**
+   * Checks whether a byte arrives in time.
+   *
+   * @param float $seconds
+   *   The seconds to wait. A negative number does not wait.
+   *
+   * @return bool
+   *   TRUE when a byte can be read or the stream has ended.
+   */
+  protected function isKeyReady(float $seconds): bool {
+    $stream = $this->runtime->input() ?? STDIN;
+
+    if (stream_get_meta_data($stream)['seekable']) {
+      if ($this->runtime->unread === '') {
+        $this->runtime->unread = $this->readByte($stream);
+      }
+
+      return $this->runtime->unread !== static::WAIT;
+    }
+
+    return $this->runtime->unread !== '' || $this->isReadable($stream, (int) (max(0, $seconds) * 1e6));
   }
 
   /**
@@ -240,18 +301,33 @@ class PromptyKeyReader {
    *   the stream has ended.
    */
   protected function readSequenceByte($stream): string {
-    $read = [$stream];
-    $write = NULL;
-    $except = NULL;
-
     // Seekable streams such as php://memory are read without a poll: their
-    // bytes are all present, and stream_select() rejects a memory stream. A
-    // failed poll returns FALSE, not 0, and falls through to the read.
-    if ($this->runtime->unread === '' && !stream_get_meta_data($stream)['seekable'] && stream_select($read, $write, $except, 0, static::ESCAPE_TIMEOUT) === 0) {
+    // bytes are all present, and stream_select() rejects a memory stream.
+    if ($this->runtime->unread === '' && !stream_get_meta_data($stream)['seekable'] && !$this->isReadable($stream, static::ESCAPE_TIMEOUT)) {
       return '';
     }
 
     return $this->readByte($stream);
+  }
+
+  /**
+   * Polls a stream until it can be read.
+   *
+   * @param resource $stream
+   *   The stream, which is not seekable.
+   * @param int $microseconds
+   *   The most microseconds to wait.
+   *
+   * @return bool
+   *   FALSE when nothing arrived in time. A failed poll returns TRUE, so the
+   *   caller goes on to read.
+   */
+  protected function isReadable($stream, int $microseconds): bool {
+    $read = [$stream];
+    $write = NULL;
+    $except = NULL;
+
+    return stream_select($read, $write, $except, 0, $microseconds) !== 0;
   }
 
   /**
