@@ -28,6 +28,16 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
   protected string|\Closure $order;
 
   /**
+   * The fewest options an answer can have.
+   */
+  protected int $min;
+
+  /**
+   * The most options an answer can have, or NULL for no limit.
+   */
+  protected ?int $max;
+
+  /**
    * The keys checked by default, in default order.
    *
    * @var list<string>
@@ -69,6 +79,10 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    *   The options to draw at once, or NULL for the configured number.
    * @param string|\Closure $order
    *   One of 'options', 'default' or 'selection', or a comparator closure.
+   * @param int|null $min
+   *   The fewest options to accept, or NULL for no limit.
+   * @param int|null $max
+   *   The most options to accept, or NULL for no limit.
    * @param mixed ...$shared
    *   The arguments after the label that PromptyControl takes, by name.
    */
@@ -82,6 +96,8 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
     array $disabled = [],
     ?int $scroll = NULL,
     string|\Closure $order = 'options',
+    ?int $min = NULL,
+    ?int $max = NULL,
     mixed ...$shared,
   ) {
     /** @var PromptySharedArguments $shared */
@@ -106,6 +122,9 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
     $this->setOptions($options, $hints, $scroll);
     $this->assertOrder($order);
     $this->order = $order;
+    $this->min = $min ?? 0;
+    $this->max = $max;
+    $this->assertLimits($this->min, $max);
 
     // A window that opened at the top could hide every pre-checked option, so
     // it opens on the first one. A list drawn in full keeps focus at the top.
@@ -144,7 +163,16 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
       return TRUE;
     }
 
-    $this->selection = [...array_diff($this->selection, $toggled), ...array_diff($toggled, $this->selection)];
+    $added = array_diff($toggled, $this->selection);
+    $selection = [...array_diff($this->selection, $toggled), ...$added];
+
+    if ($added !== [] && $this->max !== NULL && count($selection) > $this->max) {
+      $this->error = $this->limitLabel(0, $this->max);
+
+      return TRUE;
+    }
+
+    $this->selection = $selection;
     $this->error = NULL;
 
     return TRUE;
@@ -205,8 +233,9 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
   #[\Override]
   protected function inputLines(): array {
     $this->checked = array_fill_keys($this->selection, TRUE);
+    $limits = $this->min === 0 && $this->max === NULL ? '' : $this->limitLabel($this->min, $this->max);
 
-    return parent::inputLines();
+    return [...parent::inputLines(), ...$this->runtime->layout->help($limits, $this->depth, $this->open)];
   }
 
   /**
@@ -237,6 +266,70 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
     $bulk = array_values(array_map($this->style->label(...), $labels));
 
     return [$move, $this->style->label('legend_space'), ...$bulk, $enter];
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * @param list<string> $answer
+   *   The answer.
+   */
+  #[\Override]
+  protected function limitError(#[\SensitiveParameter] mixed $answer): ?string {
+    $count = count($answer);
+
+    if ($count < $this->min) {
+      return $this->limitLabel($this->min, NULL);
+    }
+
+    return $this->max !== NULL && $count > $this->max ? $this->limitLabel(0, $this->max) : NULL;
+  }
+
+  /**
+   * Returns the text that states 1 or both limits.
+   *
+   * @param int $min
+   *   The minimum, or 0 to leave it out.
+   * @param int|null $max
+   *   The maximum, or NULL to leave it out.
+   *
+   * @return string
+   *   The configured label with the limits.
+   */
+  protected function limitLabel(int $min, ?int $max): string {
+    return match (TRUE) {
+      $max === NULL => sprintf($this->style->label('limit_min'), $min),
+      $min === 0 => sprintf($this->style->label('limit_max'), $max),
+      $min === $max => sprintf($this->style->label('limit_exact'), $min),
+      default => sprintf($this->style->label('limit_range'), $min, $max),
+    };
+  }
+
+  /**
+   * Rejects limits that no answer can meet.
+   *
+   * @param int $min
+   *   The minimum, or 0 for none.
+   * @param int|null $max
+   *   The maximum, or NULL for none.
+   *
+   * @throws \InvalidArgumentException
+   *   When a limit is negative, or the minimum is above the maximum or the
+   *   number of enabled options.
+   */
+  protected function assertLimits(int $min, ?int $max): void {
+    $enabled = count($this->enabledKeys());
+    $problem = match (TRUE) {
+      $min < 0 => sprintf('Minimum %d for "%s" is not valid. Use 0 or more.', $min, $this->label),
+      $max !== NULL && $max < 0 => sprintf('Maximum %d for "%s" is not valid. Use 0 or more.', $max, $this->label),
+      $max !== NULL && $min > $max => sprintf('Minimum %d for "%s" is above the maximum of %d.', $min, $this->label, $max),
+      $min > $enabled => sprintf('Minimum %d for "%s" is above the number of enabled options, %d.', $min, $this->label, $enabled),
+      default => NULL,
+    };
+
+    if ($problem !== NULL) {
+      throw new \InvalidArgumentException($this->text->printable($problem));
+    }
   }
 
   /**

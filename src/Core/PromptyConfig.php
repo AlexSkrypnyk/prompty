@@ -154,6 +154,10 @@ class PromptyConfig {
     'separator' => '/',
     'more' => 'more',
     'required' => 'Required.',
+    'limit_min' => 'Choose at least %d.',
+    'limit_max' => 'Choose at most %d.',
+    'limit_range' => 'Choose %d to %d.',
+    'limit_exact' => 'Choose exactly %d.',
     'done' => 'Done',
     'failed' => 'Failed',
     'line' => 'line',
@@ -170,6 +174,17 @@ class PromptyConfig {
     'legend_any_key' => 'any key continue',
     'legend_continue' => 'enter continue',
     'legend_back' => 'back',
+  ];
+
+  /**
+   * The labels that are sprintf() formats, with the values each one takes.
+   */
+  protected const array LABEL_FORMATS = [
+    'step_total' => 'the step number and the total',
+    'limit_min' => 'the minimum',
+    'limit_max' => 'the maximum',
+    'limit_range' => 'the minimum and the maximum',
+    'limit_exact' => 'the number of options',
   ];
 
   /**
@@ -441,8 +456,8 @@ class PromptyConfig {
 
     $merged_labels = $this->merged('labels', $labels, $this->labels);
 
-    if (isset($labels['step_total'])) {
-      $this->assertStepTotalFormat($labels['step_total']);
+    foreach (array_intersect_key($labels ?? [], static::LABEL_FORMATS) as $name => $format) {
+      $this->assertLabelFormat($name, $format);
     }
 
     $this->assertList('truthy', $truthy);
@@ -601,21 +616,25 @@ class PromptyConfig {
   }
 
   /**
-   * Rejects a step total format that sprintf() cannot fill.
+   * Rejects a label format that sprintf() cannot fill.
    *
+   * @param string $name
+   *   The label, which is a key of LABEL_FORMATS.
    * @param string $format
-   *   The format, which receives the step number and then the total.
+   *   The format.
    *
    * @throws \InvalidArgumentException
-   *   When the format needs more than 2 arguments or holds an unknown
-   *   conversion.
+   *   When the format needs more arguments than the default format of the
+   *   label or holds an unknown conversion.
    */
-  protected function assertStepTotalFormat(string $format): void {
+  protected function assertLabelFormat(string $name, string $format): void {
+    $default = static::LABELS[$name];
+
     try {
-      sprintf($format, 1, 1);
+      sprintf($format, ...array_fill(0, substr_count($default, '%d'), 1));
     }
     catch (\ValueError | \ArgumentCountError $error) {
-      throw new \InvalidArgumentException(sprintf('Format "%s" for the "step_total" label is not valid (%s). Use a format that takes the step number and the total, such as "(%%d/%%d)".', $format, $error->getMessage()), 0, $error);
+      throw new \InvalidArgumentException(sprintf('Format "%s" for the "%s" label is not valid (%s). Use a format that takes %s, such as "%s".', $format, $name, $error->getMessage(), static::LABEL_FORMATS[$name], $default), 0, $error);
     }
   }
 

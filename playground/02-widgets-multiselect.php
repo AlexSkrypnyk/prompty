@@ -88,3 +88,13 @@ $r = Prompty::multiselect('Extras',
 );
 $selection = is_array($r) ? array_filter($r, is_string(...)) : NULL;
 echo '  Result: ' . ($selection === NULL ? 'cancelled' : ($selection === [] ? 'none' : implode(', ', $selection))) . "\n";
+
+echo "\n--- Multiselect: limits on how many to choose ---\n";
+// Enter with nothing checked, or Space on a third option, shows a message.
+$r = Prompty::multiselect('Finishes',
+  options: ['glazed' => 'Glazed', 'dusted' => 'Dusted', 'piped' => 'Piped'],
+  min: 1,
+  max: 2,
+);
+$selection = is_array($r) ? array_filter($r, is_string(...)) : NULL;
+echo '  Result: ' . ($selection === NULL ? 'cancelled' : ($selection === [] ? 'none' : implode(', ', $selection))) . "\n";

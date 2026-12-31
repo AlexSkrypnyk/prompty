@@ -2,7 +2,7 @@
 
 Use this page to answer prompts from environment variables, to run a script in CI and to check or rewrite answers.
 
-Each widget takes its answer from the first source that has one: a `discovered:` value, then an environment variable when the widget runs in a flow, then the prompt. In [non-interactive mode](#non-interactive-mode), the `default` takes the place of the prompt. Whatever its source, the answer then goes through `transform`, `required` and `validate`.
+Each widget takes its answer from the first source that has one: a `discovered:` value, then an environment variable when the widget runs in a flow, then the prompt. In [non-interactive mode](#non-interactive-mode), the `default` takes the place of the prompt. Whatever its source, the answer then goes through `transform`, `required`, the `min` and `max` of a `multiselect`, and `validate`.
 
 ## Where answers come from
 
@@ -131,6 +131,7 @@ A discovered value must be an answer the widget accepts interactively:
 
 - For `select` and `multiselect`, a key of `options` that isn't [disabled](widgets.md#disabled-options)
 - For `confirm`, a value in the `truthy` or `falsy` list
+- For a `multiselect` with [`min` or `max`](#limits-on-a-multiselect), a number of options within the limits
 - For any widget with a [`validate`](#validation) callback, an answer the callback accepts
 
 Any other value throws an `InvalidArgumentException` that names the widget and the value. A `select`, `multiselect` or `confirm` message also lists the accepted values:
@@ -178,7 +179,7 @@ The rule covers both the `discovered:` argument and the `PROMPTY_*` variable.
 
 ## Transform and validate answers
 
-Every widget can rewrite and check its answer before returning it. `transform` runs first, then `required` rejects an empty answer, then `validate` can reject an answer with a message. In a terminal, the widget then asks again.
+Every widget can rewrite and check its answer before returning it. `transform` runs first, then `required` rejects an empty answer and [`min` and `max`](#limits-on-a-multiselect) reject a `multiselect` answer with too few or too many options, then `validate` can reject an answer with a message. In a terminal, the widget then asks again.
 
 ### Transform answers
 
@@ -228,6 +229,16 @@ The check runs after `transform` and before `validate`, so with `required` set, 
 ```text
 Discovered value "" for "Guest name" is not valid. Enter a name for the ticket.
 ```
+
+### Limits on a multiselect
+
+A `multiselect` takes [`min` and `max`](widgets.md#limit-how-many-options-to-choose), the fewest and the most options its answer can have. The limits count the entries that `transform` returns, and also apply to `discovered:` values, `PROMPTY_*` variables and the `default` in non-interactive mode:
+
+```text
+Discovered value "bread,olives,herbs" for "Extras" is not valid. Choose at most 2.
+```
+
+`required: TRUE` and `min: 1` reject the same empty answer. With both set, the `required` message wins, because that check runs first. The limits run before `validate`, so it receives only answers within them.
 
 ### Validation
 
