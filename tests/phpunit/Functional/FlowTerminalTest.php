@@ -138,6 +138,62 @@ final class FlowTerminalTest extends FunctionalTestCase {
   }
 
   /**
+   * Tests that an editor gets a normal terminal, and a private file.
+   */
+  public function testEditor(): void {
+    $this->useEditor('report');
+    $r = $this->runScenario('editor', ["No nuts\x07\x04", self::KEYS['ENTER']]);
+
+    $line = (string) strtok((string) strstr($r['screen'], 'Answers: '), "\n");
+    /** @var array{note: string, send: bool} $answers */
+    $answers = json_decode(substr($line, strlen('Answers: ')), TRUE, 512, JSON_THROW_ON_ERROR);
+    /** @var array{contents: string, mode: string, path: string, raw: bool} $report */
+    $report = json_decode($answers['note'], TRUE, 512, JSON_THROW_ON_ERROR);
+
+    $this->assertSame("No nuts\n", $report['contents']);
+    $this->assertSame('600', $report['mode']);
+    $this->assertFalse($report['raw'], 'The editor ran in raw mode.');
+    $this->assertFileDoesNotExist($report['path']);
+    $this->assertStringContainsString("Restored: yes\n", $r['screen']);
+  }
+
+  /**
+   * Tests that the widget is drawn whole wherever the editor leaves the cursor.
+   */
+  public function testEditorScreen(): void {
+    $this->useEditor('draw', "Cream\n");
+    $r = $this->runScenario('editor', ["No nuts\x07\x04", self::KEYS['ENTER']]);
+
+    $this->assertStringStartsWith("Order book\nPage 1\n+  (1/2) Kitchen note\n|  Cream\n|\n", $r['screen']);
+    $this->assertStringContainsString("Restored: yes\n", $r['screen']);
+  }
+
+  /**
+   * Tests that a fatal error after the editor exits removes the file.
+   */
+  public function testEditorFatalError(): void {
+    $this->useEditor('flood', self::$tmp . '/path');
+    $r = $this->runScenario('editor-fatal', ['tart' . self::KEYS['ENTER'], "\x07"], 255);
+
+    $path = (string) file_get_contents(self::$tmp . '/path');
+    $this->assertNotSame('', $path);
+    $this->assertFileDoesNotExist($path);
+    $this->assertStringContainsString("Restored: yes\n", $r['screen']);
+  }
+
+  /**
+   * Set the fixture as the editor of the scripts that the test runs.
+   */
+  protected function useEditor(string $action, string ...$values): void {
+    putenv('VISUAL=' . implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, self::$root . '/tests/phpunit/Fixtures/editor.php', $action, ...$values])));
+  }
+
+  protected function tearDown(): void {
+    putenv('VISUAL');
+    parent::tearDown();
+  }
+
+  /**
    * Run a flow of the fixture on a terminal.
    *
    * @param string $scenario

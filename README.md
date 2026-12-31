@@ -119,7 +119,9 @@ For local setup, the lint and test commands, the playground scripts and the rele
 
 ## Security
 
-Prompty reads keystrokes from a stream and writes ANSI escape sequences to stdout. It makes no network requests, writes no files and runs no input as code. It runs `stty` through the shell to switch the terminal into raw mode and back.
+Prompty reads keystrokes from a stream and writes ANSI escape sequences to stdout. It makes no network requests and runs no input as code. It runs `stty` through the shell to switch the terminal into raw mode and back.
+
+Prompty writes a file and runs another command only for a widget with [`editor: TRUE`](docs/widgets.md#your-own-editor). When the user presses <kbd>Ctrl+G</kbd>, it writes the typed text to a private temporary file, opens the file in `$VISUAL` or `$EDITOR`, and then removes it.
 
 `embed.php` is a build-time tool. It runs `php -l` and `git`, and runs the embedded script only when the script has a [kill switch](docs/embedding.md#kill-switch).
 

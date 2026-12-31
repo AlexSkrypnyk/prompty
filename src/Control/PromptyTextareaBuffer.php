@@ -66,6 +66,15 @@ class PromptyTextareaBuffer extends PromptyInputBuffer {
   }
 
   /**
+   * {@inheritdoc}
+   */
+  #[\Override]
+  public function replace(#[\SensitiveParameter] string $text): void {
+    $this->column = NULL;
+    parent::replace($text);
+  }
+
+  /**
    * Moves the cursor to another row, as close to its column as the row allows.
    *
    * Further moves return to the column of the first one, also after a shorter

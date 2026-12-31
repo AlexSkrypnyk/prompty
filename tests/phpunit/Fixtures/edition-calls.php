@@ -14,6 +14,9 @@ require $argv[1];
 
 use AlexSkrypnyk\Prompty\Prompty;
 
+// The shell writes the text to the path that Prompty adds.
+putenv('VISUAL=printf stew >');
+
 Prompty::configure(labels: ['required' => 'Fill this in'], interactive: TRUE, scroll: 2, width: 60);
 
 $options = ['starter' => 'Starter', 'main' => 'Main', 'dessert' => 'Dessert'];
@@ -24,12 +27,12 @@ Prompty::note('The pear tart is running low.', type: 'warning');
 echo Prompty::style(Prompty::strip("\033[1mSoup\033[0m"), 'bold') . Prompty::width('Soup') . PHP_EOL;
 
 if (Prompty::has('text')) {
-  $answers['text'] = Prompty::text(label: 'Dish', default: 'soup', placeholder: 'pear tart', description: 'On the ticket.', help: 'Type a dish.', transform: trim(...), required: TRUE, validate: fn(string $dish): ?string => $dish === 'stew' ? 'No stew today' : NULL);
+  $answers['text'] = Prompty::text(label: 'Dish', default: 'soup', placeholder: 'pear tart', description: 'On the ticket.', editor: TRUE, help: 'Type a dish.', transform: trim(...), required: TRUE, validate: fn(string $dish): ?string => $dish === 'stew' ? 'No stew today' : NULL);
   $answers['discovered'] = Prompty::text('Dish', discovered: ' tart ');
 }
 
 if (Prompty::has('textarea')) {
-  $answers['textarea'] = Prompty::textarea('Kitchen note', default: 'salt', placeholder: 'no onions', description: 'On the ticket.', rows: 2, help: 'Ask the guest.', transform: trim(...), required: TRUE, validate: fn(string $note): ?string => $note === 'burnt' ? 'Not this one' : NULL);
+  $answers['textarea'] = Prompty::textarea('Kitchen note', default: 'salt', placeholder: 'no onions', description: 'On the ticket.', rows: 2, editor: TRUE, help: 'Ask the guest.', transform: trim(...), required: TRUE, validate: fn(string $note): ?string => $note === 'burnt' ? 'Not this one' : NULL);
 }
 
 if (Prompty::has('password')) {

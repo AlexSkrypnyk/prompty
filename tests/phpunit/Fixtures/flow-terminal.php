@@ -90,6 +90,17 @@ $create = fn(): PromptyFlow => match ($scenario) {
   'textarea' => Prompty::flow()
     ->textarea('note', 'Kitchen note', description: $asked)
     ->confirm('send', 'Send order?', default: FALSE, description: $asked),
+  'editor' => Prompty::flow()
+    ->textarea('note', 'Kitchen note', description: $asked, editor: TRUE)
+    ->confirm('send', 'Send order?', default: FALSE, description: $asked),
+  'editor-fatal' => Prompty::flow()
+    ->text('dish', 'Dish name', description: $asked)
+    ->text('note', 'Kitchen note', description: function () use ($asked, $finish): string {
+      register_shutdown_function($finish);
+      ini_set('memory_limit', '32M');
+
+      return $asked();
+    }, editor: TRUE),
   default => throw new \InvalidArgumentException('Pass a known --scenario.'),
 };
 

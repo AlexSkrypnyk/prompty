@@ -77,6 +77,13 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   is the only code that wraps the text: drawing, scrolling and `moveRow()` all
   use its offsets. Text goes through `PromptyText::printableLines()`, which keeps
   newlines, and `PromptyLayout` draws 1 row for each line of an answer.
+- **Editor** - `PromptyEditor` opens the text of `text` and `textarea` in
+  `$VISUAL` or `$EDITOR`, only with `editor: TRUE`. `readAnswer()` erases the
+  control before the editor runs and draws it anew after, because an editor can
+  leave the cursor on any row. `replaceInput()` takes the saved text. The back
+  key wins over `PromptyEditor::KEY`. The file is a `tmpfile()`, so PHP removes
+  it also after a fatal error. Never pass `STDIN` to `proc_open()`: it drops the
+  keys that PHP has read ahead. Never give `password` an editor.
 - **Rejected input** - `inputError()` of a control returns the message for an
   input that has no answer, before the transform. Only `number` overrides it. A
   number that comes from anywhere goes through `PromptyNumberControl::number()`,
@@ -295,15 +302,17 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
 
   ```
   label, [options], default, [placeholder], description, [hints], [disabled],
-  [scroll], [filter], [rows], [order], [min], [max], [step], [cancel_on_no],
+  [scroll], [filter], [rows], [editor], [order], [min], [max], [step],
+  [cancel_on_no],
   help, discovered, transform, required, validate, timeout
   ```
 
   Bracketed parameters appear only where they apply: `options` and `scroll`
   on `select`/`multiselect`/`suggest`, `hints`, `disabled` and `filter` on
   `select`/`multiselect`, `placeholder` on `text`/`textarea`/`suggest`, `rows`
-  on `textarea`, `order` on `multiselect`, `min` and `max` on
-  `multiselect`/`number`, `step` on `number`, `cancel_on_no` on `confirm`.
+  on `textarea`, `editor` on `text`/`textarea`, `order` on `multiselect`, `min`
+  and `max` on `multiselect`/`number`, `step` on `number`, `cancel_on_no` on
+  `confirm`.
   `password` has no `default`, because a default secret would be in the source.
   `help`, `discovered`, `transform`, `required`, `validate` and `timeout` are
   common to every widget.
