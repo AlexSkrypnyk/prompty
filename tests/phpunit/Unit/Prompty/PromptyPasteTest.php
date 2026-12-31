@@ -90,6 +90,7 @@ final class PromptyPasteTest extends PromptyTestCase {
     yield 'keys between 2 pastes' => [$paste('a') . "x\n" . $paste('b') . 'c', ['[a]', 'x', 'enter', '[b]', 'c', 'eof']];
     yield 'interrupt and escape' => [$paste("a\x03b\x1bc"), ["[a\x03b\x1bc]", 'eof']];
     yield 'start marker' => [$paste('a' . self::START . 'b'), ['[a' . self::START . 'b]', 'eof']];
+    yield 'paste right after an escape' => [self::KEY_ESCAPE . $paste("a\nb"), ["[a\nb]", 'eof']];
     yield 'end marker cut short' => [$paste("a\033[201b"), ["[a\033[201b]", 'eof']];
     yield 'paste cut short' => [self::START . "a\nb", ["[a\nb]", 'eof']];
     yield 'end marker without a paste' => [self::END . 'x', ['unknown', 'x', 'eof']];
