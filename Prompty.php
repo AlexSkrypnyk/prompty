@@ -57,7 +57,10 @@ final class Prompty {
   protected const array MISSING = [];
 
   /**
-   * The only instance, or NULL until the first call.
+   * The only instance.
+   *
+   * @var self|null
+   *   NULL until the first call.
    */
   protected static ?self $instance = NULL;
 
