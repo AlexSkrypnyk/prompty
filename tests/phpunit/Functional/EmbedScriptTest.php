@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AlexSkrypnyk\Prompty\Tests\Functional;
 
+use AlexSkrypnyk\Prompty\Prompty;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -64,7 +65,7 @@ final class EmbedScriptTest extends EmbedTestCase {
 
     $this->assertStringNotContainsString('require_once', $content);
 
-    $this->assertStringNotContainsString('use AlexSkrypnyk\Prompty\Prompty', $content);
+    $this->assertStringNotContainsString('use ' . Prompty::class, $content);
 
     // Every declaration is on 1 line.
     $this->assertMatchesRegularExpression('/^(final class Prompty \{.+\})$/m', $content);
@@ -613,7 +614,7 @@ final class EmbedScriptTest extends EmbedTestCase {
 
     yield '2 classes' => ['', "class PromptyText {}\nclass PromptyConfig {}", 'PromptyConfig", "PromptyText'];
 
-    yield 'import of Prompty' => ['use AlexSkrypnyk\Prompty\Prompty;', '', 'Prompty'];
+    yield 'import of Prompty' => ['use ' . Prompty::class . ';', '', 'Prompty'];
 
     yield 'import below the markers' => ['', 'use Kitchen\PromptyConfig;', 'PromptyConfig'];
 

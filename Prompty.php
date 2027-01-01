@@ -59,7 +59,7 @@ final class Prompty {
   /**
    * The only instance, or NULL until the first call.
    */
-  protected static ?Prompty $instance = NULL;
+  protected static ?self $instance = NULL;
 
   /**
    * What the library shares: the configuration, the output and the input.
