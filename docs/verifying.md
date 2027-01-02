@@ -56,11 +56,10 @@ To verify the file with the [GitHub CLI](https://cli.github.com):
 
 ```bash
 curl -fsSL https://github.com/<owner>/<repo>/releases/latest/download/my-script.php -o my-script.php
-gh attestation verify my-script.php --repo <owner>/<repo>
-php my-script.php
+gh attestation verify my-script.php --repo <owner>/<repo> && php my-script.php
 ```
 
-`gh attestation verify` fails when the file changed after the build or came from another repository's workflows.
+`gh attestation verify` fails when the file changed after the build or came from another repository's workflows. The script then doesn't run.
 
 To verify the file without the GitHub CLI, compare it with the checksum attached to the release:
 

@@ -206,6 +206,16 @@ final class ReleaseAssetsTest extends EmbedTestCase {
   }
 
   /**
+   * Tests that the release notes escape what Markdown acts on in a title.
+   */
+  public function testReleaseNotesEscapeTitles(): void {
+    $config = $this->readFile(self::$root . '/.github/release-drafter.yml');
+
+    $this->assertSame(1, preg_match("/^change-title-escapes: '([^']+)'/m", $config, $matches));
+    $this->assertEqualsCanonicalizing(str_split('\<*_&@`[]:.'), str_split($matches[1] ?? ''));
+  }
+
+  /**
    * Build the assets, or write the ones an earlier test built.
    */
   protected function buildRelease(): void {

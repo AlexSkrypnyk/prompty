@@ -2,7 +2,7 @@ name-template: '$RESOLVED_VERSION'
 tag-template: '$RESOLVED_VERSION'
 include-commits: true
 change-template: '- $CHANGE_TITLE $CHANGE_AUTHORS ($CHANGE_REFERENCE)'
-change-title-escapes: '\<*_&@`[]:' # '@' disables mentions, '`' code spans, '[' and ']' links and images, ':' bare URLs.
+change-title-escapes: '\<*_&@`[]:.' # '@' disables mentions, '`' code spans, '[' and ']' links and images, ':' bare URLs, '.' bare 'www' addresses.
 categories:
   - type: 'version-resolver'
     semver-increment: 'minor'
