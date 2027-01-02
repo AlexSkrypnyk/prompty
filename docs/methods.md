@@ -18,7 +18,7 @@ The following table lists the other methods:
 | `Prompty::isDrawn($e)`       | `bool`   | Whether Prompty already showed the failure on screen before it threw the exception. |
 | `Prompty::intro($message)`   | `void`   | Prints an intro banner outside `flow()`.                        |
 | `Prompty::outro($message)`   | `void`   | Prints an outro banner outside `flow()`.                        |
-| `Prompty::output($lines)`    | `int`    | Prints each string of the array on its own line. Returns the number of terminal rows. |
+| `Prompty::output($lines)`    | `int`    | Prints each string of the array on its own line. Returns the number of strings. |
 | `Prompty::style($text, ...)` | `string` | Styles each line of the text with the named colors.             |
 | `Prompty::strip($text)`      | `string` | Removes ANSI escape sequences from the text.                    |
 | `Prompty::width($text)`      | `int`    | Display width of the widest line of the text.                   |

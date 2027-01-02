@@ -4,7 +4,7 @@ Prompty has 9 widgets that ask a question, and `pause`, which waits for a key. U
 
 To ask several questions in 1 wizard, add the same widgets to a [flow](flows.md).
 
-Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Prompty removes escape sequences such as colors, cursor moves and window titles, and drops every other control character, so a value can't break the tree or control the terminal. It also drops the characters that override or isolate the direction of text, U+202A to U+202E and U+2066 to U+2069, because they change the order in which a terminal draws a line. `text`, `textarea`, `suggest` and `path` return the same printable text they drew, and `password` returns printable text too. There are 2 exceptions: `textarea` keeps the newlines of its text, and a [description](#descriptions-hints-and-help) keeps its text styling.
+Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Prompty removes escape sequences such as colors, cursor moves and window titles, and drops every other control character, so a value can't break the tree or control the terminal. It also drops U+202A to U+202E and U+2066 to U+2069. These characters set the direction of text, so they can change the order in which a terminal draws a line. `text`, `textarea`, `suggest` and `path` return the same printable text they drew, and `password` returns printable text too. There are 2 exceptions: `textarea` keeps the newlines of its text, and a [description](#descriptions-hints-and-help) keeps its text styling.
 
 <p align="center">
   <img src="../scripts/assets/widgets.svg" width="100%" alt="Text, select, multiselect and confirm widgets in sequence">
@@ -474,7 +474,7 @@ To change the texts, set these [labels](configuration.md#option-keys). Each is a
 
 A format that needs more values than its label receives, or holds an unknown conversion, throws an `InvalidArgumentException`.
 
-A negative limit, a `min` above `max`, or a `min` above the number of enabled options throws an `InvalidArgumentException` before the widget draws anything:
+A negative limit, a `min` above `max` or a `min` above the number of enabled options throws an `InvalidArgumentException` before the widget draws anything:
 
 ```text
 Minimum 4 for "Extras" is above the number of enabled options, 3.
@@ -796,11 +796,17 @@ The question widgets are `text`, `textarea`, `password`, `number`, `select`, `mu
 | `hints`                           | `select`, `multiselect`   | Draws text under the focused option.              |
 | `placeholder`                     | `text`, `textarea`, `suggest`, `path` | Draws a hint while the input is empty. |
 | [`editor`](#your-own-editor)      | `text`, `textarea`        | Opens the text in an external editor.             |
+| [`rows`](#textarea)               | `textarea`                | Sets how many rows of text show at once.          |
+| [`options`](#select)              | `select`, `multiselect`, `suggest` | Sets the options to pick from, or to suggest. |
 | [`scroll`](display.md#long-option-lists) | `select`, `multiselect`, `suggest`, `path` | Sets how many options show at once. |
 | [`disabled`](#disabled-options)   | `select`, `multiselect`   | Shows options that can't be picked, and why.      |
 | [`filter`](display.md#filter-a-list) | `select`, `multiselect` | Narrows the options to the typed text.           |
 | [`min`, `max`](#limit-how-many-options-to-choose) | `multiselect` | Limits how many options the answer has. |
 | [`min`, `max`, `step`](#number)   | `number`                  | Limits the number, and sets the arrow key step.   |
+| [`order`](#order-the-answer)      | `multiselect`             | Sets the order of the keys in the answer.         |
+| [`directories_only`](#path)       | `path`                    | Suggests only directories.                        |
+| [`cancel_on_no`](#confirm)        | `confirm`                 | Cancels on a No.                                  |
+| [`enter_only`, `erase`](#pause)   | `pause`                   | Waits for <kbd>Enter</kbd> only, and erases the message. |
 | `help`                            | Question widgets, `pause` | Draws a usage tip under the input.                |
 | [`default`](answers.md#default-values)      | Question widgets except `password` | Sets the starting answer.                         |
 | [`discovered`](answers.md#environment-variable-discovery) | Question widgets | Answers without asking.                           |

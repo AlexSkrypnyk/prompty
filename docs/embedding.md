@@ -52,9 +52,9 @@ After embedding, `embed.php` prints the embedded modules and the size of each fi
 ```text
 Sizes:
   Target script before    1,749 bytes      50 lines  my-script.php
-  Prompty source        451,681 bytes  14,819 lines  /path/to/Prompty.php
-  Prompty embeddable    189,882 bytes      23 lines  Prompty.min.payload (42.0% of the source)
-  Target script after   191,738 bytes      69 lines  my-script.php (+189,989 bytes)
+  Prompty source        458,892 bytes  15,037 lines  /path/to/Prompty.php
+  Prompty embeddable    192,936 bytes      23 lines  Prompty.min.payload (42.0% of the source)
+  Target script after   194,792 bytes      69 lines  my-script.php (+193,043 bytes)
 ```
 
 [`playground/05-flows-embed.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/playground/05-flows-embed.php) is a demo the embedder is tested against, and [`CONTRIBUTING.md`](../CONTRIBUTING.md#the-embedded-demos) shows how to build and compare its embedded copy.
@@ -65,9 +65,9 @@ Prompty is made of modules, and a first embed takes all of them. To make the emb
 
 | Edition  | Modules                                                                 | Size    | With `--compact` |
 |----------|-------------------------------------------------------------------------|---------|------------------|
-| `full`   | Every module                                                            | 190 KB  | 130 KB           |
-| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 130 KB  | 89 KB            |
-| `output` | `base`, `tasks`, `table-box`                                            | 71 KB   | 48 KB            |
+| `full`   | Every module                                                            | 193 KB  | 132 KB           |
+| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 131 KB  | 90 KB            |
+| `output` | `base`, `tasks`, `table-box`                                            | 73 KB   | 49 KB            |
 
 For example, [`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) runs on `slim`:
 
