@@ -14,7 +14,7 @@ declare(strict_types=1);
  * Run a script from the command line.
  *
  * A PHP warning or notice throws. An exception prints its message to STDERR
- * and exits with code 1.
+ * and exits with code 1, and so does a call outside the command line.
  *
  * @param callable(array<int, string>): void $main
  *   The main function of the script.
@@ -25,7 +25,8 @@ function run_script(callable $main, array $argv): void {
   ini_set('display_errors', '1');
 
   if (PHP_SAPI !== 'cli' || !empty($_SERVER['REMOTE_ADDR'])) {
-    die('This script can be only ran from the command line.');
+    error('This script can only be run from the command line.');
+    exit(1);
   }
 
   set_error_handler(function (int $severity, string $message, string $file, int $line): bool {

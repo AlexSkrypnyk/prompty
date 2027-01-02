@@ -99,7 +99,8 @@ function main(array $argv): void {
  *   When the directory holds another directory.
  */
 function empty_directory(string $dir, string $kept): void {
-  $paths = is_dir($dir) ? array_map(static fn(string $name): string => $dir . '/' . $name, array_diff(scandir($dir) ?: [], ['.', '..', $kept])) : [];
+  $names = is_dir($dir) ? array_diff(scandir($dir) ?: [], ['.', '..', $kept]) : [];
+  $paths = array_map(static fn(string $name): string => $dir . '/' . $name, $names);
 
   foreach ($paths as $path) {
     if (is_dir($path)) {

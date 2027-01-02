@@ -208,10 +208,11 @@ function record_all(): void {
  */
 function record_batch(array $names): array {
   $workers = [];
+  $descriptors = [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']];
 
   foreach ($names as $name) {
     $pipes = [];
-    $process = proc_open(shell_command('php', __FILE__, '--record', $name), [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes, PROJECT_DIR);
+    $process = proc_open(shell_command('php', __FILE__, '--record', $name), $descriptors, $pipes, PROJECT_DIR);
 
     if (!is_resource($process)) {
       throw new \RuntimeException('Failed to launch worker for: ' . $name);

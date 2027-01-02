@@ -38,7 +38,7 @@ require_once __DIR__ . '/lib/embed-library.php';
 function main(array $argv): void {
   $project_dir = dirname(__DIR__);
   $full_path = $project_dir . '/.artifacts/build/full/Prompty.php';
-  run(['php', $project_dir . '/scripts/build.php', '--edition=full']);
+  run_command(['php', $project_dir . '/scripts/build.php', '--edition=full']);
 
   $declarations = embed_declarations((string) file_get_contents($full_path));
   $available = embed_source_modules((string) file_get_contents($full_path)) ?? [];
@@ -70,7 +70,7 @@ function main(array $argv): void {
       throw new \RuntimeException(sprintf('Could not create %s.', dirname($path)));
     }
 
-    run(['php', $project_dir . '/scripts/build.php', $builds[$name]['flag'], $project_dir, $path]);
+    run_command(['php', $project_dir . '/scripts/build.php', $builds[$name]['flag'], $project_dir, $path]);
 
     if (!test($project_dir, $path, array_values(array_diff($available, $builds[$name]['modules'])))) {
       $failed[] = $name;
@@ -153,7 +153,7 @@ function test(string $project_dir, string $build_path, array $missing): bool {
  * @throws \RuntimeException
  *   When the command fails.
  */
-function run(array $command): void {
+function run_command(array $command): void {
   $output = [];
   $exit = 0;
   exec(implode(' ', array_map(escapeshellarg(...), $command)) . ' 2>&1', $output, $exit);
