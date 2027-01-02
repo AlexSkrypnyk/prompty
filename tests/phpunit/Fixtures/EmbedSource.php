@@ -71,7 +71,7 @@ class EmbedSource {
    * Returns the shared instance.
    */
   public static function instance(): self {
-    if (!static::$instance instanceof EmbedSource) {
+    if (!static::$instance instanceof self) {
       static::$instance = new self();
     }
 

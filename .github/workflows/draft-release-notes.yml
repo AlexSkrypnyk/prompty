@@ -53,7 +53,7 @@ jobs:
           fi
 
       - name: Draft release notes
-        uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7 # v8
+        uses: release-drafter/release-drafter@a8c0645c9a394340fc4c35b945a4c5d227fd82da # v8
         with:
           tag: ${{ steps.version.outputs.version }}
           name: ${{ steps.version.outputs.version }}

@@ -57,9 +57,12 @@ final class Prompty {
   protected const array MISSING = [];
 
   /**
-   * The only instance, or NULL until the first call.
+   * The only instance.
+   *
+   * @var self|null
+   *   NULL until the first call.
    */
-  protected static ?Prompty $instance = NULL;
+  protected static ?self $instance = NULL;
 
   /**
    * What the library shares: the configuration, the output and the input.
