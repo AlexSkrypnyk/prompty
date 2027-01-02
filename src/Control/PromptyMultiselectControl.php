@@ -18,7 +18,7 @@ namespace AlexSkrypnyk\Prompty;
 class PromptyMultiselectControl extends PromptyOptionsControl {
 
   /**
-   * The keys that change every option, with the legend label of each.
+   * The keys that change the listed, enabled options, with their legend labels.
    */
   protected const array BULK_KEYS = ['ctrl-a' => 'legend_all', 'ctrl-r' => 'legend_invert'];
 
@@ -150,7 +150,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
   #[\Override]
   protected function press(string $key): bool {
     $focused_key = $this->focusedKey();
-    // The keys that change every option leave the ones the filter hides alone.
+    // The bulk keys change only the listed, enabled options.
     $enabled = array_filter($this->listedKeys, $this->isEnabledKey(...));
 
     $toggled = match ($key) {
