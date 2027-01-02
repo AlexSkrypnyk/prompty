@@ -305,10 +305,7 @@ class PromptyFlowRunner {
       return;
     }
 
-    if ($lines !== []) {
-      $this->runtime->output->printLines($lines);
-    }
-
+    $this->runtime->output->printLines($lines);
     $this->runtime->hasDrawn = TRUE;
   }
 
@@ -386,8 +383,6 @@ class PromptyFlowRunner {
       $key = $step['__key'];
       $name = $this->runtime->settings->current()->envPrefix . strtoupper($key);
 
-      // The name is checked rather than the key, so a prefix that cannot be
-      // exported is caught as well as a key that cannot.
       if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name) !== 1) {
         throw new \InvalidArgumentException(sprintf('Step "%s" is looked up as the environment variable "%s", which cannot be exported. A variable name may hold only letters, digits and underscores, and may not start with a digit.', $key, $name));
       }

@@ -125,8 +125,8 @@ final class Prompty {
    *   'auto' reads input only when STDIN is a terminal, decided when this is
    *   called. NULL keeps the current setting, which is TRUE until set.
    * @param int|null $scroll
-   *   Options a select or multiselect, or suggestions a suggest, draws at
-   *   once. 0 draws every one.
+   *   Options a select or multiselect, or suggestions a suggest or path, draws
+   *   at once. 0 draws every one, or 10 in a path.
    * @param int|null $width
    *   Terminal columns that rendered lines wrap to. 0 detects the width from
    *   the terminal, falling back to 80.
@@ -150,9 +150,8 @@ final class Prompty {
    *   When a map holds an unknown key, a list is empty or holds a blank value,
    *   $output is not a writable stream or a callable, $interactive is a
    *   string other than 'auto', $scroll, $width or $timeout is negative,
-   *   $back_key is not a Ctrl key free for stepping back, or the 'step_total'
-   *   or 'timeout' label or a 'limit_*' or 'number_*' label is a format
-   *   sprintf() cannot fill with its values.
+   *   $back_key is not a Ctrl key free for stepping back, or a label that is a
+   *   sprintf() format, such as 'step_total', cannot be filled with its values.
    */
   public static function configure(
     ?array $symbols_unicode = NULL,
@@ -263,7 +262,7 @@ final class Prompty {
    * Prints an informational, success, warning or error message.
    *
    * The type's symbol takes the place of the bar on the first line, and the
-   * message is drawn in the type's colour.
+   * message is drawn in the type's color.
    *
    * @param string $message
    *   The message. A newline starts another line, and SGR styling is kept.
@@ -437,12 +436,12 @@ final class Prompty {
    */
   public static function text(
     string $label,
-    string $default = '',
+    #[\SensitiveParameter] string $default = '',
     string $placeholder = '',
     string $description = '',
     bool $editor = FALSE,
     string $help = '',
-    mixed $discovered = NULL,
+    #[\SensitiveParameter] mixed $discovered = NULL,
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
@@ -638,13 +637,13 @@ final class Prompty {
    */
   public static function number(
     string $label,
-    ?int $default = NULL,
+    #[\SensitiveParameter] ?int $default = NULL,
     string $description = '',
     ?int $min = NULL,
     ?int $max = NULL,
     int $step = 1,
     string $help = '',
-    mixed $discovered = NULL,
+    #[\SensitiveParameter] mixed $discovered = NULL,
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
@@ -720,14 +719,14 @@ final class Prompty {
   public static function select(
     string $label,
     array $options = [],
-    string $default = '',
+    #[\SensitiveParameter] string $default = '',
     string $description = '',
     array $hints = [],
     array $disabled = [],
     ?int $scroll = NULL,
     bool $filter = FALSE,
     string $help = '',
-    mixed $discovered = NULL,
+    #[\SensitiveParameter] mixed $discovered = NULL,
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
@@ -823,7 +822,7 @@ final class Prompty {
   public static function multiselect(
     string $label,
     array $options = [],
-    array $default = [],
+    #[\SensitiveParameter] array $default = [],
     string $description = '',
     array $hints = [],
     array $disabled = [],
@@ -833,7 +832,7 @@ final class Prompty {
     ?int $min = NULL,
     ?int $max = NULL,
     string $help = '',
-    mixed $discovered = NULL,
+    #[\SensitiveParameter] mixed $discovered = NULL,
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
@@ -902,12 +901,12 @@ final class Prompty {
   public static function suggest(
     string $label,
     array|\Closure $options = [],
-    string $default = '',
+    #[\SensitiveParameter] string $default = '',
     string $placeholder = '',
     string $description = '',
     ?int $scroll = NULL,
     string $help = '',
-    mixed $discovered = NULL,
+    #[\SensitiveParameter] mixed $discovered = NULL,
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
@@ -1039,11 +1038,11 @@ final class Prompty {
    */
   public static function confirm(
     string $label,
-    bool $default = TRUE,
+    #[\SensitiveParameter] bool $default = TRUE,
     string $description = '',
     bool $cancel_on_no = FALSE,
     string $help = '',
-    mixed $discovered = NULL,
+    #[\SensitiveParameter] mixed $discovered = NULL,
     ?callable $transform = NULL,
     bool|string $required = FALSE,
     ?callable $validate = NULL,
@@ -1106,7 +1105,8 @@ final class Prompty {
    * a terminal - nothing is printed while the action runs. The label, with
    * its final symbol, and the rest are printed after it. A streamed task, and
    * a task inside a streamed task's action, print the label before the
-   * action, since a stream prints each line as it arrives.
+   * action, since a stream prints each line as it arrives. Plain mode prints
+   * the label before the action too.
    *
    * An exception from the action draws the failure line, then is rethrown.
    *
@@ -1246,13 +1246,7 @@ final class Prompty {
    */
   public static function table(array $rows, array $headers = []): void {
     $r = self::runtime();
-    $lines = (new PromptyTable($r->settings, $r->terminal, $r->text, $r->style, $r->layout))->lines($rows, $headers);
-
-    if ($lines === []) {
-      return;
-    }
-
-    $r->output->printLines($lines);
+    $r->output->printLines((new PromptyTable($r->settings, $r->terminal, $r->text, $r->style, $r->layout))->lines($rows, $headers));
   }
 
   /**

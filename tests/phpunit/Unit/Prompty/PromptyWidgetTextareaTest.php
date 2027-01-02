@@ -124,6 +124,8 @@ final class PromptyWidgetTextareaTest extends PromptyTestCase {
     yield 'the column survives a shorter line' => ['abcd' . $enter . 'e' . $enter . 'fghi' . $left . $up . $up . 'x', "abcxd\ne\nfghi"];
     yield 'another key ends the column' => ['abcd' . $enter . 'e' . $enter . 'fghi' . $up . $left . $up . 'x', "xabcd\ne\nfghi"];
     yield 'typing ends the column' => ['abcd' . $enter . $enter . 'fghi' . $up . 'y' . $up . 'x', "axbcd\ny\nfghi"];
+    yield 'moving the cursor keeps an untouched default' => [$down . 'x', "pear\nsoupx", ['default' => "pear\nsoup"]];
+    yield 'moving up keeps an untouched default' => [$up . 'x', "pearx\nsoup", ['default' => "pear\nsoup"]];
     yield 'up on the first row stays' => ['ab' . $up . 'x', 'abx'];
     yield 'down on the last row stays' => ['ab' . $left . $down . 'x', 'axb'];
     yield 'column in a wide character stops before it' => ['日本' . $enter . 'abc' . $up . 'x', "日x本\nabc"];

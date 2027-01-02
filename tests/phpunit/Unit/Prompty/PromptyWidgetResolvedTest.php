@@ -693,6 +693,48 @@ final class PromptyWidgetResolvedTest extends PromptyTestCase {
     $this->assertSame('42', $r['result']);
   }
 
+  #[Group('module:text')]
+  public function testTextStringableDiscoveredValue(): void {
+    $dish = new class() implements \Stringable {
+
+      public function __toString(): string {
+        return 'Pear tart';
+      }
+
+    };
+
+    $this->assertSame('Pear tart', $this->runTextWidget($dish)['result']);
+  }
+
+  #[DataProvider('dataProviderTextWidgetsRejectDiscoveredArray')]
+  #[Group('module:text')]
+  public function testTextWidgetsRejectDiscoveredArray(\Closure $call): void {
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage('Discovered value "array" for "Dish name" is not valid. Use text.');
+
+    $this->runWidget($call);
+  }
+
+  public static function dataProviderTextWidgetsRejectDiscoveredArray(): \Iterator {
+    yield 'text' => [static fn(): mixed => Prompty::text('Dish name', discovered: ['Pear tart'])];
+
+    if (Prompty::has('textarea')) {
+      yield 'textarea' => [static fn(): mixed => Prompty::textarea('Dish name', discovered: ['Pear tart'])];
+    }
+
+    if (Prompty::has('password')) {
+      yield 'password' => [static fn(): mixed => Prompty::password('Dish name', discovered: ['Pear tart'])];
+    }
+
+    if (Prompty::has('suggest')) {
+      yield 'suggest' => [static fn(): mixed => Prompty::suggest('Dish name', options: ['Pear tart'], discovered: ['Pear tart'])];
+    }
+
+    if (Prompty::has('path')) {
+      yield 'path' => [static fn(): mixed => Prompty::path('Dish name', discovered: ['Pear tart'])];
+    }
+  }
+
   #[DataProvider('dataProviderMultiselectBlankSelectsNothing')]
   #[Group('module:multiselect')]
   public function testMultiselectBlankSelectsNothing(mixed $discovered): void {

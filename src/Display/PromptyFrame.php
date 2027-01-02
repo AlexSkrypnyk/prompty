@@ -192,8 +192,7 @@ abstract class PromptyFrame {
     $rows = [];
 
     foreach (explode("\n", $text) as $text_line) {
-      $indent = str_repeat(' ', strspn($text_line, ' '));
-      $indent = strlen($indent) < $width ? $indent : '';
+      $indent = $this->text->indentOf($text_line, $width);
 
       foreach ($this->text->wrapWithin('', $this->style->styled($text_line, $base), $indent, $width, $width - strlen($indent)) as $row) {
         preg_match_all('/\033\[[0-9;:]*m/', $row, $matches);

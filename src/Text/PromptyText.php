@@ -17,7 +17,7 @@ class PromptyText {
    * Covers the East Asian wide and fullwidth ranges, emoji presentation
    * characters and the emoji variation selector.
    */
-  protected const WIDE_PATTERN = '/[\x{1100}-\x{115F}\x{231A}\x{231B}\x{2329}\x{232A}\x{23E9}-\x{23EC}\x{23F0}\x{23F3}\x{25FD}\x{25FE}\x{2614}\x{2615}'
+  protected const string WIDE_PATTERN = '/[\x{1100}-\x{115F}\x{231A}\x{231B}\x{2329}\x{232A}\x{23E9}-\x{23EC}\x{23F0}\x{23F3}\x{25FD}\x{25FE}\x{2614}\x{2615}'
     . '\x{2648}-\x{2653}\x{267F}\x{2693}\x{26A1}\x{26AA}\x{26AB}\x{26BD}\x{26BE}\x{26C4}\x{26C5}\x{26CE}\x{26D4}\x{26EA}\x{26F2}\x{26F3}\x{26F5}'
     . '\x{26FA}\x{26FD}\x{2705}\x{270A}\x{270B}\x{2728}\x{274C}\x{274E}\x{2753}-\x{2755}\x{2757}\x{2795}-\x{2797}\x{27B0}\x{27BF}\x{2B1B}\x{2B1C}'
     . '\x{2B50}\x{2B55}\x{2E80}-\x{303E}\x{3041}-\x{33FF}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}\x{A000}-\x{A4CF}\x{A960}-\x{A97F}\x{AC00}-\x{D7A3}'
@@ -30,7 +30,7 @@ class PromptyText {
    *
    * A zero-width joiner joins 2 pictographs, and a skin tone colors 1.
    */
-  protected const EMOJI_PATTERN = '/^(?:[\x{1F1E6}-\x{1F1FF}]{2}|[\x{2190}-\x{2BFF}\x{1F300}-\x{1FAFF}].*(?:\x{200D}[\x{2190}-\x{2BFF}\x{1F300}-\x{1FAFF}]|[\x{1F3FB}-\x{1F3FF}]))$/su';
+  protected const string EMOJI_PATTERN = '/^(?:[\x{1F1E6}-\x{1F1FF}]{2}|[\x{2190}-\x{2BFF}\x{1F300}-\x{1FAFF}].*(?:\x{200D}[\x{2190}-\x{2BFF}\x{1F300}-\x{1FAFF}]|[\x{1F3FB}-\x{1F3FF}]))$/su';
 
   /**
    * Escape sequences a terminal acts on rather than draws.
@@ -39,7 +39,7 @@ class PromptyText {
    * or APC) up to BEL or ST. A control string with no terminator ends at the
    * next ESC or at the end of the text.
    */
-  protected const ESCAPE_PATTERN = '/\033(?:\[[0-?]*[ -\/]*[@-~]|[\]PX^_][^\007\033]*(?:\007|\033\\\\)?)/';
+  protected const string ESCAPE_PATTERN = '/\033(?:\[[0-?]*[ -\/]*[@-~]|[\]PX^_][^\007\033]*(?:\007|\033\\\\)?)/';
 
   /**
    * A well-formed UTF-8 sequence, captured, or a single byte 0x80-0x9F.
@@ -47,7 +47,7 @@ class PromptyText {
    * Replacing each match with its capture keeps every sequence and removes
    * each byte 0x80-0x9F that no sequence holds.
    */
-  protected const LONE_C1_PATTERN = '/([\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2})|[\x80-\x9F]/';
+  protected const string LONE_C1_PATTERN = '/([\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2})|[\x80-\x9F]/';
 
   /**
    * The configuration in force.
@@ -254,11 +254,27 @@ class PromptyText {
    *   The rows, as wrap() returns them.
    */
   public function wrapIndented(string $gutter, string $content, string $continuation): array {
-    $indent = str_repeat(' ', strspn($this->stripAnsi($content), ' '));
-    $room = max([1, ...array_map($this->clusterWidth(...), $this->clusters($this->stripAnsi($content)))]);
-    $indent = $this->terminal->columns() - $this->displayWidth($continuation . $indent) >= $room ? $indent : '';
+    return $this->wrap($gutter, $content, $continuation . $this->indentOf($content, $this->terminal->columns() - $this->displayWidth($continuation)));
+  }
 
-    return $this->wrap($gutter, $content, $continuation . $indent);
+  /**
+   * Returns the leading spaces that the further rows of a wrapped line keep.
+   *
+   * @param string $content
+   *   The line, with any color sequences.
+   * @param int $columns
+   *   The columns available on each further row.
+   *
+   * @return string
+   *   The spaces, or '' when they leave no room for the widest character of
+   *   the line.
+   */
+  public function indentOf(string $content, int $columns): string {
+    $content = $this->stripAnsi($content);
+    $indent = str_repeat(' ', strspn($content, ' '));
+    $room = max([1, ...array_map($this->clusterWidth(...), $this->clusters($content))]);
+
+    return $columns - strlen($indent) >= $room ? $indent : '';
   }
 
   /**

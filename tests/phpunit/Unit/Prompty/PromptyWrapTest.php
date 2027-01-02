@@ -546,6 +546,9 @@ final class PromptyWrapTest extends PromptyTestCase {
     yield 'several rows' => [['Plum', str_repeat('x', 25), ''], 5];
     yield 'color sequences have no width' => [["\033[2m" . str_repeat('x', 10) . "\033[0m"], 1];
     yield 'wide characters' => [[str_repeat('日', 6)], 2];
+    yield 'newline inside a line' => [["Plum\nPear"], 2];
+    yield 'newline and a wrapped row' => [["Plum\n" . str_repeat('x', 11), 'Pear'], 4];
+    yield 'no lines' => [[], 0];
   }
 
   public function testOutputReturnsTheLineCount(): void {

@@ -115,11 +115,11 @@ class PromptyOutput {
    *   Lines to print.
    *
    * @return int
-   *   The number of terminal rows the lines occupy, or 0 while muted. A line
-   *   wider than the terminal occupies 1 row per terminal width.
+   *   The number of terminal rows the lines occupy, or 0 while muted or without
+   *   lines. A line wider than the terminal occupies 1 row per terminal width.
    */
   public function printLines(array $lines): int {
-    if ($this->isMuted) {
+    if ($this->isMuted || $lines === []) {
       return 0;
     }
 
@@ -128,7 +128,7 @@ class PromptyOutput {
     $columns = $this->terminal->columns();
     $rows = 0;
 
-    foreach ($lines as $line) {
+    foreach (explode("\n", implode("\n", $lines)) as $line) {
       $rows += max(1, (int) ceil($this->text->displayWidth($line) / $columns));
     }
 

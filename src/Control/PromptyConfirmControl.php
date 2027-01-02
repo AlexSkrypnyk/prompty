@@ -47,9 +47,9 @@ class PromptyConfirmControl extends PromptyControl {
     PromptyRuntime $runtime,
     PromptyStepContext $context,
     string $label,
-    bool $default = TRUE,
+    #[\SensitiveParameter] bool $default = TRUE,
     bool $cancel_on_no = FALSE,
-    mixed ...$shared,
+    #[\SensitiveParameter] mixed ...$shared,
   ) {
     /** @var PromptySharedArguments $shared */
     parent::__construct($runtime, $context, $label, ...$shared);
@@ -98,7 +98,7 @@ class PromptyConfirmControl extends PromptyControl {
    *   When the transform returns anything other than a boolean.
    */
   #[\Override]
-  protected function transformed(mixed $input): bool {
+  protected function transformed(#[\SensitiveParameter] mixed $input): bool {
     $answer = $this->runTransform($input);
 
     if (!is_bool($answer)) {
@@ -115,7 +115,7 @@ class PromptyConfirmControl extends PromptyControl {
    *   The answer.
    */
   #[\Override]
-  protected function isCancelling(mixed $answer): bool {
+  protected function isCancelling(#[\SensitiveParameter] mixed $answer): bool {
     return $this->shouldCancelOnNo && !$answer;
   }
 
@@ -126,7 +126,7 @@ class PromptyConfirmControl extends PromptyControl {
    *   The answer.
    */
   #[\Override]
-  protected function display(mixed $answer): string {
+  protected function display(#[\SensitiveParameter] mixed $answer): string {
     return $this->style->label($answer ? 'yes' : 'no');
   }
 
@@ -204,7 +204,7 @@ class PromptyConfirmControl extends PromptyControl {
    * @throws \InvalidArgumentException
    *   When the value appears in neither list.
    */
-  protected function discoveredBool(mixed $value): bool {
+  protected function discoveredBool(#[\SensitiveParameter] mixed $value): bool {
     if (is_bool($value)) {
       return $value;
     }

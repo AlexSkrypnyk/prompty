@@ -199,6 +199,15 @@ final class PromptyTableTest extends PromptyTestCase {
       '│',
     ]];
 
+    yield 'indent after a color sequence is kept' => [['width' => 22], [['Note', "\033[1m  ring the bell\033[0m"]], [], [
+      '│  ┌──────┬──────────┐',
+      '│  │ Note │   ring   │',
+      '│  │      │   the    │',
+      '│  │      │   bell   │',
+      '│  └──────┴──────────┘',
+      '│',
+    ]];
+
     yield 'columns shrink no further than 1' => [['width' => 5], [['Dish', 'Tart']], [], [
       '│  ┌───┬───┐',
       '│  │ D │ T │',

@@ -652,7 +652,7 @@ class PromptyConfig {
    * Detects whether the locale uses UTF-8.
    */
   protected static function detectUnicode(): bool {
-    $lang = getenv('LANG') ?: getenv('LC_ALL') ?: getenv('LC_CTYPE') ?: setlocale(LC_CTYPE, '0') ?: '';
+    $lang = getenv('LC_ALL') ?: getenv('LC_CTYPE') ?: getenv('LANG') ?: setlocale(LC_CTYPE, '0') ?: '';
 
     return stripos($lang, 'utf') !== FALSE;
   }

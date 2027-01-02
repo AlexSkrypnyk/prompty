@@ -14,7 +14,7 @@ class PromptyNote {
   /**
    * The types a note can have.
    *
-   * Each type has a 'note_<type>' symbol and a 'note_<type>' colour.
+   * Each type has a 'note_<type>' symbol and a 'note_<type>' color.
    */
   public const array TYPES = ['info', 'success', 'warning', 'error'];
 
@@ -42,7 +42,7 @@ class PromptyNote {
   }
 
   /**
-   * Rejects a note type that has no symbol and colour.
+   * Rejects a note type that has no symbol and color.
    *
    * @param string $type
    *   The note type to check.
@@ -57,7 +57,7 @@ class PromptyNote {
   }
 
   /**
-   * Renders a note: its type's symbol, then the message in its type's colour.
+   * Renders a note: its type's symbol, then the message in its type's color.
    *
    * @param string $message
    *   The message. A newline starts another line, and SGR styling is kept.

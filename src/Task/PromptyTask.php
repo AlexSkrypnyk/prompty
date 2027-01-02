@@ -300,8 +300,8 @@ class PromptyTask {
     $output = $this->runtime->settings->current()->output;
 
     // Without redraw, the label is printed after the action, so it shows the
-    // final symbol. An enclosing stream shows each line as it arrives, so the
-    // label is printed first there. Plain mode has no symbols to wait for.
+    // final symbol. An enclosing stream shows each line as it arrives and plain
+    // mode has no symbols, so both print the label first.
     $is_label_held = !$is_live && !$this->tasks->streams->isCapturing() && !$this->runtime->settings->current()->isPlain;
     $rows = match (TRUE) {
       $is_live => $this->runtime->output->printLines($this->frame(0)),

@@ -93,7 +93,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
     PromptyStepContext $context,
     string $label,
     array $options = [],
-    array $default = [],
+    #[\SensitiveParameter] array $default = [],
     array $hints = [],
     array $disabled = [],
     ?int $scroll = NULL,
@@ -101,7 +101,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
     string|\Closure $order = 'options',
     ?int $min = NULL,
     ?int $max = NULL,
-    mixed ...$shared,
+    #[\SensitiveParameter] mixed ...$shared,
   ) {
     /** @var PromptySharedArguments $shared */
     parent::__construct($runtime, $context, $label, ...$shared);
@@ -117,9 +117,10 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
 
     $this->setOptions($options, $hints, $filter);
     $this->setDisabled($disabled);
-    $default = $context->previous($default, fn(mixed $answer): bool => is_array($answer) && array_is_list($answer) && $answer === array_values(array_filter($answer, $this->isEnabledKey(...))));
     $this->defaultKeys = $this->assertOptionKeys('Default', $default);
-    $this->selection = $this->defaultKeys;
+    /** @var list<string> $selection */
+    $selection = $context->previous($this->defaultKeys, fn(mixed $answer): bool => is_array($answer) && array_is_list($answer) && $answer === array_values(array_filter($answer, $this->isEnabledKey(...))));
+    $this->selection = $selection;
     $given_keys = $given === NULL ? NULL : $this->assertOptionKeys('Discovered', $given);
     $this->scroll = $this->resolveScroll($scroll);
     $this->assertOrder($order);
@@ -131,7 +132,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
     // A window that opened at the top could hide every pre-checked option, so
     // it opens on the first one. A list drawn in full keeps focus at the top.
     $is_windowed = $this->visibleCount() < count($this->options);
-    $this->focusOption($is_windowed && $this->defaultKeys !== [] ? $this->inOptionOrder($this->defaultKeys)[0] : $this->enabledKeys()[0]);
+    $this->focusOption($is_windowed && $selection !== [] ? $this->inOptionOrder($selection)[0] : $this->enabledKeys()[0]);
     $this->given = $given_keys === NULL ? NULL : $this->ordered($given_keys);
   }
 
@@ -198,7 +199,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    *   When the transform returns anything other than a list of strings.
    */
   #[\Override]
-  protected function transformed(mixed $input): array {
+  protected function transformed(#[\SensitiveParameter] mixed $input): array {
     $answer = $this->runTransform($input);
 
     if (!is_array($answer) || !array_is_list($answer)) {
@@ -225,7 +226,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    *   The answer.
    */
   #[\Override]
-  protected function display(mixed $answer): string {
+  protected function display(#[\SensitiveParameter] mixed $answer): string {
     return $answer === [] ? $this->style->label('none') : implode(', ', array_map($this->optionDisplay(...), $answer));
   }
 
@@ -426,7 +427,7 @@ class PromptyMultiselectControl extends PromptyOptionsControl {
    * @throws \InvalidArgumentException
    *   When any entry is not a key of the options.
    */
-  protected function assertOptionKeys(string $parameter, mixed $value): array {
+  protected function assertOptionKeys(string $parameter, #[\SensitiveParameter] mixed $value): array {
     $entries = is_array($value) ? $value : [$value];
     $selected = [];
 

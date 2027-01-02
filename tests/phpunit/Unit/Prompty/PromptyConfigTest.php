@@ -99,6 +99,11 @@ final class PromptyConfigTest extends PromptyTestCase {
     yield 'LANG without UTF' => [['LANG' => 'C', 'LC_ALL' => NULL, 'LC_CTYPE' => NULL], 'unicode', FALSE];
     yield 'LC_ALL with UTF-8' => [['LANG' => NULL, 'LC_ALL' => 'en_US.UTF-8', 'LC_CTYPE' => NULL], 'unicode', TRUE];
     yield 'LC_CTYPE with UTF-8' => [['LANG' => NULL, 'LC_ALL' => NULL, 'LC_CTYPE' => 'en_US.UTF-8'], 'unicode', TRUE];
+    yield 'LC_ALL wins over LC_CTYPE and LANG' => [['LANG' => 'en_US.UTF-8', 'LC_ALL' => 'C', 'LC_CTYPE' => 'en_US.UTF-8'], 'unicode', FALSE];
+    yield 'LC_ALL with UTF-8 wins over LC_CTYPE and LANG' => [['LANG' => 'C', 'LC_ALL' => 'en_US.UTF-8', 'LC_CTYPE' => 'C'], 'unicode', TRUE];
+    yield 'LC_CTYPE wins over LANG' => [['LANG' => 'en_US.UTF-8', 'LC_ALL' => NULL, 'LC_CTYPE' => 'C'], 'unicode', FALSE];
+    yield 'LC_CTYPE with UTF-8 wins over LANG' => [['LANG' => 'C', 'LC_ALL' => NULL, 'LC_CTYPE' => 'en_US.UTF-8'], 'unicode', TRUE];
+    yield 'empty LC_ALL is skipped' => [['LANG' => 'en_US.UTF-8', 'LC_ALL' => '', 'LC_CTYPE' => NULL], 'unicode', TRUE];
     yield 'NO_COLOR set' => [['NO_COLOR' => '1', 'TERM' => NULL], 'ansi', FALSE];
     yield 'NO_COLOR and TERM unset' => [['NO_COLOR' => NULL, 'TERM' => NULL], 'ansi', TRUE];
     yield 'TERM dumb' => [['NO_COLOR' => NULL, 'TERM' => 'dumb'], 'ansi', FALSE];

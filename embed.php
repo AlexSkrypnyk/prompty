@@ -481,10 +481,8 @@ function embed_compact_members(array $tokens, array $internal): array {
     $token_type = $tokens[$i][0];
 
     if (in_array($token_type, EMBED_DECLARATION_TOKENS, TRUE)) {
-      $previous = find_significant_token($tokens, $i - 1, -1);
-
       // A constant can hold Prompty::class, which declares nothing.
-      if ($previous === NULL || !is_array($tokens[$previous]) || $tokens[$previous][0] !== T_DOUBLE_COLON) {
+      if (!embed_compact_is_class_name($tokens, $i)) {
         $class = strtolower(embed_name_after($tokens, $i));
         $is_internal = in_array($class, $internal, TRUE);
       }
@@ -2120,7 +2118,6 @@ function embed_payload(string $source, bool $is_compact): string {
     break;
   }
 
-  // Build minified output: strip preamble and comments, keep class header.
   $output = '';
   $is_skipping_preamble = TRUE;
 
@@ -2182,40 +2179,7 @@ function embed_payload(string $source, bool $is_compact): string {
   $lines = explode("\n", $output);
   $lines = array_map(rtrim(...), $lines);
 
-  $collapsed = array_values(array_filter($lines, fn(string $line): bool => $line !== ''));
-
-  // Collapse multi-line property array declarations to single lines.
-  $result_lines = [];
-  $i = 0;
-  $line_count = count($collapsed);
-
-  while ($i < $line_count) {
-    $line = $collapsed[$i];
-
-    if (preg_match('/^\s*(protected|public|private)\s+array\s+\$\w+\s*=\s*\[$/', $line)) {
-      $depth = 1;
-      $parts = [rtrim($line)];
-      $i++;
-
-      while ($i < $line_count && $depth > 0) {
-        $inner = trim($collapsed[$i]);
-        // Count only structural brackets (not those inside strings).
-        $stripped = preg_replace('/"[^"]*"|\'[^\']*\'/', '', $inner) ?? $inner;
-        $depth += substr_count($stripped, '[') - substr_count($stripped, ']');
-        $parts[] = $inner;
-        $i++;
-      }
-
-      $result_lines[] = implode(' ', $parts);
-
-      continue;
-    }
-
-    $result_lines[] = $line;
-    $i++;
-  }
-
-  // Join entire class body into a single line (after the header docblock).
+  $result_lines = array_values(array_filter($lines, fn(string $line): bool => $line !== ''));
   $class_start = NULL;
 
   foreach ($result_lines as $idx => $result_line) {
@@ -3009,6 +2973,10 @@ for ($arg_i = 1; $arg_i < $argc; $arg_i++) {
       $sums_path = $argv[$arg_i];
     }
   }
+  elseif (str_starts_with($argv[$arg_i], '-')) {
+    fwrite(STDERR, sprintf('Error: Unknown option %s.%s', $argv[$arg_i], PHP_EOL));
+    exit(1);
+  }
   else {
     $positional[] = $argv[$arg_i];
   }
@@ -3270,8 +3238,8 @@ $attributes = [
   'embedder' => $embedder_hash,
 ];
 
-// Written before the target is read, so the payload can be inspected even
-// when embedding fails.
+// Written before the target script, so the payload can be inspected even when
+// embedding fails.
 $payload_file = NULL;
 
 if (!$is_payload_file_skipped) {
@@ -3340,12 +3308,8 @@ if (!getenv('SHOULD_PROCEED')) {
 }
 KILLSWITCH;
 
-  if (str_contains((string) $result, '// phpcs:enable')) {
-    $result = preg_replace('/(\/\/ phpcs:enable\n)/', '$1' . $killswitch, (string) $result, 1);
-  }
-  else {
-    $result = preg_replace('/(\/\/ ' . preg_quote(EMBED_MARKER_END, '/') . '[^\n]*\n)/', '$1' . $killswitch, (string) $result, 1);
-  }
+  $end_pattern = '/^(\/\/ ' . preg_quote(EMBED_MARKER_END, '/') . '[^\n]*(?:\n|\z)(?:\/\/ phpcs:enable[^\n]*(?:\n|\z))?)/m';
+  $result = preg_replace($end_pattern, '$1' . $killswitch . "\n", (string) $result, 1);
 }
 
 // The marker hash is only valid if no later rewrite of the file touched the

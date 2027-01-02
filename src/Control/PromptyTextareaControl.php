@@ -22,7 +22,12 @@ class PromptyTextareaControl extends PromptyControl {
   /**
    * The key that submits the answer.
    */
-  protected const SUBMIT_KEY = 'ctrl-d';
+  protected const string SUBMIT_KEY = 'ctrl-d';
+
+  /**
+   * The line that ends the text in plain mode.
+   */
+  protected const string LAST_LINE = '.';
 
   /**
    * The text typed so far.
@@ -38,11 +43,6 @@ class PromptyTextareaControl extends PromptyControl {
    * The index of the first row drawn.
    */
   protected int $first = 0;
-
-  /**
-   * The line that ends the text in plain mode.
-   */
-  protected const string LAST_LINE = '.';
 
   /**
    * Constructs a textarea control.
@@ -65,7 +65,7 @@ class PromptyTextareaControl extends PromptyControl {
    *   The arguments after the label that PromptyControl takes, by name.
    *
    * @throws \InvalidArgumentException
-   *   When $rows is below 1.
+   *   When $rows is below 1, or the discovered value has no text.
    */
   public function __construct(
     PromptyRuntime $runtime,
@@ -93,9 +93,7 @@ class PromptyTextareaControl extends PromptyControl {
     $this->buffer = new PromptyTextareaBuffer($this->text, $this->style, $default, $this->text->printable($placeholder), !$context->hasPrevious(is_string(...)));
 
     if ($this->discovered !== NULL) {
-      /** @var int|float|string|bool $discovered */
-      $discovered = $this->discovered;
-      $given = $this->text->printableLines((string) $discovered);
+      $given = $this->text->printableLines($this->discoveredText());
       $this->given = trim($given) === '' ? $default : $given;
     }
   }

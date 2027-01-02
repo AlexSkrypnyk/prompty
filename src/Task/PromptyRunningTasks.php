@@ -115,7 +115,7 @@ class PromptyRunningTasks {
   }
 
   /**
-   * Forgets the last target given to pushCursor().
+   * Removes the last target given to pushCursor().
    */
   public function popCursor(): void {
     array_pop($this->hiddenCursors);

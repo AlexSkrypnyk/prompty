@@ -94,8 +94,8 @@ class PromptyStepContext {
   /**
    * Returns the label to draw.
    *
-   * An override has to call this one, which is what keeps the escape sequences
-   * of the caller out of the label. It adds the number of the step after it.
+   * An override has to call this method, because it removes the escape
+   * sequences from the label. The override adds the number of the step.
    *
    * @param string $label
    *   The label as the caller gave it.
