@@ -998,8 +998,8 @@ final class PromptyFlow {
    *   Read input (TRUE), or answer every step without reading it (FALSE).
    *   'auto' reads input only when STDIN is a terminal.
    * @param int|null $scroll
-   *   Options a select or multiselect, or suggestions a suggest, draws at
-   *   once. 0 draws every one.
+   *   Options a select or multiselect, or suggestions a suggest or path, draws
+   *   at once. 0 draws every one, or 10 in a path.
    * @param int|null $width
    *   Terminal columns that rendered lines wrap to. 0 detects the width.
    * @param bool|null $legend
