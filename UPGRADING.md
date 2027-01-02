@@ -58,7 +58,7 @@ Prompty::text('Dish name', default: 'pear tart', help: 'Name 1 dish.');
 
 ## Check instructions about pasting
 
-In 2.x, pasted text stays in the input as 1 line, and your user presses <kbd>Enter</kbd> to submit it. In 1.x, each pasted newline submitted an answer. If your instructions tell people to paste several answers at once, change them to paste 1 answer at a time. [Text](docs/widgets.md#text) describes how each widget and terminal handles a paste.
+In 2.x, pasted text stays in the input as 1 line in a terminal that supports bracketed paste, as most do, and your user presses <kbd>Enter</kbd> to submit it. In 1.x, and in a terminal without bracketed paste, each pasted newline submits an answer. If your instructions tell people to paste several answers at once, change them to paste 1 answer at a time. [Text](docs/widgets.md#text) describes how each widget and terminal handles a paste.
 
 ## Check widgets that a step calls
 
