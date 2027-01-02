@@ -23,7 +23,7 @@ $results = Prompty::flow()
   ->run(intro: 'Compose an order', outro: 'Order sent!');
 ```
 
-The chain has a method for each widget: `->text()`, `->password()`, `->number()`, `->select()`, `->multiselect()`, `->suggest()`, `->path()`, `->confirm()`, `->pause()`, `->task()` and `->progress()`. `->note()` and `->section()` add a [note](output.md#notes) and a [heading](#section-headings), and take no key. Each key can appear once in the flow, so a reused key throws an `InvalidArgumentException` where you add it.
+The chain has a method for each widget: `->text()`, `->textarea()`, `->password()`, `->number()`, `->select()`, `->multiselect()`, `->suggest()`, `->path()`, `->confirm()`, `->pause()`, `->task()` and `->progress()`. `->note()` and `->section()` add a [note](output.md#notes) and a [heading](#section-headings), and take no key. Each key can appear once in the flow, so a reused key throws an `InvalidArgumentException` where you add it.
 
 A script can mix standalone widgets and flows:
 
@@ -226,7 +226,7 @@ class DessertStep implements PromptyStepInterface {
   public function arguments(array $results): array {
     return [
       'label' => 'Dessert after the ' . $results['dish'],
-      'options' => ['tart' => 'Tart', 'compote' => 'Compote'],
+      'options' => ['tart' => 'Pear Tart', 'compote' => 'Plum Compote'],
     ];
   }
 
@@ -245,7 +245,7 @@ $results = Prompty::flow()
   ->select('course', 'Course', options: ['main' => 'Main', 'dessert' => 'Dessert'])
   ->add(new DessertStep())
     ->children()
-      ->confirm('cream', 'Cream on the side?')
+      ->confirm('sauce', 'Sauce on the side?')
     ->end()
   ->run();
 ```

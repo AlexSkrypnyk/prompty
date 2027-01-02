@@ -133,7 +133,7 @@ echo "\n--- Text: whitespace is an empty answer too ---\n";
 show_text(Prompty::text('Dish name', default: 'pear tart', discovered: '   '));
 
 echo "\n--- Text: a placeholder stays out of the answer ---\n";
-show_text(Prompty::text('Dish name', placeholder: 'e.g. pear tart', discovered: ''));
+show_text(Prompty::text('Dish name', placeholder: 'pear tart', discovered: ''));
 
 echo "\n--- Text: an answer is trimmed ---\n";
 show_text(Prompty::text('Dish name', default: 'pear tart', discovered: '  onion soup  '));

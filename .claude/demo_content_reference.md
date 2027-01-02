@@ -409,6 +409,15 @@ Messages a `validate` callback returns in demos and documentation snippets:
 - Extras rejects `olives` when the course is `dessert`: `Olives are not served with dessert.`
 - Send order? rejects yes when no seats were picked: `Pick a seat before sending the order.`
 
+### Step keys and rejected values
+
+Content for the demos of step keys and of answers that Prompty rejects:
+
+- `Side dish` (text, key `side.dish`), `Dessert` (text, key `dish`), `Written as` (text, key `dishName`, placeholder `on the ticket`) and `Second course` (select, key `course2`).
+- `Add dessert?` (confirm, key `course`).
+- Option keys that no option has: `pudding` for Course and `pickles` for Extras.
+- The flow of `05-flows-step-keys.php`: intro `Keys that can be exported`, outro `Order noted.` and cancelled `Cancelled.`
+
 ## Nested flow shape
 
 `05-flows-nested.php` asks Course, Extras and Drinks in turn. Course branches one way per option; Extras and Drinks reveal a child per selected option:
@@ -434,7 +443,7 @@ Drinks (Tea, Coffee, Juice)
 
 These are conventions, not vocabulary, and they hold in every demo:
 
-- Booleans render as `yes` and `no`, never `true`/`false`.
+- Booleans render as `yes` and `no`, never `true`/`false`. The exception is a `Result:` line that prints what a task or any widget returned, whatever its type. It uses `var_export()`.
 - The flow summary heading is `Collected answers:`.
 - A cancelled or unanswered value renders as `cancelled`. A flow step skipped by its condition answers `NULL` and renders as `skipped` in the `Collected answers:` summary.
 - Every flow supplies a `cancelled:` message. The wording stays specific to its demo (`Order cancelled.`, `Kitchen order cancelled.`) rather than being flattened to one string.

@@ -2,7 +2,7 @@
 
 /**
  * @file
- * Playground - text and textarea widgets that open in your own editor.
+ * Playground - text and textarea widgets that open in an external editor.
  *
  * Set VISUAL or EDITOR, then press Ctrl+G in a widget.
  */

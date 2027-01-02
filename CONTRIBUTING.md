@@ -41,7 +41,7 @@ The project's commands run through Composer:
 
 - **PHPCS** - the Drupal standard plus DrevOps rules, with `strict_types` required in every file. Config in [`phpcs.xml`](phpcs.xml).
 - **PHPStan** - level 9. Config in [`phpstan.neon`](phpstan.neon).
-- **Rector** - PHP 8.3 modernization plus the dead-code, code-quality, coding-style, type-declaration, naming, instanceof, early-return and PHPUnit code-quality sets. Linting runs it in dry-run mode. Config in [`rector.php`](rector.php).
+- **Rector** - PHP 8.3 modernization plus the dead-code, code-quality, coding-style, type-declaration and PHPUnit code-quality sets. Linting runs it in dry-run mode. Config in [`rector.php`](rector.php).
 - **Embedded demos check** - embeds a demo with each edition and fails if the copy prints anything different from the original. See [The embedded demos](#the-embedded-demos).
 
 CI fails when coverage drops below a threshold: 80% by default, or the value of the `CI_CODE_COVERAGE_THRESHOLD` repository variable. New code needs tests.
@@ -243,7 +243,7 @@ To try 1 bundle, pass its path to `09-bundles-questions.php`. The output shows w
 php playground/09-bundles-questions.php dist/Prompty.slim.min.php
 ```
 
-Every demo except the `09-bundles` pair accepts `--no-unicode` and `--no-ansi` to force a display mode:
+Every demo except `07-display-plain.php` and the `09-bundles` pair accepts `--no-unicode` and `--no-ansi` to force a display mode:
 
 ```bash
 php playground/05-flows.php --no-unicode --no-ansi
@@ -332,7 +332,7 @@ To submit a change, open a pull request against `main`. A security fix for 1.x g
 - `composer test` passes, and coverage stays at or above the threshold in [Code quality](#code-quality).
 - New behavior and every bug fix come with a test.
 
-The `default-branch` ruleset requires every **PHP** test job in [`test-php.yml`](.github/workflows/test-php.yml), plus the **Lint, ubuntu-latest** and **Check embed release, ubuntu-latest** checks. **Test editions and modules, ubuntu-latest** runs `composer test-builds` in the same workflow. It also requires the **Audit** and **Security** checks from [`audit.yml`](.github/workflows/audit.yml). **Security** runs CodeQL on the workflows and Semgrep on the PHP code, and a new high or critical alert from either blocks the merge. **Audit** runs OpenSSF Scorecard on pushes to `main` and every week, and skips pull requests.
+The `default-branch` ruleset requires every **PHP** test job in [`test-php.yml`](.github/workflows/test-php.yml), plus the **Lint, ubuntu-latest**, **Check embed release, ubuntu-latest** and **Test editions and modules, ubuntu-latest** checks. The last one runs `composer test-builds`. The ruleset also requires the 2 Codecov checks, and the **Audit** and **Security** checks from [`audit.yml`](.github/workflows/audit.yml). **Security** runs CodeQL on the workflows and Semgrep on the PHP code, and a new high or critical alert from either blocks the merge. **Audit** runs OpenSSF Scorecard on pushes to `main` and every week, and skips pull requests.
 
 ## Releases
 

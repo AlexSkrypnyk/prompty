@@ -72,7 +72,7 @@ public function testMyScript(): void {
 
 Both helpers return an array whose `output` key holds the output with ANSI codes stripped. `promptyRun()` adds a `result` key with the callback's return value.
 
-Under both helpers, widgets draw ASCII symbols and wrap lines at 80 columns, so the output doesn't depend on the terminal that runs the tests. To change either in `promptyRun()`, pass a configuration array such as `['unicode' => TRUE, 'width' => 120]` as its third argument.
+Under both helpers, widgets draw ASCII symbols and wrap lines at 80 columns, so the output doesn't depend on the terminal that runs the tests. To change either in `promptyRun()`, pass a configuration array such as `['unicode' => TRUE, 'width' => 120]` as its third argument. A map in that array, such as `labels`, replaces the whole default map, so include every key the widget draws.
 
 A widget that reads past the last keystroke cancels, so with too few keystrokes the flow returns `null`.
 
@@ -120,7 +120,7 @@ public function testRejectsSingleWord(): void {
 
 The first rejected answer throws `AlexSkrypnyk\Prompty\PromptyValidationException`, which `PromptyTestTrait.php` defines. Its `label`, `value` and `reason` properties hold the widget label, the rejected answer and the callback's message. Its message reads `Value "pear" for "Dish name" is not valid.`, followed by the callback's message. For a [`password`](widgets.md#password), `value` and the message hold the mask instead of the answer. For a [`number`](widgets.md#number) input that is empty or outside the limits, `value` holds the typed text, and `reason` holds the message of the widget.
 
-A rejected `discovered:` value or [non-interactive](answers.md#non-interactive-mode) default throws the same class. Without `promptyThrowOnInvalid()`, those rejections throw an `InvalidArgumentException`, the parent of this class.
+A `discovered:` value or [non-interactive](answers.md#non-interactive-mode) default throws the same class when `required`, `validate` or the `min` and `max` of a `multiselect` reject it. Without `promptyThrowOnInvalid()`, those rejections throw an `InvalidArgumentException`, the parent of this class. A value the widget can't accept, such as an unknown option key or a number outside the limits, always throws a plain `InvalidArgumentException`.
 
 The setting lasts across `promptyRun()` calls until `promptyTearDown()` resets it. To switch it off sooner, call `promptyThrowOnInvalid(FALSE)`.
 

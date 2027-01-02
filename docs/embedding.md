@@ -52,9 +52,9 @@ After embedding, `embed.php` prints the embedded modules and the size of each fi
 ```text
 Sizes:
   Target script before    1,749 bytes      50 lines  my-script.php
-  Prompty source        307,551 bytes  10,261 lines  /path/to/Prompty.php
-  Prompty embeddable    124,954 bytes      23 lines  Prompty.min.payload (40.6% of the source)
-  Target script after   126,780 bytes      69 lines  my-script.php (+125,031 bytes)
+  Prompty source        451,681 bytes  14,819 lines  /path/to/Prompty.php
+  Prompty embeddable    189,882 bytes      23 lines  Prompty.min.payload (42.0% of the source)
+  Target script after   191,738 bytes      69 lines  my-script.php (+189,989 bytes)
 ```
 
 [`playground/05-flows-embed.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/playground/05-flows-embed.php) is a demo the embedder is tested against, and [`CONTRIBUTING.md`](../CONTRIBUTING.md#the-embedded-demos) shows how to build and compare its embedded copy.
@@ -65,8 +65,8 @@ Prompty is made of modules, and a first embed takes all of them. To make the emb
 
 | Edition  | Modules                                                                 | Size    | With `--compact` |
 |----------|-------------------------------------------------------------------------|---------|------------------|
-| `full`   | Every module                                                            | 188 KB  | 128 KB           |
-| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 128 KB  | 88 KB            |
+| `full`   | Every module                                                            | 190 KB  | 130 KB           |
+| `slim`   | `base`, `input`, `text`, `select`, `multiselect`, `confirm`, `flow`     | 130 KB  | 89 KB            |
 | `output` | `base`, `tasks`, `table-box`                                            | 71 KB   | 48 KB            |
 
 For example, [`starter.php`](https://github.com/AlexSkrypnyk/prompty/blob/main/starter.php) runs on `slim`:

@@ -49,7 +49,7 @@ The following table lists every option:
 | `spacing`         | `array<string, string>` | Indentation strings.                                                          |
 | `output`          | `resource\|callable`    | Where Prompty writes: a writable stream or a callable. Default `echo`.        |
 
-A build can [leave out modules](embedding.md#modules). It still accepts the options of the modules it leaves out, and they have no effect: `legend` and `timeout` without the `input` module, `back_key` without `flow` and `scroll` without `select`.
+A build can [leave out modules](embedding.md#modules). It still accepts the options of the modules it leaves out, and they have no effect: `legend` and `timeout` without the `input` module, `back_key` and `env_prefix` without `flow`, `truthy` and `falsy` without `confirm` and `scroll` without `select`.
 
 The following links explain some options in full: [`interactive`](answers.md#non-interactive-mode), [`scroll`](display.md#long-option-lists), [`width`](display.md#long-lines), [`legend`](display.md#key-legend), [`back_key`](flows.md#step-back-to-an-earlier-step), [`timeout`](answers.md#answer-after-a-timeout), [`plain`](plain-mode.md) and [`output`](#output-target).
 
@@ -64,7 +64,7 @@ The map-valued options take these keys:
 
 ### Unknown keys are rejected
 
-The map-valued options accept only the keys in the preceding list. `Prompty::config()` returns the same keys. An unknown key throws an `InvalidArgumentException` that lists the valid keys, so a misspelling fails at the call:
+The map-valued options accept only the keys in the preceding list. `Prompty::config()` returns the same keys, plus `symbols`, the set of symbols in use. An unknown key throws an `InvalidArgumentException` that lists the valid keys, so a misspelling fails at the call:
 
 ```text
 Configuration key "bogus" for "labels" is not valid. Available keys: yes, no, cancelled, none, separator, more, no_matches, required, limit_min, limit_max, limit_range, limit_exact, number, number_min, number_max, number_range, timeout, done, failed, line, lines, step_total, legend_move, legend_toggle, legend_change, legend_enter, legend_newline, legend_submit, legend_editor, legend_space, legend_all, legend_invert, legend_type, legend_complete, legend_yes_no, legend_any_key, legend_continue, legend_back, plain_text, plain_textarea, plain_password, plain_password_shown, plain_select, plain_multiselect, plain_suggestions, plain_confirm, plain_pause, plain_disabled, plain_cancel, plain_cancel_hint, plain_back, plain_back_hint, plain_no_back, plain_info, plain_success, plain_warning, plain_error.
