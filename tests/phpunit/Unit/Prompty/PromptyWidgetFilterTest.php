@@ -85,6 +85,27 @@ final class PromptyWidgetFilterTest extends PromptyTestCase {
     return explode("\n", rtrim($frames[count($frames) - $from_end], "\n"));
   }
 
+  /**
+   * Tests that a text too long for a pattern raises no warning.
+   */
+  public function testLongTextRaisesNoWarning(): void {
+    $label = str_repeat('Pear tart ', 7000);
+    set_error_handler(static function (int $severity, string $message): never {
+      throw new \ErrorException($message, 0, $severity);
+    });
+
+    try {
+      $this->createAndSetInstance();
+      $control = self::createControl([], 'select', 'Dish', options: ['tart' => 'Pear Tart'], filter: TRUE);
+      $matches = $this->callProtected($control, 'matching', ['Plum compote', $label . 'and cream'], strtoupper($label));
+    }
+    finally {
+      restore_error_handler();
+    }
+
+    $this->assertSame([1 => $label . 'and cream'], $matches);
+  }
+
   #[DataProvider('dataProviderSelectAnswer')]
   public function testSelectAnswer(string $keystrokes, array $args, string $expected): void {
     $r = $this->runFilter('select', $keystrokes . self::KEY_ENTER, $args);

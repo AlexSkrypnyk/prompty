@@ -17,12 +17,12 @@ class PromptyText {
    * Covers the East Asian wide and fullwidth ranges, emoji presentation
    * characters and the emoji variation selector.
    */
-  protected const string WIDE_PATTERN = '/[\x{1100}-\x{115F}\x{231A}\x{231B}\x{2329}\x{232A}\x{23E9}-\x{23EC}\x{23F0}\x{23F3}\x{25FD}\x{25FE}\x{2614}\x{2615}'
-    . '\x{2648}-\x{2653}\x{267F}\x{2693}\x{26A1}\x{26AA}\x{26AB}\x{26BD}\x{26BE}\x{26C4}\x{26C5}\x{26CE}\x{26D4}\x{26EA}\x{26F2}\x{26F3}\x{26F5}'
+  protected const string WIDE_PATTERN = '/[\x{1100}-\x{115F}\x{231A}\x{231B}\x{2329}\x{232A}\x{23E9}-\x{23EC}\x{23F0}\x{23F3}\x{25FD}\x{25FE}\x{2614}\x{2615}\x{2630}-\x{2637}'
+    . '\x{2648}-\x{2653}\x{267F}\x{268A}-\x{268F}\x{2693}\x{26A1}\x{26AA}\x{26AB}\x{26BD}\x{26BE}\x{26C4}\x{26C5}\x{26CE}\x{26D4}\x{26EA}\x{26F2}\x{26F3}\x{26F5}'
     . '\x{26FA}\x{26FD}\x{2705}\x{270A}\x{270B}\x{2728}\x{274C}\x{274E}\x{2753}-\x{2755}\x{2757}\x{2795}-\x{2797}\x{27B0}\x{27BF}\x{2B1B}\x{2B1C}'
-    . '\x{2B50}\x{2B55}\x{2E80}-\x{303E}\x{3041}-\x{33FF}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}\x{A000}-\x{A4CF}\x{A960}-\x{A97F}\x{AC00}-\x{D7A3}'
-    . '\x{F900}-\x{FAFF}\x{FE0F}\x{FE10}-\x{FE19}\x{FE30}-\x{FE6F}\x{FF00}-\x{FF60}\x{FFE0}-\x{FFE6}\x{1F004}\x{1F0CF}\x{1F18E}\x{1F191}-\x{1F19A}'
-    . '\x{1F1E6}-\x{1F1FF}\x{1F200}-\x{1F251}\x{1F300}-\x{1F64F}\x{1F680}-\x{1F6FF}\x{1F7E0}-\x{1F7EB}\x{1F90C}-\x{1F9FF}\x{1FA70}-\x{1FAFF}'
+    . '\x{2B50}\x{2B55}\x{2E80}-\x{303E}\x{3041}-\x{33FF}\x{3400}-\x{A4CF}\x{A960}-\x{A97F}\x{AC00}-\x{D7A3}'
+    . '\x{F900}-\x{FAFF}\x{FE0F}\x{FE10}-\x{FE19}\x{FE30}-\x{FE6F}\x{FF00}-\x{FF60}\x{FFE0}-\x{FFE6}\x{16FE0}-\x{18DFF}\x{1AFF0}-\x{1B2FF}\x{1D300}-\x{1D376}\x{1F004}\x{1F0CF}\x{1F18E}\x{1F191}-\x{1F19A}'
+    . '\x{1F1E6}-\x{1F1FF}\x{1F200}-\x{1F251}\x{1F300}-\x{1F64F}\x{1F680}-\x{1F6FF}\x{1F7E0}-\x{1F7EB}\x{1F7F0}\x{1F90C}-\x{1F9FF}\x{1FA70}-\x{1FAFF}'
     . '\x{20000}-\x{3FFFD}]/u';
 
   /**
@@ -42,12 +42,37 @@ class PromptyText {
   protected const string ESCAPE_PATTERN = '/\033(?:\[[0-?]*[ -\/]*[@-~]|[\]PX^_][^\007\033]*(?:\007|\033\\\\)?)/';
 
   /**
+   * A character drawn in a column of its own.
+   *
+   * Leaves out non-spacing marks and the format characters that a terminal
+   * doesn't draw. Terminals draw the soft hyphen and the Arabic number signs.
+   */
+  protected const string NARROW_PATTERN = '/[^\p{Mn}\p{Me}\p{Cf}]|[\x{AD}\x{600}-\x{605}\x{6DD}\x{70F}\x{890}\x{891}\x{8E2}\x{110BD}\x{110CD}]/u';
+
+  /**
+   * The bytes of 1 well-formed UTF-8 sequence, for a pattern without /u.
+   */
+  protected const string SEQUENCE = '[\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2}';
+
+  /**
+   * Characters that change the order in which a terminal draws a row.
+   *
+   * Matches the bytes of U+202A-U+202E and U+2066-U+2069.
+   */
+  protected const string BIDI_PATTERN = '/\xE2(?:\x80[\xAA-\xAE]|\x81[\xA6-\xA9])/';
+
+  /**
+   * Bytes of open color sequences that each further row of a wrap repeats.
+   */
+  protected const int MAX_ACTIVE = 1024;
+
+  /**
    * A well-formed UTF-8 sequence, captured, or a single byte 0x80-0x9F.
    *
    * Replacing each match with its capture keeps every sequence and removes
    * each byte 0x80-0x9F that no sequence holds.
    */
-  protected const string LONE_C1_PATTERN = '/([\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2})|[\x80-\x9F]/';
+  protected const string LONE_C1_PATTERN = '/(' . self::SEQUENCE . ')|[\x80-\x9F]/';
 
   /**
    * The configuration in force.
@@ -76,8 +101,9 @@ class PromptyText {
    * Neutralizes control characters that would break a rendered line.
    *
    * A newline or tab becomes a space, so text stays on the line the tree drew
-   * for it. Escape sequences and the remaining control characters are removed,
-   * since a terminal acts on them rather than showing them.
+   * for it. Escape sequences, the remaining control characters and the ones
+   * that reorder a row are removed, since a terminal acts on them rather than
+   * showing them.
    *
    * @param string $text
    *   Text supplied by the caller or discovered from the environment.
@@ -88,8 +114,24 @@ class PromptyText {
   public function printable(string $text): string {
     $text = $this->stripAnsi($text);
     $text = preg_replace('/[\t\n\x0b\x0c\r]+/', ' ', $text) ?? $text;
-    $text = preg_replace('/[\x00-\x1f\x7f]/', '', $text) ?? $text;
+    $text = $this->withoutC1(preg_replace('/[\x00-\x1f\x7f]/', '', $text) ?? $text);
 
+    // In text that is not valid UTF-8, a removal can join the bytes around it
+    // into another match, so a space takes its place.
+    return preg_replace(static::BIDI_PATTERN, preg_match('//u', $text) === 1 ? '' : ' ', $text) ?? $text;
+  }
+
+  /**
+   * Removes every C1 control character.
+   *
+   * @param string $text
+   *   The text.
+   *
+   * @return string
+   *   The text without C1 pairs, and without single bytes 0x80-0x9F when it is
+   *   not valid UTF-8.
+   */
+  protected function withoutC1(string $text): string {
     // C1 controls are 0xC2 followed by 0x80-0x9F. 0xC2 is never a
     // continuation byte, so the pair is matched by byte and text that is not
     // valid UTF-8 is filtered too.
@@ -152,6 +194,43 @@ class PromptyText {
   }
 
   /**
+   * Removes everything that can start an escape sequence.
+   *
+   * @param string $text
+   *   Text that may hold escape sequences.
+   *
+   * @return string
+   *   The text without escape sequences, and without the escape bytes and C1
+   *   controls that are left. Other control characters stay.
+   */
+  public function strip(string $text): string {
+    // A removal can join the text around it into a new sequence.
+    return $this->withoutC1(str_replace("\033", '', $this->stripAnsi($text)));
+  }
+
+  /**
+   * Returns the start of a long text, cut between characters.
+   *
+   * @param string $text
+   *   Text that may hold escape sequences.
+   * @param int $bytes
+   *   The most bytes to return. At least 128.
+   *
+   * @return string
+   *   The whole text when it fits. Otherwise its start, without an escape
+   *   sequence that begins within 64 bytes of the cut.
+   *
+   * @prompty-module tasks
+   */
+  public function head(string $text, int $bytes): string {
+    if (strlen($text) <= $bytes) {
+      return $text;
+    }
+
+    return preg_replace('/(?:\033[^\033]{0,63}|[\xC0-\xFF][\x80-\xBF]{0,3})$/D', '', substr($text, 0, $bytes)) ?? '';
+  }
+
+  /**
    * Measures the columns a terminal uses to draw text.
    *
    * @param string $text
@@ -159,7 +238,7 @@ class PromptyText {
    *
    * @return int
    *   The width in columns. Escape sequences count as 0, a wide character
-   *   as 2. Text that is not valid UTF-8 counts 1 column per byte.
+   *   as 2. A byte that is not valid UTF-8 counts as 1.
    */
   public function displayWidth(string $text): int {
     return array_sum(array_map($this->clusterWidth(...), $this->clusters($this->stripAnsi($text))));
@@ -185,8 +264,7 @@ class PromptyText {
    *   Text without escape sequences.
    *
    * @return string
-   *   The first cluster, the first byte of text that is not valid UTF-8, or
-   *   '' for empty text.
+   *   The first cluster, or '' for empty text.
    *
    * @prompty-module input
    */
@@ -201,8 +279,7 @@ class PromptyText {
    *   Text without escape sequences.
    *
    * @return string
-   *   The last cluster, the last byte of text that is not valid UTF-8, or ''
-   *   for empty text.
+   *   The last cluster, or '' for empty text.
    *
    * @prompty-module input
    */
@@ -218,7 +295,8 @@ class PromptyText {
    * Content breaks at spaces, and the spaces at a break are dropped. A word
    * wider than a row breaks at the row's width. A style open at a break is
    * reset at the end of the row and reopened after the continuation gutter,
-   * so the gutter keeps its own style.
+   * so the gutter keeps its own style. Of a style longer than MAX_ACTIVE bytes,
+   * the last sequences are reopened.
    *
    * @param string $gutter
    *   The tree prefix drawn before the first row.
@@ -309,7 +387,7 @@ class PromptyText {
     $rows = [];
     $row = $gutter;
     $current = 0;
-    $active = '';
+    $active = [];
     $index = 0;
 
     foreach ($runs as $run) {
@@ -321,15 +399,20 @@ class PromptyText {
         }
 
         while ($target > $current) {
-          $rows[] = $active !== '' ? $row . $reset : $row;
-          $row = $continuation . $active;
+          $rows[] = $active !== [] ? $row . $reset : $row;
+          $row = $continuation . implode('', $active);
           $current++;
         }
 
         $row .= $unit['text'];
 
         if ($unit['kind'] === 'style') {
-          $active = $unit['text'] === $reset || preg_match('/^\033\[0*m$/', $unit['text']) === 1 ? '' : $active . $unit['text'];
+          $is_reset = $unit['text'] === $reset || preg_match('/^\033\[0*m$/', $unit['text']) === 1;
+          $active = $is_reset ? [] : [...$active, $unit['text']];
+
+          while (strlen(implode('', $active)) > static::MAX_ACTIVE) {
+            array_shift($active);
+          }
         }
       }
     }
@@ -393,11 +476,11 @@ class PromptyText {
    *   Text without escape sequences.
    *
    * @return list<string>
-   *   The clusters in order. Text that is not valid UTF-8 splits into bytes.
+   *   The clusters in order. A byte that is not valid UTF-8 is 1 cluster.
    */
   public function clusters(string $text): array {
     if (preg_match_all('/./su', $text, $matches) === FALSE) {
-      return str_split($text);
+      preg_match_all('/' . static::SEQUENCE . '|./s', $text, $matches);
     }
 
     $clusters = [];
@@ -423,16 +506,15 @@ class PromptyText {
    * Most terminals draw a spacing mark in a column of its own.
    *
    * @param string $cluster
-   *   A grapheme cluster, or a single byte of text that is not valid UTF-8.
+   *   A grapheme cluster, or a single byte that is not valid UTF-8.
    *
    * @return int
-   *   1 for each character that is not a non-spacing mark or a format
-   *   character. A cluster holding a wide character is 2, and 1 more for each
-   *   spacing mark.
+   *   1 for each character that NARROW_PATTERN matches. A cluster holding a
+   *   wide character is 2, and 1 more for each spacing mark.
    */
   public function clusterWidth(string $cluster): int {
     $is_wide = preg_match(static::WIDE_PATTERN, $cluster) === 1;
-    $columns = preg_match_all($is_wide ? '/\p{Mc}/u' : '/[^\p{Mn}\p{Me}\p{Cf}]/u', $cluster);
+    $columns = preg_match_all($is_wide ? '/\p{Mc}/u' : static::NARROW_PATTERN, $cluster);
 
     // The match fails for a byte that is not valid UTF-8.
     return $columns === FALSE ? 1 : $columns + ($is_wide ? 2 : 0);
@@ -459,6 +541,8 @@ class PromptyText {
     // sequence is 35 bytes, and a letter takes up to 3 spacing marks.
     return strlen($cluster) < 64
       && (preg_match('/^[\p{M}\x{200D}]$/u', $char) === 1 || preg_match(static::EMOJI_PATTERN, $cluster . $char) === 1)
+      // The width of a cluster with an invalid byte can't be measured.
+      && preg_match('//u', $cluster) === 1
       && $this->clusterWidth($cluster . $char) <= 4;
   }
 
@@ -477,9 +561,10 @@ class PromptyText {
    *   ('space') or another character ('char').
    */
   protected function wrapRuns(string $content): array {
-    // Text that is not valid UTF-8 fails the /u match and splits by byte.
+    // Text that is not valid UTF-8 fails the /u match. Its well-formed
+    // sequences stay whole, because a terminal can act on a single byte of 1.
     if (preg_match_all('/\033\[[0-9;:]*m| |./su', $content, $matches) === FALSE) {
-      preg_match_all('/\033\[[0-9;:]*m| |./s', $content, $matches);
+      preg_match_all('/\033\[[0-9;:]*m| |' . static::SEQUENCE . '|./s', $content, $matches);
     }
 
     // The first character of a cluster holds its text, and the others an empty

@@ -137,6 +137,23 @@ class PromptyPasswordControl extends PromptyControl {
   }
 
   /**
+   * Replaces the typed mask, which shows the length of the input.
+   *
+   * @param int $rows
+   *   The terminal rows the control occupies.
+   */
+  #[\Override]
+  protected function abandon(int $rows): void {
+    $gutter = $this->gutter();
+
+    $this->runtime->output->redraw($rows, [
+      ...$this->runtime->layout->label($this->drawnLabel, 'active', 'red', $this->depth, $this->open),
+      ...$this->text->wrap($gutter, $this->style->color($this->displayInput(), 'dim'), $gutter),
+      $this->prefix(),
+    ]);
+  }
+
+  /**
    * {@inheritdoc}
    */
   #[\Override]

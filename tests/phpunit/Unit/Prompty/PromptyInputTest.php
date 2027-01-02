@@ -81,6 +81,11 @@ final class PromptyInputTest extends PromptyTestCase {
     yield 'c1 sequence introducer' => ["pear\u{009B}2Ktart", 'pear2Ktart'];
     yield 'c1 next line' => ["pear\u{0085}tart", 'peartart'];
     yield 'multibyte character holding a c1 byte' => ["pi\u{0105}tek", "pi\u{0105}tek"];
+    yield 'right-to-left override' => ["menu\u{202E}txt.hs", 'menutxt.hs'];
+    yield 'directional embeddings' => ["\u{202A}pear\u{202B} tart\u{202C}\u{202D}", 'pear tart'];
+    yield 'directional isolates' => ["\u{2066}pear\u{2067} \u{2068}tart\u{2069}", 'pear tart'];
+    yield 'directional marks are kept' => ["pear\u{200F} \u{200E}tart", "pear\u{200F} \u{200E}tart"];
+    yield 'override inside another in text that is not valid utf8' => ["a\xE2\u{202E}\x80\xAEb", "a\xE2 \xAEb"];
     yield 'multibyte character holding a csi byte' => ["\u{069B}tart", "\u{069B}tart"];
     yield 'text that is not valid utf8' => ["pear\xC3\x28tart\x07", "pear\xC3\x28tart"];
     yield 'c1 sequences in text that is not valid utf8' => ["x\xFF\u{009B}2J\u{009D}0;tart\u{009C}", "x\xFF2J0;tart"];

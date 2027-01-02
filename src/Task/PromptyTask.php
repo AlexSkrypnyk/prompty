@@ -20,6 +20,11 @@ class PromptyTask {
   protected const int STREAM_WINDOW = 5;
 
   /**
+   * The most bytes of an output line to wrap at once.
+   */
+  protected const int LINE_BYTES = 16384;
+
+  /**
    * What the library shares.
    */
   protected PromptyRuntime $runtime;
@@ -544,8 +549,12 @@ class PromptyTask {
     $rows = $hidden > 0 ? [$body . $this->runtime->style->more('scroll_up', $hidden)] : [];
 
     $ellipsis = $this->runtime->style->mark('ellipsis', 'dim');
+    $limit = max(128, $this->runtime->terminal->columns() * 64);
 
     foreach (array_slice($lines, $hidden) as $line) {
+      // Only 1 row is drawn, and wrapping the rest of a long line for every
+      // write takes time in proportion to its length.
+      $line = $this->runtime->text->head($line, $limit);
       $rows[] = $this->runtime->text->fitRow($body . $indent, $this->runtime->style->styled($line, 'dim'), $ellipsis);
     }
 
@@ -554,6 +563,9 @@ class PromptyTask {
 
   /**
    * Renders 1 line of task output, dim and indented below the task's body.
+   *
+   * A line longer than LINE_BYTES is rendered in parts, because wrapping takes
+   * many times the memory of its text. Each part starts a row and a style.
    *
    * @param string $line
    *   The line. SGR sequences in it are kept.
@@ -565,7 +577,15 @@ class PromptyTask {
     $indent = $this->runtime->settings->current()->spacing['indent'];
     $gutter = $this->gutter() . $indent;
 
-    return $this->runtime->text->wrapIndented($gutter, $this->runtime->style->styled($line, 'dim'), $gutter);
+    $rows = [];
+
+    do {
+      $part = $this->runtime->text->head($line, static::LINE_BYTES);
+      $line = substr($line, strlen($part));
+      array_push($rows, ...$this->runtime->text->wrapIndented($gutter, $this->runtime->style->styled($part, 'dim'), $gutter));
+    } while ($line !== '');
+
+    return $rows;
   }
 
 }

@@ -176,12 +176,49 @@ class PromptyTable extends PromptyFrame {
     $widths[$count - 1] += max(0, $section - (array_sum($widths) + 3 * ($count - 1)));
     $available = $this->availableWidth($count);
 
-    while (array_sum($widths) > $available && max($widths) > 1) {
-      $widest = array_keys($widths, max($widths), TRUE);
-      $widths[(int) end($widest)]--;
+    return array_sum($widths) > $available ? $this->shrunk(array_values($widths), $available) : array_values($widths);
+  }
+
+  /**
+   * Shrinks the widest columns until the table fits.
+   *
+   * @param list<int> $widths
+   *   The width of each column, wider together than $available.
+   * @param int $available
+   *   The columns available for all the content.
+   *
+   * @return list<int>
+   *   The widths. Columns wider than the level where the table fits take that
+   *   level, and the leftmost of them share the columns left over.
+   */
+  protected function shrunk(array $widths, int $available): array {
+    $cut = static fn(int $level): array => array_map(static fn(int $width): int => min($width, $level), $widths);
+    $level = 1;
+    $above = max(1, ...$widths);
+
+    // $above never fits, and $level does unless it is 1.
+    while ($above - $level > 1) {
+      $middle = intdiv($level + $above, 2);
+
+      if (array_sum($cut($middle)) <= $available) {
+        $level = $middle;
+      }
+      else {
+        $above = $middle;
+      }
     }
 
-    return array_values($widths);
+    $shrunk = $cut($level);
+    $left = $available - array_sum($shrunk);
+
+    foreach ($widths as $column => $width) {
+      if ($left > 0 && $width > $level) {
+        $shrunk[$column]++;
+        $left--;
+      }
+    }
+
+    return array_values($shrunk);
   }
 
 }

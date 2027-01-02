@@ -523,7 +523,14 @@ abstract class PromptyControl {
         }
       }
       elseif ($this->isSubmitted($key)) {
-        $answer = $this->submitted();
+        try {
+          $answer = $this->submitted();
+        }
+        catch (\Throwable $throwable) {
+          $this->abandon($rows);
+
+          throw $throwable;
+        }
 
         if ($answer !== NULL) {
           return $this->accept($answer, $rows);
@@ -556,6 +563,15 @@ abstract class PromptyControl {
 
       $rows = $this->runtime->output->redraw($rows, $this->activeLines());
     }
+  }
+
+  /**
+   * Leaves the screen as it is when a callback throws for a typed input.
+   *
+   * @param int $rows
+   *   The terminal rows the control occupies.
+   */
+  protected function abandon(int $rows): void {
   }
 
   /**

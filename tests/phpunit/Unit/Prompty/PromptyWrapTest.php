@@ -87,6 +87,12 @@ final class PromptyWrapTest extends PromptyTestCase {
     yield 'space and a skin tone' => [" \u{1F3FD}", 3];
     yield 'color sequence inside a flag' => ["\u{1F1FA}\033[2m\u{1F1E6}", 2];
     yield 'invalid utf-8' => ["Plum\xff", 5];
+    yield 'multibyte character next to invalid utf-8' => ["Cr\u{E8}me\xff", 6];
+    yield 'marks after invalid utf-8' => ["\xff\u{093F}\u{093F}", 3];
+    yield 'soft hyphens' => ["Plum\u{AD}\u{AD}", 6];
+    yield 'arabic number sign' => ["\u{600}", 1];
+    yield 'tangut' => ["\u{17000}\u{18800}", 4];
+    yield 'kana supplement' => ["\u{1B000}", 2];
   }
 
   /**
@@ -165,9 +171,27 @@ final class PromptyWrapTest extends PromptyTestCase {
 
     yield 'cluster wider than the row stays whole' => [4, '|  ', "\u{1F1FA}\033[2m\u{1F1E6}a", '|  ', ['|  ' . "\u{1F1FA}\033[2m\u{1F1E6}", '|  ' . "\033[2ma"]];
 
+    yield 'multibyte character next to invalid utf-8 stays whole' => [6, '', "\xFFabcd\u{201B}2J", '', ["\xFFabcd\u{201B}", '2J']];
+
+    yield 'soft hyphens take columns' => [6, '|  ', "\u{AD}\u{AD}\u{AD}ab", '|  ', ['|  ' . "\u{AD}\u{AD}\u{AD}", '|  ab']];
+
     yield 'gutter fills the width' => [3, '|  ', 'Plum compote', '|  ', ['|  Plum compote']];
 
     yield 'continuation fills the width' => [8, '|', 'Plum compote', '|       ', ['|Plum compote']];
+  }
+
+  /**
+   * Tests that each further row repeats a limited part of the open styles.
+   */
+  public function testWrapLimitsOpenStyles(): void {
+    $printer = $this->promptyRuntime($this->createInstance(['ansi' => TRUE, 'width' => 40]))->text;
+    $styles = implode('', array_map(static fn(int $color): string => "\033[38;5;" . $color . 'm', range(0, 4999)));
+
+    $rows = $printer->wrapWithin('', $styles . str_repeat('a', 1000), '', 10, 10);
+
+    $this->assertCount(100, $rows);
+    $this->assertLessThan(1200, strlen($rows[1]));
+    $this->assertStringEndsWith("\033[38;5;4999maaaaaaaaaa\033[0m", $rows[1]);
   }
 
   /**

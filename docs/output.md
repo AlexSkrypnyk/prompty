@@ -165,7 +165,7 @@ Prompty::output($lines);
 The class has 4 helpers:
 
 - `Prompty::style($text, ...$styles)` wraps each line of `$text` in the named styles and ends it with a reset, so the next line starts unstyled. Inside a line, a nested `style()` call ends its own style and the outer style continues. With ANSI off, it returns `$text` unchanged.
-- `Prompty::strip($text)` removes escape sequences, such as colors, cursor moves and window titles.
+- `Prompty::strip($text)` removes escape sequences, such as colors, cursor moves and window titles. It leaves no escape byte or C1 control in the text. Newlines, tabs, carriage returns and the other control characters stay. Use it on text from outside your script before you join that text with your own words, because a style in it can change or hide the words after it.
 - `Prompty::width($text)` returns the columns the widest line of `$text` takes. Escape sequences count as 0, and wide characters such as emoji count as 2.
 - `Prompty::terminalWidth()` returns the width Prompty wraps its lines to, as described in [Long lines](display.md#long-lines).
 
