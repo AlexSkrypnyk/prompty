@@ -212,7 +212,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
    *   The rows of the window in the last active frame, or NULL for a list
    *   drawn in full.
    */
-  #[DataProvider('dataProviderJump')]
+  #[DataProvider('dataProviderSelectJump')]
   #[Group('module:select')]
   public function testSelectJump(string $keystrokes, int $scroll, string $default, string $expected, ?array $expected_window): void {
     $r = $this->runSelect($keystrokes . self::KEY_ENTER, $scroll, $default);
@@ -227,7 +227,7 @@ final class PromptyWidgetScrollTest extends PromptyTestCase {
     }
   }
 
-  public static function dataProviderJump(): \Iterator {
+  public static function dataProviderSelectJump(): \Iterator {
     $top = ['|', '|> (*) Pear Tart', '|  ( ) Apple Crumble', '|  ( ) Onion Soup', '|  v 5 more'];
     $bottom = ['|  ^ 5 more', '|  ( ) Barley Salad', '|  ( ) Plum Compote', '|> (*) Walnut Loaf', '|'];
 
