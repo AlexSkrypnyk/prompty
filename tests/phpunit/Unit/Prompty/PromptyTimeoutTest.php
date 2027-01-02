@@ -31,7 +31,7 @@ final class PromptyTimeoutTest extends PromptyTestCase {
 
   protected const array COURSES = ['starter' => 'Starter', 'main' => 'Main', 'dessert' => 'Dessert'];
 
-  #[DataProvider('dataProviderWidget')]
+  #[DataProvider('dataProviderWidgetTakesDefault')]
   #[Group('module:text')]
   public function testWidgetTakesDefault(string $widget, array $arguments, mixed $expected): void {
     /** @var callable $call */
@@ -46,7 +46,7 @@ final class PromptyTimeoutTest extends PromptyTestCase {
     $this->assertSame($without_input['output'], substr($r['output'], -strlen($without_input['output'])));
   }
 
-  #[DataProvider('dataProviderWidget')]
+  #[DataProvider('dataProviderStepTakesDefault')]
   #[Group('module:text')]
   #[Group('module:flow')]
   public function testStepTakesDefault(string $widget, array $arguments, mixed $expected): void {
@@ -65,7 +65,11 @@ final class PromptyTimeoutTest extends PromptyTestCase {
     $this->assertSame(['course' => $expected], $this->promptyRun(static fn(): mixed => $flow(NULL, 3), self::KEY_TIMEOUT)['result']);
   }
 
-  public static function dataProviderWidget(): \Iterator {
+  public static function dataProviderStepTakesDefault(): \Iterator {
+    yield from self::dataProviderWidgetTakesDefault();
+  }
+
+  public static function dataProviderWidgetTakesDefault(): \Iterator {
     yield 'text' => ['text', ['default' => 'main'], 'main'];
     yield 'text, transformed' => ['text', ['default' => 'main', 'transform' => strtoupper(...)], 'MAIN'];
     yield 'text, no default' => ['text', [], ''];

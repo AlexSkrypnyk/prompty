@@ -50,7 +50,7 @@ final class PromptyDrawnFailureTest extends PromptyTestCase {
    * @param string $message
    *   The message of the exception.
    */
-  #[DataProvider('dataProviderNestedFailure')]
+  #[DataProvider('dataProviderNestedFailureStaysDrawn')]
   #[Group('module:input')]
   #[Group('module:text')]
   #[Group('module:flow')]
@@ -63,7 +63,7 @@ final class PromptyDrawnFailureTest extends PromptyTestCase {
     $this->assertStringContainsString('(failed)', $output);
   }
 
-  public static function dataProviderNestedFailure(): \Iterator {
+  public static function dataProviderNestedFailureStaysDrawn(): \Iterator {
     $inner = static fn(): mixed => Prompty::flow()->text('dish', 'Dish name', required: TRUE)->run(failed: 'Order (failed)', interactive: FALSE);
     $break = static fn(): never => throw new \RuntimeException('The oven door is open.');
     $rejected = 'Default value "" for "Dish name" is not valid. Required.';
