@@ -83,6 +83,42 @@ PHP);
   }
 
   /**
+   * Tests that a constraint on the major version installs the main branch.
+   */
+  public function testBranchAliasInstallsMain(): void {
+    $package_dir = $this->extractPackage();
+    $git = ['-C', $package_dir, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false'];
+
+    foreach ([['init', '--initial-branch=main'], ['add', '--all'], ['commit', '--message=Package']] as $arguments) {
+      $this->processRun('git', [...$git, ...$arguments]);
+      $this->assertProcessSuccessful();
+    }
+
+    $project_dir = self::$tmp . '/project';
+    mkdir($project_dir);
+    file_put_contents($project_dir . '/composer.json', json_encode([
+      'repositories' => [
+        ['type' => 'git', 'url' => $package_dir],
+        ['packagist.org' => FALSE],
+      ],
+      'require' => ['alexskrypnyk/prompty' => '^2.0@dev'],
+    ], JSON_THROW_ON_ERROR));
+
+    $env = ['COMPOSER_CACHE_DIR' => self::$tmp . '/composer-cache'];
+    $this->processRun('composer', ['install', '--working-dir=' . $project_dir, '--no-interaction', '--no-plugins'], [], $env, 120, 120);
+    $this->assertProcessSuccessful();
+
+    $lock = json_decode((string) file_get_contents($project_dir . '/composer.lock'), TRUE, 512, JSON_THROW_ON_ERROR);
+    $this->assertIsArray($lock);
+    $this->assertIsArray($lock['packages']);
+    $this->assertCount(1, $lock['packages']);
+    $this->assertIsArray($lock['packages'][0]);
+    $this->assertSame('dev-main', $lock['packages'][0]['version']);
+    $this->assertSame(['branch-alias' => ['dev-main' => '2.x-dev']], $lock['packages'][0]['extra']);
+    $this->assertFileExists($project_dir . '/vendor/alexskrypnyk/prompty/Prompty.php');
+  }
+
+  /**
    * Tests that the embedder of the package rejects the class file beside it.
    */
   public function testPackagedEmbedderRejectsSourceClass(): void {

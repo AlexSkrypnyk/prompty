@@ -65,6 +65,11 @@
         },
         "sort-packages": true
     },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "2.x-dev"
+        }
+    },
     "scripts": {
         "build": "php scripts/build.php",
         "lint": [

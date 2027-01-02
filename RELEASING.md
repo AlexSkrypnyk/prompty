@@ -125,6 +125,14 @@ The `Check embed release, ubuntu-latest` job in [`test-php.yml`](.github/workflo
 
 [`draft-release-notes.yml`](.github/workflows/draft-release-notes.yml) drafts the release notes, using the categories in [`.github/release-drafter.yml`](.github/release-drafter.yml).
 
+## Move `main` to the next major version
+
+The `branch-alias` in [`composer.json`](composer.json) sets the major version that Composer gives `main`. With the alias `2.x-dev`, a project that requires `^2.0@dev` can install `main` before a 2.x release exists. When `main` moves to the next major version, such as 3.x, update the alias in the same pull request:
+
+1. In `composer.json`, replace `"dev-main": "2.x-dev"` with `"dev-main": "3.x-dev"`.
+2. In [`PackageTest.php`](tests/phpunit/Functional/PackageTest.php), replace `^2.0@dev` and `2.x-dev` in `testBranchAliasInstallsMain()` with `^3.0@dev` and `3.x-dev`.
+3. Commit both files, because the test installs the package from the last commit. Then run `composer test` and confirm that it passes.
+
 ## Change the release process
 
 Update this guide in the same pull request as any change to `release.yml` or `draft-release-notes.yml`. Keep these parts current:
