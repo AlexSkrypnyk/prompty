@@ -19,6 +19,11 @@ namespace AlexSkrypnyk\Prompty;
 abstract class PromptyOptionsControl extends PromptyControl {
 
   /**
+   * The most bytes of typed text to match as a pattern.
+   */
+  protected const int MAX_PATTERN = 1000;
+
+  /**
    * Map of option key to display label.
    *
    * @var array<int|string, string>
@@ -598,6 +603,8 @@ abstract class PromptyOptionsControl extends PromptyControl {
   /**
    * Finds the labels that contain a text, ignoring case.
    *
+   * A text longer than MAX_PATTERN bytes folds ASCII case only.
+   *
    * @param list<string> $labels
    *   The printable labels.
    * @param string $typed
@@ -612,11 +619,12 @@ abstract class PromptyOptionsControl extends PromptyControl {
     }
 
     // A UTF-8 character typed 1 byte at a time leaves the buffer invalid until
-    // its last byte arrives, and a /u pattern cannot be built from it.
-    $pattern = preg_match('//u', $typed) === 1 ? '/' . preg_quote($typed, '/') . '/iu' : NULL;
+    // its last byte arrives, and a /u pattern cannot be built from it. PCRE2
+    // limits the size of a pattern, and PHP prints a warning above it.
+    $pattern = strlen($typed) <= static::MAX_PATTERN && preg_match('//u', $typed) === 1 ? '/' . preg_quote($typed, '/') . '/iu' : NULL;
 
-    // Text that is not valid UTF-8 is compared byte by byte, folding ASCII
-    // case only.
+    // Text without a pattern is compared byte by byte, folding ASCII case
+    // only.
     return array_filter($labels, static function (string $label) use ($pattern, $typed): bool {
       $matched = $pattern === NULL ? FALSE : preg_match($pattern, $label);
 

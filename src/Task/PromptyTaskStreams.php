@@ -304,19 +304,30 @@ class PromptyTaskStreams extends PromptyCapture {
       return;
     }
 
+    // Appended in place, because joining a long line again for every write
+    // takes time in proportion to its length.
+    if (strpbrk($chunk, "\r\n") === FALSE && !str_ends_with($this->streams[$index]['partial'], "\r")) {
+      $this->streams[$index]['partial'] .= $chunk;
+      $chunk = '';
+    }
+
     // Restored afterwards, since drawing a stream can feed the one below it.
     $drawing = $this->drawing;
     $this->drawing = $index;
     $stream = $this->streams[$index];
 
-    $lines = explode("\n", $stream['partial'] . $chunk);
-    $partial = array_pop($lines);
+    $lines = [];
 
-    // lastFrame() keeps only the text after the last "\r", so a progress meter
-    // that redraws 1 line keeps the partial line short. A trailing "\r" stays,
-    // since the "\n" of a "\r\n" can arrive in the next write.
-    $cut = strrpos(rtrim($partial, "\r"), "\r");
-    $this->streams[$index]['partial'] = $cut === FALSE ? $partial : substr($partial, $cut + 1);
+    if ($chunk !== '') {
+      $lines = explode("\n", $stream['partial'] . $chunk);
+      $partial = array_pop($lines);
+
+      // lastFrame() keeps only the text after the last "\r", so a progress
+      // meter that redraws 1 line keeps the partial line short. A trailing "\r"
+      // stays, since the "\n" of a "\r\n" can arrive in the next write.
+      $cut = strrpos(rtrim($partial, "\r"), "\r");
+      $this->streams[$index]['partial'] = $cut === FALSE ? $partial : substr($partial, $cut + 1);
+    }
 
     try {
       foreach ($lines as $line) {

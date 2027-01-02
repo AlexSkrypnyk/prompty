@@ -4,7 +4,7 @@ Prompty has 9 widgets that ask a question, and `pause`, which waits for a key. U
 
 To ask several questions in 1 wizard, add the same widgets to a [flow](flows.md).
 
-Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Prompty removes escape sequences such as colors, cursor moves and window titles, and drops every other control character, so a value can't break the tree or control the terminal. `text`, `textarea`, `suggest` and `path` return the same printable text they drew, and `password` returns printable text too. There are 2 exceptions: `textarea` keeps the newlines of its text, and a [description](#descriptions-hints-and-help) keeps its text styling.
+Widgets draw only printable text. A newline or tab in a value, label or option label becomes a space. Prompty removes escape sequences such as colors, cursor moves and window titles, and drops every other control character, so a value can't break the tree or control the terminal. It also drops the characters that override or isolate the direction of text, U+202A to U+202E and U+2066 to U+2069, because they change the order in which a terminal draws a line. `text`, `textarea`, `suggest` and `path` return the same printable text they drew, and `password` returns printable text too. There are 2 exceptions: `textarea` keeps the newlines of its text, and a [description](#descriptions-hints-and-help) keeps its text styling.
 
 <p align="center">
   <img src="../scripts/assets/widgets.svg" width="100%" alt="Text, select, multiselect and confirm widgets in sequence">
@@ -209,7 +209,7 @@ $code = Prompty::password('Pantry code',
 );
 ```
 
-The input draws 1 mask symbol for each typed character, and the editing keys and pasting work as they do for [text](#text). After you answer or cancel, the widget draws 8 mask symbols, so the line doesn't show how long the answer is. An empty answer draws no mask.
+The input draws 1 mask symbol for each typed character, and the editing keys and pasting work as they do for [text](#text). After you answer or cancel, or when a callback throws an exception, the widget draws 8 mask symbols, so the line doesn't show how long the answer is. An empty answer draws no mask.
 
 `password` takes no `default`, because a default secret would be in your source code. It takes no `placeholder` either. To answer it in CI, set its [environment variable](answers.md#environment-variable-discovery) in a flow or pass `discovered`. Prompty trims that value, as it does for `text`.
 
@@ -679,7 +679,7 @@ The widget shows 10 entries at a time. To change that, pass [`scroll`](display.m
 
 On Windows, both `/` and `\` separate the parts of a path. The widget suggests a link to a directory as a file there, because following the link can contact another computer. To open the link, type a separator after its name. A path such as `C:menus`, with no separator after the drive, gets no suggestions. Type the full path instead, such as `C:\kitchen\menus`.
 
-The widget lists local directories and opens no file. It suggests nothing for a directory it can't read, a URL or a Windows network path such as `\\host\share`. It leaves out names with control characters or escape sequences. You can still type any of these paths, except for the characters that Prompty [removes](#widgets). The widget reads a directory once, when you open it, so a file created later shows only after you open the directory again.
+The widget lists local directories and opens no file. It suggests nothing for a directory it can't read, a URL or a Windows network path such as `\\host\share`. It leaves out names with characters that Prompty [removes](#widgets), and the names after the first 100,000 in a directory. You can still type any of these paths, except for those characters. The widget reads a directory once, when you open it, so a file created later shows only after you open the directory again.
 
 <details>
 <summary><strong>Display modes:</strong> Unicode and ASCII, with and without ANSI</summary>

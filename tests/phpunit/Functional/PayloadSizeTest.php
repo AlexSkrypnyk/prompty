@@ -23,9 +23,9 @@ final class PayloadSizeTest extends EmbedTestCase {
    * in place of a version, so the length of a version does not count.
    */
   protected const array CEILINGS = [
-    'full' => ['min' => 189882, 'compact' => 129536],
-    'slim' => ['min' => 129707, 'compact' => 89006],
-    'output' => ['min' => 70814, 'compact' => 47694],
+    'full' => ['min' => 192936, 'compact' => 131524],
+    'slim' => ['min' => 130978, 'compact' => 89932],
+    'output' => ['min' => 73012, 'compact' => 49169],
   ];
 
   /**

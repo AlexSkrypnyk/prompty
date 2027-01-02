@@ -524,6 +524,16 @@ final class PromptyFlowBuilderTest extends PromptyTestCase {
       \LogicException::class,
       'children() follows a note. Only a step takes children.',
     ];
+    yield 'children after a note with control characters' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow->note("Served\033[2K cold.")->children(),
+      \LogicException::class,
+      'children() follows a note. Only a step takes children.',
+    ];
+    yield 'unnumbered after a note that is not valid utf-8' => [
+      static fn(PromptyFlow $flow): PromptyFlow => $flow->note("Served\x9B2K cold.")->unnumbered(),
+      \LogicException::class,
+      'unnumbered() follows a note. Only a step has a number.',
+    ];
     yield 'unnumbered with no step' => [
       static fn(PromptyFlow $flow): PromptyFlow => $flow->unnumbered(),
       \LogicException::class,

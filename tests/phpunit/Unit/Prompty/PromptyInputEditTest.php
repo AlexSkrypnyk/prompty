@@ -182,6 +182,7 @@ final class PromptyInputEditTest extends PromptyTestCase {
     yield 'cursor inside the default' => [TRUE, 'ta', 'rt', TRUE, '', "\033[2mta\033[0m\033[36;7mr\033[0m\033[2mt\033[0m"];
     yield 'cursor on a wide character' => [TRUE, 'a', "\u{1F350}b", FALSE, '', "\033[37ma\033[0m\033[36;7m\u{1F350}\033[0m\033[37mb\033[0m"];
     yield 'cursor at the start' => [TRUE, '', 'ab', FALSE, '', "\033[37m\033[0m\033[36;7ma\033[0m\033[37mb\033[0m"];
+    yield 'cursor on a character next to invalid utf-8' => [TRUE, '', "\xC3\x9B2J\xFF", FALSE, '', "\033[37m\033[0m\033[36;7m\xC3\x9B\033[0m\033[37m2J\xFF\033[0m"];
     yield 'control characters are removed' => [TRUE, "a\u{0085}", "\u{0085}b", FALSE, '', "\033[37ma\033[0m\033[36;7mb\033[0m\033[37m\033[0m"];
     yield 'no ansi draws the block at the end' => [FALSE, 'tart', '', TRUE, '', 'tart█'];
     yield 'no ansi draws the block before the character' => [FALSE, 'ta', 'rt', TRUE, '', 'ta█rt'];

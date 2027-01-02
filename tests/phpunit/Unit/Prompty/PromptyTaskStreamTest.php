@@ -467,6 +467,66 @@ final class PromptyTaskStreamTest extends PromptyTestCase {
     $this->assertStringContainsString("|    Pastry rolled thin Pastry rolled thin Pastry rolled thin Pastry rolled thin\n|    Pastry rolled thin and lined into the tin\n", $output);
   }
 
+  /**
+   * Tests that a line written without a newline is drawn in time and memory.
+   */
+  #[Group('module:tasks')]
+  public function testStreamLiveLongLine(): void {
+    $output = '';
+    $p = $this->createAndSetInstance(['output' => static function (string $chunk) use (&$output): void {
+      $output = $chunk;
+    }]);
+    $this->setProperty($this->runningTasks($p), 'isTerminal', TRUE);
+    memory_reset_peak_usage();
+    $memory = memory_get_usage();
+    $start = hrtime(TRUE);
+
+    Prompty::task('Baking the tart', action: function (): bool {
+      for ($i = 0; $i < 100; $i++) {
+        echo str_repeat('Pastry ', 3000);
+      }
+
+      return TRUE;
+    }, stream: TRUE);
+
+    $this->assertLessThan(10, (hrtime(TRUE) - $start) / 1e9);
+    $this->assertLessThan(50 * 1024 * 1024, memory_get_peak_usage() - $memory);
+    $this->assertNotSame('', $output);
+  }
+
+  /**
+   * Tests that a line rendered in parts keeps its text.
+   */
+  #[Group('module:tasks')]
+  public function testStreamLongLineKeepsItsText(): void {
+    $this->createAndSetInstance(['interactive' => FALSE]);
+    $line = str_repeat('crème', 5000);
+
+    $output = $this->captureOutput(fn(): mixed => Prompty::task('Baking the tart', action: function () use ($line): bool {
+      echo $line . "\n";
+
+      return TRUE;
+    }, stream: TRUE));
+
+    $this->assertStringContainsString($line, str_replace(["\n|    ", "\n"], '', $output));
+  }
+
+  #[DataProvider('dataProviderHead')]
+  #[Group('module:tasks')]
+  public function testHead(string $text, string $expected): void {
+    $this->assertSame($expected, $this->promptyRuntime($this->createInstance())->text->head($text, 128));
+  }
+
+  public static function dataProviderHead(): \Iterator {
+    $text = str_repeat('a', 126);
+
+    yield 'short text' => ['Pear tart', 'Pear tart'];
+    yield 'text that fits exactly' => [$text . 'é', $text . 'é'];
+    yield 'long text' => [$text . 'bcd', $text . 'bc'];
+    yield 'cut inside a character' => [$text . '梨', $text];
+    yield 'cut inside a sequence' => [$text . "\033[31mb", $text];
+  }
+
   #[Group('module:tasks')]
   public function testStreamLiveExceptionExpandsOutput(): void {
     $p = $this->createAndSetInstance();

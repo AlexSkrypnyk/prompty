@@ -158,6 +158,13 @@ final class PromptyTextHelpersTest extends PromptyTestCase {
     yield 'osc cut short' => ["Pear tart\033]0;Kitchen", 'Pear tart'];
     yield 'device control string' => ["\033Pq#0\033\\Pear tart", 'Pear tart'];
     yield 'several lines' => ["\033[1mPear\033[0m\n\033[1mtart\033[0m", "Pear\ntart"];
+    yield 'sequence inside a sequence' => ["\033[\033[0m2JPear tart", '[2JPear tart'];
+    yield 'sequence after a lone escape' => ["\033\033[m[2JPear tart", '[2JPear tart'];
+    yield 'terminal reset' => ["\033cPear tart", 'cPear tart'];
+    yield 'c1 sequence introducer' => ["\u{009B}2JPear tart", '2JPear tart'];
+    yield 'c1 byte joined by a removal' => ["\xC2\033[0m\x9B2JPear tart", '2JPear tart'];
+    yield 'single c1 byte' => ["\x9B2JPear tart", '2JPear tart'];
+    yield 'other control characters' => ["Pear\ttart\r\n\007", "Pear\ttart\r\n\007"];
     yield 'empty text' => ['', ''];
   }
 

@@ -1083,7 +1083,7 @@ final class PromptyFlow {
    * @throws \Error
    *   When no module has the method.
    */
-  public function __call(string $name, array $arguments): never {
+  public function __call(string $name, #[\SensitiveParameter] array $arguments): never {
     PromptyRuntime::rejectCall('PromptyFlow', $name, self::MISSING);
   }
 
@@ -1263,8 +1263,11 @@ final class PromptyFlow {
       $kind = isset($step['__section']) ? 'section' : 'note';
       $text = $step['__section'] ?? $step['__note'];
 
-      // A closure message has no text until the note is reached.
-      throw new \LogicException(is_string($text) ? sprintf('%s follows the %s "%s". %s', $method, $kind, $text, $rule) : sprintf('%s follows a note. %s', $method, $rule));
+      // A closure message has no text until the note is reached, and text with
+      // control characters can't be shown.
+      $is_shown = is_string($text) && preg_match('/^\P{Cc}*$/Du', $text) === 1;
+
+      throw new \LogicException($is_shown ? sprintf('%s follows the %s "%s". %s', $method, $kind, $text, $rule) : sprintf('%s follows a %s. %s', $method, $kind, $rule));
     }
 
     return $entry;

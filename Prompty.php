@@ -254,7 +254,7 @@ final class Prompty {
    * @throws \Error
    *   When no module has the method.
    */
-  public static function __callStatic(string $name, array $arguments): never {
+  public static function __callStatic(string $name, #[\SensitiveParameter] array $arguments): never {
     PromptyRuntime::rejectCall('Prompty', $name, self::MISSING);
   }
 
@@ -341,6 +341,9 @@ final class Prompty {
   /**
    * Removes ANSI escape sequences from text.
    *
+   * No escape byte or C1 control is left. Other control characters, such as
+   * newlines, tabs and carriage returns, stay.
+   *
    * @param string $text
    *   Text that may hold escape sequences.
    *
@@ -348,7 +351,7 @@ final class Prompty {
    *   The text without its escape sequences.
    */
   public static function strip(string $text): string {
-    return self::runtime()->text->stripAnsi($text);
+    return self::runtime()->text->strip($text);
   }
 
   /**

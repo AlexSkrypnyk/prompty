@@ -23,6 +23,11 @@ class PromptyPathControl extends PromptySuggestControl {
   protected const int SCROLL = 10;
 
   /**
+   * The most names read from 1 directory.
+   */
+  protected const int MAX_ENTRIES = 100000;
+
+  /**
    * Whether the suggestions include entries that are not directories.
    */
   protected bool $showFiles;
@@ -191,7 +196,8 @@ class PromptyPathControl extends PromptySuggestControl {
    *
    * @return list<string>
    *   The names in natural order, with a separator after a directory. None for
-   *   a directory that can't be read.
+   *   a directory that can't be read. The names after the first MAX_ENTRIES
+   *   that the system returns are left out.
    */
   protected function listEntries(#[\SensitiveParameter] string $directory): array {
     $separators = $this->separators();
@@ -213,13 +219,16 @@ class PromptyPathControl extends PromptySuggestControl {
 
     $separator = $directory === '' ? DIRECTORY_SEPARATOR : substr($directory, -1);
     $entries = [];
+    $handle = FALSE;
 
     // An application's handler can turn a warning into an exception, also for a
     // call with the @ operator.
     set_error_handler(static fn(): bool => TRUE);
 
     try {
-      foreach (is_dir($path) ? scandir($path, SCANDIR_SORT_NONE) ?: [] : [] as $name) {
+      $handle = is_dir($path) ? opendir($path) : FALSE;
+
+      for ($i = 0; $handle !== FALSE && $i < static::MAX_ENTRIES && ($name = readdir($handle)) !== FALSE; $i++) {
         // The printable form of any other name is the path of another file, and
         // '~' alone would stand for the home directory.
         if (in_array($name, ['.', '..'], TRUE) || $this->text->printable($name) !== $name || $directory . $name === '~') {
@@ -236,6 +245,10 @@ class PromptyPathControl extends PromptySuggestControl {
       }
     }
     finally {
+      if ($handle !== FALSE) {
+        closedir($handle);
+      }
+
       restore_error_handler();
     }
 

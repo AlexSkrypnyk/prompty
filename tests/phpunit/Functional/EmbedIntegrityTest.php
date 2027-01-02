@@ -423,7 +423,7 @@ final class EmbedIntegrityTest extends EmbedTestCase {
     $this->assertStringContainsString('-- Snippet 1 of 3: a README section', $output);
     $this->assertStringContainsString('## Verifying starter.php', $output);
     $this->assertStringContainsString('curl -fsSL https://github.com/<owner>/<repo>/releases/latest/download/starter.php -o starter.php', $output);
-    $this->assertStringContainsString('gh attestation verify starter.php --repo <owner>/<repo>', $output);
+    $this->assertStringContainsString('gh attestation verify starter.php --repo <owner>/<repo> && php starter.php', $output);
     $this->assertStringContainsString('-- Snippet 2 of 3: .github/workflows/publish-starter.yml', $output);
     $this->assertStringContainsString('cp starter.php .publish/starter.php', $output);
     $this->assertStringContainsString('-- Snippet 3 of 3: a job for the workflow that tests pull requests', $output);

@@ -44,6 +44,7 @@ final class PromptyTaskStreamsTest extends PromptyTestCase {
 
   public static function dataProviderPartial(): \Iterator {
     yield 'no carriage return' => [['Rising', ' 20%'], 'Rising 20%'];
+    yield 'text after a trailing carriage return' => [["Rising 20%\r", 'Rising'], 'Rising'];
     yield 'frames in 1 write' => [["Rising 20%\rRising 70%\rRising"], 'Rising'];
     yield 'frames across writes' => [["Rising 20%\r", "Rising 70%\r", 'Rising 100%'], 'Rising 100%'];
     yield 'trailing carriage return is kept' => [["Rising 20%\rRising 70%\r"], "Rising 70%\r"];

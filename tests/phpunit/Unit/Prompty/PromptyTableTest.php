@@ -353,15 +353,49 @@ final class PromptyTableTest extends PromptyTestCase {
   }
 
   /**
+   * Tests the widths of a table that is wider than the terminal.
+   */
+  #[DataProvider('dataProviderShrunk')]
+  public function testShrunk(array $widths, int $available, array $expected): void {
+    $this->assertSame($expected, $this->callProtected($this->createTable($this->createInstance()), 'shrunk', $widths, $available));
+  }
+
+  public static function dataProviderShrunk(): \Iterator {
+    yield 'widest column shrinks' => [[3, 20, 5], 18, [3, 10, 5]];
+    yield 'equal columns share the space' => [[9, 9], 10, [5, 5]];
+    yield 'rightmost columns shrink first' => [[9, 9, 9], 11, [4, 4, 3]];
+    yield 'narrow column between wide ones' => [[9, 2, 9, 9], 16, [5, 2, 5, 4]];
+    yield 'loses 1 column' => [[9, 9], 17, [9, 8]];
+    yield 'no space left' => [[9, 0, 2], 1, [1, 0, 1]];
+    yield 'negative space' => [[9, 9], -4, [1, 1]];
+  }
+
+  /**
+   * Tests that a table of many wide columns is drawn in time.
+   */
+  public function testManyWideColumns(): void {
+    $p = $this->createInstance(['width' => 80]);
+    $start = hrtime(TRUE);
+
+    $this->tableLines($p, [array_fill(0, 3000, str_repeat('a', 40))], []);
+
+    $this->assertLessThan(10, (hrtime(TRUE) - $start) / 1e9);
+  }
+
+  /**
    * Render a table without printing it.
    *
    * @return list<string>
    *   The lines.
    */
   protected function tableLines(Prompty $p, array $rows, array $headers): array {
+    return $this->createTable($p)->lines($rows, $headers);
+  }
+
+  protected function createTable(Prompty $p): PromptyTable {
     $runtime = $this->promptyRuntime($p);
 
-    return (new PromptyTable($runtime->settings, $runtime->terminal, $runtime->text, $runtime->style, $runtime->layout))->lines($rows, $headers);
+    return new PromptyTable($runtime->settings, $runtime->terminal, $runtime->text, $runtime->style, $runtime->layout);
   }
 
 }

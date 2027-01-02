@@ -246,6 +246,32 @@ final class PromptyWidgetPathTest extends PromptyTestCase {
   }
 
   /**
+   * Tests that a listing stops at the most entries.
+   */
+  public function testEntriesAreLimited(): void {
+    $runtime = $this->promptyRuntime($this->createInstance());
+    $control = new class($runtime, new PromptyStepContextStub($runtime->text, []), 'Menu file') extends PromptyPathControl {
+
+      /**
+       * {@inheritdoc}
+       */
+      protected const int MAX_ENTRIES = 4;
+
+    };
+
+    for ($i = 1; $i <= 10; $i++) {
+      $this->createFile('tables/table ' . $i . '.txt');
+    }
+
+    $entries = $this->callProtected($control, 'suggestions', 'tables/');
+
+    // The system returns '.' and '..' among the names it lists.
+    $this->assertIsArray($entries);
+    $this->assertGreaterThanOrEqual(2, count($entries));
+    $this->assertLessThanOrEqual(4, count($entries));
+  }
+
+  /**
    * Tests that the text typed in a directory filters 1 listing of it.
    */
   public function testDirectoryIsReadOnce(): void {
@@ -293,7 +319,7 @@ final class PromptyWidgetPathTest extends PromptyTestCase {
       $this->markTestSkipped('Windows has no such file names.');
     }
 
-    foreach (["\033[2Jbread.txt", "bread\nolives.txt", "bread\rherbs.txt", "bread\u{9b}2J.txt", 'bread.txt'] as $name) {
+    foreach (["\033[2Jbread.txt", "bread\nolives.txt", "bread\rherbs.txt", "bread\u{9b}2J.txt", "bread\u{202E}txt.hs", 'bread.txt'] as $name) {
       $this->createFile('extras/' . $name);
     }
 

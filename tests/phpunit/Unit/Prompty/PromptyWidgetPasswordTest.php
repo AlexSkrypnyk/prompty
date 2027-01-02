@@ -390,6 +390,75 @@ final class PromptyWidgetPasswordTest extends PromptyTestCase {
   }
 
   /**
+   * Tests that a call to a method that no build has hides its arguments.
+   */
+  #[DataProvider('dataProviderTraceOfMissingMethod')]
+  #[Group('module:flow')]
+  public function testTraceOfMissingMethod(\Closure $run): void {
+    $r = $this->capture($run, '');
+
+    $this->assertInstanceOf(\Error::class, $r['throwable']);
+    $this->assertHidden($r['output'], $r['throwable']);
+  }
+
+  public static function dataProviderTraceOfMissingMethod(): \Iterator {
+    yield 'static API' => [static fn(string $method = 'pantryCode'): mixed => Prompty::$method('Pantry code', discovered: self::CODE)];
+
+    yield 'flow' => [static fn(string $method = 'pantryCode'): mixed => Prompty::flow()->{$method}('code', 'Pantry code', discovered: self::CODE)];
+  }
+
+  /**
+   * Tests that the typed mask is replaced when a callback throws.
+   */
+  #[DataProvider('dataProviderThrowingCallbackHidesLength')]
+  public function testThrowingCallbackHidesLength(string $keystrokes, array $arguments, string $expected): void {
+    $r = $this->capture(static fn(): mixed => Prompty::password('Pantry code', ...$arguments), $keystrokes . self::KEY_ENTER);
+
+    $this->assertSame('The pantry is shut.', $r['throwable']?->getMessage());
+    $this->assertStringEndsWith("\ro  Pantry code\n|  " . $expected . "\n|\n", $this->promptyNormalizeOutput($r['output']));
+    $this->assertHidden($r['output'], $r['throwable']);
+  }
+
+  public static function dataProviderThrowingCallbackHidesLength(): \Iterator {
+    $throw = static fn(#[\SensitiveParameter] string $code): never => throw new \RuntimeException('The pantry is shut.');
+
+    yield 'validate' => [self::CODE . 'abc', ['validate' => $throw], self::MASK];
+
+    yield 'transform' => ['abc', ['transform' => $throw], self::MASK];
+
+    yield 'nothing typed' => ['', ['validate' => $throw], ''];
+  }
+
+  /**
+   * Tests that a failed redraw doesn't replace the exception of a callback.
+   */
+  public function testThrowingCallbackSurvivesFailedRedraw(): void {
+    /** @var \SplQueue<\RuntimeException> $failures */
+    $failures = new \SplQueue();
+    $output = static function () use ($failures): void {
+      if (!$failures->isEmpty()) {
+        throw $failures->dequeue();
+      }
+    };
+    $validate = static function () use ($failures): never {
+      $failures->enqueue(new \RuntimeException('The printer is out of paper.'));
+
+      throw new \DomainException('The pantry is shut.');
+    };
+
+    try {
+      $this->promptyRun(static fn(): mixed => Prompty::password('Pantry code', validate: $validate), 'abc' . self::KEY_ENTER, ['output' => $output]);
+      $this->fail('The exception of the callback is missing.');
+    }
+    catch (\DomainException $domain_exception) {
+      $this->assertSame('The pantry is shut.', $domain_exception->getMessage());
+    }
+
+    // The redraw threw the queued failure.
+    $this->assertCount(0, $failures);
+  }
+
+  /**
    * Tests that a trace redacts each parameter that takes an answer.
    *
    * @param class-string $class
@@ -404,7 +473,7 @@ final class PromptyWidgetPasswordTest extends PromptyTestCase {
 
     foreach ((new \ReflectionClass($class))->getMethods() as $method) {
       foreach ($method->getParameters() as $parameter) {
-        if (in_array($parameter->getName(), $names, TRUE) && $method->getName() !== '__call') {
+        if (in_array($parameter->getName(), $names, TRUE)) {
           $this->assertCount(1, $parameter->getAttributes(\SensitiveParameter::class), $method->getName() . '() $' . $parameter->getName());
           $checked++;
         }
@@ -419,7 +488,7 @@ final class PromptyWidgetPasswordTest extends PromptyTestCase {
 
     yield 'step context' => [PromptyStepContext::class, ['answer', 'input']];
 
-    yield 'static API' => [Prompty::class, ['default', 'discovered']];
+    yield 'static API' => [Prompty::class, ['default', 'discovered', 'arguments']];
 
     yield 'base control' => [PromptyControl::class, ['answer', 'input', 'default', 'discovered']];
 
