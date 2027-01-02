@@ -433,18 +433,15 @@ final class PromptyWidgetPasswordTest extends PromptyTestCase {
    * Tests that a failed redraw doesn't replace the exception of a callback.
    */
   public function testThrowingCallbackSurvivesFailedRedraw(): void {
-    $should_fail = FALSE;
-    $has_failed = FALSE;
-    $output = static function () use (&$should_fail, &$has_failed): void {
-      if ($should_fail) {
-        $should_fail = FALSE;
-        $has_failed = TRUE;
-
-        throw new \RuntimeException('The printer is out of paper.');
+    /** @var \SplQueue<\RuntimeException> $failures */
+    $failures = new \SplQueue();
+    $output = static function () use ($failures): void {
+      if (!$failures->isEmpty()) {
+        throw $failures->dequeue();
       }
     };
-    $validate = static function () use (&$should_fail): never {
-      $should_fail = TRUE;
+    $validate = static function () use ($failures): never {
+      $failures->enqueue(new \RuntimeException('The printer is out of paper.'));
 
       throw new \DomainException('The pantry is shut.');
     };
@@ -457,7 +454,8 @@ final class PromptyWidgetPasswordTest extends PromptyTestCase {
       $this->assertSame('The pantry is shut.', $domain_exception->getMessage());
     }
 
-    $this->assertTrue($has_failed);
+    // The redraw threw the queued failure.
+    $this->assertCount(0, $failures);
   }
 
   /**
