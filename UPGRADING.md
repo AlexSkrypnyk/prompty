@@ -1,6 +1,6 @@
 # Upgrade from 1.x to 2.x
 
-Follow this guide to move a PHP script from Prompty 1.x to 2.x. The public methods, their documented arguments and the configuration keys stay the same, so most scripts only need the new files.
+Follow this guide to move a PHP script from Prompty 1.x to 2.x. Most scripts only need the new files. Public methods, their documented arguments and configuration keys keep their names, but some arguments have a new position.
 
 Prompty 1.x gets security fixes until 28 February 2027, and no new features.
 
@@ -21,7 +21,7 @@ The Composer package also leaves out `starter.php`, `docs/` and `playground/`. D
 
 ## Upgrade an embedded script
 
-A script embedded with 1.x keeps every feature when you embed 2.x into it. To upgrade the script:
+When you embed 2.x into a script that has 1.x, every widget and helper stays available. To upgrade the script:
 
 1. Replace `embed.php` and `Prompty.php` with the files from the newest 2.x [release](https://github.com/AlexSkrypnyk/prompty/releases).
 2. Embed the new version. `--no-verify` stops `embed.php` from [running your script](docs/embedding.md#verification-run) after it writes the file:
@@ -39,15 +39,36 @@ A script embedded with 1.x keeps every feature when you embed 2.x into it. To up
 
 Optional: to make the script smaller, embed only the [modules](docs/embedding.md#modules) it calls.
 
+## Check arguments passed by position
+
+In 2.x, `text()`, `select()` and `multiselect()` have new arguments in the middle, both in `Prompty` and in `PromptyFlow`. These arguments move:
+
+- In `text()`, `help` and every argument after it
+- In `select()` and `multiselect()`, `scroll` and every argument after it
+
+If your script passes any of these by position, pass them by name:
+
+```php
+// The fifth argument is 'help' in 1.x and 'editor' in 2.x.
+Prompty::text('Dish name', 'pear tart', '', '', 'Name 1 dish.');
+
+// This call works the same in 1.x and 2.x.
+Prompty::text('Dish name', default: 'pear tart', help: 'Name 1 dish.');
+```
+
+## Check instructions about pasting
+
+In 2.x, pasted text stays in the input as 1 line, and your user presses <kbd>Enter</kbd> to submit it. In 1.x, each pasted newline submitted an answer. If your instructions tell people to paste several answers at once, change them to paste 1 answer at a time. [Text](docs/widgets.md#text) describes how each widget and terminal handles a paste.
+
 ## Check widgets that a step calls
 
 A flow step can call a widget from one of its closures, such as a `default` closure or the action of a task. In 2.x, that widget works as it does outside a flow:
 
-- <kbd>Ctrl-U</kbd>, or the key you set with `back_key`, does nothing in it. In 1.x, the key could reopen the previous step of the flow.
-- A step that asks only through such a widget isn't one that <kbd>Ctrl-U</kbd> reopens.
-- Answering it doesn't run the conditions of later steps.
+- <kbd>Ctrl+U</kbd>, or the key you set with `back_key`, does nothing in it. In 1.x, the key could reopen the previous step of the flow.
+- A step that asks only through such a widget isn't one that <kbd>Ctrl+U</kbd> reopens.
+- Answering such a widget doesn't run the conditions of later steps.
 
-The 6 widgets that ask or wait for a key no longer have the internal `ctx` argument. If your script passes `ctx:` to `text()`, `select()`, `multiselect()`, `suggest()`, `confirm()` or `pause()`, remove it.
+The widgets no longer have the internal `ctx` argument. If your script passes `ctx:` to `text()`, `select()`, `multiselect()`, `suggest()`, `confirm()` or `pause()`, remove it.
 
 ## Check flows that a step runs
 
@@ -66,14 +87,14 @@ A condition or a closure can read the answer of an earlier step that its own con
 
 ## Check calls to is_callable()
 
-In 2.x, `is_callable()` returns `TRUE` for any method name of `Prompty` or `PromptyFlow`, including a misspelled one. Calling a method that doesn't exist throws a `BadMethodCallException`. If your script uses `is_callable()` to find out what Prompty can do, replace it:
+In 2.x, `is_callable()` returns `TRUE` for any method name of `Prompty` or `PromptyFlow`, including a misspelled one. Calling a method that doesn't exist still throws an `Error`. If your script uses `is_callable()` to find out what Prompty can do, replace it:
 
 - To check for a [module](docs/embedding.md#modules), call `Prompty::has('tasks')`.
 - To check for a method, call `method_exists(Prompty::class, 'task')`. For a flow, pass the flow object in place of the class.
 
 ## Check nested flows with a custom indent
 
-In 2.x, the `indent` that you set with `spacing` applies to every level of a flow. In 1.x, it moved the top level only. If your script sets `indent` to anything other than 2 spaces, its nested steps move, so update any test that compares their output.
+In 2.x, the `indent` that you set with `spacing` applies to every level of a flow. In 1.x, `indent` moved the top level only. If your script sets `indent` to anything other than 2 spaces, its nested steps move, so update any test that compares their output.
 
 ## Check tasks that run inside a callback
 
@@ -83,6 +104,8 @@ In 2.x, a task that you start with `Prompty::task()` inside a callback runs on i
 
 ## Check your tests
 
-If your tests use `PromptyTestTrait` from a downloaded file, replace `PromptyTestTrait.php` with the file from the same release as `Prompty.php`. The file from 1.x fails with the 2.x class. The methods and `KEY_*` constants that your tests call stay the same.
+If your tests use `PromptyTestTrait` from a downloaded file, replace `PromptyTestTrait.php` with the file from the same release as `Prompty.php`. The file from 1.x fails with the 2.x class. The methods and `KEY_*` constants that your tests use keep their names.
+
+In 2.x, `KEY_ESCAPE` followed by another key reads as an <kbd>Alt</kbd> combination, and doesn't cancel the widget. If a test sends keys after `KEY_ESCAPE`, remove those keys. You can also cancel with `KEY_CTRL_C` in place of `KEY_ESCAPE`.
 
 A test that reads or changes the internals of `Prompty` has to change. The protected methods and properties of 1.x, such as `isInFlow` and those that start with `cfg`, aren't in the 2.x class. This covers calls to `promptyCallProtected()`, `promptyGetProperty()`, `promptySetProperty()`, `promptyGetStatic()` and `promptySetStatic()` with one of those names. To set an option, pass it to `promptyRun()` or call `Prompty::configure()`.

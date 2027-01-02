@@ -22,7 +22,7 @@ Use this page to control how Prompty draws in different terminals. Prompty detec
 
 ## Unicode, ASCII and ANSI colors
 
-Prompty detects Unicode support from the locale in the first of `LC_ALL`, `LC_CTYPE` and `LANG` that isn't empty. A UTF-8 locale gets symbols such as `◆`, `◇`, `│` and `●`. Any other locale gets their ASCII forms: `+`, `o`, `|` and `(*)`.
+Prompty detects Unicode support from the locale in the first of `LC_ALL`, `LC_CTYPE` and `LANG` that isn't empty. When all 3 are empty, it checks the locale that PHP uses. A UTF-8 locale gets symbols such as `◆`, `◇`, `│` and `●`. Any other locale gets their ASCII forms: `+`, `o`, `|` and `(*)`.
 
 Prompty uses ANSI colors unless the [`NO_COLOR`](https://no-color.org/) environment variable is set to a non-empty value or `TERM` is `dumb`.
 

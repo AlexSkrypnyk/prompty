@@ -183,7 +183,7 @@ Any other value throws an `InvalidArgumentException` that names the widget and t
 Discovered value "pudding" for "Course" is not a valid option. Available options: starter, main, dessert.
 ```
 
-The check covers both the `discovered:` argument and the `PROMPTY_*` variable, with or without a terminal. Without `validate` or `required`, `text`, `textarea` and `path` accept any value except an array, and an empty one falls back to the [default](widgets.md#text).
+The check covers both the `discovered:` argument and the `PROMPTY_*` variable, with or without a terminal. Without `validate` or `required`, `text`, `textarea`, `password`, `suggest` and `path` accept any value except an array. They handle an empty one as a [blank value](#a-blank-value-means-no-answer-was-supplied).
 
 `select` and `multiselect` check `default` against `options` too, and the message names the parameter:
 

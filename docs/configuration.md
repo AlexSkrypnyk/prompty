@@ -100,6 +100,6 @@ Prompty::configure(output: function (string $chunk) use (&$buffer): void {
 });
 ```
 
-The target receives everything Prompty writes: widget frames, redraws, the sequences that show and hide the cursor and switch [bracketed paste](widgets.md#text) on and off, `intro()`, `outro()`, `table()`, `box()` and `output()`. A redraw moves the cursor up with escape sequences, so an interactive widget draws correctly only when those bytes reach the terminal.
+The target receives everything Prompty writes: widget frames, redraws, the sequences that show and hide the cursor and switch [bracketed paste](widgets.md#text) on and off, `intro()`, `outro()`, `note()`, `table()`, `box()`, `output()` and the lines of tasks. A redraw moves the cursor up with escape sequences, so an interactive widget draws correctly only when those bytes reach the terminal.
 
 A filename, a closed stream and a read-only stream each throw an `InvalidArgumentException`. To write to standard output again, pass `STDOUT`.

@@ -106,7 +106,7 @@ A call to a method that the build leaves out throws an exception that names the 
 
 To change the library:
 
-1. Edit `Prompty.php` or the files in `src/`. If you add a public method, put it in `Prompty` or `PromptyFlow` with a module tag and its documentation. If you add a module, put its files in their own folder and add the module to `Prompty::MODULES`. If you add a control, extend `PromptyControl`, tag the class with `@prompty-internal`, put it in `src/Control/`, and add its widget method to `Prompty` and its step method to `PromptyFlow`, both with a module tag. The build finds every file in `src/` by itself. It puts `Prompty.php` first and the other files in the order of their paths, with each class after the class it extends.
+1. Edit `Prompty.php` or the files in `src/`. If you add a public method, put it in `Prompty` or `PromptyFlow` with a module tag and its documentation. If you add a module, put its files in their own folder and add the module to `Prompty::MODULES`. If you add a control, extend `PromptyControl`, tag the class with `@prompty-internal`, put it in `src/Control/` and add its widget method to `Prompty` and its step method to `PromptyFlow`, both with a module tag. The build finds every file in `src/` by itself. It puts `Prompty.php` first and the other files in the order of their paths, with each class after the class it extends.
 2. If you added or moved a file, update the autoloader:
 
    ```bash
