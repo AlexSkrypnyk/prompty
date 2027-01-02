@@ -25,7 +25,8 @@ function run_script(callable $main, array $argv): void {
   ini_set('display_errors', '1');
 
   if (PHP_SAPI !== 'cli' || !empty($_SERVER['REMOTE_ADDR'])) {
-    error('This script can only be run from the command line.');
+    // PHP defines STDERR on the command line only.
+    print 'This script can only be run from the command line.' . PHP_EOL;
     exit(1);
   }
 
