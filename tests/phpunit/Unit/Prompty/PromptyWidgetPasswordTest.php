@@ -430,6 +430,37 @@ final class PromptyWidgetPasswordTest extends PromptyTestCase {
   }
 
   /**
+   * Tests that a failed redraw doesn't replace the exception of a callback.
+   */
+  public function testThrowingCallbackSurvivesFailedRedraw(): void {
+    $should_fail = FALSE;
+    $has_failed = FALSE;
+    $output = static function () use (&$should_fail, &$has_failed): void {
+      if ($should_fail) {
+        $should_fail = FALSE;
+        $has_failed = TRUE;
+
+        throw new \RuntimeException('The printer is out of paper.');
+      }
+    };
+    $validate = static function () use (&$should_fail): never {
+      $should_fail = TRUE;
+
+      throw new \DomainException('The pantry is shut.');
+    };
+
+    try {
+      $this->promptyRun(static fn(): mixed => Prompty::password('Pantry code', validate: $validate), 'abc' . self::KEY_ENTER, ['output' => $output]);
+      $this->fail('The exception of the callback is missing.');
+    }
+    catch (\DomainException $domain_exception) {
+      $this->assertSame('The pantry is shut.', $domain_exception->getMessage());
+    }
+
+    $this->assertTrue($has_failed);
+  }
+
+  /**
    * Tests that a trace redacts each parameter that takes an answer.
    *
    * @param class-string $class

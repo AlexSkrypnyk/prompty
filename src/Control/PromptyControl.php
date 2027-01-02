@@ -527,7 +527,12 @@ abstract class PromptyControl {
           $answer = $this->submitted();
         }
         catch (\Throwable $throwable) {
-          $this->abandon($rows);
+          try {
+            $this->abandon($rows);
+          }
+          catch (\Throwable) {
+            // The exception of the callback matters more than a failed redraw.
+          }
 
           throw $throwable;
         }
