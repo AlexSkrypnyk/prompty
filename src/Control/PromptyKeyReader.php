@@ -20,17 +20,17 @@ class PromptyKeyReader {
    * sequence split in transit, such as over SSH, and is the delay before a
    * lone Escape press registers.
    */
-  protected const ESCAPE_TIMEOUT = 50000;
+  protected const int ESCAPE_TIMEOUT = 50000;
 
   /**
    * What a terminal sends after pasted text.
    */
-  protected const PASTE_END = "\033[201~";
+  protected const string PASTE_END = "\033[201~";
 
   /**
    * A byte in a seekable stream that stands for a wait with no key.
    */
-  protected const WAIT = "\0";
+  protected const string WAIT = "\0";
 
   /**
    * Holds the input stream, which can be replaced between 2 reads.

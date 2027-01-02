@@ -37,6 +37,9 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   src/Control/                 PromptyControl, PromptyInputBuffer and
                                PromptyKeyReader of the `input` module, and
                                Prompty<Name>Control of each widget.
+                               PromptyEditor is in the `input` module,
+                               PromptyMaskedBuffer in `password` and
+                               PromptyTextareaBuffer in `textarea`.
                                PromptyOptionsControl is in the `select` module.
   src/Task/                    PromptyTask, PromptyProgress,
                                PromptyRunningTasks, PromptyTaskStreams and
@@ -52,7 +55,8 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   widget by name, passes the ones every control has to its parent through
   `...$shared`, and sets `$given` from the discovered value. A control overrides
   the hooks (`input()`, `press()`, `transformed()`, `display()`, `inputLines()`,
-  ...). `PromptyOptionsControl` adds the scrolling list for the 3 list controls.
+  ...). `PromptyOptionsControl` adds the scrolling list for `select`,
+  `multiselect`, `suggest` and `path`.
   Its `$optionLabels` and `$listedKeys` hold the listed options, which are the
   matches when a list has a filter. `$buffer` is `NULL` in a list that takes no
   text. `$disabled` is keyed by option key, because the filter changes the
@@ -174,9 +178,10 @@ assembled from both and git-ignored), `PromptyTestTrait.php` (test helper).
   task redraws only when its `isLive()` is `TRUE`; tests set its `isTerminal`
   property to force it. Otherwise a spinner task prints its label after the
   action, with the final symbol. A streamed task, and a task captured by a
-  stream, print the label first. A flow calls a task's action with the answers and
-  stores its outcome as a bool. An action's exception draws the failure line,
-  then is rethrown. `PromptySpinner` runs in a `pcntl_fork()` child.
+  stream, print the label first, and so does every task in plain mode. A flow
+  calls a task's action with the answers and stores its outcome as a bool. An
+  action's exception draws the failure line, then is rethrown. `PromptySpinner`
+  runs in a `pcntl_fork()` child.
 - **Progress bars** - `PromptyProgress` extends `PromptyTask` and overrides 4
   hooks: `perform()` runs the action for each item and redraws after it,
   `frame()` draws the bar, `details()` draws no results, and `animate()` starts

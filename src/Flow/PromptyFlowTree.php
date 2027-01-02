@@ -398,8 +398,8 @@ class PromptyFlowTree {
    *   The answers so far.
    *
    * @return bool|null
-   *   TRUE when the step is due, or NULL when its condition raises a warning
-   *   or an exception.
+   *   Whether the step is due, or NULL when its condition raises a warning or
+   *   an exception.
    */
   protected function predict(array $step, #[\SensitiveParameter] array $results): ?bool {
     set_error_handler(static function (int $severity, string $message): never {

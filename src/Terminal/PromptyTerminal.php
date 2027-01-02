@@ -21,27 +21,27 @@ class PromptyTerminal {
    * Windows' cmd.exe cannot open /dev/null, and a failed redirect skips the
    * command and prints an error instead.
    */
-  protected const NULL_DEVICE = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
+  protected const string NULL_DEVICE = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
 
   /**
    * Columns assumed when the terminal width cannot be detected.
    */
-  protected const DEFAULT_COLUMNS = 80;
+  protected const int DEFAULT_COLUMNS = 80;
 
   /**
    * Seconds a detected terminal width is reused before it is measured again.
    */
-  protected const COLUMNS_REFRESH = 1;
+  protected const int COLUMNS_REFRESH = 1;
 
   /**
    * Makes the terminal wrap pasted text in markers.
    */
-  public const PASTE_ON = "\033[?2004h";
+  public const string PASTE_ON = "\033[?2004h";
 
   /**
    * Makes the terminal send pasted text as if it was typed.
    */
-  public const PASTE_OFF = "\033[?2004l";
+  public const string PASTE_OFF = "\033[?2004l";
 
   /**
    * The configuration in force.

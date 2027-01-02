@@ -49,8 +49,8 @@ To mention an earlier answer, pass a closure as the message or the type. The clo
 
 ```php
 $results = Prompty::flow()
-  ->multiselect('stations', 'Stations', options: ['grill' => 'Grill', 'pastry' => 'Pastry'])
-  ->note(fn(array $r): string => 'Next: ' . (in_array('grill', $r['stations'], TRUE) ? 'light the grill' : 'warm the pastry oven'))
+  ->multiselect('extras', 'Extras', options: ['bread' => 'Bread', 'olives' => 'Olives'])
+  ->note(fn(array $r): string => 'Next: ' . (in_array('bread', $r['extras'], TRUE) ? 'warm the bread' : 'plate the dish'))
   ->run();
 ```
 
@@ -147,7 +147,7 @@ Borders are gray, and header cells, section rows and the box title are bold. Bol
 
 ## Style your own lines
 
-To print lines of your own between widgets, style and measure them with the helpers Prompty uses for its own layout. Each one follows the [`ansi` setting and `NO_COLOR`](display.md#unicode-ascii-and-ansi-colors). To line up a column of styled dishes:
+To print lines of your own between widgets, style and measure them with the helpers Prompty uses for its own layout. `style()` follows the [`ansi` setting and `NO_COLOR`](display.md#unicode-ascii-and-ansi-colors). To line up a column of styled dishes:
 
 ```php
 $dishes = ['Pear tart' => 'Table 4', 'Plum compote' => 'Table 12'];
@@ -226,7 +226,7 @@ A `hint` callable isn't called after an exception, because the action returned n
 
 The spinner animates in a forked child process, which needs the `pcntl` and `posix` extensions. Without them, it shows 1 still frame. It also shows a still frame while your script buffers output with `ob_start()` or writes to a callable [output target](configuration.md#output-target).
 
-A task redraws only on a live terminal: interactive, with ANSI on and output going to a terminal. Otherwise, the task prints the label with its final symbol and the result after the action returns. A [streamed](#streamed-output) task prints its label first, because its output prints under the label as it arrives.
+A task redraws only on a live terminal: interactive, with ANSI on and output going to a terminal. Otherwise, the task prints the label with its final symbol and the result after the action returns. A [streamed](#streamed-output) task prints its label first, because its output prints under the label as it arrives. In [plain mode](plain-mode.md), every task prints its label first.
 
 ### Tasks in a flow
 

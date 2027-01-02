@@ -54,7 +54,7 @@ echo PHP_EOL . '--- The same key inside children ---' . PHP_EOL;
 
 try {
   Prompty::flow()
-    ->confirm('course', 'Send order?', discovered: TRUE)
+    ->confirm('send', 'Send order?', discovered: TRUE)
       ->children()
         ->text('side.dish', 'Side dish')
       ->end()
@@ -83,7 +83,7 @@ catch (\InvalidArgumentException $exception) {
 
 echo PHP_EOL . '--- Keys that are fine ---' . PHP_EOL;
 echo 'dish_name reads PROMPTY_DISH_NAME, dishName reads PROMPTY_DISHNAME,' . PHP_EOL;
-echo 'and course2 reads PROMPTY_COURSE2. Set those three to see them' . PHP_EOL;
+echo 'and course2 reads PROMPTY_COURSE2. Set those 3 to see them' . PHP_EOL;
 echo 'pre-filled; leave them unset and the flow asks instead.' . PHP_EOL . PHP_EOL;
 
 $results = Prompty::flow()

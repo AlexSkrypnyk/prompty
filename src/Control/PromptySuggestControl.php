@@ -49,10 +49,10 @@ class PromptySuggestControl extends PromptyOptionsControl {
     PromptyStepContext $context,
     string $label,
     array|\Closure $options = [],
-    string $default = '',
+    #[\SensitiveParameter] string $default = '',
     string $placeholder = '',
     ?int $scroll = NULL,
-    mixed ...$shared,
+    #[\SensitiveParameter] mixed ...$shared,
   ) {
     /** @var PromptySharedArguments $shared */
     parent::__construct($runtime, $context, $label, ...$shared);
@@ -141,7 +141,7 @@ class PromptySuggestControl extends PromptyOptionsControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function paste(string $text): bool {
+  protected function paste(#[\SensitiveParameter] string $text): bool {
     if (!parent::paste($text)) {
       return FALSE;
     }
@@ -158,7 +158,7 @@ class PromptySuggestControl extends PromptyOptionsControl {
    *   The input.
    */
   #[\Override]
-  protected function transformed(mixed $input): string {
+  protected function transformed(#[\SensitiveParameter] mixed $input): string {
     return $this->text->printable($this->transformString($input));
   }
 
@@ -202,7 +202,7 @@ class PromptySuggestControl extends PromptyOptionsControl {
    * @return list<string>
    *   The matching suggestions as printable text, in the order given.
    */
-  protected function matches(string $typed): array {
+  protected function matches(#[\SensitiveParameter] string $typed): array {
     if ($this->source instanceof \Closure) {
       $found = ($this->source)($typed);
 

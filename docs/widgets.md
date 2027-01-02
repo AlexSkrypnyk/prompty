@@ -19,7 +19,7 @@ Free-form text input, with an optional `default` and `placeholder`:
 ```php
 $dish = Prompty::text('Dish name',
   default: 'pear tart',
-  placeholder: 'e.g. pear tart',
+  placeholder: 'pear tart',
   description: "Written on the order ticket and under\n"
     . '"Specials" on the board.',
 );
@@ -794,12 +794,16 @@ The question widgets are `text`, `textarea`, `password`, `number`, `select`, `mu
 |-----------------------------------|---------------------------|---------------------------------------------------|
 | `description`                     | Question widgets, `pause` | Draws text under the label.                       |
 | `hints`                           | `select`, `multiselect`   | Draws text under the focused option.              |
+| `placeholder`                     | `text`, `textarea`, `suggest`, `path` | Draws a hint while the input is empty. |
+| [`editor`](#your-own-editor)      | `text`, `textarea`        | Opens the text in an external editor.             |
+| [`scroll`](display.md#long-option-lists) | `select`, `multiselect`, `suggest`, `path` | Sets how many options show at once. |
 | [`disabled`](#disabled-options)   | `select`, `multiselect`   | Shows options that can't be picked, and why.      |
 | [`filter`](display.md#filter-a-list) | `select`, `multiselect` | Narrows the options to the typed text.           |
 | [`min`, `max`](#limit-how-many-options-to-choose) | `multiselect` | Limits how many options the answer has. |
 | [`min`, `max`, `step`](#number)   | `number`                  | Limits the number, and sets the arrow key step.   |
 | `help`                            | Question widgets, `pause` | Draws a usage tip under the input.                |
 | [`default`](answers.md#default-values)      | Question widgets except `password` | Sets the starting answer.                         |
+| [`discovered`](answers.md#environment-variable-discovery) | Question widgets | Answers without asking.                           |
 | [`transform`](answers.md#transform-answers) | Question widgets          | Rewrites the answer before the widget returns it. |
 | [`required`](answers.md#required-answers)   | Question widgets          | Rejects an empty answer.                          |
 | [`validate`](answers.md#validation)         | Question widgets          | Rejects an answer with a message and asks again.  |

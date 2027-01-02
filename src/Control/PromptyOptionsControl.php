@@ -141,8 +141,8 @@ abstract class PromptyOptionsControl extends PromptyControl {
     }
 
     // Both rows are drawn while the list is windowed, blank on a side with
-    // nothing hidden, and blank rows take the place of headings outside the
-    // window, so the control keeps its height as the window moves.
+    // nothing hidden. Blank rows replace the headings outside the window, so
+    // the control keeps its height as the window moves.
     return [
       ...$typed,
       $this->hiddenLine('scroll_up', $this->first),
@@ -422,7 +422,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function paste(string $text): bool {
+  protected function paste(#[\SensitiveParameter] string $text): bool {
     if (!$this->buffer instanceof PromptyInputBuffer || !$this->buffer->paste($text)) {
       return FALSE;
     }
@@ -606,7 +606,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
    * @return array<int, string>
    *   The matching labels, each at its index in $labels.
    */
-  protected function matching(array $labels, string $typed): array {
+  protected function matching(array $labels, #[\SensitiveParameter] string $typed): array {
     if ($typed === '') {
       return $labels;
     }
@@ -737,7 +737,7 @@ abstract class PromptyOptionsControl extends PromptyControl {
    * @throws \InvalidArgumentException
    *   When the value is not the key of an enabled option.
    */
-  protected function assertOptionKey(string $parameter, mixed $value): string {
+  protected function assertOptionKey(string $parameter, #[\SensitiveParameter] mixed $value): string {
     $key = is_scalar($value) ? trim((string) $value) : get_debug_type($value);
 
     if (!array_key_exists($key, $this->options)) {

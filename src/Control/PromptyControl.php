@@ -376,17 +376,35 @@ abstract class PromptyControl {
    *
    * @return string|null
    *   The text, or NULL when there is no discovered value.
+   *
+   * @throws \InvalidArgumentException
+   *   When the discovered value has no text, such as an array.
    */
-  protected function givenText(string $default): ?string {
+  protected function givenText(#[\SensitiveParameter] string $default): ?string {
     if ($this->discovered === NULL) {
       return NULL;
     }
 
-    /** @var int|float|string|bool $discovered */
-    $discovered = $this->discovered;
-    $text = trim($this->text->printable((string) $discovered));
+    $text = trim($this->text->printable($this->discoveredText()));
 
     return $text === '' ? $default : $text;
+  }
+
+  /**
+   * Casts the discovered value to text.
+   *
+   * @return string
+   *   The text, which can hold control characters.
+   *
+   * @throws \InvalidArgumentException
+   *   When the value has no text, such as an array.
+   */
+  protected function discoveredText(): string {
+    if (!is_scalar($this->discovered) && !$this->discovered instanceof \Stringable) {
+      throw new \InvalidArgumentException($this->text->printable(sprintf('Discovered value "%s" for "%s" is not valid. Use text.', get_debug_type($this->discovered), $this->label)));
+    }
+
+    return (string) $this->discovered;
   }
 
   /**

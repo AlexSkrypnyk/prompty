@@ -101,6 +101,23 @@ final class PromptyBoxTest extends PromptyTestCase {
       '│',
     ]];
 
+    yield 'indent after a color sequence is kept' => [['width' => 24], "\033[1m  one two three four five six\033[0m", '', [
+      '│  ┌───────────────────┐',
+      '│  │   one two three   │',
+      '│  │   four five six   │',
+      '│  └───────────────────┘',
+      '│',
+    ]];
+
+    yield 'indent that leaves no room for a wide character is dropped' => [['width' => 11], '   漢字漢', '', [
+      '│  ┌──────┐',
+      '│  │      │',
+      '│  │ 漢字 │',
+      '│  │ 漢   │',
+      '│  └──────┘',
+      '│',
+    ]];
+
     yield 'title wraps and the underline fits it' => [['width' => 20], 'Ring', 'Order ready for table 12', [
       '│  ┌───────────────┐',
       '│  │ Order ready   │',

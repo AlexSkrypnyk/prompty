@@ -197,7 +197,9 @@ function assemble(string $source_dir): string {
   $code = [];
   $parents = [];
 
-  foreach ([...(is_file($source_dir . '/' . ENTRY_FILE) ? [ENTRY_FILE] : []), ...list_files($source_dir . '/src', 'src/')] as $path) {
+  $entry = is_file($source_dir . '/' . ENTRY_FILE) ? [ENTRY_FILE] : [];
+
+  foreach ([...$entry, ...list_files($source_dir . '/src', 'src/')] as $path) {
     $file = basename($path);
     $content = (string) file_get_contents($source_dir . '/' . $path);
 

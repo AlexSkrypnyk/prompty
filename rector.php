@@ -26,6 +26,7 @@ return RectorConfig::configure()
     __DIR__ . '/Prompty.php',
     __DIR__ . '/PromptyTestTrait.php',
     __DIR__ . '/playground',
+    __DIR__ . '/scripts',
     __DIR__ . '/embed.php',
     __DIR__ . '/starter.php',
     __DIR__ . '/tests/phpunit',

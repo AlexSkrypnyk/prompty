@@ -391,6 +391,41 @@ final class EmbedScriptTest extends EmbedTestCase {
     $this->assertGreaterThan($embed_end_pos, $killswitch_pos);
   }
 
+  /**
+   * Tests that the kill switch goes right below the embedded code.
+   *
+   * @param string $content
+   *   The script, with markers.
+   * @param string $expected
+   *   The pattern that follows the embedded code.
+   */
+  #[DataProvider('dataProviderEmbedKillswitchPlacement')]
+  public function testEmbedKillswitchPlacement(string $content, string $expected): void {
+    $target = self::$tmp . '/script.php';
+    file_put_contents($target, $content);
+
+    $this->runEmbed('--no-verify', $target);
+
+    $embedded = $this->readFile($target);
+    $this->assertSame(1, substr_count($embedded, "if (!getenv('SHOULD_PROCEED'))"));
+    $this->assertMatchesRegularExpression('#^// @embed-end' . $expected . '#m', $embedded);
+    $this->assertPhpLintPasses($target);
+  }
+
+  public static function dataProviderEmbedKillswitchPlacement(): \Iterator {
+    yield 'code right below the markers' => ["<?php\n\n// @embed-start\n// @embed-end\necho 'served';\n", "\n\n// Kill switch[^}]+}\necho 'served';\n\\z"];
+
+    yield 'phpcs comment below the markers' => ["<?php\n\n// @embed-start\n// @embed-end\n// phpcs:enable\n\necho 'served';\n", "\n// phpcs:enable\n\n// Kill switch[^}]+}\n\necho 'served';\n\\z"];
+
+    yield 'phpcs comment that names a rule' => ["<?php\n\n// @embed-start\n// @embed-end\n// phpcs:enable Drupal.Files\n\necho 'served';\n", "\n// phpcs:enable Drupal\\.Files\n\n// Kill switch[^}]+}\n\necho 'served';\n\\z"];
+
+    yield 'phpcs comment above the markers' => ["<?php\n\n// phpcs:enable\necho 'first';\n\n// @embed-start\n// @embed-end\n\necho 'served';\n", "\n\n// Kill switch[^}]+}\n\necho 'served';\n\\z"];
+
+    yield 'windows line endings' => ["<?php\r\n\r\n// @embed-start\r\n// @embed-end\r\n\r\necho 'served';\r\n", "\n\n// Kill switch[^}]+}\n\r\necho 'served';\r\n\\z"];
+
+    yield 'no newline at the end' => ["<?php\n\n// @embed-start\n// @embed-end", "\n// Kill switch[^}]+}\n\\z"];
+  }
+
   #[DataProvider('dataProviderEmbedKillswitchAndVerification')]
   public function testEmbedKillswitchAndVerification(bool $has_killswitch, string $flags, bool $expects_killswitch, bool $expects_verification): void {
     $target = $has_killswitch ? $this->prepareTarget() : $this->prepareTargetWithoutKillswitch();
@@ -552,6 +587,10 @@ final class EmbedScriptTest extends EmbedTestCase {
     yield 'missing target' => [['<tmp>/missing.php'], ['Target script not found']];
 
     yield 'output path in missing directory' => [['<target>', '<tmp>/no-such-dir/output.php'], ['Could not copy target script to output']];
+
+    yield 'unknown option' => [['--unknown', '<target>'], ['Error: Unknown option --unknown.']];
+
+    yield 'misspelled option after the target' => [['<target>', '--no-kilswitch'], ['Error: Unknown option --no-kilswitch.']];
 
     yield '--source without a path' => [['--source'], ['--source requires a path']];
 

@@ -120,15 +120,7 @@ For local setup, the lint and test commands, the playground scripts and the rele
 
 ## Security
 
-Prompty reads keystrokes from a stream and writes ANSI escape sequences to stdout. It opens no network connections and runs no input as code. It runs `stty` through the shell to switch the terminal into raw mode and back.
-
-Prompty writes a file and runs another command only for a widget with [`editor: TRUE`](docs/widgets.md#your-own-editor). When the user presses <kbd>Ctrl+G</kbd>, it writes the typed text to a private temporary file, opens the file in `$VISUAL` or `$EDITOR`, and then removes it.
-
-Only the [`path`](docs/widgets.md#path) widget lists directories, and it opens no file. The operating system contacts a server when the path is on a network drive or goes through a link to one. On macOS and Linux, it can also do so when the listed directory holds such a link.
-
-`embed.php` is a build-time tool. It runs `php -l` and `git`, and runs the embedded script only when the script has a [kill switch](docs/embedding.md#kill-switch).
-
-To report a vulnerability, verify a downloaded release or read the full scope, see [`SECURITY.md`](SECURITY.md).
+Prompty reads keystrokes from a stream, writes ANSI escape sequences to stdout and runs no input as code. To report a vulnerability, verify a downloaded release or see which commands it runs and which files it reads, see [`SECURITY.md`](SECURITY.md).
 
 ---
 _This repository was created using the [Scaffold](https://getscaffold.dev/) project template_

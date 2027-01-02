@@ -372,6 +372,10 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     yield 'text' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->text('first', 'Guest name', default: 'Bob'), self::KEY_BACKSPACE . self::KEY_BACKSPACE . self::KEY_BACKSPACE . 'Ann', 'Ann'];
     yield 'select' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->select('first', 'Course', options: self::COURSES), self::KEY_DOWN . self::KEY_DOWN, 'dessert'];
     yield 'select with numeric keys' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->select('first', 'Table', options: [4 => 'Table 4', 7 => 'Table 7', 12 => 'Table 12']), self::KEY_DOWN, '7'];
+    yield 'select with an empty key' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->select('first', 'Course', options: ['main' => 'Main', '' => 'No course']), self::KEY_DOWN, ''];
+    yield 'select with a key that starts with a space' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->select('first', 'Course', options: ['main' => 'Main', ' starter' => 'Starter']), self::KEY_DOWN, ' starter'];
+    yield 'multiselect with an empty key' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->multiselect('first', 'Extras', options: ['' => 'No extras', 'bread' => 'Bread']), self::KEY_SPACE, ['']];
+    yield 'multiselect with a key that starts with a space' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->multiselect('first', 'Extras', options: [' bread' => 'Bread', 'herbs' => 'Herbs']), self::KEY_SPACE, [' bread']];
     yield 'multiselect' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->multiselect('first', 'Extras', options: self::EXTRAS, default: ['bread']), self::KEY_SPACE . self::KEY_DOWN . self::KEY_DOWN . self::KEY_SPACE, ['herbs']];
     yield 'suggest' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->suggest('first', 'Dish', options: ['Pear tart', 'Plum compote']), 'Onion soup', 'Onion soup'];
     yield 'confirm' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->confirm('first', 'Send to the kitchen?'), self::KEY_RIGHT, FALSE];
@@ -383,6 +387,37 @@ final class PromptyFlowStepBackTest extends PromptyTestCase {
     yield 'select with a transform' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->select('first', 'Course', options: self::COURSES, transform: strtoupper(...)), self::KEY_DOWN, 'MAIN'];
     yield 'multiselect with a transform' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->multiselect('first', 'Extras', options: self::EXTRAS, transform: fn(array $keys): array => array_map(ucfirst(...), $keys)), self::KEY_DOWN . self::KEY_DOWN . self::KEY_SPACE, ['Herbs']];
     yield 'confirm with a transform' => [static fn(PromptyFlow $flow): PromptyFlow => $flow->confirm('first', 'Send to the kitchen?', transform: fn(bool $answer): bool => !$answer), self::KEY_RIGHT, TRUE];
+  }
+
+  #[Group('module:text')]
+  #[Group('module:multiselect')]
+  #[Group('module:flow')]
+  public function testMultiselectKeepsItsDefaultOrder(): void {
+    $build = static fn(PromptyFlow $flow): PromptyFlow => $flow
+      ->multiselect('extras', 'Extras', options: self::EXTRAS, default: ['herbs', 'bread'], order: 'default')
+      ->text('note', 'Note for the kitchen');
+    $toggle_herbs = self::KEY_DOWN . self::KEY_DOWN . self::KEY_SPACE . self::KEY_ENTER;
+
+    $r = $this->runFlow($build, $toggle_herbs . self::KEY_CTRL_U . $toggle_herbs . 'Hot' . self::KEY_ENTER);
+
+    $this->assertSame(['extras' => ['herbs', 'bread'], 'note' => 'Hot'], $r['result']);
+  }
+
+  #[Group('module:text')]
+  #[Group('module:flow')]
+  public function testStepBackErasesEveryRowOfPrintedLines(): void {
+    $build = static fn(PromptyFlow $flow): PromptyFlow => $flow
+      ->text('table', 'Table', validate: static function (): null {
+        Prompty::output(["Ring\nthe bell"]);
+
+        return NULL;
+      })
+      ->text('note', 'Note for the kitchen');
+
+    $straight = $this->runFlow($build, '4' . self::KEY_ENTER . 'Hot' . self::KEY_ENTER);
+    $back = $this->runFlow($build, '4' . self::KEY_ENTER . self::KEY_CTRL_U . self::KEY_ENTER . 'Hot' . self::KEY_ENTER);
+
+    $this->assertSame($straight['screen'], $back['screen']);
   }
 
   #[DataProvider('dataProviderWidgetStepsBack')]

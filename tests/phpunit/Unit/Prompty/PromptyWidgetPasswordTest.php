@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AlexSkrypnyk\Prompty\Tests\Unit\Prompty;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use AlexSkrypnyk\Prompty\PromptyConfirmControl;
 use AlexSkrypnyk\Prompty\PromptyControl;
 use AlexSkrypnyk\Prompty\PromptyFlow;
 use AlexSkrypnyk\Prompty\PromptyFlowRunner;
@@ -12,9 +13,16 @@ use AlexSkrypnyk\Prompty\PromptyFlowStep;
 use AlexSkrypnyk\Prompty\PromptyFlowTree;
 use AlexSkrypnyk\Prompty\PromptyInputBuffer;
 use AlexSkrypnyk\Prompty\PromptyMaskedBuffer;
+use AlexSkrypnyk\Prompty\PromptyMultiselectControl;
+use AlexSkrypnyk\Prompty\PromptyNumberControl;
 use AlexSkrypnyk\Prompty\PromptyPasswordControl;
+use AlexSkrypnyk\Prompty\PromptyPathControl;
+use AlexSkrypnyk\Prompty\PromptySelectControl;
 use AlexSkrypnyk\Prompty\PromptyStepBack;
 use AlexSkrypnyk\Prompty\PromptyStepContext;
+use AlexSkrypnyk\Prompty\PromptySuggestControl;
+use AlexSkrypnyk\Prompty\PromptyTextControl;
+use AlexSkrypnyk\Prompty\PromptyTextareaControl;
 use AlexSkrypnyk\Prompty\PromptyValidationException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -411,8 +419,29 @@ final class PromptyWidgetPasswordTest extends PromptyTestCase {
 
     yield 'step context' => [PromptyStepContext::class, ['answer', 'input']];
 
+    yield 'static API' => [Prompty::class, ['default', 'discovered']];
+
+    yield 'base control' => [PromptyControl::class, ['answer', 'input', 'default', 'discovered']];
+
+    $controls = [
+      'text' => PromptyTextControl::class,
+      'textarea' => PromptyTextareaControl::class,
+      'number' => PromptyNumberControl::class,
+      'select' => PromptySelectControl::class,
+      'multiselect' => PromptyMultiselectControl::class,
+      'suggest' => PromptySuggestControl::class,
+      'path' => PromptyPathControl::class,
+      'confirm' => PromptyConfirmControl::class,
+    ];
+
+    foreach ($controls as $module => $class) {
+      if (Prompty::has($module)) {
+        yield $module . ' control' => [$class, ['answer', 'input', 'default', 'discovered', 'shared', 'text']];
+      }
+    }
+
     if (Prompty::has('flow')) {
-      yield 'flow' => [PromptyFlow::class, ['arguments']];
+      yield 'flow' => [PromptyFlow::class, ['arguments', 'default', 'discovered']];
 
       yield 'flow step' => [PromptyFlowStep::class, ['answer', 'input', 'results']];
 

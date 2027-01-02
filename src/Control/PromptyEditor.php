@@ -15,7 +15,7 @@ class PromptyEditor {
   /**
    * The key that opens the editor.
    */
-  public const KEY = 'ctrl-g';
+  public const string KEY = 'ctrl-g';
 
   /**
    * What the control shares with the rest of the library.

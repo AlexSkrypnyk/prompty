@@ -34,7 +34,7 @@ To turn it on for 1 flow, pass `plain` to the flow's `run()`.
 
 ## Answer each widget
 
-Every widget returns the same value as in normal mode, after the same [`transform`, `required` and `validate`](answers.md) checks. The following table lists what to type:
+Every widget returns the same value as in normal mode. Question widgets run the same [`transform`, `required` and `validate`](answers.md) checks first. The following table lists what to type:
 
 | Widget        | Answer                                                                        |
 |---------------|-------------------------------------------------------------------------------|

@@ -23,11 +23,12 @@ class PromptyTaskStreams extends PromptyCapture {
   /**
    * The open streams, outermost first.
    *
-   * Each holds the lines its action has written, the text after the last
-   * newline, whether it draws a live window, the closure that draws it after
-   * new output, the output target it started on, and the output buffering
-   * level before its buffer was started. The closure of a live window receives
-   * the index of the stream; otherwise it receives each complete line.
+   * 'partial' is the text after the last newline. 'output' is the target the
+   * stream started on, and 'level' the output buffering level before its
+   * buffer was started.
+   *
+   * 'draw' runs after new output. It receives the index of the stream for a
+   * live window, and each complete line otherwise.
    *
    * @var list<array{lines: list<string>, partial: string, is_live: bool, draw: \Closure, output: resource|\Closure|null, level: int}>
    */

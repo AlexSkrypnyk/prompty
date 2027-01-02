@@ -38,6 +38,18 @@ final class PromptyOutputTest extends PromptyTestCase {
     $this->assertStringContainsString('Kitchen order', $this->captureOutput(fn() => Prompty::intro('Kitchen order')));
   }
 
+  public function testOutputWithoutLinesPrintsNothing(): void {
+    $this->createAndSetInstance();
+
+    $count = NULL;
+    $output = $this->captureOutput(function () use (&$count): void {
+      $count = Prompty::output([]);
+    });
+
+    $this->assertSame('', $output);
+    $this->assertSame(0, $count);
+  }
+
   /**
    * Tests a stream target receives exactly what echo would have printed.
    *

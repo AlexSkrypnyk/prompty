@@ -46,21 +46,21 @@ class PromptySelectControl extends PromptyOptionsControl {
     PromptyStepContext $context,
     string $label,
     array $options = [],
-    string $default = '',
+    #[\SensitiveParameter] string $default = '',
     array $hints = [],
     array $disabled = [],
     ?int $scroll = NULL,
     bool $filter = FALSE,
-    mixed ...$shared,
+    #[\SensitiveParameter] mixed ...$shared,
   ) {
     /** @var PromptySharedArguments $shared */
     parent::__construct($runtime, $context, $label, ...$shared);
 
     $this->setOptions($options, $hints, $filter);
     $this->setDisabled($disabled);
-    /** @var string $default */
-    $default = $context->previous($default, $this->isEnabledKey(...));
     $default_key = $default === '' ? $this->enabledKeys()[0] : $this->assertOptionKey('Default', $default);
+    /** @var string $default_key */
+    $default_key = $context->previous($default_key, $this->isEnabledKey(...));
     $this->given = $this->discovered === NULL ? NULL : $this->assertOptionKey('Discovered', $this->discovered);
     $this->scroll = $this->resolveScroll($scroll);
     $this->focusOption($default_key);
@@ -93,7 +93,7 @@ class PromptySelectControl extends PromptyOptionsControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function paste(string $text): bool {
+  protected function paste(#[\SensitiveParameter] string $text): bool {
     $focused_key = $this->focusedKey();
     $is_pasted = parent::paste($text);
 
@@ -111,7 +111,7 @@ class PromptySelectControl extends PromptyOptionsControl {
    *   The input.
    */
   #[\Override]
-  protected function transformed(mixed $input): string {
+  protected function transformed(#[\SensitiveParameter] mixed $input): string {
     return $this->transformString($input);
   }
 
@@ -122,7 +122,7 @@ class PromptySelectControl extends PromptyOptionsControl {
    *   The answer.
    */
   #[\Override]
-  protected function display(mixed $answer): string {
+  protected function display(#[\SensitiveParameter] mixed $answer): string {
     return $this->optionDisplay($answer);
   }
 

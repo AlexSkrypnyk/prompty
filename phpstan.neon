@@ -11,6 +11,7 @@ parameters:
     - Prompty.php
     - PromptyTestTrait.php
     - playground
+    - scripts
     - embed.php
     - starter.php
     - tests/phpunit
@@ -18,6 +19,7 @@ parameters:
   excludePaths:
     - vendor/*
     - node_modules/*
+    - scripts/recorder/node_modules/* (?)
     # Built on demand by embed.php and not committed, so it is only here
     # when the embedding was exercised. The (?) marks it as optional.
     - playground/05-flows-embed.dist.php (?)

@@ -158,16 +158,6 @@ class PromptyRuntime {
   }
 
   /**
-   * Writes the bytes of the terminal, which exists before the output does.
-   *
-   * @param string $chunk
-   *   The bytes to write.
-   */
-  protected function write(string $chunk): void {
-    $this->output->write($chunk);
-  }
-
-  /**
    * Reports an answer that a check rejected to the onInvalid() handler.
    *
    * @param string $label
@@ -177,7 +167,7 @@ class PromptyRuntime {
    * @param string $error
    *   The error message.
    */
-  public function reportInvalid(string $label, string|int|bool|array $answer, string $error): void {
+  public function reportInvalid(string $label, #[\SensitiveParameter] string|int|bool|array $answer, string $error): void {
     if (static::$onInvalid instanceof \Closure) {
       (static::$onInvalid)($label, $answer, $error);
     }
@@ -238,6 +228,16 @@ class PromptyRuntime {
     }
 
     throw new \BadMethodCallException(sprintf('%s::%s() is in the "%s" module, which this build leaves out. To add it, embed again with --with=%3$s and any module it needs, or use the full Prompty.php.', $class, $method, $module));
+  }
+
+  /**
+   * Writes the bytes of the terminal, which exists before the output does.
+   *
+   * @param string $chunk
+   *   The bytes to write.
+   */
+  protected function write(string $chunk): void {
+    $this->output->write($chunk);
   }
 
 }

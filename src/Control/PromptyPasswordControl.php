@@ -20,7 +20,7 @@ class PromptyPasswordControl extends PromptyControl {
   /**
    * Mask symbols that stand for an answer of any length.
    */
-  protected const MASK_LENGTH = 8;
+  protected const int MASK_LENGTH = 8;
 
   /**
    * The text typed so far.

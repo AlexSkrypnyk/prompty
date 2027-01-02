@@ -60,9 +60,16 @@ function main(): void {
     throw new \RuntimeException(sprintf('Could not create %s.', $tmp_dir));
   }
 
-  foreach ([EMBED_FULL_EDITION, ...array_keys(EMBED_EDITIONS)] as $edition) {
-    $script = SCRIPTS[$edition] ?? throw new \RuntimeException(sprintf('SCRIPTS names no script for the %s edition.', $edition));
-    $source = run($project_dir . '/' . $script);
+  $editions = [EMBED_FULL_EDITION, ...array_keys(EMBED_EDITIONS)];
+  $missing = array_diff($editions, array_keys(SCRIPTS));
+
+  if ($missing !== []) {
+    throw new \RuntimeException(sprintf('SCRIPTS names no script for these editions: %s.', implode(', ', $missing)));
+  }
+
+  foreach ($editions as $edition) {
+    $script = SCRIPTS[$edition];
+    $source = run_demo($project_dir . '/' . $script);
 
     // 2 runs that print nothing would otherwise match, so the runs have to
     // reach the end of the script to count.
@@ -74,7 +81,7 @@ function main(): void {
       $embedded_path = $tmp_dir . '/embed.check.php';
       build($project_dir, $script, $embedded_path, [...$flags, '--edition=' . $edition]);
 
-      $embedded = run($embedded_path);
+      $embedded = run_demo($embedded_path);
       unlink($embedded_path);
 
       if ($source !== $embedded) {
@@ -136,7 +143,7 @@ function build(string $project_dir, string $script, string $target_path, array $
  * @throws \RuntimeException
  *   When the script exits with a failure.
  */
-function run(string $script_path): string {
+function run_demo(string $script_path): string {
   $prefix = '';
 
   foreach (ANSWERS as $name => $value) {

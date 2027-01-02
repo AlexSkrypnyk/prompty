@@ -62,11 +62,11 @@ class PromptyNumberControl extends PromptyControl {
     PromptyRuntime $runtime,
     PromptyStepContext $context,
     string $label,
-    ?int $default = NULL,
+    #[\SensitiveParameter] ?int $default = NULL,
     ?int $min = NULL,
     ?int $max = NULL,
     int $step = 1,
-    mixed ...$shared,
+    #[\SensitiveParameter] mixed ...$shared,
   ) {
     /** @var PromptySharedArguments $shared */
     parent::__construct($runtime, $context, $label, ...$shared);
@@ -164,7 +164,7 @@ class PromptyNumberControl extends PromptyControl {
    * {@inheritdoc}
    */
   #[\Override]
-  protected function paste(string $text): bool {
+  protected function paste(#[\SensitiveParameter] string $text): bool {
     $buffer = clone $this->buffer;
 
     return $buffer->paste(trim($text)) && $this->replaceBuffer($buffer);
@@ -180,7 +180,7 @@ class PromptyNumberControl extends PromptyControl {
    *   When the transform returns anything other than an integer.
    */
   #[\Override]
-  protected function transformed(mixed $input): int {
+  protected function transformed(#[\SensitiveParameter] mixed $input): int {
     $answer = $this->runTransform($input);
 
     if (!is_int($answer)) {
@@ -197,7 +197,7 @@ class PromptyNumberControl extends PromptyControl {
    *   The answer.
    */
   #[\Override]
-  protected function display(mixed $answer): string {
+  protected function display(#[\SensitiveParameter] mixed $answer): string {
     return (string) $answer;
   }
 
@@ -236,7 +236,7 @@ class PromptyNumberControl extends PromptyControl {
    * @return PromptyInputBuffer
    *   The buffer.
    */
-  protected function createBuffer(string $contents, bool $is_default): PromptyInputBuffer {
+  protected function createBuffer(#[\SensitiveParameter] string $contents, bool $is_default): PromptyInputBuffer {
     return new PromptyInputBuffer($this->text, $this->style, $contents, '', $is_default);
   }
 
@@ -292,7 +292,7 @@ class PromptyNumberControl extends PromptyControl {
    * @return int|null
    *   The number, or NULL when the text is anything else.
    */
-  protected function number(string $text): ?int {
+  protected function number(#[\SensitiveParameter] string $text): ?int {
     // The sum is a float when the number does not fit an integer.
     $number = preg_match('/^-?\d+$/D', $text) === 1 && is_numeric($text) ? $text + 0 : NULL;
 
@@ -309,7 +309,7 @@ class PromptyNumberControl extends PromptyControl {
    *   The message, which names the limits. For an empty text of a required
    *   control it is the message for an empty answer.
    */
-  protected function problem(string $text): string {
+  protected function problem(#[\SensitiveParameter] string $text): string {
     if ($text === '' && $this->required !== FALSE) {
       return $this->requiredError();
     }
@@ -343,7 +343,7 @@ class PromptyNumberControl extends PromptyControl {
    * @throws \InvalidArgumentException
    *   When the text is not a whole number within the limits.
    */
-  protected function assertNumber(string $parameter, string $text): int {
+  protected function assertNumber(string $parameter, #[\SensitiveParameter] string $text): int {
     return $this->number($text) ?? throw new \InvalidArgumentException($this->text->printable(sprintf('%s value "%s" for "%s" is not valid. %s', $parameter, $text, $this->label, $this->problem($text))));
   }
 
@@ -361,7 +361,7 @@ class PromptyNumberControl extends PromptyControl {
    * @throws \InvalidArgumentException
    *   When the value is not a whole number within the limits.
    */
-  protected function discoveredNumber(mixed $value, ?int $default): int {
+  protected function discoveredNumber(#[\SensitiveParameter] mixed $value, #[\SensitiveParameter] ?int $default): int {
     // A cast rounds a float to the 'precision' setting, so a fraction could
     // read as a whole number.
     if (is_float($value)) {

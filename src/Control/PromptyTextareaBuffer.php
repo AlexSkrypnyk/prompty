@@ -86,6 +86,7 @@ class PromptyTextareaBuffer extends PromptyInputBuffer {
    *   The columns a row can take.
    */
   public function moveRow(int $step, int $columns): void {
+    $this->isDefaultUntouched = FALSE;
     $starts = $this->rowStarts($columns);
     $row = $this->cursorRow($starts);
     $target = $row + $step;
@@ -121,7 +122,6 @@ class PromptyTextareaBuffer extends PromptyInputBuffer {
 
     $this->before = substr($contents, 0, $offset);
     $this->after = substr($contents, $offset);
-    $this->isDefaultUntouched = FALSE;
   }
 
   /**

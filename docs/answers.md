@@ -29,7 +29,7 @@ $results = Prompty::flow()
 
 A multiselect reads its variable as a comma-separated list, so `PROMPTY_EXTRAS=bread,olives` selects both options. The result is deduplicated and follows the widget's [`order`](widgets.md#multiselect). With the default `'options'`, `PROMPTY_EXTRAS=olives,bread,olives` also gives `['bread', 'olives']`. A trailing comma is ignored.
 
-Every widget also takes a `discovered:` argument for an answer the script already holds, such as a parsed `--extras=bread,olives` flag. A widget given a `discovered:` value skips its prompt, inside a flow or outside one. In a flow, the `discovered:` value wins over the environment variable.
+Every [question widget](widgets.md#common-arguments) also takes a `discovered:` argument for an answer the script already holds, such as a parsed `--extras=bread,olives` flag. A widget given a `discovered:` value skips its prompt, inside a flow or outside one. In a flow, the `discovered:` value wins over the environment variable.
 
 A multiselect reads a `discovered:` string as a comma-separated list too, so a string from `getopt()` and a list give the same answer:
 
@@ -60,7 +60,7 @@ Step "dish" appears more than once in the flow. Each answer is stored under its 
 
 ### Default values
 
-Every widget except `password` takes a `default` that sets its starting state:
+Every question widget except `password` takes a `default` that sets its starting state:
 
 | Widget        | `default` type             | Effect                                     |
 |---------------|----------------------------|--------------------------------------------|
@@ -183,7 +183,7 @@ Any other value throws an `InvalidArgumentException` that names the widget and t
 Discovered value "pudding" for "Course" is not a valid option. Available options: starter, main, dessert.
 ```
 
-The check covers both the `discovered:` argument and the `PROMPTY_*` variable, with or without a terminal. Without `validate` or `required`, `text`, `textarea` and `path` accept any value, and an empty one falls back to the [default](widgets.md#text).
+The check covers both the `discovered:` argument and the `PROMPTY_*` variable, with or without a terminal. Without `validate` or `required`, `text`, `textarea` and `path` accept any value except an array, and an empty one falls back to the [default](widgets.md#text).
 
 `select` and `multiselect` check `default` against `options` too, and the message names the parameter:
 
@@ -227,11 +227,11 @@ The rule covers both the `discovered:` argument and the `PROMPTY_*` variable.
 
 ## Transform and validate answers
 
-Every widget can rewrite and check its answer before returning it. `transform` runs first, then `required` rejects an empty answer and [`min` and `max`](#limits-on-a-multiselect) reject a `multiselect` answer with too few or too many options, then `validate` can reject an answer with a message. In a terminal, the widget then asks again.
+Every question widget can rewrite and check its answer before returning it. `transform` runs first, then `required` rejects an empty answer and [`min` and `max`](#limits-on-a-multiselect) reject a `multiselect` answer with too few or too many options, then `validate` can reject an answer with a message. In a terminal, the widget then asks again.
 
 ### Transform answers
 
-Every widget takes a `transform` callback that rewrites the answer before the widget returns it. Use it to normalize free input, such as a dish name typed in any case:
+Every question widget takes a `transform` callback that rewrites the answer before the widget returns it. Use it to normalize free input, such as a dish name typed in any case:
 
 ```php
 // Typing '  PEAR tart ' returns 'Pear Tart'.
@@ -264,7 +264,7 @@ Transform for "Dish name" returned null. A transform returns a string, the type 
 
 ### Required answers
 
-To reject an empty answer, pass `required` to any widget. `TRUE` shows the `required` label, which reads `Required.` by default. A string shows that message instead:
+To reject an empty answer, pass `required` to any question widget. `TRUE` shows the `required` label, which reads `Required.` by default. A string shows that message instead:
 
 ```php
 $guest = Prompty::text('Guest name',
@@ -293,7 +293,7 @@ Discovered value "bread,olives,herbs" for "Extras" is not valid. Choose at most 
 
 ### Validation
 
-Every widget takes a `validate` callback that can reject an answer. The callback receives the answer and returns `null` for a valid answer, or an error message:
+Every question widget takes a `validate` callback that can reject an answer. The callback receives the answer and returns `null` for a valid answer, or an error message:
 
 ```php
 $dish = Prompty::text('Dish name',
