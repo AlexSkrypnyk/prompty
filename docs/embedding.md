@@ -52,7 +52,7 @@ After embedding, `embed.php` prints the embedded modules and the size of each fi
 ```text
 Sizes:
   Target script before    1,749 bytes      50 lines  my-script.php
-  Prompty source        458,892 bytes  15,037 lines  /path/to/Prompty.php
+  Prompty source        458,917 bytes  15,037 lines  /path/to/Prompty.php
   Prompty embeddable    192,936 bytes      23 lines  Prompty.min.payload (42.0% of the source)
   Target script after   194,792 bytes      69 lines  my-script.php (+193,043 bytes)
 ```
